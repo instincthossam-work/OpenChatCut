@@ -5,6 +5,7 @@
 // HOME; the Windows cases record commands through an injected runner, so no
 // PowerShell, registry or real Codex CLI is ever touched.
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, writeFile, chmod, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +25,47 @@ function recordingRunner(
 
 async function assertMissing(file: string, message: string): Promise<void> {
   await assert.rejects(stat(file), { code: 'ENOENT' }, message);
+}
+
+const WINDOWS = process.platform === 'win32';
+
+/** A fake Codex CLI: a shell script on POSIX; on Windows (no #! support) a
+ *  CommonJS node script behind a `.cmd` shim, like the other fake-CLI verifies. */
+async function writeStub(dir: string, name: string, body: { sh: string; node: string }): Promise<string> {
+  if (!WINDOWS) {
+    const stub = path.join(dir, name);
+    await writeFile(stub, body.sh);
+    await chmod(stub, 0o755);
+    return stub;
+  }
+  const script = path.join(dir, `${name}.cjs`);
+  await writeFile(script, `${body.node}\n`);
+  const shim = path.join(dir, `${name}.cmd`);
+  await writeFile(shim, `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+  return shim;
+}
+
+/** Windows: run the Codex CLI call for real, record the PowerShell
+ *  user-environment write instead of touching the registry. */
+function windowsStubRunner(saves: ConnectCommand[]): ConnectCommandRunner {
+  return (command) => {
+    if (/powershell\.exe$/i.test(command.executable)) {
+      saves.push(command);
+      return Promise.resolve({ code: 0, stderr: '' });
+    }
+    return new Promise((resolve) => {
+      const child = spawn(command.executable, command.args, {
+        env: command.env,
+        stdio: ['ignore', 'ignore', 'pipe'],
+        windowsHide: true,
+        windowsVerbatimArguments: command.windowsVerbatimArguments,
+      });
+      let stderr = '';
+      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+      child.on('error', (error) => resolve({ code: null, stderr: error.message }));
+      child.on('close', (code) => resolve({ code, stderr }));
+    });
+  };
 }
 
 async function main(): Promise<void> {
@@ -105,34 +147,51 @@ async function main(): Promise<void> {
     }
 
     // 7. Codex: stub CLI must receive the right args; .zshrc export is added,
-    //    then updated (not duplicated) when the token changes.
+    //    then updated (not duplicated) when the token changes. On Windows the
+    //    stub is a node script behind a .cmd shim (run for real through
+    //    codexCommand's cmd.exe wrapper), and the PowerShell user-environment
+    //    write is recorded instead of run, so the registry is never touched.
     const stubDir = path.join(home, 'bin');
     await mkdir(stubDir, { recursive: true });
     await mkdir(path.join(home, '.codex'), { recursive: true });
-    const stub = path.join(stubDir, 'codex-stub');
-    await writeFile(stub, '#!/bin/sh\necho "$@" >> "$CODEX_HOME/stub-args"\nexit 0\n');
-    await chmod(stub, 0o755);
-    const codex = await connectExternalClient('codex', ENDPOINT, TOKEN, { baseDir: home, codexBin: stub });
+    const stub = await writeStub(stubDir, 'codex-stub', {
+      sh: '#!/bin/sh\necho "$@" >> "$CODEX_HOME/stub-args"\nexit 0\n',
+      node: "require('node:fs').appendFileSync(require('node:path').join(process.env.CODEX_HOME, 'stub-args'), process.argv.slice(2).join(' ') + '\\n');",
+    });
+    const windowsSaves: ConnectCommand[] = [];
+    const stubOptions = WINDOWS ? { runCommand: windowsStubRunner(windowsSaves) } : {};
+    const codex = await connectExternalClient('codex', ENDPOINT, TOKEN, { baseDir: home, codexBin: stub, ...stubOptions });
     assert.equal(codex.ok, true);
-    if (codex.ok) assert.deepEqual(codex.paths, ['~/.codex/config.toml', '~/.zshrc']);
+    if (codex.ok) {
+      assert.deepEqual(codex.paths, WINDOWS
+        ? ['~/.codex/config.toml', 'HKCU\\Environment\\OPENCHATCUT_MCP_TOKEN']
+        : ['~/.codex/config.toml', '~/.zshrc']);
+    }
     const stubArgs = (await readFile(path.join(home, '.codex/stub-args'), 'utf8')).trim();
     assert.equal(
       stubArgs,
       `mcp add openchatcut --url ${ENDPOINT} --bearer-token-env-var OPENCHATCUT_MCP_TOKEN`,
     );
-    const zshrcFirst = await readFile(path.join(home, '.zshrc'), 'utf8');
-    assert.match(zshrcFirst, /# OpenChatCut MCP token \(added by OpenChatCut\)\nexport OPENCHATCUT_MCP_TOKEN='tok_AbC123-_xyz'\n$/);
-    const rotated = await connectExternalClient('codex', ENDPOINT, 'tok_NEW456', { baseDir: home, codexBin: stub });
-    assert.equal(rotated.ok, true);
-    const zshrcSecond = await readFile(path.join(home, '.zshrc'), 'utf8');
-    assert.match(zshrcSecond, /export OPENCHATCUT_MCP_TOKEN='tok_NEW456'/);
-    assert.equal((zshrcSecond.match(/OPENCHATCUT_MCP_TOKEN=/g) ?? []).length, 1, 'no duplicate export');
+    if (WINDOWS) {
+      assert.equal(windowsSaves.length, 1, 'the token is saved once, to the (recorded) user environment');
+      assert.equal(windowsSaves[0]?.env.OPENCHATCUT_MCP_TOKEN, TOKEN);
+      await assertMissing(path.join(home, '.zshrc'), 'no ~/.zshrc on Windows');
+    } else {
+      const zshrcFirst = await readFile(path.join(home, '.zshrc'), 'utf8');
+      assert.match(zshrcFirst, /# OpenChatCut MCP token \(added by OpenChatCut\)\nexport OPENCHATCUT_MCP_TOKEN='tok_AbC123-_xyz'\n$/);
+      const rotated = await connectExternalClient('codex', ENDPOINT, 'tok_NEW456', { baseDir: home, codexBin: stub });
+      assert.equal(rotated.ok, true);
+      const zshrcSecond = await readFile(path.join(home, '.zshrc'), 'utf8');
+      assert.match(zshrcSecond, /export OPENCHATCUT_MCP_TOKEN='tok_NEW456'/);
+      assert.equal((zshrcSecond.match(/OPENCHATCUT_MCP_TOKEN=/g) ?? []).length, 1, 'no duplicate export');
+    }
 
     // 8. Codex CLI failure surfaces as codex-cli-failed.
-    const failStub = path.join(stubDir, 'codex-fail');
-    await writeFile(failStub, '#!/bin/sh\necho boom >&2\nexit 3\n');
-    await chmod(failStub, 0o755);
-    const codexFail = await connectExternalClient('codex', ENDPOINT, TOKEN, { baseDir: home, codexBin: failStub });
+    const failStub = await writeStub(stubDir, 'codex-fail', {
+      sh: '#!/bin/sh\necho boom >&2\nexit 3\n',
+      node: "process.stderr.write('boom\\n'); process.exit(3);",
+    });
+    const codexFail = await connectExternalClient('codex', ENDPOINT, TOKEN, { baseDir: home, codexBin: failStub, ...stubOptions });
     assert.equal(codexFail.ok, false);
     if (!codexFail.ok) {
       assert.equal(codexFail.error, 'codex-cli-failed');

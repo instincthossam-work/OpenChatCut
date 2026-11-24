@@ -1,6 +1,7 @@
 // Loudness normalization analysis core. The naming style is the same as isolate_voice(verb_noun).
 //
 // Split into two halves: pure function (can run check under node, no DOM dependencies) + browser-specific (fetch+WebAudio decoding).
+import { getPerformanceSettings } from '../device/performanceStore';
 
 // ── Pure function (node-testable) ────────────────────────────────────────────
 
@@ -63,12 +64,15 @@ export async function analyzeClipLoudness(src: string): Promise<number> {
   return integratedLoudnessFromSamples(mixToMono(audioBuffer), audioBuffer.sampleRate);
 }
 
-const LOUDNESS_DECODE_CONCURRENCY = 2;
-
-/** Share whole-source analysis only within this operation; never retain decoded audio. */
+/**
+ * Share whole-source analysis only within this operation; never retain decoded audio.
+ * Parallel decodes follow the device tier (1 on low-end machines, 2 by default)
+ * unless the user pinned a value in Settings → Performance.
+ */
 export async function analyzeLoudnessBatch(
   sources: readonly string[],
   analyze: (src: string) => Promise<number> = analyzeClipLoudness,
+  concurrency = getPerformanceSettings().backgroundConcurrency,
 ): Promise<Map<string, PromiseSettledResult<number>>> {
   const pending = [...new Set(sources)];
   const results = new Map<string, PromiseSettledResult<number>>();
@@ -83,6 +87,6 @@ export async function analyzeLoudnessBatch(
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(pending.length, LOUDNESS_DECODE_CONCURRENCY) }, worker));
+  await Promise.all(Array.from({ length: Math.min(pending.length, Math.max(1, concurrency)) }, worker));
   return results;
 }

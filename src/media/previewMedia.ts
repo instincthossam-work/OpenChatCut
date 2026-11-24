@@ -9,6 +9,9 @@ import {
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import { resolveTimelineRenderPlan } from '../editor/sequenceGraph';
 import { isPreviewable } from './clipPreview';
+import { getPerformanceSettings } from '../device/performanceStore';
+import { usePerformanceSettings } from '../device/usePerformance';
+import type { PreviewProxyProfile } from '../device/performanceDefaults';
 
 export interface PreviewProxySource {
   src: string;
@@ -39,6 +42,8 @@ interface ProxyEntry {
   controller: AbortController | null;
   listeners: Set<() => void>;
   force: boolean;
+  /** Proxy profile the response was produced for (device-tier default or user override). */
+  profile: PreviewProxyProfile;
 }
 
 const proxyEntries = new Map<string, ProxyEntry>();
@@ -46,7 +51,7 @@ const proxyEntries = new Map<string, ProxyEntry>();
 function proxyEntry(src: string): ProxyEntry {
   let entry = proxyEntries.get(src);
   if (!entry) {
-    entry = { response: null, promise: null, controller: null, listeners: new Set(), force: false };
+    entry = { response: null, promise: null, controller: null, listeners: new Set(), force: false, profile: 'standard' };
     proxyEntries.set(src, entry);
   }
   return entry;
@@ -72,17 +77,26 @@ function failedResponse(src: string, error: unknown): PreviewProxyResponse {
   };
 }
 
+/** `lite` (low-tier default) also proxies >= 1080p sources at 720p; see server/preview-proxy.ts. */
+export function previewProxyQuery(src: string, force: boolean, profile: PreviewProxyProfile): string {
+  return `src=${encodeURIComponent(src)}${force ? '&force=1' : ''}${profile === 'lite' ? '&profile=lite' : ''}`;
+}
+
 async function loadProxy(src: string, force: boolean, entry: ProxyEntry): Promise<void> {
+  const profile = getPerformanceSettings().previewProxyProfile;
   if (entry.promise) {
     await entry.promise;
-    if (force && !entry.force && entry.response?.proxy.status !== 'ready') await loadProxy(src, true, entry);
+    if ((force && !entry.force && entry.response?.proxy.status !== 'ready') || entry.profile !== profile) {
+      await loadProxy(src, force, entry);
+    }
     return;
   }
-  if (entry.response && (!force || entry.response.proxy.status === 'ready')) return;
+  if (entry.response && entry.profile === profile && (!force || entry.response.proxy.status === 'ready')) return;
   entry.force = force;
+  entry.profile = profile;
   entry.response = null;
   notify(entry);
-  const query = `src=${encodeURIComponent(src)}${force ? '&force=1' : ''}`;
+  const query = previewProxyQuery(src, force, profile);
   const controller = new AbortController();
   entry.controller = controller;
   entry.promise = fetch(`/api/preview-proxy?${query}`, { signal: controller.signal })
@@ -161,6 +175,8 @@ function useQualitySnapshot() {
 function useProxySources(sources: readonly string[]): number {
   const [revision, setRevision] = useState(0);
   const quality = useQualitySnapshot();
+  // Device-tier default (or user override) for which sources get a proxy.
+  const proxyProfile = usePerformanceSettings().previewProxyProfile;
   useEffect(() => {
     const bump = () => setRevision((value) => value + 1);
     const unsubscribe = subscribe(sources, bump);
@@ -169,7 +185,7 @@ function useProxySources(sources: readonly string[]): number {
       for (const src of sources) void requestPreviewProxy(src, quality.preview === 'proxy');
     }
     return unsubscribe;
-  }, [sources, quality.mode, quality.preview]);
+  }, [sources, quality.mode, quality.preview, proxyProfile]);
   // Re-resolve preview src when quality/preview-source mode flips even if proxy cache is quiet.
   useEffect(() => {
     setRevision((value) => value + 1);

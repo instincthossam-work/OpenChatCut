@@ -17,6 +17,15 @@ import {
   type H264Encoder,
 } from './media-acceleration.ts';
 import { ffmpegThreadArgs } from './media-process.ts';
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { ffmpegBin } from './media-binaries.ts';
+import { encodeTranscodedVideo } from './media-normalization.ts';
+
+const run = promisify(execFile);
 
 assert.deepEqual(h264HardwareCandidates('darwin'), ['h264_videotoolbox']);
 assert.deepEqual(h264HardwareCandidates('win32'), ['h264_nvenc', 'h264_qsv', 'h264_amf']);
@@ -119,4 +128,49 @@ assert.equal(resolveH264TargetBitrate({ width: 854, height: 480, fps: 30 }), 4_0
 assert.equal(resolveH264TargetBitrate({ width: 1920, height: 1080, fps: 30 }), 10_000_000);
 assert.equal(resolveH264TargetBitrate({ width: 1920, height: 1080, fps: 60 }), 20_000_000);
 assert.equal(resolveH264TargetBitrate({ width: 3840, height: 2160, fps: 60 }), 60_000_000);
+
+// A bare `-hwaccel qsv` hands the software scale/fps filters QSV surfaces.
+assert.notDeepEqual(hwDecodeArgs('h264_qsv'), ['-hwaccel', 'qsv'], 'QSV decodes into system memory');
+
+// ── Import normalization: a failing QSV encoder retries libx264 with software decode ──
+{
+  const root = await mkdtemp(join(tmpdir(), 'openchatcut-qsv-retry-'));
+  try {
+    const ffmpeg = ffmpegBin();
+    const input = join(root, 'in.mp4');
+    const output = join(root, 'out.mp4');
+    await run(ffmpeg, ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=15:duration=0.4',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', input]);
+    const attempts: string[][] = [];
+    await encodeTranscodedVideo(
+      ffmpeg,
+      ['-i', input, '-map', '0:v:0', '-an'],
+      [],
+      ['-movflags', '+faststart', output],
+      { targetW: 160, targetH: 90, targetBitrate: 1_500_000, targetFps: 15, convertToCfr: false },
+      output,
+      undefined,
+      {
+        resolveEncoder: async () => 'h264_qsv',
+        // The hardware attempt decodes on the GPU the way the old QSV path did.
+        resolveDecodeArgs: async (_ffmpeg, encoder) => (
+          encoder === 'h264_qsv' ? ['-hwaccel', 'qsv'] : hwDecodeArgs(encoder)
+        ),
+        probeQualityMode: async () => 'cqp',
+        run: async (cmd, args) => {
+          attempts.push(args);
+          if (args.includes('h264_qsv')) throw new Error(`${cmd} exit 1: Error initializing output stream: h264_qsv unsupported`);
+          await run(cmd, args);
+        },
+      },
+    );
+    assert.equal(attempts.length, 2, 'QSV failure retries once with libx264');
+    assert.ok(attempts[0]!.includes('-hwaccel'), 'the hardware attempt keeps its decoder');
+    assert.equal(attempts[1]![attempts[1]!.indexOf('-c:v') + 1], 'libx264');
+    assert.equal(attempts[1]!.includes('-hwaccel'), false, 'the libx264 retry decodes into system memory');
+    assert.ok((await stat(output)).size > 0, 'the libx264 retry writes a real file with the bundled ffmpeg');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
 console.log('media acceleration verification passed');

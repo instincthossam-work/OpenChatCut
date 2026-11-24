@@ -4,7 +4,7 @@
 // mapping: the offline MCP session and the occ CLI build their template catalog
 // from the installed packs on disk, and importing the UI module (which pulls
 // ResourceBrowser.tsx) would drag JSX into the node-side build.
-import { pluginAssetId } from '../plugins/types';
+import { CATEGORY_RE, pluginAssetId } from '../plugins/types';
 import type { InstalledPack } from '../plugins/store';
 import type { ZoomEffect } from '../editor/types';
 import type { PropSpec, Tpl } from '../types';
@@ -33,6 +33,7 @@ function schemaFromMgItem(item: {
     type: string;
     defaultValue?: unknown;
     label?: string;
+    options?: PropSpec['options'];
     min?: number;
     max?: number;
     step?: number;
@@ -45,11 +46,19 @@ function schemaFromMgItem(item: {
     type: schema.type,
     defaultValue: schema.defaultValue ?? props[schema.key] ?? '',
     ...(schema.label ? { label: schema.label } : {}),
+    // select choices must survive the pack → Tpl mapping, or the inspector shows an empty dropdown
+    ...(Array.isArray(schema.options) ? { options: schema.options } : {}),
     ...(schema.min !== undefined ? { min: schema.min } : {}),
     ...(schema.max !== undefined ? { max: schema.max } : {}),
     ...(schema.step !== undefined ? { step: schema.step } : {}),
   }));
 }
+
+/** Library category of an extension template: the pack item's own short id, else the generic '扩展' bucket */
+const FALLBACK_CATEGORY = '扩展';
+const categoryOf = (value: unknown): string => (
+  typeof value === 'string' && CATEGORY_RE.test(value) ? value : FALLBACK_CATEGORY
+);
 
 /** Extend MG template → Tpl (merge into template browser; code uses existing sandbox compilation/snapshot mechanism) */
 export function pluginTemplates(packs: InstalledPack[]): Tpl[] {
@@ -62,7 +71,7 @@ export function pluginTemplates(packs: InstalledPack[]): Tpl[] {
       out.push({
         id: pluginAssetId(pack.id, item.id),
         name: item.name,
-        category: '扩展',
+        category: categoryOf(item.category),
         description: item.desc ?? `${pack.name} 扩展模板`,
         width: item.width ?? 1920,
         height: item.height ?? 1080,
@@ -101,7 +110,7 @@ export function asPluginTpl(data: unknown): Tpl | null {
   return {
     id: template.id,
     name: template.name,
-    category: '扩展',
+    category: categoryOf(template.category),
     description: typeof template.description === 'string' ? template.description : undefined,
     width: num(template.width, 1920),
     height: num(template.height, 1080),

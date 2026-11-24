@@ -1,0 +1,520 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "luts-pack",
+  "name": "فلاتر وتدرجات لونية",
+  "version": "1.0.0",
+  "author": "Arabic Studio",
+  "description": "مجموعة تدرجات لونية سينمائية احترافية للمشاهد وصناع المحتوى — Cinematic Color Looks",
+  "items": [
+    {
+      "type": "lut",
+      "id": "lut-teal-orange",
+      "name": "تيل وبرتقالي سينمائي",
+      "desc": "تدرج هوليوود الشهير بظلال فيروزية وإضاءات برتقالية دافئة — Cinematic Teal & Orange",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float luma = dot(rgb, vec3(0.299, 0.587, 0.114));\n      vec3 shadows = vec3(0.0, 0.45, 0.65) * (1.0 - luma);\n      vec3 highlights = vec3(1.0, 0.6, 0.2) * luma;\n      vec3 graded = mix(rgb, shadows + highlights, 0.55);\n      graded = pow(graded, vec3(1.15));\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-cinematic-film",
+      "name": "شريط سينمائي كلاسيكي",
+      "desc": "تباين سينمائي غني مع ظلال عميقة ونعومة فائقة في درجات البشرة — Classic Cinematic Film",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded = smoothstep(0.02, 0.98, graded);\n      graded.r = pow(graded.r, 0.92);\n      graded.b = pow(graded.b, 1.08);\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.15);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-warm-sunset",
+      "name": "غروب دافئ",
+      "desc": "ألوان ذهبية ساحرة تعزز دفء ساعات الغروب والشفق — Warm Golden Sunset",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb * vec3(1.22, 1.04, 0.82);\n      graded = pow(graded, vec3(0.95, 1.0, 1.12));\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.25);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-cold-blue",
+      "name": "شتاء أزرق بارد",
+      "desc": "درجات باردة مستوحاة من الأجواء الإسكندنافية وأفلام الغموض — Nordic Cold Blue",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb * vec3(0.85, 0.96, 1.25);\n      graded.b = pow(graded.b, 0.9);\n      graded.r = pow(graded.r, 1.15);\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.9);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-vintage-fade",
+      "name": "فينتاج باهت كلاسيكي",
+      "desc": "ألوان كلاسيكية باهتة مع رفع خفيف للسواد تحاكي صور السبعينات — 70s Vintage Film Fade",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb * 0.85 + 0.08;\n      graded.r *= 1.1;\n      graded.b *= 0.9;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.8);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-matte-black",
+      "name": "أسود مطفي حديث",
+      "desc": "مظهر عصري مخملي يقلل حدة السواد ويعطي نعومة للمشهد — Modern Matte Black",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded = max(vec3(0.08), graded);\n      graded = (graded - 0.08) / 0.92;\n      graded = pow(graded, vec3(1.1));\n      graded = graded * 0.9 + 0.08;\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-moody-drama",
+      "name": "دراما غامضة",
+      "desc": "تدرج داكن عميق للمشاهد الحزينة والتشويقية والقصصية — Moody Cinematic Drama",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float luma = dot(rgb, vec3(0.299, 0.587, 0.114));\n      vec3 graded = pow(rgb, vec3(1.35));\n      graded.g *= 0.95;\n      graded = mix(vec3(luma * 0.9), graded, 0.7);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-desert-gold",
+      "name": "ذهب الصحراء",
+      "desc": "إشراقة ذهبية دافئة مستوحاة من كثبان ورمال الصحراء العربية — Arabian Desert Gold",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.88) * 1.15;\n      graded.g = pow(graded.g, 0.95) * 1.05;\n      graded.b = pow(graded.b, 1.25) * 0.75;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.2);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-ramadan-night",
+      "name": "ليالي رمضانية",
+      "desc": "أجواء شرقية ساحرة بظلال كحلية ونفحات ذهبية وزمردية — Majestic Ramadan Night",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float luma = dot(rgb, vec3(0.299, 0.587, 0.114));\n      vec3 darkBlue = vec3(0.04, 0.12, 0.35);\n      vec3 lanternGold = vec3(1.1, 0.85, 0.4);\n      vec3 graded = mix(darkBlue, rgb * lanternGold, smoothstep(0.1, 0.85, luma));\n      graded.g = mix(graded.g, graded.g * 1.1, smoothstep(0.3, 0.7, luma));\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-food-warm",
+      "name": "مأكولات شهية ودافئة",
+      "desc": "تعزيز شهي للألوان المشبعة للوجبات والأطباق والمطاعم — Vibrant Food Warmth",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.9) * 1.12;\n      graded.g = pow(graded.g, 0.95) * 1.06;\n      graded.b = pow(graded.b, 1.05) * 0.95;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.35);\n      graded = smoothstep(0.0, 1.0, graded);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-real-estate",
+      "name": "عقارات مشرقة",
+      "desc": "إضاءة نقية مفتوحة مع رفع الظلال وإبراز تفاصيل الديكور الداخلي — Bright Real Estate",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = pow(rgb, vec3(0.85));\n      graded = (graded - 0.05) * 1.08;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.1);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-clinic-clean",
+      "name": "نقاء طبي ناصع",
+      "desc": "درجات ألوان نقية وواضحة تناسب العيادات والمراكز الصحية والجمالية — Clinical Clean & Fresh",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded = pow(graded, vec3(0.92));\n      graded.b *= 1.08;\n      graded.g *= 1.02;\n      graded.r *= 0.98;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.95);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-fashion-pastel",
+      "name": "باستيل الموضة الناعم",
+      "desc": "ألوان فاتحة ناعمة لإعلانات الأزياء والمكياج والأناقة — Fashion Pastel Elegance",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb * 0.75 + 0.25;\n      graded.r = pow(graded.r, 0.95);\n      graded.g = pow(graded.g, 1.0);\n      graded.b = pow(graded.b, 0.98);\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.85);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-bw-high-contrast",
+      "name": "أبيض وأسود عالي التباين",
+      "desc": "تدرج درامي أحادي بظلال سوداء فاحمة وإضاءات فضية لامعة — High Contrast B&W Noir",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float gray = dot(rgb, vec3(0.299, 0.587, 0.114));\n      float c = smoothstep(0.1, 0.9, gray);\n      vec3 graded = vec3(c);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-bw-faded",
+      "name": "أبيض وأسود كلاسيكي هادئ",
+      "desc": "تدرج رمادي ناعم هادئ يحاكي المطبوعات الفضية القديمة — Muted Vintage Monochrome",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float gray = dot(rgb, vec3(0.299, 0.587, 0.114));\n      float c = gray * 0.8 + 0.1;\n      vec3 graded = vec3(c * 1.02, c, c * 0.95);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-cyberpunk-neon",
+      "name": "سايبربانك نيون",
+      "desc": "ألوان خيال علمي مستقبلية بتدرجات الوردي والبنفسجي والأزرق — Cyberpunk Neon City",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.8) * 1.3;\n      graded.g = pow(graded.g, 1.2) * 0.7;\n      graded.b = pow(graded.b, 0.85) * 1.35;\n      graded = smoothstep(0.05, 0.95, graded);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-nature-emerald",
+      "name": "طبيعة زمردية",
+      "desc": "إبراز غني لخضرة الغابات والحدائق والمسطحات الطبيعية — Lush Nature Emerald",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.g = pow(graded.g, 0.88) * 1.2;\n      graded.b = pow(graded.b, 1.1) * 0.9;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.25);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-autumn-amber",
+      "name": "خريف كهرماني",
+      "desc": "دفء أوراق الخريف المتساقطة بدرجات البرتقالي والكهرمان — Autumn Amber Forest",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.85) * 1.25;\n      graded.g = pow(graded.g, 0.95) * 1.05;\n      graded.b = pow(graded.b, 1.35) * 0.7;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.2);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-urban-street",
+      "name": "شوارع المدينة المعاصرة",
+      "desc": "تباين حاد لألوان المدن والتصوير الميداني السريع — Gritty Urban Street",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = pow(rgb, vec3(1.2));\n      graded.b *= 0.92;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.85);\n      graded = smoothstep(0.03, 0.97, graded);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-retro-synthwave",
+      "name": "سينث ويف ثمانيناتي",
+      "desc": "لوحة ألوان مستوحاة من ألعاب وأفلام الثمانينات الحيوية — 80s Retro Synthwave",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.85) * 1.2;\n      graded.b = pow(graded.b, 0.85) * 1.25;\n      graded.g = pow(graded.g, 1.15) * 0.85;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.3);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-documentary-neutral",
+      "name": "وثائقي متوازن",
+      "desc": "تصحيح لوني واقعي دقيق بدرجات بشرة طبيعية ومريحة للعين — Natural Documentary Neutral",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded = mix(graded, smoothstep(0.01, 0.99, graded), 0.5);\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.05);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-coffee-sepia",
+      "name": "قهوة كلاسيكية دافئة",
+      "desc": "درجات بنية غنية مستوحاة من رغوة وحبوب القهوة المحمصة — Roasted Coffee Sepia",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float gray = dot(rgb, vec3(0.299, 0.587, 0.114));\n      vec3 sepia = vec3(gray * 1.15, gray * 0.95, gray * 0.72);\n      vec3 graded = mix(rgb, sepia, 0.75);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-infrared-monochrome",
+      "name": "أشعة تحت حمراء أحادية",
+      "desc": "محاكاة تصوير الأشعة تحت الحمراء مع توهج ناصع للأوراق — Wood Effect Infrared",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float ir = rgb.g * 0.7 + rgb.r * 0.4 - rgb.b * 0.15;\n      ir = clamp(ir, 0.0, 1.0);\n      ir = pow(ir, 0.85);\n      vec3 graded = vec3(ir);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-bleach-bypass",
+      "name": "تجاوز التبييض الفضي",
+      "desc": "تقنية تحميض سينمائية تقلل التشبع وترفع التباين لأفلام الحركة — Bleach Bypass Silver",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      float luma = dot(rgb, vec3(0.299, 0.587, 0.114));\n      vec3 blend = (luma < 0.5) ? (2.0 * rgb * luma) : (1.0 - 2.0 * (1.0 - rgb) * (1.0 - luma));\n      vec3 graded = mix(rgb, blend, 0.65);\n      graded = mix(vec3(luma), graded, 0.6);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-pastel-dream",
+      "name": "حلم وردي ناعم",
+      "desc": "ألوان وردية وخوخية هادئة تعطي إحساساً خيالياً لطيفاً — Dreamy Peach Pastel",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.9) * 1.15;\n      graded.g = pow(graded.g, 0.96) * 1.02;\n      graded.b = pow(graded.b, 1.05) * 1.08;\n      graded = graded * 0.85 + 0.15;\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-golden-hour",
+      "name": "الساعة الذهبية المشعة",
+      "desc": "وهج شمس الأصيل المشرق على الوجوه والمناظر الطبيعية — Radiant Golden Hour",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.88) * 1.25;\n      graded.g = pow(graded.g, 0.92) * 1.08;\n      graded.b = pow(graded.b, 1.2) * 0.8;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.3);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-forest-moss",
+      "name": "طحالب الغابة الهادئة",
+      "desc": "خضرة مطفية داكنة تناسب لقطات التخييم والمغامرات الجبلية — Muted Forest Moss",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.g = pow(graded.g, 0.9) * 1.05;\n      graded.r = pow(graded.r, 1.08) * 0.95;\n      graded.b = pow(graded.b, 1.15) * 0.88;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.9);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-sunset-violet",
+      "name": "شفق بنفسجي",
+      "desc": "تدرج مسائي يمزج بين زرقة الغسق وتوهج الأفق البنفسجي — Twilight Violet Glow",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded.r = pow(graded.r, 0.92) * 1.15;\n      graded.g = pow(graded.g, 1.1) * 0.88;\n      graded.b = pow(graded.b, 0.88) * 1.3;\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.2);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-polaroid-vintage",
+      "name": "كاميرا بولارويد الفورية",
+      "desc": "طابع صور البولارويد العفوية بظلال خضراء خفيفة ودفء ناعم — Instant Polaroid Film",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = rgb;\n      graded = pow(graded, vec3(0.9, 0.95, 1.05));\n      graded = graded * 0.9 + vec3(0.05, 0.06, 0.02);\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 0.95);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "lut",
+      "id": "lut-hdr-punch",
+      "name": "حيوية إتش دي آر",
+      "desc": "تعزيز ديناميكي للمجال الضوئي والتباين النقطي في المشهد — Dynamic HDR Punch",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  if (src.a <= 0.0001) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  vec3 rgb = src.rgb / src.a;\n  \n      vec3 graded = smoothstep(0.04, 0.96, rgb);\n      graded = pow(graded, vec3(0.95));\n      float gray = dot(graded, vec3(0.299, 0.587, 0.114));\n      graded = mix(vec3(gray), graded, 1.3);\n    \n  vec3 outRgb = mix(src.rgb / src.a, graded, clamp(u_intensity, 0.0, 1.0));\n  fragColor = vec4(clamp(outRgb, 0.0, 1.0) * src.a, src.a);\n}\n"
+    }
+  ]
+}

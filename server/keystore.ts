@@ -15,6 +15,7 @@ import {
   normalizeLlmProvider,
 } from "../shared/llm-providers.ts";
 import { KEY_NAMES, NON_SECRET_NAMES, type KeyName } from "./keystore-names.ts";
+import { agyImageReadyCached } from "./antigravity/image-status.ts";
 export { KEY_NAMES, NON_SECRET_NAMES, type KeyName } from "./keystore-names.ts";
 import {
   MODEL_CAPABILITY_OVERRIDES_KEY,
@@ -153,7 +154,9 @@ export function computeCaps(): Caps {
       has("MINIMAX_API_KEY") ||
       has("WAVESPEED_API_KEY") ||
       has("BYTEPLUS_API_KEY") ||
-      has("FAL_KEY"),
+      has("FAL_KEY") ||
+      // Keyless: Google AI Pro subscription via the local agy CLI (cached probe, risk warning accepted).
+      (getKey("ANTIGRAVITY_RISK_ACK") === "1" && agyImageReadyCached()),
     voice:
       has("DOUBAO_TTS_API_KEY") ||
       has("ELEVENLABS_API_KEY") ||
@@ -161,6 +164,8 @@ export function computeCaps(): Caps {
       has("INWORLD_TTS_API_KEY") ||
       has("FISHAUDIO_TTS_API_KEY") ||
       has("SPEECHIFY_TTS_API_KEY") ||
+      // Keyless: free Edge TTS once its ToS risk warning is accepted ('0' = unticked).
+      getKey("EDGE_TTS_RISK_ACK") === "1" ||
       (getKey("PREFERRED_VOICE_VENDOR") === "openai" && has("OPENAI_API_KEY")) ||
       (getKey("PREFERRED_VOICE_VENDOR") === "gemini" && has("GEMINI_API_KEY")) ||
       (getKey("PREFERRED_VOICE_VENDOR") === "mistral" && has("LLM_MISTRAL_API_KEY")) ||
@@ -178,6 +183,8 @@ export function computeCaps(): Caps {
       has("FIRECRAWL_API_KEY"),
     transcription:
       getKey("PREFERRED_TRANSCRIPTION_PROVIDER") === "local" ||
+      // Never chosen: AssemblyAI when keyed, else the keyless local engine (shared/transcription-language.ts).
+      !getKey("PREFERRED_TRANSCRIPTION_PROVIDER") ||
       has("ASSEMBLYAI_API_KEY") ||
       (getKey("PREFERRED_TRANSCRIPTION_PROVIDER") === "openai" && has("OPENAI_API_KEY")) ||
       (getKey("PREFERRED_TRANSCRIPTION_PROVIDER") === "mistral" && has("LLM_MISTRAL_API_KEY")) ||
@@ -251,7 +258,9 @@ export async function setKeys(patch: Record<string, unknown>): Promise<void> {
   );
   const isolated = isIsolatedDevProfile(ACTIVE_PROFILE);
   const merged = mergeEnvText(existing, clean, isolated);
-  await atomicWriteFile(ENV_PATH, merged, { mode: 0o600 });
+  // Skip no-op writes: Vite restarts on every .env.local change, and startup
+  // code (e.g. initXaiOauth clearing an unset key) would otherwise loop forever.
+  if (merged !== existing) await atomicWriteFile(ENV_PATH, merged, { mode: 0o600 });
   for (const [name, v] of clean) {
     if (v) {
       store.set(name, v);

@@ -2,7 +2,7 @@ import type { MinimaxLanguageBoost } from '../../shared/media-provider-params.ts
 
 export type VoiceProvider =
   | 'elevenlabs' | 'doubao' | 'minimax' | 'inworld' | 'fishaudio' | 'speechify'
-  | 'openai' | 'gemini' | 'mistral' | 'cartesia';
+  | 'openai' | 'gemini' | 'mistral' | 'cartesia' | 'edge';
 export type MinimaxVoiceFormat = 'mp3' | 'pcm' | 'flac' | 'wav' | 'pcmu_raw' | 'pcmu_wav' | 'opus';
 export type VoiceEffect = 'spacious_echo' | 'auditorium_echo' | 'lofi_telephone' | 'robotic';
 
@@ -48,6 +48,8 @@ export interface VoiceRequest {
   provider?: string;
   text?: string;
   voiceId?: string;
+  /** Edge only: alias of voiceId (e.g. "ar-EG-SalmaNeural"). */
+  voice?: string;
   modelId?: string;
   stability?: number;
   speed?: number;

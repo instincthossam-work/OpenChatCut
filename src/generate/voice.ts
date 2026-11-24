@@ -11,7 +11,8 @@ export type VoiceProvider =
   | 'openai'
   | 'gemini'
   | 'mistral'
-  | 'cartesia';
+  | 'cartesia'
+  | 'edge';
 
 export interface SubmitVoiceArgs {
   provider: VoiceProvider;
@@ -63,6 +64,8 @@ export interface SubmitVoiceArgs {
 interface VoiceResponse {
   path?: string;
   subtitlePath?: string;
+  /** Edge only: `<stem>.words.json` with TranscriptWord[] (ms) beside the MP3. */
+  wordsPath?: string;
   durationSeconds?: number;
   error?: string;
 }
@@ -90,7 +93,7 @@ export async function submitVoice(args: SubmitVoiceArgs, state: TimelineState): 
   const text = args.text.trim();
   const voiceId = args.voiceId.trim();
   if (!text) throw new Error('text is required');
-  if (!voiceId && !args.timbreWeights?.length && args.provider !== 'doubao') {
+  if (!voiceId && !args.timbreWeights?.length && args.provider !== 'doubao' && args.provider !== 'edge') {
     throw new Error('voiceId is required unless MiniMax timbreWeights are provided');
   }
   const response = await fetch('/generate/voice', {
@@ -104,7 +107,8 @@ export async function submitVoice(args: SubmitVoiceArgs, state: TimelineState): 
   const durationInFrames = result.durationSeconds && Number.isFinite(result.durationSeconds)
     ? Math.max(1, Math.round(result.durationSeconds * state.fps))
     : await probeAudio(result.path, state.fps);
-  const props = result.subtitlePath ? { minimaxSubtitlePath: result.subtitlePath, minimaxSubtitleType: args.subtitleType ?? 'sentence' } : undefined;
+  const props = result.subtitlePath ? { minimaxSubtitlePath: result.subtitlePath, minimaxSubtitleType: args.subtitleType ?? 'sentence' }
+    : result.wordsPath ? { edgeWordsPath: result.wordsPath } : undefined;
   return {
     id: newId(),
     name: args.name?.trim() || `Voice · ${voiceId || args.provider}`,

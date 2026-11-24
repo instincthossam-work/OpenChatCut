@@ -44,8 +44,10 @@ function readPreviewSourceInitial(): PreviewSourceMode {
     const raw = localStorage.getItem(PREVIEW_SOURCE_KEY);
     if (raw === 'auto' || raw === 'original' || raw === 'proxy') return raw;
   } catch { /* private mode */ }
-  // Keep existing projects on their original media unless the user opts in.
-  return 'original';
+  // No stored choice: follow QualityMode. In the default 'balanced' mode that
+  // means eager proxies for preview (lighter decode on weak GPUs); 'master'
+  // still previews original media. Users can pin 'original' explicitly.
+  return 'auto';
 }
 
 function emit(): void {

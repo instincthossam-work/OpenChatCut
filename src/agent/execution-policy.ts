@@ -65,6 +65,8 @@ const IRREVERSIBLE_EXTERNAL_TOOLS = new Set([
   'submit_image_generation', 'submit_video_generation', 'submit_music_generation',
   'submit_sound_generation', 'submit_voice_generation',
   'generate_image', 'generate_video', 'generate_music', 'generate_voice', 'generate_sound',
+  // Script → Video: LLM + TTS + stock/image generation in one run; never replay it.
+  'create_video_from_topic',
 ]);
 const ajv = new Ajv({ allErrors: true, strict: false, allowUnionTypes: true });
 addFormats(ajv);

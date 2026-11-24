@@ -119,6 +119,7 @@ export default {
   '未知作者': 'Unknown author',
   '已启用': 'Enabled',
   '已停用': 'Disabled',
+  '查看内容': 'View contents',
   '已停用「{name}」': 'Disabled "{name}"',
   '已启用「{name}」': 'Enabled "{name}"',
   '已卸载「{name}」': 'Uninstalled "{name}"',

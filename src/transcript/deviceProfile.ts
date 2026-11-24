@@ -57,16 +57,17 @@ export async function detectDeviceProfile(): Promise<DeviceProfile> {
  *  NOTE: onnxruntime-web's webgpu EP produces hallucinated output for these
  *  quantized whisper models on both software renderers and real Metal (verified
  *  M5/Chrome); wasm is the reliable default. */
-export function chooseAsrConfig(profile: DeviceProfile): AsrConfig {
+export function chooseAsrConfig(profile: DeviceProfile, languageTier?: AsrModelTier): AsrConfig {
   let preferred: string = '';
   try {
     preferred = globalThis.localStorage?.getItem('cc.asrModel') ?? '';
   } catch {
     preferred = '';
   }
+  // `languageTier` (asr-language-tier.ts) only replaces the auto default, never an explicit choice.
   const tier: AsrModelTier = isAsrModelTier(preferred) && preferred !== ''
     ? preferred
-    : 'base';
+    : languageTier ?? 'base';
   const model = asrModelEntry(tier);
   if (!model) throw new Error(`Unsupported local ASR model tier: ${tier}`);
   // WebGPU is an explicit opt-in (settings → 本地模型 → WebGPU 加速) and only

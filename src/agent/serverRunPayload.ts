@@ -62,7 +62,7 @@ export async function buildPreparedServerRun(input: PrepareServerRunInput): Prom
     provider: choice.provider,
     model: choice.model,
     backend: choice.backend,
-    ...(choice.backend === 'copilot' && choice.reasoningEffort
+    ...((choice.backend === 'copilot' || choice.backend === 'antigravity') && choice.reasoningEffort
       ? { reasoningEffort: choice.reasoningEffort } : {}),
     cacheMode: settings.cacheMode,
     autonomousAcceptance: settings.autonomousAcceptance,
@@ -73,12 +73,9 @@ export async function buildPreparedServerRun(input: PrepareServerRunInput): Prom
       estimatedInputTokens,
     ),
     openAiApiMode: choice.openAiApiMode,
-    // Only the claude-code backend needs this: its tools run inside Claude
-    // Code's own MCP client, where the composer's auto-apply toggle would
-    // otherwise never reach the edit session. Every other backend executes
-    // tools in-process and already reads the same toggle directly, so their
-    // payloads — and their request digests — stay byte-identical.
-    ...(choice.backend === 'claude-code'
+    // Claude Code and Antigravity run tools inside their own MCP client,
+    // where the composer's auto-apply toggle needs to reach the turn's MCP server.
+    ...(choice.backend === 'claude-code' || choice.backend === 'antigravity'
       ? { approvalMode: agentAutoApply() ? 'auto' as const : 'manual' as const }
       : {}),
   });

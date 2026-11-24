@@ -1,6 +1,6 @@
 import type { AgentContext } from '../context';
 import type { MediaAsset, ProjectDoc, Timeline, TimelineState } from '../../editor/types';
-import { submitImage } from '../../generate/image';
+import { requestImage } from '../../generate/image';
 import { submitMusic, type MusicGenerationSubmission } from '../../generate/music';
 import { submitSound, type SoundGenerationSubmission } from '../../generate/sound';
 import { submitSubtitleExport, type SubmitSubtitleExportArgs } from '../../generate/subtitles';
@@ -54,7 +54,15 @@ function addAsset(ctx: AgentContext, asset: MediaAsset, timeline = false): void 
 const submitImageHandler: Handler = async (args, ctx) => {
   const input = buildSubmitImageArgs(args);
   const addToTimeline = shouldAddImageToTimeline(args);
-  const assets = await submitImage(input, ctx.getState());
+  const outcome = await requestImage(input, ctx.getState());
+  if (outcome.kind === 'job') {
+    // agy (subscription) runs ~1 minute: longer than a tool call may block.
+    return {
+      ok: true, model: input.model ?? 'agy', ...outcome.job, addedTo: 'media-pool-when-complete',
+      next: `Call track_progress with target=generation, action=wait, timeoutSeconds=25 and jobIds=${outcome.job.jobId}; repeat until succeeded (about 1 minute). The image is added to the media pool when the job completes.`,
+    };
+  }
+  const assets = outcome.assets;
   assets.forEach((asset) => addAsset(ctx, asset, addToTimeline));
   return {
     ok: true, model: input.model ?? 'gpt-image-2',
@@ -69,7 +77,8 @@ const submitVoiceHandler: Handler = async (args, ctx) => {
   addAsset(ctx, asset);
   return {
     ok: true, provider: input.provider, voiceId: input.voiceId, assetId: asset.id,
-    name: asset.name, src: asset.src, subtitlePath: asset.props?.minimaxSubtitlePath, addedTo: 'media-pool',
+    name: asset.name, src: asset.src, subtitlePath: asset.props?.minimaxSubtitlePath,
+    wordsPath: asset.props?.edgeWordsPath, addedTo: 'media-pool',
   };
 };
 

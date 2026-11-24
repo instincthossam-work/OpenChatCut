@@ -33,7 +33,7 @@ export function usageNeedsChoiceRefresh(
 ): boolean {
   if (current?.modelId !== active.id) return true;
   const contextWindow = active.capabilities.contextWindowTokens;
-  if ((active.backend === 'codex' || active.backend === 'copilot')
+  if ((active.backend === 'codex' || active.backend === 'copilot' || active.backend === 'antigravity')
     && current.isEstimated === false
     && current.contextWindowEstimated === false
     && contextWindow.source !== 'settings-override') return false;

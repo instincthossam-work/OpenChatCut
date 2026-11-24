@@ -46,7 +46,10 @@ export class DerivativeQueue {
 
   acquire<T>(key: string, work: DerivativeWork<T>): DerivativeLease<T> {
     const running = this.jobs.get(key) as Job<T> | undefined;
-    if (running) {
+    // A job whose last consumer left is aborted but stays registered until its
+    // process exits; a new request must start fresh instead of inheriting the
+    // cancellation (which the route would report as a 500).
+    if (running && !running.controller.signal.aborted) {
       running.consumers += 1;
       return this.lease(running);
     }

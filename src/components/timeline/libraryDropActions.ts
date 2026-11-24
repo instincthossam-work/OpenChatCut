@@ -128,10 +128,12 @@ export function applyLibraryToTrack(
   startFrame: number,
   ripple: boolean,
   overwrite = false,
+  /** Dropped past the outermost lane: open a new lane (same undo step as the add). */
+  newTrack?: { order?: number },
 ): boolean {
   const trackIds = timelineTrackIds(state);
   if (payload.kind === 'sound') {
-    if (trackKind(state, trackId) !== 'audio') {
+    if (trackKind(state, trackId) !== 'audio' && !newTrack) {
       // auto-pick an audio track
       const audioTrack = trackIds.find((t) => trackKind(state, t) === 'audio') ?? defaultTrackId(state, 'audio');
       if (!audioTrack) return false;
@@ -146,7 +148,7 @@ export function applyLibraryToTrack(
         src: payload.src ?? `/sound-effects/${payload.id}.mp3`,
         durationInFrames: dur,
       },
-      { track: trackId, startFrame, ripple, overwrite },
+      { track: trackId, startFrame, ripple, overwrite, newTrack },
     );
     return true;
   }
@@ -159,7 +161,7 @@ export function applyLibraryToTrack(
     if (trackKind(state, t) !== 'video') {
       t = trackIds.find((id) => trackKind(state, id) === 'video') ?? defaultTrackId(state, 'video') ?? trackId;
     }
-    commands.addMotionGraphic(tpl, { track: t, startFrame, ripple, overwrite });
+    commands.addMotionGraphic(tpl, { track: t, startFrame, ripple, overwrite, newTrack });
     return true;
   }
   return false;

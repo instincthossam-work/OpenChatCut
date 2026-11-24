@@ -233,4 +233,31 @@ export default {
   '上一条': 'Previous',
   '下一条': 'Next',
   '暂无文字稿': 'No transcript yet',
+  // Settings → 界面 → 性能 (src/components/settings/PerformancePane.tsx, device tier defaults)
+  '性能': 'Performance',
+  '推荐值根据本机硬件自动选择；你改过的项会一直保留，直到点击「恢复推荐设置」。修改立即生效，只保存在本机。':
+    'Recommended values are picked from this device’s hardware. Anything you change stays until you click “Reset to recommended”. Changes apply immediately and are stored on this device only.',
+  '低配': 'Low-end',
+  '中配': 'Mid-range',
+  '高配': 'High-end',
+  '设备等级：{tier}': 'Device tier: {tier}',
+  '{n} 线程': '{n} threads',
+  '{n} GB 内存': '{n} GB RAM',
+  '来自桌面版硬件检测': 'from the desktop app’s hardware profile',
+  '来自浏览器检测': 'detected by the browser',
+  '检测中…': 'Detecting…',
+  '恢复推荐设置': 'Reset to recommended',
+  '推荐（{value}）': 'Recommended ({value})',
+  '预览代理': 'Preview proxies',
+  '轻量：1080p 及以上素材生成 720p 代理': 'Light: 720p proxies for 1080p and larger media',
+  '标准：仅高于 1080p 的素材生成代理': 'Standard: proxies only for media above 1080p',
+  '只影响使用代理的预览；预览画质选为「高清」时始终播放原始素材。':
+    'Only affects previews that use proxies; with preview quality set to “High quality” the original media always plays.',
+  '时间线波形细节': 'Timeline waveform detail',
+  '精简（波形更稀疏）': 'Reduced (sparser waveform)',
+  '精简模式每 4 像素绘制一根波形柱，减轻长时间线的绘制负担。':
+    'Reduced draws one waveform bar every 4 pixels, which lightens drawing on long timelines.',
+  '后台分析并发数': 'Background analysis jobs',
+  '同时进行的项目缩略图渲染与响度分析数量。语义索引与音乐分析始终逐个进行。':
+    'How many project thumbnail renders and loudness analyses run at once. Semantic indexing and music analysis always run one at a time.',
 } as Record<string, string>;

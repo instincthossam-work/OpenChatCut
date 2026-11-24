@@ -20,8 +20,10 @@ interface ExtensionCenterProps {
   onClose: () => void;
 }
 
+// Our own bundled library (assets/extensions/registry.json, served same-origin).
+// VITE_RESOURCE_REGISTRY_URL can still point Discover at a remote registry.
 const REGISTRY_URL = import.meta.env.VITE_RESOURCE_REGISTRY_URL
-  || 'https://openchatcut.com/api/resources/extensions';
+  || '/extensions/registry.json';
 const registryCacheKey = (locale: Locale) => `cc.extension-registry.${locale}`;
 
 function readRegistryCache(locale: Locale): RegistryEntry[] {

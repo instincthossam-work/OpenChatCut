@@ -95,7 +95,12 @@ const signedInCodex = {
   account: { type: 'chatgpt' as const, email: 'editor@example.com', planType: 'pro' },
   loginPending: false,
 };
+// Codex is a subscription backend behind an explicit risk acknowledgement
+// (CODEX_RISK_ACK, set from the Codex settings pane): signed in is not enough.
 applyCodexAgentStatus(signedInCodex, 'gpt-5.4', 'high');
+assert.equal(getAgentModelSnapshot().choices.some((choice) => choice.backend === 'codex'), false,
+  'a signed-in Codex stays hidden until its risk warning is acknowledged');
+applyCodexAgentStatus(signedInCodex, 'gpt-5.4', 'high', undefined, true);
 const codex = getAgentModelSnapshot().choices.find((choice) => choice.backend === 'codex');
 assert.ok(codex);
 assert.equal(codex.reasoningEffort, 'high');
@@ -104,7 +109,7 @@ selectAgentModel(codex.id);
 applyAgentModelStatus({
   LLM_OPENAI_API_KEY: { configured: true },
   LLM_GEMINI_API_KEY: { configured: true },
-}, { LLM_PROVIDER: 'openai' });
+}, { LLM_PROVIDER: 'openai', CODEX_RISK_ACK: '1' });
 assert.equal(getAgentModelSnapshot().activeId, codex.id, 'key refresh must preserve an active Codex model');
 assert.equal(PROVIDER, 'openai', 'Codex-active refresh synchronizes a valid API fallback');
 assert.equal(MODEL, 'gpt-5');
@@ -112,6 +117,7 @@ applyAgentModelStatus({
   LLM_OPENAI_API_KEY: { configured: true },
 }, {
   LLM_PROVIDER: 'openai',
+  CODEX_RISK_ACK: '1',
   CODEX_MODEL: 'gpt-5.4',
   [MODEL_CAPABILITY_OVERRIDES_KEY]: JSON.stringify([{
     backend: 'codex',
@@ -136,7 +142,9 @@ assert.equal(defaultCodex?.requestModel, undefined, 'unset CODEX_MODEL keeps the
 
 const codexPage = llmGroup.vendors.find((page) => page.connection === 'codex');
 assert.ok(codexPage);
-assert.equal(vendorConfigured(null, codexPage, signedInCodex), true);
+const codexAcked = { keys: {}, caps: {}, models: { CODEX_RISK_ACK: '1' } };
+assert.equal(vendorConfigured(null, codexPage, signedInCodex), false, 'unacknowledged Codex is not configured');
+assert.equal(vendorConfigured(codexAcked, codexPage, signedInCodex), true);
 applyCodexAgentStatus({
   installed: true,
   version: '0.146.0',
@@ -144,7 +152,7 @@ applyCodexAgentStatus({
   loginPending: false,
 }, 'gpt-5.4');
 assert.equal(getAgentModelSnapshot().choices.some((choice) => choice.backend === 'codex'), false);
-assert.equal(vendorConfigured(null, codexPage, {
+assert.equal(vendorConfigured(codexAcked, codexPage, {
   ...signedInCodex,
   account: { type: 'apiKey', email: null, planType: null },
 }), false);

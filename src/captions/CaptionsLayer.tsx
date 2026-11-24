@@ -6,7 +6,10 @@ import { currentWordIndex, activeTranslation, joinCaptionWords } from './types';
 import type { TimelineItem } from '../editor/types';
 import { laneGroupsFromPages, type LanePage } from './lanes';
 import { activeCaptionPages, buildCaptionPages } from './captionPages';
-import { captionFlowStyle, captionTextStyle, containerStyle, effectivePreset } from './renderStyles';
+import {
+  captionDirectionalTextStyle, captionFlowStyle, captionTextStyle, containerStyle, effectivePreset,
+} from './renderStyles';
+import { resolveCaptionDirection } from './captionDirection';
 import { buildCaptionWordRuns } from './captionWordRuns';
 import { captionPageMotionStyle, captionWordMotionStyle } from './captionMotion';
 
@@ -60,7 +63,7 @@ function SingleStreamCaptions({ captions, items, ms, width, height, fps }: { cap
               ms={ms}
             />
           )}
-          {translated?.text && <div style={translationStyle(captions.template)}>{translated.text}</div>}
+          {translated?.text && <div dir="auto" style={translationStyle(captions.template)}>{translated.text}</div>}
         </div>
       </div>
     </AbsoluteFill>
@@ -80,8 +83,13 @@ function WholeLineCaption({
   motionPreset: CaptionMotionPreset | undefined;
   ms: number;
 }) {
+  const direction = resolveCaptionDirection(preset.direction, page.words);
   return (
-    <div style={{ ...captionTextStyle(preset, height, false, true), whiteSpace: 'pre-wrap' }}>
+    <div style={{
+      ...captionTextStyle(preset, height, false, true),
+      ...captionDirectionalTextStyle(preset, direction),
+      whiteSpace: 'pre-wrap',
+    }}>
       {page.words.map((word, index) => {
         const previous = page.words[index - 1];
         const text = previous ? joinCaptionWords([previous, word]).slice(previous.text.length) : word.text;
@@ -111,8 +119,12 @@ function CaptionWordFlow({
   ms: number;
 }) {
   const runs = buildCaptionWordRuns(page.words, preset.displayMode === 'stacked');
+  // Words stay in spoken order; an RTL flow lays word 0 at the right edge, so the
+  // highlight walks right-to-left. One span per word keeps Arabic letters joined.
+  const direction = resolveCaptionDirection(preset.direction, page.words);
+  const directional = captionDirectionalTextStyle(preset, direction);
   return (
-    <div style={captionFlowStyle(preset)}>
+    <div style={captionFlowStyle(preset, direction)}>
       {runs.map((run) => (
         <span key={run.words[0]?.id ?? run.startIndex} style={CAPTION_WORD_RUN_STYLE}>
           {run.words.map((word, runIndex) => {
@@ -123,6 +135,7 @@ function CaptionWordFlow({
                 style={{
                   position: 'relative',
                   ...captionTextStyle(preset, height, index === currentIndex),
+                  ...directional,
                   ...captionWordMotionStyle(motionPreset, word, ms),
                 }}
               >

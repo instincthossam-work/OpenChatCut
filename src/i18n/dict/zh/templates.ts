@@ -209,4 +209,11 @@ export default {
   'Vertical timeline animation': '垂直时间轴动画',
   'White bold serif text slide-in reveal animation': '白色粗衬线文字滑入动画',
   'Work-Life — Style Showcase HQ': '工作与生活 · 风格总览 HQ',
+  // Arabic motion pack (assets/templates/arabic-motion-templates.json)
+  'شاشة كاميرا كلاسيكية — Camcorder HUD': '经典摄像机取景 HUD',
+  'عنوان إيقاعي حماسي — Kinetic Slam Title': '动感冲击标题',
+  'شريط تعريفي نيون — Cyber Lower Third': '赛博霓虹下三分之一',
+  'شريط اشتراك ومتابعة — Social Subscribe Bar': '订阅关注条',
+  'شريط خبر عاجل — Breaking News Banner': '突发新闻横幅',
+  'بطاقة التقييم والآراء — 5-Star Review Card': '五星好评卡片',
 } as Record<string, string>;

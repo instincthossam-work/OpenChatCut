@@ -14,6 +14,11 @@ import {
 } from './assemblyai';
 import { localTranscribePathResumable } from './local-asr';
 import { genericCloudTranscribePath } from './generic-cloud-asr';
+import { liveKeyConfigured } from '../agent/capabilities';
+import {
+  DEFAULT_TRANSCRIPTION_LANGUAGE, defaultTranscriptionProvider, providerTranscriptionLanguage,
+  resolveTranscriptionLanguage,
+} from '../../shared/transcription-language';
 
 export const TRANSCRIPTION_PROVIDER_KEY = 'cc.transcriptionProvider';
 export const TRANSCRIPTION_LANGUAGE_KEY = 'cc.transcriptionLanguage';
@@ -59,17 +64,17 @@ export function preferredTranscriptionProvider(): TranscriptionProviderId {
   } catch {
     // SSR / private browsing: fall through to the default.
   }
-  return 'assemblyai';
+  // Never chosen: AssemblyAI only when its key is configured, else free local Whisper.
+  return defaultTranscriptionProvider(liveKeyConfigured('ASSEMBLYAI_API_KEY') === true);
 }
 
 export function preferredTranscriptionLanguage(): string {
   try {
-    const value = localStorage.getItem(TRANSCRIPTION_LANGUAGE_KEY)?.trim();
-    if (value) return value;
+    return resolveTranscriptionLanguage(localStorage.getItem(TRANSCRIPTION_LANGUAGE_KEY));
   } catch {
     // SSR / private browsing: fall through to the default.
   }
-  return 'zh';
+  return DEFAULT_TRANSCRIPTION_LANGUAGE;
 }
 
 export function preferredTranscriptionDiarization(): boolean {
@@ -111,7 +116,7 @@ export async function transcribePathResumable(
 ): Promise<TranscriptResult> {
   const capturedOptions: TranscribeOptions = {
     ...opts,
-    languageCode: opts.languageCode ?? preferredTranscriptionLanguage(),
+    languageCode: providerTranscriptionLanguage(provider, opts.languageCode ?? preferredTranscriptionLanguage()),
     diarize: opts.diarize ?? preferredTranscriptionDiarization(),
   };
   if (provider === 'local') {

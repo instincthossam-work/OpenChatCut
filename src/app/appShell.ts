@@ -5,7 +5,17 @@ import { applyLiveCaps, applyLiveKeyStatus, applyLiveModels } from '../agent/cap
 import { fetchCodexModels, fetchCodexStatus } from '../agent/codex/client';
 import { fetchCopilotModels, fetchCopilotStatus } from '../agent/copilot/client';
 import { fetchClaudeCodeModels, fetchClaudeCodeStatus } from '../agent/claude-code/client';
-import { applyAgentModelStatus, applyClaudeCodeAgentStatus, applyCodexAgentStatus, applyCopilotAgentStatus, selectAgentModel, getActiveAgentModelChoice, getAgentModelSnapshot } from '../agent/model-selection';
+import { fetchAntigravityModels, fetchAntigravityStatus } from '../agent/antigravity/client';
+import {
+  applyAgentModelStatus,
+  applyAntigravityAgentStatus,
+  applyClaudeCodeAgentStatus,
+  applyCodexAgentStatus,
+  applyCopilotAgentStatus,
+  selectAgentModel,
+  getActiveAgentModelChoice,
+  getAgentModelSnapshot,
+} from '../agent/model-selection';
 import { loadAgentModelPref } from '../persist/sessionPrefs';
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import {
@@ -68,6 +78,32 @@ async function syncCopilotBackend(
   }
 }
 
+async function syncAntigravityBackend(
+  isActive: () => boolean,
+  savedModel?: string,
+  savedReasoningEffort?: string,
+  riskAck?: boolean,
+): Promise<void> {
+  try {
+    const status = await fetchAntigravityStatus();
+    if (!isActive()) return;
+    const models = status.installed && status.supported && status.authenticated
+      ? await fetchAntigravityModels().catch(() => null)
+      : null;
+    if (isActive()) {
+      applyAntigravityAgentStatus(
+        status,
+        savedModel,
+        savedReasoningEffort,
+        models && !models.error ? models.models : [],
+        riskAck,
+      );
+    }
+  } catch {
+    // An optional backend must not prevent configured API/Codex models from loading.
+  }
+}
+
 /**
  * Claude Code is a first-class CLI backend like Codex, so its status has to be
  * discovered on app launch rather than the first time Settings mounts: the
@@ -102,6 +138,7 @@ export async function syncAgentBackends(isActive: () => boolean): Promise<void> 
   let savedCodexModel: string | undefined;
   let savedCodexReasoningEffort: string | undefined;
   let savedClaudeCodeModel: string | undefined;
+  let codexRiskAck = false;
   if (keyResult.status === 'fulfilled') {
     const { caps, keys, models } = keyResult.value;
     if (caps) applyLiveCaps(caps);
@@ -112,8 +149,17 @@ export async function syncAgentBackends(isActive: () => boolean): Promise<void> 
       savedCodexModel = models.CODEX_MODEL;
       savedCodexReasoningEffort = models.CODEX_REASONING_EFFORT;
       savedClaudeCodeModel = models.CLAUDE_CODE_MODEL;
+      codexRiskAck = models.CODEX_RISK_ACK === '1';
       if (models.COPILOT_MODEL || loadAgentModelPref()?.startsWith('copilot:')) {
         void syncCopilotBackend(isActive, models.COPILOT_MODEL, models.COPILOT_REASONING_EFFORT);
+      }
+      if (models.ANTIGRAVITY_MODEL || loadAgentModelPref()?.startsWith('antigravity:')) {
+        void syncAntigravityBackend(
+          isActive,
+          models.ANTIGRAVITY_MODEL,
+          models.ANTIGRAVITY_REASONING_EFFORT,
+          models.ANTIGRAVITY_RISK_ACK === '1',
+        );
       }
     }
     startUiLocaleSync(models?.UI_LOCALE);
@@ -133,6 +179,7 @@ export async function syncAgentBackends(isActive: () => boolean): Promise<void> 
     savedCodexModel,
     savedCodexReasoningEffort,
     modelResult && !modelResult.error ? modelResult.models : [],
+    codexRiskAck,
   );
   // When Codex (the MCP route) is available and the user has never pinned a
   // model, make Codex the active model so the composer starts on the MCP

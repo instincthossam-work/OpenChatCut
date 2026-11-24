@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
-import { keyStatus, setKeys } from '../keystore.ts';
+import { getKey, keyStatus, setKeys } from '../keystore.ts';
+import { ensureAgyImageStatusFresh } from '../antigravity/image-status.ts';
 import { runProbe } from '../key-probes.ts';
 import {
   checkMediaDir,
@@ -156,7 +157,13 @@ export function settingsPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use('/api/keys', async (req, res) => {
         try {
-          if (req.method === 'GET') { sendJson(res, 200, settingsBody()); return; }
+          if (req.method === 'GET') {
+            // caps.image includes the keyless agy route: once its risk warning is accepted,
+            // answer with a probed agy status rather than the never-filled cache.
+            if (getKey('ANTIGRAVITY_RISK_ACK') === '1') await ensureAgyImageStatusFresh();
+            sendJson(res, 200, settingsBody());
+            return;
+          }
           // POST /api/keys/test: "Test connection" detection. overrides = unsaved temporary values of the panel,
           // Only this detection takes effect and does not fall into keystore / .env.local; the result will never contain the key value.
           if (req.method === 'POST' && req.url === '/test') {
@@ -197,6 +204,7 @@ export function settingsPlugin(): Plugin {
               );
             }
             await setKeys(patch);
+            if (getKey('ANTIGRAVITY_RISK_ACK') === '1') await ensureAgyImageStatusFresh();
             sendJson(res, 200, settingsBody(dataDirChanged));
             return;
           }

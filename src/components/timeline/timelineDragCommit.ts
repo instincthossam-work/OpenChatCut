@@ -6,6 +6,7 @@ import type { EditorCommands } from '../../editor/store';
 import { hasOperationalTranscript } from '../../transcript/types';
 import type { Drag, EditMode } from './timelineUtil';
 import { isWindowedMotionGraphic } from '../../editor/motionGraphicTime';
+import { moveSelectionToNewTrack } from './newTrackDrop';
 
 /**
  * The right edge of the nearest same-track clip that ends at or before `baseStart`.
@@ -25,6 +26,12 @@ export function predecessorRightEdge(state: TimelineState, id: string, track: Tr
 
 function commitMoveGesture(state: TimelineState, commands: EditorCommands, drag: Drag) {
   const { id, baseStart, deltaF, targetTrack, baseTrack } = drag;
+  if (drag.newTrack) {
+    // Past the outermost lane: new lane + move in one state (one undo step).
+    const next = moveSelectionToNewTrack(state, groupMoveIds(state, id), [], deltaF, baseTrack, drag.newTrack, `track_${crypto.randomUUID()}`);
+    if (next) commands.applyState(next);
+    return;
+  }
   const validTrack = !!targetTrack
     && trackKind(state, targetTrack) === trackKind(state, baseTrack)
     && !state.tracks?.[targetTrack]?.locked;

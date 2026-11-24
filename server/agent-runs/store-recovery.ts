@@ -143,7 +143,8 @@ function restoredRun(
   const hasNewBackend = storedBackend === 'api'
     || storedBackend === 'codex'
     || storedBackend === 'copilot'
-    || storedBackend === 'claude-code';
+    || storedBackend === 'claude-code'
+    || storedBackend === 'antigravity';
   return {
     id: record.runId,
     projectId,

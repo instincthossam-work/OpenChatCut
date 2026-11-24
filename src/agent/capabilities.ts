@@ -1,4 +1,5 @@
 import { FAL_MODELS } from '../../shared/fal-models';
+import { defaultTranscriptionProvider } from '../../shared/transcription-language';
 // Which key-gated capabilities are actually configured. The booleans are computed
 // SERVER-SIDE in config/vite.config.ts (from .env.local) and injected via `define` as
 // __CONFIGURED_CAPS__ — BOOLEANS ONLY, never any key value reaches the browser.
@@ -44,6 +45,10 @@ let liveKeys: Record<string, { configured: boolean }> | null = null;
 export function applyLiveKeyStatus(keys: Record<string, { configured: boolean }>): void {
   liveKeys = keys;
 }
+/** Whether one key is configured; undefined until the server's key status arrives. */
+export function liveKeyConfigured(name: string): boolean | undefined {
+  return liveKeys ? Boolean(liveKeys[name]?.configured) : undefined;
+}
 
 // Non-secret model/routing values from the server (GET /api/keys → models): the
 // per-vendor model picks plus PREFERRED_*_VENDOR — the user's default vendor per
@@ -56,7 +61,9 @@ export function applyLiveModels(models: Record<string, string>): void {
 // Which vendors light up a capability: `arg` is the EXACT tool-arg value that selects
 // the vendor (and what PREFERRED_*_VENDOR stores); `need` = OR of AND-groups of key
 // names (mirrors keystore computeCaps). An empty AND-group marks a keyless local provider.
-interface ProviderRow { label: string; arg: string; argKey: 'model' | 'provider'; need: string[][] }
+// `models` additionally requires exact non-secret values (e.g. a risk acknowledgement
+// stored as '1'; unchecking stores '0', which still counts as "configured").
+interface ProviderRow { label: string; arg: string; argKey: 'model' | 'provider'; need: string[][]; models?: Record<string, string> }
 const CAP_PROVIDERS: Partial<Record<CapabilityKey, ProviderRow[]>> = {
   image: [
     { label: 'Fal.ai', arg: 'fal', argKey: 'model', need: [['FAL_KEY']] },
@@ -66,6 +73,7 @@ const CAP_PROVIDERS: Partial<Record<CapabilityKey, ProviderRow[]>> = {
     { label: 'WaveSpeed', arg: 'wavespeed', argKey: 'model', need: [['WAVESPEED_API_KEY']] },
     { label: 'BytePlus', arg: 'byteplus', argKey: 'model', need: [['BYTEPLUS_API_KEY']] },
     { label: 'xAI Grok', arg: 'grok-imagine', argKey: 'model', need: [['LLM_XAI_OAUTH_API_KEY'], ['LLM_XAI_API_KEY']] },
+    { label: 'Antigravity (Google AI Pro)', arg: 'agy', argKey: 'model', need: [['ANTIGRAVITY_RISK_ACK']], models: { ANTIGRAVITY_RISK_ACK: '1' } },
   ],
   voice: [
     { label: 'ElevenLabs', arg: 'elevenlabs', argKey: 'provider', need: [['ELEVENLABS_API_KEY']] },
@@ -78,6 +86,7 @@ const CAP_PROVIDERS: Partial<Record<CapabilityKey, ProviderRow[]>> = {
     { label: 'Gemini', arg: 'gemini', argKey: 'provider', need: [['GEMINI_API_KEY']] },
     { label: 'Mistral Voxtral', arg: 'mistral', argKey: 'provider', need: [['LLM_MISTRAL_API_KEY']] },
     { label: 'Cartesia', arg: 'cartesia', argKey: 'provider', need: [['CARTESIA_API_KEY']] },
+    { label: 'Edge TTS (free)', arg: 'edge', argKey: 'provider', need: [['EDGE_TTS_RISK_ACK']], models: { EDGE_TTS_RISK_ACK: '1' } },
   ],
   video: [
     { label: 'OFox', arg: 'ofox', argKey: 'model', need: [['LLM_OFOX_API_KEY']] },
@@ -149,15 +158,32 @@ function doubaoSpeakerSuffix(): string {
  * user default → use it; single vendor → use it;
  * several & manual (every change confirmed) → ask once via ask_followup_questions;
  * several & auto (user delegated) → agent picks and states the reason. */
-function providerSuffix(cap: CapabilityKey, mode: ApprovalMode): string {
+function configuredRows(cap: CapabilityKey): ProviderRow[] {
   const rows = CAP_PROVIDERS[cap];
-  if (!rows || !liveKeys) return '';
+  if (!rows || !liveKeys) return [];
   const has = (n: string): boolean => Boolean(liveKeys?.[n]?.configured);
-  const on = rows.filter((r) => r.need.some((group) => group.every(has)));
+  const valuesMatch = (r: ProviderRow): boolean => Object.entries(r.models ?? {}).every(([name, value]) => liveModels?.[name] === value);
+  return rows.filter((r) => r.need.some((group) => group.every(has)) && valuesMatch(r));
+}
+
+/** Configured vendors for a capability plus the routing default (user default → single
+ *  vendor → keyless subscription route), for UI pickers such as the media-pool generator. */
+export function capabilityProviderChoices(cap: CapabilityKey): { options: { label: string; arg: string }[]; preferred?: string } {
+  const on = configuredRows(cap);
+  const prefKey = PREFERRED_KEY[cap];
+  const savedPref = prefKey ? (liveModels?.[prefKey] ?? '').trim() : '';
+  const preferred = on.find((r) => r.arg === savedPref)?.arg
+    ?? (on.length === 1 ? on[0]!.arg : on.find((r) => r.arg === 'agy')?.arg ?? on[0]?.arg);
+  return { options: on.map((r) => ({ label: r.label, arg: r.arg })), preferred };
+}
+
+function providerSuffix(cap: CapabilityKey, mode: ApprovalMode): string {
+  const on = configuredRows(cap);
   if (on.length === 0) return '';
   const prefKey = PREFERRED_KEY[cap];
   const savedPref = prefKey ? (liveModels?.[prefKey] ?? '').trim() : '';
-  const pref = savedPref || (cap === 'transcription' ? 'assemblyai' : '');
+  const pref = savedPref
+    || (cap === 'transcription' ? defaultTranscriptionProvider(Boolean(liveKeys?.ASSEMBLYAI_API_KEY?.configured)) : '');
   const chosen = pref ? on.find((r) => r.arg === pref) : undefined;
   if (chosen) {
     const source = savedPref ? 'user default' : 'default';

@@ -61,12 +61,15 @@ const compiledEncoderCache = new Map<string, Promise<boolean>>();
 const hwAccelsCache = new Map<string, Promise<Set<string>>>();
 
 /** 平台感知的解码硬加速参数。软件编码必须使用系统内存帧；
- * 硬件编码器已知时使用匹配 API，否则按平台选择通用解码器。 */
+ * 硬件编码器已知时使用匹配 API，否则按平台选择通用解码器。
+ * QSV uses the platform decoder: a bare `-hwaccel qsv` makes ffmpeg default
+ * `-hwaccel_output_format` to QSV surfaces, which the software scale/fps
+ * filters cannot take ("Impossible to convert between the formats"); h264_qsv
+ * encodes the system-memory nv12 frames the platform decoder hands back. */
 export function hwDecodeArgs(encoder?: H264Encoder): string[] {
   if (encoder === 'libx264') return [];
   if (encoder === 'h264_videotoolbox') return ['-hwaccel', 'videotoolbox'];
   if (encoder === 'h264_nvenc') return ['-hwaccel', 'cuda'];
-  if (encoder === 'h264_qsv') return ['-hwaccel', 'qsv'];
   if (encoder === 'h264_amf') return ['-hwaccel', 'd3d11va'];
   if (encoder === 'h264_vaapi') return ['-hwaccel', 'vaapi'];
   switch (process.platform) {

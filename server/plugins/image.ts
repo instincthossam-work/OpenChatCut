@@ -23,6 +23,9 @@ import {
   localImageAssetPath,
   type ProviderImage,
 } from './image-provider-clients.ts';
+import { AGY_MAX_IMAGES, AGY_MAX_PROMPT_CHARS, AGY_MAX_REFERENCES, isAgyAspectRatio } from './image-agy-provider.ts';
+import { agyImageCancelMiddleware, agyImageRouteReady, agyImageRoutesMiddleware, submitAgyImageJob } from './image-agy-job.ts';
+import { refreshAgyImageStatus } from '../antigravity/image-status.ts';
 // Proxy-aware fetch: attaches the configured outbound proxy (keystore
 // PROXY_URL or HTTPS_PROXY/HTTP_PROXY env) via undici dispatcher.
 type FetchInit = Parameters<typeof fetch>[1] & { dispatcher?: unknown };
@@ -77,10 +80,13 @@ interface ImageRequest {
   seed?: number;
   /** MiniMax image-01 only: prompt_optimizer (official default false). */
   promptOptimizer?: boolean;
+  /** agy job only: media-pool asset name and optional idempotent operation id. */
+  name?: string;
+  operationId?: string;
 }
 
 export interface ValidImageRequest {
-  model: 'gpt-image-2' | 'nano-banana' | 'image-01' | 'wavespeed' | 'byteplus' | 'grok-imagine' | 'fal';
+  model: 'gpt-image-2' | 'nano-banana' | 'image-01' | 'wavespeed' | 'byteplus' | 'grok-imagine' | 'fal' | 'agy';
   falModel?: string;
   falInput?: FalCatalogInput;
   prompt: string;
@@ -109,6 +115,7 @@ function customDimensions(input: ImageRequest, model: ValidImageRequest['model']
   if (input.aspectRatio != null) throw new Error('custom width/height cannot be combined with aspectRatio');
   if (model === 'nano-banana') throw new Error('custom width/height are not supported by nano-banana');
   if (model === 'grok-imagine') throw new Error('custom width/height are not supported by grok-imagine');
+  if (model === 'agy') throw new Error('custom width/height are not supported by agy; use aspectRatio');
   if (!Number.isInteger(width) || !Number.isInteger(height)) throw new Error('width and height must be integers');
   const [minimum, maximum, divisor] = model === 'image-01' ? [512, 2048, 8] : [512, 3840, 16];
   if (width < minimum || width > maximum || height < minimum || height > maximum) {
@@ -164,7 +171,7 @@ export function validateImageRequest(input: ImageRequest): ValidImageRequest {
       referencePaths: input.referencePaths ?? [], aspectRatio: input.aspectRatio ?? '16:9',
       imageSize: input.imageSize ?? '1K', quality: 'high', outputFormat: 'png' };
   }
-  if (model !== 'gpt-image-2' && model !== 'nano-banana' && model !== 'image-01' && model !== 'wavespeed' && model !== 'byteplus' && model !== 'grok-imagine') {
+  if (model !== 'gpt-image-2' && model !== 'nano-banana' && model !== 'image-01' && model !== 'wavespeed' && model !== 'byteplus' && model !== 'grok-imagine' && model !== 'agy') {
     throw new Error(`unsupported model ${model}`);
   }
   const prompt = String(input.prompt ?? '').trim();
@@ -179,7 +186,7 @@ export function validateImageRequest(input: ImageRequest): ValidImageRequest {
   if (!SIZES.has(imageSize)) throw new Error(`unsupported image size ${imageSize}`);
   if (!QUALITIES.has(quality)) throw new Error(`unsupported quality ${quality}`);
   const referencePaths = input.referencePaths ?? [];
-  const referenceLimit = model === 'nano-banana' ? 14 : model === 'gpt-image-2' ? 16 : model === 'image-01' ? 1 : 0;
+  const referenceLimit = model === 'nano-banana' ? 14 : model === 'gpt-image-2' ? 16 : model === 'image-01' ? 1 : model === 'agy' ? AGY_MAX_REFERENCES : 0;
   // wavespeed and byteplus (Seedream) are text-to-image only in this integration; no reference-image support yet.
   if (referencePaths.length > referenceLimit) {
     throw new Error(`too many reference images for ${model}`);
@@ -204,6 +211,11 @@ export function validateImageRequest(input: ImageRequest): ValidImageRequest {
       throw new Error(`grok-imagine does not support aspect ratio ${aspectRatio}`);
     }
     if (prompt.length > 8000) throw new Error('grok-imagine prompt must be at most 8000 characters');
+  } else if (model === 'agy') {
+    if (count > AGY_MAX_IMAGES) throw new Error(`agy supports at most ${AGY_MAX_IMAGES} images per call`);
+    if (aspectRatio && !isAgyAspectRatio(aspectRatio)) throw new Error(`agy does not support aspect ratio ${aspectRatio}`);
+    if (input.imageSize != null && imageSize !== '1K') throw new Error('agy does not support imageSize; output is about 1K (1024 px long edge)');
+    if (prompt.length > AGY_MAX_PROMPT_CHARS) throw new Error(`agy prompt must be at most ${AGY_MAX_PROMPT_CHARS} characters`);
   }
   return {
     model,
@@ -380,12 +392,23 @@ export function imageGenerationPlugin(options: ImagePluginOptions): Plugin {
   return {
     name: 'openchatcut-image-generation',
     configureServer(server) {
+      // Warm the sync agy cache read by computeCaps(); only relevant once the risk warning is accepted.
+      if (getKey('ANTIGRAVITY_RISK_ACK') === '1') void refreshAgyImageStatus();
+      server.middlewares.use('/generate/image-cancel', agyImageCancelMiddleware);
+      server.middlewares.use('/generate/image-routes', agyImageRoutesMiddleware);
       server.middlewares.use('/generate/image', async (req, res) => {
         if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed — use POST' }); return; }
         try {
           const raw = await readJson(req);
           if (raw.model === 'fal' && !raw.falModel) raw.falModel = getKey('FAL_IMAGE_MODEL').trim() || undefined;
+          // No explicit model and no OpenAI key: the keyless subscription route is the only default that can work.
+          if (raw.model == null && !options.apiKey && agyImageRouteReady()) raw.model = 'agy';
           const input = validateImageRequest(raw);
+          if (input.model === 'agy') {
+            const submission = await submitAgyImageJob({ ...input, name: raw.name, operationId: raw.operationId }, saveImage);
+            sendJson(res, 202, submission);
+            return;
+          }
           const {
             model, prompt, aspectRatio, imageSize, quality, count, referencePaths, maskPath,
             background, moderation, inputFidelity, outputFormat, outputCompression,

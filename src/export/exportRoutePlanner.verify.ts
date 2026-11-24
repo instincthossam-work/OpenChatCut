@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { EN } from '../i18n/dict/en';
 import type { BrowserExportInspection } from './browserExport';
 import { chooseSupportedRoute, recordExportPerformance } from './exportRoutePlanner';
 import type { ExportEngineInfo } from './exportWorkflowTypes';
@@ -53,6 +55,14 @@ try {
   recordExportPerformance(hardware, { width: 1920, height: 1080, frames: 30, elapsedMs: 1000 });
   const stored = JSON.parse(values.get('cc.exportPerformance.v1') ?? '{}') as Record<string, { samples: number }>;
   assert.equal(stored['server:h264_videotoolbox']?.samples, 1);
+
+  // The export dialog shows t(engine.label); every Chinese engine label the
+  // planner can emit (including the server-only ProRes engine) needs English.
+  const plannerSource = readFileSync(new URL('./exportRoutePlanner.ts', import.meta.url), 'utf8');
+  const engineLabels = [...plannerSource.matchAll(/label:[^\n]*/g)]
+    .flatMap((line) => [...line[0].matchAll(/'([^']*[\u3400-\u9fff][^']*)'/g)].map((match) => match[1]));
+  assert.ok(engineLabels.includes('ProRes 422 HQ · 本机母带'), 'the ProRes engine label must be scanned');
+  for (const label of engineLabels) assert.ok(label in EN, `English dictionary is missing export engine label: ${label}`);
   console.log('export route planner verification passed');
 } finally {
   if (storageDescriptor) Object.defineProperty(globalThis, 'localStorage', storageDescriptor);

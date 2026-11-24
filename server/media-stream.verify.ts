@@ -84,6 +84,11 @@ try {
   for (const path of ['/race.mp4', '/race.js']) {
     await assert.rejects(async () => { await (await fetch(origin + path)).text(); });
   }
+  // The client can see the aborted response before the server-side handler's
+  // rejection reaches the middleware catch (observed on Windows); wait for it.
+  for (let attempt = 0; attempt < 100 && errors.length < 2; attempt += 1) {
+    await new Promise<void>((resolve) => { setTimeout(resolve, 10); });
+  }
   assert.deepEqual(errors.map((error) => error.code), ['ENOENT', 'ENOENT'], 'async source errors reach existing middleware catch');
   await new Promise<void>((resolve, reject) => {
     get(`${origin}/cancel.mp4`, (res) => {

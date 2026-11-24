@@ -122,8 +122,10 @@ export function useTimelineMediaActions({
   };
   const applyLibraryToClip = (payload: LibraryDragPayload, item: TimelineItem): boolean =>
     applyToClip(dropContext, payload, item);
-  const applyLibraryToTrack = (payload: LibraryDragPayload, trackId: TrackId, startFrame: number): boolean =>
-    applyToTrack(dropContext, payload, trackId, startFrame, placeMode === 'insert', placeMode === 'overwrite');
+  const applyLibraryToTrack = (payload: LibraryDragPayload, trackId: TrackId, startFrame: number, newTrack?: { order?: number }): boolean =>
+    newTrack
+      ? applyToTrack(dropContext, payload, trackId, startFrame, false, false, newTrack)
+      : applyToTrack(dropContext, payload, trackId, startFrame, placeMode === 'insert', placeMode === 'overwrite');
 
   return {
     relinkInputRef,

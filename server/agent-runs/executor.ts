@@ -59,6 +59,7 @@ import {
 } from './acceptance-loop';
 import { createServerTools, type ActivationState } from './browser-tool';
 import { answerUnexecutedToolCalls } from './unexecuted-tool-calls';
+import { assertRunBackendRiskAcknowledged, resolveAntigravityRunCapabilities } from './subscription-run-policy';
 export { executeBrowserTool, type ActivationState } from './browser-tool';
 export { turnDisposition, type TurnDisposition } from './acceptance-loop';
 export {
@@ -93,7 +94,7 @@ export interface ServerRunInput {
 
 /** Narrow a persisted or request-supplied backend string to the known set. */
 export function serverRunBackend(value: unknown): ModelBackend {
-  return value === 'codex' || value === 'copilot' || value === 'claude-code' ? value : 'api';
+  return value === 'codex' || value === 'copilot' || value === 'claude-code' || value === 'antigravity' ? value : 'api';
 }
 
 type ServerTurnInput = Omit<ServerContextInput, 'schemas'> & {
@@ -268,7 +269,9 @@ async function createExecutionPlan(run: ServerRun, input: ServerRunInput) {
   const requested = resolveServerRunToolCatalog(input.tools, run.askOnly);
   const capabilities = backend === 'copilot'
     ? await resolveCopilotRunCapabilities(provider, input.model)
-    : resolveServerRunCapabilities(provider, backend, input.model);
+    : backend === 'antigravity'
+      ? await resolveAntigravityRunCapabilities(provider, input.model)
+      : resolveServerRunCapabilities(provider, backend, input.model);
   const basePrompt = buildServerRunPrompt({
     ...input,
     projectId: run.projectId,
@@ -316,7 +319,7 @@ async function createExecutionPlan(run: ServerRun, input: ServerRunInput) {
     maxInputTokens,
     activation,
     prompt,
-    model: backend === 'codex' || backend === 'copilot' || backend === 'claude-code'
+    model: backend === 'codex' || backend === 'copilot' || backend === 'claude-code' || backend === 'antigravity'
       ? undefined
       : createServerLanguageModel(
           provider,
@@ -333,6 +336,7 @@ async function executeRunTurns(
   signal: AbortSignal,
 ): Promise<void> {
   const plan = await createExecutionPlan(run, input);
+  assertRunBackendRiskAcknowledged(plan.backend);
   let messages = plan.prompt.messages;
   // No turn cap: the model decides when the task is done. The only automatic
   // stop beside "no more tool calls" is an output-token cutoff, which would
@@ -367,6 +371,11 @@ async function executeRunTurns(
               ...subprocessTurnInput,
               reasoningEffort: input.reasoningEffort ?? null,
             }))()
+            : plan.backend === 'antigravity'
+              ? (async () => (await import('./antigravity-turn')).executeServerAntigravityTurn({
+                ...subprocessTurnInput,
+                reasoningEffort: input.reasoningEffort ?? null,
+              }))()
             : executeServerTurn({
               run,
               messages,

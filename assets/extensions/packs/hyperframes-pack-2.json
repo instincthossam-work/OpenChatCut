@@ -1,0 +1,1475 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "hyperframes-pack-2",
+  "name": "مكتبة HyperFrames — الجزء التاني",
+  "version": "1.0.0",
+  "author": "Arabic Studio · HyperFrames (HeyGen)",
+  "description": "مؤثرات على الإيقاع، عدّادات بعجلات وبكرات، كروت تابعنا وآراء العملاء، سباق أعمدة ومقارنات قبل وبعد — عربي أولاً بخط القاهرة واتجاه من اليمين — HyperFrames Library Part 2 (Apache-2.0)",
+  "items": [
+    {
+      "type": "mg-template",
+      "id": "hf-beat-accent",
+      "name": "ضربة إيقاع على كلمة — Beat Accent",
+      "desc": "كلمة في النص تكبر فجأة مع وميض دائري وراها واهتزازة خفيفة على كل ضربة في المزيكا، وبعدين ترجع تهدى. الضربات من كشف الإيقاع أو من سرعة BPM.",
+      "category": "text-effects",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "text": "يلّا!",
+        "beats": "",
+        "bpm": 0,
+        "offset": 0.25,
+        "intensity": 1,
+        "flashColor": "accent",
+        "accentColor": "#ff4f8b",
+        "textColor": "#f8fafc",
+        "showBg": true,
+        "bgColor": "#0b1120"
+      },
+      "propSchema": [
+        {
+          "key": "text",
+          "type": "text",
+          "defaultValue": "يلّا!",
+          "label": "الكلمة"
+        },
+        {
+          "key": "beats",
+          "type": "text",
+          "defaultValue": "",
+          "label": "أزمنة الضربات بالثواني (مثلاً 0.5, 1, 1.5) — من كشف الإيقاع"
+        },
+        {
+          "key": "bpm",
+          "type": "number",
+          "defaultValue": 0,
+          "label": "سرعة الإيقاع BPM (لو مفيش أزمنة؛ 0 = ضربة واحدة)",
+          "min": 0,
+          "max": 400,
+          "step": 1
+        },
+        {
+          "key": "offset",
+          "type": "number",
+          "defaultValue": 0.25,
+          "label": "أول ضربة (ثانية)",
+          "min": 0,
+          "max": 60,
+          "step": 0.05
+        },
+        {
+          "key": "intensity",
+          "type": "number",
+          "defaultValue": 1,
+          "label": "قوة الضربة",
+          "min": 0.5,
+          "max": 2,
+          "step": 0.1
+        },
+        {
+          "key": "flashColor",
+          "type": "select",
+          "defaultValue": "accent",
+          "label": "لون الوميض",
+          "options": [
+            {
+              "label": "لون التمييز",
+              "value": "accent"
+            },
+            {
+              "label": "هادئ",
+              "value": "soft"
+            },
+            {
+              "label": "ساطع",
+              "value": "bright"
+            }
+          ]
+        },
+        {
+          "key": "accentColor",
+          "type": "color",
+          "defaultValue": "#ff4f8b",
+          "label": "لون التمييز"
+        },
+        {
+          "key": "textColor",
+          "type": "color",
+          "defaultValue": "#f8fafc",
+          "label": "لون الكلمة"
+        },
+        {
+          "key": "showBg",
+          "type": "boolean",
+          "defaultValue": true,
+          "label": "إظهار الخلفية"
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#0b1120",
+          "label": "لون الخلفية"
+        }
+      ],
+      "code": "const HfBeatAccent = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const beatList = (raw, bpm, offset) => {\n    const list = latinDigits(str(raw, '')).split(/[\\s,،;]+/).filter((x) => x !== '').map(Number)\n      .filter((x) => Number.isFinite(x)).map((x) => clamp(x, 0, D));\n    if (!list.length && bpm > 0) {\n      const step = 60 / clamp(bpm, 20, 400);\n      for (let x = Math.max(0, offset), n = 0; x < D && n < 2000; x += step, n += 1) list.push(x);\n    }\n    if (!list.length) list.push(clamp(offset, 0, D));\n    return list.sort((a, b) => a - b);\n  };\n  const lastBeat = (list) => {\n    let found = -1;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) found = i;\n    return found;\n  };\n  const chainAt = (list, v0, seg) => {\n    let v = v0;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) {\n      const next = i + 1 < list.length ? list[i + 1] : Infinity;\n      if (t < next) return seg(v, t - list[i]);\n      v = seg(v, next - list[i]);\n    }\n    return v;\n  };\n\n  const word = str(p.text, 'يلّا!').trim();\n  const I = clamp(num(p.intensity, 1), 0.5, 2);\n  const bg = hex(p.bgColor, '#0b1120'), fg = hex(p.textColor, '#f8fafc'), acc = hex(p.accentColor, '#ff4f8b');\n  const mode = pick(p.flashColor, ['accent', 'soft', 'bright'], 'accent');\n  const flash = mode === 'soft' ? mixHex(acc, bg, 0.7) : mode === 'bright' ? mixHex(acc, fg, 0.72) : acc;\n  const hits = beatList(p.beats, num(p.bpm, 0), num(p.offset, 0.25));\n  const SNAP = 0.12, SETTLE = 0.28, FI = 0.08, FO = 0.28;\n  const rest = 1 - 0.06 * I, peak = 1 + 0.18 * I;\n  const fPeak = 0.78 + 0.3 * I, fEnd = 1.08 + 0.32 * I, fOp = Math.min(0.96, 0.5 + 0.23 * I);\n  const sx = 0.9 * I * cw, sy = 0.34 * I * ch;\n  const scale = chainAt(hits, rest, (v, dt) => (dt < SNAP ? mix(v, peak, EZ.xo(dt / SNAP)) : mix(peak, 1, EZ.p3o(k01((dt - SNAP) / SETTLE)))));\n  const last = lastBeat(hits);\n  const dt = last >= 0 ? t - hits[last] : -1;\n  const fScale = dt < 0 ? 0.25 : dt < FI ? mix(0.25, fPeak, EZ.xo(dt / FI)) : mix(fPeak, fEnd, EZ.p3o(k01((dt - FI) / FO)));\n  const fOpacity = dt < 0 ? 0 : dt < FI ? mix(0, fOp, EZ.xo(dt / FI)) : mix(fOp, 0, EZ.p3o(k01((dt - FI) / FO)));\n  const KEYS = [[0, 0, 0], [0.04, sx, -sy], [0.09, -0.7 * sx, 0.75 * sy], [0.14, 0.3 * sx, -0.35 * sy], [0.26, 0, 0]];\n  let shake = [0, 0];\n  for (let j = 1; j < KEYS.length && dt >= 0; j += 1) {\n    if (dt < KEYS[j][0]) {\n      const a = KEYS[j - 1], b = KEYS[j];\n      const u = (dt - a[0]) / (b[0] - a[0]);\n      const e = j === KEYS.length - 1 ? EZ.p3o(u) : u;\n      shake = [mix(a[1], b[1], e), mix(a[2], b[2], e)];\n      break;\n    }\n  }\n  const OUT = Math.min(0.4, D / 3);\n  const out = tw(D - OUT, OUT, EZ.p2o);\n  const rtl = isRtl(word);\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, background: p.showBg === false ? 'transparent' : bg, overflow: 'hidden', display: 'grid', placeItems: 'center' }}>\n      <div style={{ position: 'relative', width: '100%', height: '100%', display: 'grid', placeItems: 'center', opacity: 1 - out, transform: 'translate(' + shake[0] + 'px,' + shake[1] + 'px)' }}>\n        <div style={{ position: 'absolute', width: 62 * cw, aspectRatio: '1', borderRadius: '50%', opacity: fOpacity, transform: 'scale(' + fScale + ')', background: 'radial-gradient(circle, ' + alpha(flash, 0.92) + ' 0%, ' + alpha(flash, 0.54) + ' 24%, ' + alpha(flash, 0.16) + ' 48%, transparent 72%)' }}>\n          <div style={{ position: 'absolute', inset: '22%', borderRadius: '50%', border: 0.45 * cm + 'px solid ' + alpha(flash, 0.78) }} />\n        </div>\n        <div style={{ position: 'relative', zIndex: 1, width: 86 * cw, color: fg, fontSize: 20 * cm, fontWeight: 900, lineHeight: rtl ? 1.4 : 0.9, letterSpacing: lsp(word, '-0.055em'), textTransform: caps(word), textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: '0 0 ' + 2 * cm + 'px ' + alpha(acc, 0.46) + ', 0 ' + 1.2 * ch + 'px ' + 3.8 * ch + 'px ' + alpha(bg, 0.68), transform: 'scale(' + scale + ')', ...bidi(word) }}>{word}</div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "beat-accent",
+        "type": "component",
+        "path": "registry/components/beat-accent/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-beat-pulse-background",
+      "name": "خلفية نابضة مع الإيقاع — Beat Pulse Background",
+      "desc": "خلفية داكنة فيها توهج ملون بيلمع ويزيد تشبّعه مع كل ضربة في المزيكا وبعدين يهدى، تنفع ورا العناوين والريلز.",
+      "category": "title-cards",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "beats": "",
+        "bpm": 120,
+        "offset": 0.5,
+        "accent": "green",
+        "intensity": "subtle",
+        "bgColor": "#070a12"
+      },
+      "propSchema": [
+        {
+          "key": "beats",
+          "type": "text",
+          "defaultValue": "",
+          "label": "أزمنة الضربات بالثواني (مثلاً 0.5, 1, 1.5) — من كشف الإيقاع"
+        },
+        {
+          "key": "bpm",
+          "type": "number",
+          "defaultValue": 120,
+          "label": "سرعة الإيقاع BPM (لو مفيش أزمنة؛ 0 = ضربة واحدة)",
+          "min": 0,
+          "max": 400,
+          "step": 1
+        },
+        {
+          "key": "offset",
+          "type": "number",
+          "defaultValue": 0.5,
+          "label": "أول ضربة (ثانية)",
+          "min": 0,
+          "max": 60,
+          "step": 0.05
+        },
+        {
+          "key": "accent",
+          "type": "select",
+          "defaultValue": "green",
+          "label": "لون التوهج",
+          "options": [
+            {
+              "label": "أخضر",
+              "value": "green"
+            },
+            {
+              "label": "أزرق",
+              "value": "blue"
+            },
+            {
+              "label": "بنفسجي",
+              "value": "violet"
+            }
+          ]
+        },
+        {
+          "key": "intensity",
+          "type": "select",
+          "defaultValue": "subtle",
+          "label": "القوة",
+          "options": [
+            {
+              "label": "هادئة",
+              "value": "subtle"
+            },
+            {
+              "label": "نادي سهر",
+              "value": "club"
+            }
+          ]
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#070a12",
+          "label": "لون الخلفية"
+        }
+      ],
+      "code": "const HfBeatPulseBackground = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const beatList = (raw, bpm, offset) => {\n    const list = latinDigits(str(raw, '')).split(/[\\s,،;]+/).filter((x) => x !== '').map(Number)\n      .filter((x) => Number.isFinite(x)).map((x) => clamp(x, 0, D));\n    if (!list.length && bpm > 0) {\n      const step = 60 / clamp(bpm, 20, 400);\n      for (let x = Math.max(0, offset), n = 0; x < D && n < 2000; x += step, n += 1) list.push(x);\n    }\n    if (!list.length) list.push(clamp(offset, 0, D));\n    return list.sort((a, b) => a - b);\n  };\n  const lastBeat = (list) => {\n    let found = -1;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) found = i;\n    return found;\n  };\n  const chainAt = (list, v0, seg) => {\n    let v = v0;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) {\n      const next = i + 1 < list.length ? list[i + 1] : Infinity;\n      if (t < next) return seg(v, t - list[i]);\n      v = seg(v, next - list[i]);\n    }\n    return v;\n  };\n\n  const ACC = { green: '#34d399', blue: '#38bdf8', violet: '#a78bfa' };\n  const acc = ACC[pick(p.accent, ['green', 'blue', 'violet'], 'green')];\n  const bg = hex(p.bgColor, '#070a12');\n  const lv = p.intensity === 'club' ? [0.26, 0.72, 1.65] : [0.2, 0.5, 1.3];\n  const hits = beatList(p.beats, num(p.bpm, 120), num(p.offset, 0.5));\n  const A = 0.08, DEC = 0.36;\n  const seg = (base, peak) => (v, dt) => (dt < A ? mix(v, peak, EZ.xo(dt / A)) : mix(peak, base, EZ.p2i(k01((dt - A) / DEC))));\n  const op = chainAt(hits, lv[0], seg(lv[0], lv[1]));\n  const sat = chainAt(hits, 1, seg(1, lv[2]));\n  const layer = { position: 'absolute', inset: 0 };\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden', background: bg }}>\n      <div style={{ ...layer, background: 'radial-gradient(ellipse at 50% 42%, ' + mixHex(acc, bg, 0.1) + ' 0%, ' + bg + ' 70%), ' + bg }} />\n      <div style={{ ...layer, opacity: op, filter: 'saturate(' + sat + ')', mixBlendMode: 'screen', background: 'radial-gradient(ellipse at 24% 30%, ' + alpha(acc, 0.74) + ' 0%, ' + alpha(acc, 0.28) + ' 34%, transparent 66%), radial-gradient(ellipse at 76% 68%, ' + mixHex(acc, '#a78bfa', 0.6) + ' 0%, ' + alpha(acc, 0.2) + ' 38%, transparent 70%)' }} />\n      <div style={{ ...layer, background: 'radial-gradient(ellipse at center, transparent 34%, ' + alpha(bg, 0.58) + ' 100%)' }} />\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "beat-pulse-background",
+        "type": "component",
+        "path": "registry/components/beat-pulse-background/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-beat-timeline",
+      "name": "خطوات على الإيقاع — Beat Timeline",
+      "desc": "قائمة من ٢ لـ ٦ خطوات، كل خطوة بتدخل على ضربة في المزيكا برقمها ووقتها، وتفضل ثابتة وبعدين تختفي كلها مع بعض. الاتجاه بيتعكس تلقائي للعربي.",
+      "category": "infographics",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 165,
+      "props": {
+        "labels": "الفكرة، التصوير، المونتاج، النشر",
+        "beatCount": 4,
+        "beats": "",
+        "bpm": 100,
+        "offset": 0,
+        "cueLabel": "ضربة",
+        "side": "auto",
+        "numerals": "latin",
+        "showBg": true,
+        "bgColor": "#070b14",
+        "surfaceColor": "#111a2b",
+        "accentColor": "#7dd3fc",
+        "textColor": "#f7f9fc"
+      },
+      "propSchema": [
+        {
+          "key": "labels",
+          "type": "text",
+          "defaultValue": "الفكرة، التصوير، المونتاج، النشر",
+          "label": "الخطوات (مفصولة بفاصلة)"
+        },
+        {
+          "key": "beatCount",
+          "type": "number",
+          "defaultValue": 4,
+          "label": "عدد الخطوات",
+          "min": 2,
+          "max": 6,
+          "step": 1
+        },
+        {
+          "key": "beats",
+          "type": "text",
+          "defaultValue": "",
+          "label": "أزمنة الضربات بالثواني (مثلاً 0.5, 1, 1.5) — من كشف الإيقاع"
+        },
+        {
+          "key": "bpm",
+          "type": "number",
+          "defaultValue": 100,
+          "label": "سرعة الإيقاع BPM (لو مفيش أزمنة؛ 0 = ضربة واحدة)",
+          "min": 0,
+          "max": 400,
+          "step": 1
+        },
+        {
+          "key": "offset",
+          "type": "number",
+          "defaultValue": 0,
+          "label": "أول ضربة (ثانية)",
+          "min": 0,
+          "max": 60,
+          "step": 0.05
+        },
+        {
+          "key": "cueLabel",
+          "type": "text",
+          "defaultValue": "ضربة",
+          "label": "كلمة قبل رقم الضربة"
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة الشريط",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "يسار",
+              "value": "left"
+            },
+            {
+              "label": "يمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "showBg",
+          "type": "boolean",
+          "defaultValue": true,
+          "label": "إظهار الخلفية"
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#070b14",
+          "label": "لون الخلفية"
+        },
+        {
+          "key": "surfaceColor",
+          "type": "color",
+          "defaultValue": "#111a2b",
+          "label": "لون الصفوف"
+        },
+        {
+          "key": "accentColor",
+          "type": "color",
+          "defaultValue": "#7dd3fc",
+          "label": "لون الرقم"
+        },
+        {
+          "key": "textColor",
+          "type": "color",
+          "defaultValue": "#f7f9fc",
+          "label": "لون النص"
+        }
+      ],
+      "code": "const HfBeatTimeline = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const beatList = (raw, bpm, offset) => {\n    const list = latinDigits(str(raw, '')).split(/[\\s,،;]+/).filter((x) => x !== '').map(Number)\n      .filter((x) => Number.isFinite(x)).map((x) => clamp(x, 0, D));\n    if (!list.length && bpm > 0) {\n      const step = 60 / clamp(bpm, 20, 400);\n      for (let x = Math.max(0, offset), n = 0; x < D && n < 2000; x += step, n += 1) list.push(x);\n    }\n    if (!list.length) list.push(clamp(offset, 0, D));\n    return list.sort((a, b) => a - b);\n  };\n  const lastBeat = (list) => {\n    let found = -1;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) found = i;\n    return found;\n  };\n  const chainAt = (list, v0, seg) => {\n    let v = v0;\n    for (let i = 0; i < list.length && list[i] <= t; i += 1) {\n      const next = i + 1 < list.length ? list[i + 1] : Infinity;\n      if (t < next) return seg(v, t - list[i]);\n      v = seg(v, next - list[i]);\n    }\n    return v;\n  };\n\n  const n = Math.round(clamp(num(p.beatCount, 4), 2, 6));\n  const given = str(p.labels, 'الفكرة، التصوير، المونتاج، النشر').split(/[,،]/).map((s) => s.trim());\n  const cue = str(p.cueLabel, 'ضربة').trim();\n  const labels = Array.from({ length: n }, (_, i) => given[i] || (isRtl(cue + given.join('')) ? 'خطوة ' + (i + 1) : 'Beat ' + (i + 1)));\n  const R = sideRight(p.side, labels.join(' '));\n  const bpm = num(p.bpm, 100);\n  const raw = beatList(p.beats, bpm, num(p.offset, 0));\n  const step = 60 / clamp(bpm > 0 ? bpm : 100, 20, 400);\n  const cues = Array.from({ length: n }, (_, i) => (i < raw.length ? raw[i] : (raw.length ? raw[raw.length - 1] : 0) + step * (i - raw.length + 1)));\n  const OUT = D <= 0.4 ? D / 2 : 0.4;\n  const span = cues[n - 1] + 0.4;\n  const sc = span > D - OUT ? (D - OUT) / span : 1;\n  const ROW_IN = 0.4 * sc;\n  const OUT_START = Math.max(cues[n - 1] * sc + ROW_IN, D - OUT);\n  const out = tw(OUT_START, OUT, EZ.p2i);\n  const fg = hex(p.textColor, '#f7f9fc'), surface = hex(p.surfaceColor, '#111a2b'), bg = hex(p.bgColor, '#070b14');\n  const brand = hex(p.accentColor, '#7dd3fc'), muted = mixHex(fg, surface, 0.58);\n  const pad2 = (i) => (i < 9 ? '0' : '') + (i + 1);\n  const unit = isRtl(cue) ? ' ث' : 's';\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, color: fg, background: p.showBg === false ? 'transparent' : bg, display: 'grid', placeItems: 'center' }}>\n      <div data-hf-side={R ? 'right' : 'left'} style={{ width: 84 * cw, display: 'flex', flexDirection: 'column', gap: 1.4 * ch, direction: R ? 'rtl' : 'ltr' }}>\n        {labels.map((label, i) => {\n          const k = tw(cues[i] * sc, ROW_IN, EZ.p2o);\n          const sub = cue + ' ' + digits(pad2(i)) + '  ·  ' + digits((cues[i] * sc).toFixed(2)) + unit;\n          return (\n            <div key={i} style={{ minHeight: 10 * ch, display: 'grid', gridTemplateColumns: 6 * cw + 'px 1fr', alignItems: 'center', columnGap: 2.6 * cw, padding: 1.4 * ch + 'px ' + 2.4 * cw + 'px', border: 0.12 * cw + 'px solid ' + alpha(muted, 0.22), borderRadius: 18, background: surface, boxShadow: '0 ' + 1.2 * ch + 'px ' + 4 * ch + 'px ' + alpha(bg, 0.52), opacity: k * (1 - out), transform: 'translateY(' + mix(2 * ch, 0, k) + 'px) scale(' + mix(0.98, 1, k) + ')' }}>\n              <div style={{ width: 6 * cw, height: 6 * cw, borderRadius: '50%', display: 'grid', placeItems: 'center', background: brand, color: bg, fontSize: 1.8 * cw, fontWeight: 750, lineHeight: 1, direction: 'ltr', unicodeBidi: 'isolate' }}>{digits(pad2(i))}</div>\n              <div style={{ minWidth: 0, textAlign: R ? 'right' : 'left' }}>\n                <div style={{ fontSize: Math.min(4.4 * cw, 5.2 * ch), fontWeight: 700, lineHeight: isRtl(label) ? 1.4 : 1.04, letterSpacing: lsp(label, -0.08 * cw), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...bidi(label) }}>{label}</div>\n                <div style={{ marginTop: 0.7 * ch, color: muted, fontSize: Math.min(1.8 * cw, 2.2 * ch), fontWeight: 550, lineHeight: 1.3, letterSpacing: lsp(sub, 0.04 * cw), whiteSpace: 'pre', ...bidi(sub) }}>{sub}</div>\n              </div>\n            </div>\n          );\n        })}\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "beat-timeline",
+        "type": "component",
+        "path": "registry/components/beat-timeline/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-number-wheel",
+      "name": "عدّاد بعجلات الأرقام — Number Wheel",
+      "desc": "كل رقم في العدد ليه عجلة بتلف من الصفر لحد قيمته بتتابع خفيف، مع عنوان فوقه. ينفع للمشتركين والأسعار والنتائج، وبيدعم الأرقام العربية.",
+      "category": "infographics",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 150,
+      "props": {
+        "value": "30,222",
+        "label": "عدد المشتركين",
+        "spin": "single",
+        "spacing": "standard",
+        "numerals": "latin",
+        "textColor": "#ecfff8",
+        "labelColor": "#68d8b5",
+        "showBg": true,
+        "bgColor": "#071b16",
+        "exit": "none"
+      },
+      "propSchema": [
+        {
+          "key": "value",
+          "type": "text",
+          "defaultValue": "30,222",
+          "label": "القيمة"
+        },
+        {
+          "key": "label",
+          "type": "text",
+          "defaultValue": "عدد المشتركين",
+          "label": "العنوان"
+        },
+        {
+          "key": "spin",
+          "type": "select",
+          "defaultValue": "single",
+          "label": "عدد اللفات",
+          "options": [
+            {
+              "label": "لفة واحدة",
+              "value": "single"
+            },
+            {
+              "label": "لفتين",
+              "value": "double"
+            },
+            {
+              "label": "تلات لفات",
+              "value": "triple"
+            }
+          ]
+        },
+        {
+          "key": "spacing",
+          "type": "select",
+          "defaultValue": "standard",
+          "label": "المسافة بين الأرقام",
+          "options": [
+            {
+              "label": "ضيقة",
+              "value": "tight"
+            },
+            {
+              "label": "عادية",
+              "value": "standard"
+            },
+            {
+              "label": "واسعة",
+              "value": "wide"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "textColor",
+          "type": "color",
+          "defaultValue": "#ecfff8",
+          "label": "لون الأرقام"
+        },
+        {
+          "key": "labelColor",
+          "type": "color",
+          "defaultValue": "#68d8b5",
+          "label": "لون العنوان"
+        },
+        {
+          "key": "showBg",
+          "type": "boolean",
+          "defaultValue": true,
+          "label": "إظهار الخلفية"
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#071b16",
+          "label": "لون الخلفية"
+        },
+        {
+          "key": "exit",
+          "type": "select",
+          "defaultValue": "none",
+          "label": "حركة الخروج",
+          "options": [
+            {
+              "label": "بدون خروج",
+              "value": "none"
+            },
+            {
+              "label": "تلاشٍ",
+              "value": "fade"
+            },
+            {
+              "label": "صعود مع تلاشٍ",
+              "value": "up"
+            }
+          ]
+        }
+      ],
+      "code": "const HfNumberWheel = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const exitMode = pick(p.exit, ['none', 'fade', 'up'], 'none');\n  const out = exitMode === 'none' ? 0 : tw(D - Math.min(0.45, D / 4), Math.min(0.45, D / 4), EZ.p2i);\n  const exitY = exitMode === 'up' ? -3 * ch * out : 0;\n\n  const value = latinDigits(str(p.value, '30,222').trim()) || '0';\n  const label = str(p.label, 'عدد المشتركين').trim();\n  const cycles = { single: 0, double: 1, triple: 2 }[pick(p.spin, ['single', 'double', 'triple'], 'single')];\n  const gap = { tight: '0em', standard: '0.02em', wide: '0.14em' }[pick(p.spacing, ['tight', 'standard', 'wide'], 'standard')];\n  const chars = Array.from(value);\n  const size = Math.min(25 * cw, 44 * ch, (150 * cw) / Math.max(1, chars.length * 0.62));\n  const lab = tw(0.2, 0.5, EZ.p3o);\n  let col = -1;\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, background: p.showBg === false ? 'transparent' : hex(p.bgColor, '#071b16'), display: 'grid', placeItems: 'center' }}>\n      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', opacity: 1 - out, transform: 'translateY(' + exitY + 'px)' }}>\n        {label ? <div style={{ color: hex(p.labelColor, '#68d8b5'), fontSize: 5.5 * cw, fontWeight: 800, lineHeight: 1.3, letterSpacing: lsp(label, '0.1em'), textTransform: caps(label), whiteSpace: 'nowrap', opacity: lab, transform: 'translateY(' + mix(4.7 * ch, 0, lab) + 'px)', ...bidi(label) }}>{label}</div> : null}\n        <div style={{ marginTop: label ? 6 * ch : 0, display: 'inline-flex', alignItems: 'baseline', gap, direction: 'ltr', unicodeBidi: 'isolate', color: hex(p.textColor, '#ecfff8'), fontSize: size, fontWeight: 900, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>\n          {chars.map((c, i) => {\n            if (!/[0-9]/.test(c)) return <span key={i}>{arabicDigits ? ({ ',': '٬', '.': '٫', '%': '٪' })[c] || c : c}</span>;\n            col += 1;\n            const stops = cycles * 10 + Number(c);\n            const k = tw(0.65 + 0.06 * col, 1.2, EZ.p3o);\n            return (\n              <span key={i} style={{ display: 'inline-block', height: '1em', overflow: 'hidden' }}>\n                <span style={{ display: 'grid', transform: 'translateY(' + -stops * k + 'em)' }}>\n                  {Array.from({ length: stops + 1 }, (_, s) => <span key={s} style={{ height: '1em', lineHeight: '1em' }}>{digits(s % 10)}</span>)}\n                </span>\n              </span>\n            );\n          })}\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "number-wheel",
+        "type": "component",
+        "path": "registry/components/number-wheel/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-slot-machine-roll",
+      "name": "بكرات ماكينة الحظ — Slot Machine Roll",
+      "desc": "بكرات رأسية بتلف صف واحد بتتابع لحد ما تكشف النتيجة، جوه كارت أبيض بعنوان صغير. الأرقام والحروف اللاتينية بكرة لكل حرف، والكلام العربي بكرة لكل كلمة.",
+      "category": "infographics",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 150,
+      "props": {
+        "result": "777",
+        "label": "الرقم الكسبان",
+        "direction": "up",
+        "size": "standard",
+        "tone": "ink",
+        "numerals": "latin",
+        "showCard": true,
+        "exit": "none"
+      },
+      "propSchema": [
+        {
+          "key": "result",
+          "type": "text",
+          "defaultValue": "777",
+          "label": "النتيجة"
+        },
+        {
+          "key": "label",
+          "type": "text",
+          "defaultValue": "الرقم الكسبان",
+          "label": "العنوان"
+        },
+        {
+          "key": "direction",
+          "type": "select",
+          "defaultValue": "up",
+          "label": "اتجاه اللف",
+          "options": [
+            {
+              "label": "لفوق",
+              "value": "up"
+            },
+            {
+              "label": "لتحت",
+              "value": "down"
+            }
+          ]
+        },
+        {
+          "key": "size",
+          "type": "select",
+          "defaultValue": "standard",
+          "label": "الحجم",
+          "options": [
+            {
+              "label": "صغير",
+              "value": "small"
+            },
+            {
+              "label": "عادي",
+              "value": "standard"
+            },
+            {
+              "label": "كبير",
+              "value": "large"
+            }
+          ]
+        },
+        {
+          "key": "tone",
+          "type": "select",
+          "defaultValue": "ink",
+          "label": "لون البكرات",
+          "options": [
+            {
+              "label": "داكن",
+              "value": "ink"
+            },
+            {
+              "label": "فاتح",
+              "value": "paper"
+            },
+            {
+              "label": "لون التمييز",
+              "value": "accent"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "showCard",
+          "type": "boolean",
+          "defaultValue": true,
+          "label": "إظهار الكارت"
+        },
+        {
+          "key": "exit",
+          "type": "select",
+          "defaultValue": "none",
+          "label": "حركة الخروج",
+          "options": [
+            {
+              "label": "بدون خروج",
+              "value": "none"
+            },
+            {
+              "label": "تلاشٍ",
+              "value": "fade"
+            },
+            {
+              "label": "صعود مع تلاشٍ",
+              "value": "up"
+            }
+          ]
+        }
+      ],
+      "code": "const HfSlotMachineRoll = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const exitMode = pick(p.exit, ['none', 'fade', 'up'], 'none');\n  const out = exitMode === 'none' ? 0 : tw(D - Math.min(0.45, D / 4), Math.min(0.45, D / 4), EZ.p2i);\n  const exitY = exitMode === 'up' ? -3 * ch * out : 0;\n\n  const raw = str(p.result, '777').trim() || '777';\n  const label = str(p.label, 'الرقم الكسبان').trim();\n  const rtl = RTL_RE.test(raw);\n  const tokens = rtl ? raw.split(/\\s+/).filter(Boolean) : Array.from(raw.replace(/\\s+/g, ''));\n  const dir = p.direction === 'down' ? -1 : 1;\n  const row = { small: 6.6, standard: 12.7, large: 17.8 }[pick(p.size, ['small', 'standard', 'large'], 'standard')] * ch;\n  const tone = { ink: '#18181b', paper: '#fafafa', accent: '#34d399' }[pick(p.tone, ['ink', 'paper', 'accent'], 'ink')];\n  const card = p.showCard !== false;\n  const roll = Easing.inOut(Easing.poly(4));\n  const zero = digits('0');\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  const monoFontFamily = 'Cairo, Space Mono, ui-monospace, monospace, Segoe UI, Arial';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, display: 'grid', placeItems: 'center' }}>\n      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4.4 * ch, padding: card ? 7 * ch + 'px ' + 5.4 * cw + 'px' : 0, background: card ? '#ffffff' : 'transparent', border: card ? '2px solid #e4e4e7' : 'none', borderRadius: 2.4 * ch, boxShadow: card ? '0 ' + 4 * ch + 'px ' + 12 * ch + 'px rgba(0,0,0,0.1)' : 'none', opacity: 1 - out, transform: 'translateY(' + exitY + 'px)' }}>\n        {label ? <div style={{ fontSize: 2.4 * ch, fontWeight: 600, lineHeight: 1.3, color: '#71717a', letterSpacing: lsp(label, '0.08em'), textTransform: caps(label), whiteSpace: 'nowrap', ...bidi(label) }}>{label}</div> : null}\n        <div style={{ display: 'inline-flex', gap: row * 0.08, height: row, overflow: 'hidden', color: tone, fontFamily: monoFontFamily, fontSize: row * (rtl ? 0.72 : 1), fontWeight: 900, lineHeight: row + 'px', fontVariantNumeric: 'tabular-nums', letterSpacing: lsp(raw, '-0.04em'), direction: rtl ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' }}>\n          {tokens.map((tok, j) => {\n            const k = roll(k01((t - 0.5 - 0.06 * j) / 0.52));\n            const y = dir === 1 ? -row * k : -row + row * k;\n            const shown = rtl ? tok : digits(tok);\n            const lines = dir === 1 ? [zero, shown] : [shown, zero];\n            return (\n              <span key={j} style={{ display: 'block', height: row, overflow: 'hidden', textAlign: 'center' }}>\n                <span style={{ display: 'block', transform: 'translateY(' + y + 'px)' }}>\n                  {lines.map((line, l) => <span key={l} style={{ display: 'block', height: row, whiteSpace: 'nowrap', ...(rtl ? bidi(line) : {}) }}>{line}</span>)}\n                </span>\n              </span>\n            );\n          })}\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "slot-machine-roll",
+        "type": "component",
+        "path": "registry/components/slot-machine-roll/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-mk-usage-arc",
+      "name": "مؤشر دائري رفيع — Usage Arc",
+      "desc": "مؤشر دائري بخط رفيع بيترسم من فوق مع اتجاه الساعة، والنسبة في النص بتعدّ معاه في نفس اللحظة، وبعدين يطلع لفوق ويختفي.",
+      "category": "data-visualization",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "value": 76,
+        "label": "نسبة الاستخدام",
+        "size": 100,
+        "numerals": "latin",
+        "arcColor": "#0071e3",
+        "inkColor": "#1d1d1f"
+      },
+      "propSchema": [
+        {
+          "key": "value",
+          "type": "number",
+          "defaultValue": 76,
+          "label": "النسبة %",
+          "min": 0,
+          "max": 100,
+          "step": 1
+        },
+        {
+          "key": "label",
+          "type": "text",
+          "defaultValue": "نسبة الاستخدام",
+          "label": "العنوان"
+        },
+        {
+          "key": "size",
+          "type": "number",
+          "defaultValue": 100,
+          "label": "الحجم %",
+          "min": 50,
+          "max": 300,
+          "step": 5
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "arcColor",
+          "type": "color",
+          "defaultValue": "#0071e3",
+          "label": "لون المؤشر"
+        },
+        {
+          "key": "inkColor",
+          "type": "color",
+          "defaultValue": "#1d1d1f",
+          "label": "لون النص والمسار"
+        }
+      ],
+      "code": "const HfMkUsageArc = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const value = clamp(num(p.value, 76), 0, 100) / 100;\n  const label = str(p.label, 'نسبة الاستخدام').trim();\n  const ink = hex(p.inkColor, '#1d1d1f');\n  const box = 20.37 * ch * clamp(num(p.size, 100), 50, 300) / 100;\n  const u = box / 220;\n  const sc = D < 4 ? D / 4 : 1;\n  const OUT_AT = D - 0.6 * sc;\n  const enter = tw(0.4 * sc, 0.6 * sc, EZ.p3o);\n  const fill = tw(0.55 * sc, 1.1 * sc, EZ.p2io);\n  const leave = tw(OUT_AT, 0.35 * sc, EZ.p2i);\n  const C = 2 * Math.PI * 92;\n  const shown = digits(Math.round(value * fill * 100) + '%');\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, display: 'grid', placeItems: 'center' }}>\n      <div style={{ position: 'relative', width: box, height: box, opacity: enter * (1 - leave), transform: 'translateY(' + (mix(16, 0, enter) - 12 * leave) * u + 'px)', visibility: t >= D - 0.02 * sc ? 'hidden' : 'visible' }}>\n        <svg viewBox=\"0 0 220 220\" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>\n          <circle cx={110} cy={110} r={92} fill=\"none\" stroke={alpha(ink, 0.1)} strokeWidth={3} />\n          <circle cx={110} cy={110} r={92} fill=\"none\" stroke={hex(p.arcColor, '#0071e3')} strokeWidth={3} strokeLinecap=\"round\" strokeDasharray={C} strokeDashoffset={C * (1 - value * fill)} transform=\"rotate(-90 110 110)\" />\n        </svg>\n        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 * u, color: ink }}>\n          <div style={{ fontSize: 46 * u, fontWeight: 600, lineHeight: 1.1, letterSpacing: lsp(shown, '-0.02em'), fontVariantNumeric: 'tabular-nums', direction: 'ltr', unicodeBidi: 'isolate' }}>{shown}</div>\n          {label ? <div style={{ fontSize: 20 * u, fontWeight: 500, lineHeight: 1.3, whiteSpace: 'nowrap', ...bidi(label) }}>{label}</div> : null}\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "mk-usage-arc",
+        "type": "component",
+        "path": "registry/components/mk-usage-arc/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-social-proof-card",
+      "name": "كارت ثقة ودعوة للتحميل — Social Proof Card",
+      "desc": "كارت ختامي رأسي للريلز والتيك توك: اسم البراند، خمس نجوم بتنط ورا بعض، جملة إثبات، تلات مميزات بأيقونات، وزرار دعوة في الآخر.",
+      "category": "call-to-action",
+      "width": 1080,
+      "height": 1920,
+      "durationInFrames": 120,
+      "props": {
+        "brand": "صُنّاع",
+        "proof": "أكتر من 12,000 صانع محتوى",
+        "f1": "اكتب|سكريبتك بسهولة",
+        "f2": "صدّر|بجودة عالية",
+        "f3": "امتلك|شغلك كله",
+        "cta": "ابدأ ببلاش دلوقتي",
+        "bgColor": "#f9f2e7",
+        "textColor": "#1c3a34",
+        "accentColor": "#185450",
+        "ctaColor": "#3ce6ac"
+      },
+      "propSchema": [
+        {
+          "key": "brand",
+          "type": "text",
+          "defaultValue": "صُنّاع",
+          "label": "اسم البراند"
+        },
+        {
+          "key": "proof",
+          "type": "text",
+          "defaultValue": "أكتر من 12,000 صانع محتوى",
+          "label": "جملة الإثبات"
+        },
+        {
+          "key": "f1",
+          "type": "text",
+          "defaultValue": "اكتب|سكريبتك بسهولة",
+          "label": "الميزة الأولى (| = سطر جديد)"
+        },
+        {
+          "key": "f2",
+          "type": "text",
+          "defaultValue": "صدّر|بجودة عالية",
+          "label": "الميزة التانية (| = سطر جديد)"
+        },
+        {
+          "key": "f3",
+          "type": "text",
+          "defaultValue": "امتلك|شغلك كله",
+          "label": "الميزة التالتة (| = سطر جديد)"
+        },
+        {
+          "key": "cta",
+          "type": "text",
+          "defaultValue": "ابدأ ببلاش دلوقتي",
+          "label": "نص الزرار"
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#f9f2e7",
+          "label": "لون الخلفية"
+        },
+        {
+          "key": "textColor",
+          "type": "color",
+          "defaultValue": "#1c3a34",
+          "label": "لون النص"
+        },
+        {
+          "key": "accentColor",
+          "type": "color",
+          "defaultValue": "#185450",
+          "label": "لون الأيقونات"
+        },
+        {
+          "key": "ctaColor",
+          "type": "color",
+          "defaultValue": "#3ce6ac",
+          "label": "لون الزرار"
+        }
+      ],
+      "code": "const HfSocialProofCard = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const cut = (v, d, max) => { const s = str(v, d).trim(); return Array.from(s || d).slice(0, max).join(''); };\n  const brand = cut(p.brand, 'صُنّاع', 26), proof = cut(p.proof, 'أكتر من 12,000 صانع محتوى', 34), cta = cut(p.cta, 'ابدأ ببلاش دلوقتي', 30);\n  const feats = [cut(p.f1, 'اكتب|سكريبتك بسهولة', 30), cut(p.f2, 'صدّر|بجودة عالية', 30), cut(p.f3, 'امتلك|شغلك كله', 30)];\n  const bg = hex(p.bgColor, '#f9f2e7'), fg = hex(p.textColor, '#1c3a34'), acc = hex(p.accentColor, '#185450'), ctaBg = hex(p.ctaColor, '#3ce6ac');\n  const rtl = isRtl(brand + proof + feats.join(''));\n  const rise = (at, dur, dy) => { const k = tw(at, dur, EZ.p2o); return { opacity: k, transform: 'translateY(' + mix(dy * ch, 0, k) + 'px)' }; };\n  const pop = (at, dur, from, s) => { const k = tw(at, dur, EZ.bo(s)); return { opacity: k01(tw(at, dur, EZ.p2o)), transform: 'scale(' + mix(from, 1, k) + ')' }; };\n  const STAR = 'M12 0 L15 8.2 L23.4 8.2 L16.6 13.4 L19.2 21.8 L12 16.8 L4.8 21.8 L7.4 13.4 L0.6 8.2 L9 8.2 Z';\n  const ICONS = [\n    ['0 0 24 24', 'M3 17.2 V21 h3.8 L18 9.8 l-3.8-3.8 L3 17.2 Z M20.7 7.1 c0.4-0.4 0.4-1 0-1.4 l-2.4-2.4 c-0.4-0.4-1-0.4-1.4 0 l-1.8 1.8 3.8 3.8 1.8-1.8 Z'],\n    ['0 0 24 22', 'M12 21 C12 21 1 14.4 1 7.6 C1 3.9 3.9 1 7.5 1 C9.4 1 11.1 1.9 12 3.3 C12.9 1.9 14.6 1 16.5 1 C20.1 1 23 3.9 23 7.6 C23 14.4 12 21 12 21 Z'],\n    ['0 0 24 24', 'M12 2 C6.5 2 2 6.5 2 12 s4.5 10 10 10 c0.9 0 1.6-0.7 1.6-1.6 c0-0.4-0.2-0.8-0.4-1.1 c-0.3-0.3-0.4-0.7-0.4-1.1 c0-0.9 0.7-1.6 1.6-1.6 H16 c3.3 0 6-2.7 6-6 C22 6 17.5 2 12 2 Z M6.5 12 a1.5 1.5 0 1 1 0-3 a1.5 1.5 0 0 1 0 3 Z M9.5 8 a1.5 1.5 0 1 1 0-3 a1.5 1.5 0 0 1 0 3 Z M14.5 8 a1.5 1.5 0 1 1 0-3 a1.5 1.5 0 0 1 0 3 Z M17.5 12 a1.5 1.5 0 1 1 0-3 a1.5 1.5 0 0 1 0 3 Z'],\n  ];\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, background: bg, color: fg, overflow: 'hidden' }}>\n      <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4.2 * ch, textAlign: 'center', direction: rtl ? 'rtl' : 'ltr' }}>\n        <div style={{ fontWeight: 700, fontSize: Math.min(9 * cm, 7 * ch), lineHeight: 1.3, color: mixHex(fg, '#000000', 0.88), letterSpacing: lsp(brand, '-0.01em'), ...bidi(brand), ...rise(0.25, 0.4, 1.6) }}>{brand}</div>\n        <div style={{ display: 'flex', gap: 1.6 * cm }}>\n          {[0, 1, 2, 3, 4].map((i) => (\n            <svg key={i} viewBox=\"0 0 24 23\" style={{ width: 5.4 * cm, height: 5.2 * cm, ...pop(0.55 + i * 0.08, 0.3, 0.4, 2.4) }}><path d={STAR} fill=\"#f5b942\" /></svg>\n          ))}\n        </div>\n        <div style={{ fontWeight: 600, fontSize: Math.min(4.2 * cm, 3.4 * ch), lineHeight: 1.4, color: acc, ...bidi(proof), ...rise(1.05, 0.35, 1.2) }}>{proof}</div>\n        <div style={{ display: 'flex', gap: 8 * cm, marginTop: ch }}>\n          {feats.map((f, i) => (\n            <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.6 * ch, ...rise(1.3 + i * 0.15, 0.4, 1.6) }}>\n              <div style={{ width: 12 * cm, height: 12 * cm, borderRadius: '50%', background: acc, display: 'grid', placeItems: 'center' }}>\n                <svg viewBox={ICONS[i][0]} style={{ width: '46%', height: '46%' }}><path d={ICONS[i][1]} fill={bg} fillRule=\"evenodd\" /></svg>\n              </div>\n              <div style={{ fontSize: Math.min(3.4 * cm, 2.8 * ch), lineHeight: 1.45, color: mixHex(fg, acc, 0.6) }}>\n                {f.split('|').map((line, l) => <div key={l} style={{ whiteSpace: 'nowrap', ...bidi(line) }}>{line}</div>)}\n              </div>\n            </div>\n          ))}\n        </div>\n        <div style={{ marginTop: 2.4 * ch, padding: 2.4 * ch + 'px ' + 9 * cm + 'px', borderRadius: 100 * cm, background: ctaBg, color: '#0d3b2b', fontWeight: 700, fontSize: Math.min(4.6 * cm, 3.8 * ch), lineHeight: 1.3, whiteSpace: 'nowrap', ...bidi(cta), ...pop(1.95, 0.45, 0.85, 1.8) }}>{cta}</div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "social-proof-card",
+        "type": "component",
+        "path": "registry/components/social-proof-card/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-testimonial-card",
+      "name": "كارت رأي عميل — Testimonial Card",
+      "desc": "كارت رأي بتقييم نجوم يتملا بالكسر، والجملة بتطلع الأول، وبعدها الصورة بالحروف الأولى والاسم والحساب ورا بعض. الكارت بيتعكس للعربي.",
+      "category": "quote-cards",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "quote": "البرنامج ده وفّر علينا نص وقت المونتاج.",
+        "author": "منى عبد الرحمن",
+        "handle": "@mona.edits",
+        "rating": 5,
+        "side": "auto",
+        "numerals": "latin",
+        "showBg": true,
+        "bgColor": "#070a12",
+        "cardColor": "#151c2c",
+        "textColor": "#f8fafc"
+      },
+      "propSchema": [
+        {
+          "key": "quote",
+          "type": "text",
+          "defaultValue": "البرنامج ده وفّر علينا نص وقت المونتاج.",
+          "label": "الرأي"
+        },
+        {
+          "key": "author",
+          "type": "text",
+          "defaultValue": "منى عبد الرحمن",
+          "label": "الاسم"
+        },
+        {
+          "key": "handle",
+          "type": "text",
+          "defaultValue": "@mona.edits",
+          "label": "الحساب"
+        },
+        {
+          "key": "rating",
+          "type": "number",
+          "defaultValue": 5,
+          "label": "التقييم من 5",
+          "min": 0,
+          "max": 5,
+          "step": 0.1
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة الشريط",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "يسار",
+              "value": "left"
+            },
+            {
+              "label": "يمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "showBg",
+          "type": "boolean",
+          "defaultValue": true,
+          "label": "إظهار الخلفية"
+        },
+        {
+          "key": "bgColor",
+          "type": "color",
+          "defaultValue": "#070a12",
+          "label": "لون الخلفية"
+        },
+        {
+          "key": "cardColor",
+          "type": "color",
+          "defaultValue": "#151c2c",
+          "label": "لون الكارت"
+        },
+        {
+          "key": "textColor",
+          "type": "color",
+          "defaultValue": "#f8fafc",
+          "label": "لون النص"
+        }
+      ],
+      "code": "const HfTestimonialCard = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const quote = str(p.quote, 'البرنامج ده وفّر علينا نص وقت المونتاج.');\n  const author = str(p.author, 'منى عبد الرحمن'), handle = str(p.handle, '@mona.edits');\n  const rating = clamp(num(p.rating, 5), 0, 5);\n  const R = sideRight(p.side, quote + author);\n  const bg = hex(p.bgColor, '#070a12'), surface = hex(p.cardColor, '#151c2c'), fg = hex(p.textColor, '#f8fafc');\n  const muted = mixHex(fg, surface, 0.64), border = mixHex(fg, surface, 0.18);\n  const words = author.trim().split(/\\s+/).filter(Boolean);\n  const initials = !words.length ? '?' : isRtl(author) ? Array.from(words[0])[0] : words.slice(0, 2).map((w) => Array.from(w)[0].toUpperCase()).join('');\n  const ratingText = digits((Number.isInteger(rating) ? String(rating) : rating.toFixed(1)) + ' / 5');\n  const sc = D < 1.95 ? D / 1.95 : 1;\n  const OUT = 0.45 * sc, OUT_START = 1.5 * sc + Math.max(0, D - 1.95 * sc);\n  const proof = tw(0.12 * sc, 0.7 * sc, EZ.p2o);\n  const attr = (i) => tw((0.82 + 0.06 * i) * sc, 0.56 * sc, EZ.p2o);\n  const rise = (k, dy) => ({ opacity: k, transform: 'translateY(' + mix(dy, 0, k) + '%)' });\n  const out = tw(OUT_START, OUT, EZ.p2i);\n  const m = (v) => Math.min(v * cw, v * ch);\n  const align = R ? 'right' : 'left';\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, color: fg, background: p.showBg === false ? 'transparent' : bg, display: 'grid', placeItems: 'center', padding: 6 * ch + 'px ' + 6 * cw + 'px' }}>\n      <div data-hf-side={R ? 'right' : 'left'} style={{ width: Math.min(86 * cw, 128 * ch), display: 'grid', gap: m(4.6), padding: m(6.5), overflow: 'hidden', border: 0.16 * ch + 'px solid ' + border, borderRadius: 28, background: surface, boxShadow: '0 ' + 3 * ch + 'px ' + 8 * ch + 'px ' + alpha(bg, 0.68), direction: R ? 'rtl' : 'ltr', opacity: 1 - out }}>\n        <div style={{ display: 'grid', gap: m(3.2), ...rise(proof, 18) }}>\n          <div style={{ display: 'flex', alignItems: 'center', gap: m(2), width: 'max-content', color: muted, fontSize: m(2.4), fontWeight: 650, lineHeight: 1 }}>\n            <span style={{ position: 'relative', display: 'inline-block', fontSize: m(3.4), letterSpacing: '0.18em', lineHeight: 1, whiteSpace: 'nowrap', direction: 'ltr' }}>\n              ★★★★★\n              <span style={{ position: 'absolute', top: 0, bottom: 0, [R ? 'right' : 'left']: 0, width: rating * 20 + '%', overflow: 'hidden', color: fg }}>\n                <span style={{ position: 'absolute', top: 0, [R ? 'right' : 'left']: 0 }}>★★★★★</span>\n              </span>\n            </span>\n            <span style={{ direction: 'ltr', unicodeBidi: 'isolate', fontVariantNumeric: 'tabular-nums' }}>{ratingText}</span>\n          </div>\n          <div style={{ margin: 0, fontSize: m(5.2), fontWeight: 650, lineHeight: isRtl(quote) ? 1.6 : 1.23, letterSpacing: lsp(quote, '-0.025em'), textWrap: 'balance', textAlign: align, ...bidi(quote) }}>{quote}</div>\n        </div>\n        <div style={{ display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gridTemplateRows: 'auto auto', columnGap: m(2.7), rowGap: m(0.65), alignItems: 'center' }}>\n          <div style={{ gridRow: '1 / span 2', width: m(8.4), aspectRatio: '1', borderRadius: '50%', display: 'grid', placeItems: 'center', border: 0.16 * ch + 'px solid ' + alpha(fg, 0.2), background: mixHex(fg, surface, 0.72), color: bg, fontSize: m(2.65), fontWeight: 780, letterSpacing: lsp(initials, '0.03em'), lineHeight: 1.2, ...bidi(initials), ...rise(attr(0), 34) }}>{initials}</div>\n          <div style={{ alignSelf: 'end', fontSize: m(3.2), fontWeight: 700, lineHeight: isRtl(author) ? 1.35 : 1.08, textAlign: align, ...bidi(author), ...rise(attr(1), 34) }}>{author}</div>\n          <div style={{ alignSelf: 'start', color: muted, fontSize: m(2.35), lineHeight: 1.15, textAlign: align, ...bidi(handle), ...rise(attr(2), 34) }}>{handle}</div>\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "testimonial-card",
+        "type": "component",
+        "path": "registry/components/testimonial-card/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-x-follow-card",
+      "name": "كارت تابعنا بعدد المتابعين — Follow Card",
+      "desc": "كارت متابعة داكن: صورة الحساب والاسم والحساب وزرار «تابعنا»، ورقم المتابعين بينط لفوق، وصف دواير المتابعين بيظهر ورا بعض. بيتعكس للعربي.",
+      "category": "social-ui",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 150,
+      "props": {
+        "name": "قناة صُنّاع",
+        "handle": "@sonnaa_eg",
+        "bio": "تابعنا عشان تبقى أول واحد يعرف الجديد",
+        "stat": "30.6",
+        "statLabel": "ألف متابع",
+        "followLabel": "تابعنا",
+        "side": "auto",
+        "numerals": "latin",
+        "scale": 100,
+        "cardColor": "#0f172a"
+      },
+      "propSchema": [
+        {
+          "key": "name",
+          "type": "text",
+          "defaultValue": "قناة صُنّاع",
+          "label": "اسم الحساب"
+        },
+        {
+          "key": "handle",
+          "type": "text",
+          "defaultValue": "@sonnaa_eg",
+          "label": "الحساب"
+        },
+        {
+          "key": "bio",
+          "type": "text",
+          "defaultValue": "تابعنا عشان تبقى أول واحد يعرف الجديد",
+          "label": "الوصف"
+        },
+        {
+          "key": "stat",
+          "type": "text",
+          "defaultValue": "30.6",
+          "label": "عدد المتابعين"
+        },
+        {
+          "key": "statLabel",
+          "type": "text",
+          "defaultValue": "ألف متابع",
+          "label": "كلمة بعد الرقم"
+        },
+        {
+          "key": "followLabel",
+          "type": "text",
+          "defaultValue": "تابعنا",
+          "label": "نص الزرار"
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة الشريط",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "يسار",
+              "value": "left"
+            },
+            {
+              "label": "يمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        },
+        {
+          "key": "scale",
+          "type": "number",
+          "defaultValue": 100,
+          "label": "الحجم %",
+          "min": 40,
+          "max": 160,
+          "step": 5
+        },
+        {
+          "key": "cardColor",
+          "type": "color",
+          "defaultValue": "#0f172a",
+          "label": "لون الكارت"
+        }
+      ],
+      "code": "const HfXFollowCard = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const name = str(p.name, 'قناة صُنّاع'), handle = str(p.handle, '@sonnaa_eg'), bio = str(p.bio, 'تابعنا عشان تبقى أول واحد يعرف الجديد');\n  const stat = digits(str(p.stat, '30.6')), statLabel = str(p.statLabel, 'ألف متابع'), follow = str(p.followLabel, 'تابعنا');\n  const R = sideRight(p.side, name + bio);\n  const card = hex(p.cardColor, '#0f172a');\n  const s = (Math.min(W / 1920, H / 1080) * 1.9 * clamp(num(p.scale, 100), 40, 160)) / 100;\n  const st = tw(0.5, 0.46, EZ.bo(1.6));\n  const av = (i) => tw(0.72 + 0.05 * i, 0.28, EZ.p2o);\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, display: 'grid', placeItems: 'center' }}>\n      <div data-hf-side={R ? 'right' : 'left'} style={{ width: 700 * s, padding: 34 * s, borderRadius: 30 * s, background: card, color: '#ffffff', boxShadow: '0 ' + 28 * s + 'px ' + 80 * s + 'px rgba(15,23,42,0.2)', direction: R ? 'rtl' : 'ltr', textAlign: R ? 'right' : 'left' }}>\n        <div style={{ display: 'flex', alignItems: 'center', gap: 16 * s }}>\n          <div style={{ width: 70 * s, height: 70 * s, flexShrink: 0, borderRadius: 22 * s, background: 'rgba(255,255,255,0.72)' }} />\n          <div style={{ flex: 1, minWidth: 0 }}>\n            <div style={{ fontSize: 36 * s, fontWeight: 700, lineHeight: isRtl(name) ? 1.35 : 1.1, letterSpacing: lsp(name, '-0.04em'), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...bidi(name) }}>{name}</div>\n            <div style={{ marginTop: 2 * s, fontSize: 18 * s, color: '#94a3b8', ...bidi(handle) }}>{handle}</div>\n          </div>\n          <div style={{ flexShrink: 0, padding: 10 * s + 'px ' + 24 * s + 'px', borderRadius: 999, background: '#ffffff', color: card, fontSize: 20 * s, fontWeight: 700, lineHeight: 1.3, letterSpacing: lsp(follow, '-0.01em'), ...bidi(follow) }}>{follow}</div>\n        </div>\n        <div style={{ marginTop: 18 * s, fontSize: 19 * s, lineHeight: 1.5, color: 'rgba(255,255,255,0.72)', ...bidi(bio) }}>{bio}</div>\n        <div style={{ marginTop: 22 * s, display: 'flex', alignItems: 'baseline', gap: 14 * s, opacity: k01(st), transform: 'translateY(' + mix(28, 0, st) * s + 'px)' }}>\n          <span style={{ fontSize: 82 * s, fontWeight: 900, lineHeight: 1.1, letterSpacing: lsp(stat, '-0.08em'), direction: 'ltr', unicodeBidi: 'isolate' }}>{stat}</span>\n          {statLabel ? <span style={{ fontSize: 28 * s, fontWeight: 600, color: 'rgba(255,255,255,0.72)', ...bidi(statLabel) }}>{statLabel}</span> : null}\n        </div>\n        <div style={{ marginTop: 18 * s, display: 'flex', paddingInlineStart: 10 * s }}>\n          {[0, 1, 2, 3, 4, 5].map((i) => (\n            <span key={i} style={{ width: 46 * s, height: 46 * s, borderRadius: 999, border: 3 * s + 'px solid ' + card, marginInlineStart: -10 * s, background: i === 0 ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.45)', opacity: av(i), transform: 'translateY(' + mix(18, 0, av(i)) * s + 'px)' }} />\n          ))}\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "x-follow-card",
+        "type": "component",
+        "path": "registry/components/x-follow-card/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-bar-chart-race",
+      "name": "سباق الأعمدة — Bar Chart Race",
+      "desc": "رسم أعمدة أفقية مرتبة بتكبر وتسبق بعض سنة ورا سنة، والمحور بيتظبط لوحده والأول بيتلوّن بلون مميز. الأسماء والأعمدة بتتعكس للعربي.",
+      "category": "data-visualization",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 360,
+      "props": {
+        "title": "المشتركين حسب المدينة",
+        "subtitle": "مرتبين حسب عدد المشتركين",
+        "periodCaption": "السنة",
+        "periods": "2019, 2020, 2021, 2022, 2023, 2024",
+        "series": "القاهرة: 42, 58, 71, 96, 118, 131; الإسكندرية: 30, 46, 68, 92, 126, 168; الجيزة: 55, 62, 66, 70, 74, 79; المنصورة: 18, 33, 52, 61, 88, 104; أسيوط: 25, 28, 44, 58, 63, 72; طنطا: 12, 20, 39, 47, 55, 90; الأقصر: 8, 11, 15, 24, 40, 66; أسوان: 35, 37, 38, 40, 42, 44",
+        "barCount": 6,
+        "periodDuration": 2,
+        "valuePrefix": "",
+        "valueSuffix": " ألف",
+        "valueDecimals": 0,
+        "footer": "بيانات توضيحية",
+        "accent": "#c8452d",
+        "side": "auto",
+        "numerals": "latin"
+      },
+      "propSchema": [
+        {
+          "key": "title",
+          "type": "text",
+          "defaultValue": "المشتركين حسب المدينة",
+          "label": "العنوان"
+        },
+        {
+          "key": "subtitle",
+          "type": "text",
+          "defaultValue": "مرتبين حسب عدد المشتركين",
+          "label": "العنوان الفرعي"
+        },
+        {
+          "key": "periodCaption",
+          "type": "text",
+          "defaultValue": "السنة",
+          "label": "كلمة فوق السنة"
+        },
+        {
+          "key": "periods",
+          "type": "text",
+          "defaultValue": "2019, 2020, 2021, 2022, 2023, 2024",
+          "label": "الفترات (مفصولة بفاصلة)"
+        },
+        {
+          "key": "series",
+          "type": "text",
+          "defaultValue": "القاهرة: 42, 58, 71, 96, 118, 131; الإسكندرية: 30, 46, 68, 92, 126, 168; الجيزة: 55, 62, 66, 70, 74, 79; المنصورة: 18, 33, 52, 61, 88, 104; أسيوط: 25, 28, 44, 58, 63, 72; طنطا: 12, 20, 39, 47, 55, 90; الأقصر: 8, 11, 15, 24, 40, 66; أسوان: 35, 37, 38, 40, 42, 44",
+          "label": "البيانات (الاسم: قيم بفاصلة؛ وبين كل سلسلة ;)"
+        },
+        {
+          "key": "barCount",
+          "type": "number",
+          "defaultValue": 6,
+          "label": "عدد الأعمدة الظاهرة",
+          "min": 3,
+          "max": 12,
+          "step": 1
+        },
+        {
+          "key": "periodDuration",
+          "type": "number",
+          "defaultValue": 2,
+          "label": "مدة كل فترة (ثانية)",
+          "min": 0.4,
+          "max": 6,
+          "step": 0.1
+        },
+        {
+          "key": "valuePrefix",
+          "type": "text",
+          "defaultValue": "",
+          "label": "قبل الرقم"
+        },
+        {
+          "key": "valueSuffix",
+          "type": "text",
+          "defaultValue": " ألف",
+          "label": "بعد الرقم"
+        },
+        {
+          "key": "valueDecimals",
+          "type": "number",
+          "defaultValue": 0,
+          "label": "عدد الكسور العشرية",
+          "min": 0,
+          "max": 3,
+          "step": 1
+        },
+        {
+          "key": "footer",
+          "type": "text",
+          "defaultValue": "بيانات توضيحية",
+          "label": "ملاحظة أسفل الرسم"
+        },
+        {
+          "key": "accent",
+          "type": "color",
+          "defaultValue": "#c8452d",
+          "label": "لون الأول"
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة الشريط",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "يسار",
+              "value": "left"
+            },
+            {
+              "label": "يمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "numerals",
+          "type": "select",
+          "defaultValue": "latin",
+          "label": "شكل الأرقام",
+          "options": [
+            {
+              "label": "لاتينية 123",
+              "value": "latin"
+            },
+            {
+              "label": "عربية ١٢٣",
+              "value": "arabic"
+            }
+          ]
+        }
+      ],
+      "code": "const HfBarChartRace = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const title = str(p.title, 'المشتركين حسب المدينة'), subtitle = str(p.subtitle, 'مرتبين حسب عدد المشتركين');\n  const caption = str(p.periodCaption, 'السنة'), footer = str(p.footer, 'بيانات توضيحية');\n  let PERIODS = latinDigits(str(p.periods, '2019, 2020, 2021, 2022, 2023, 2024')).split(/[,،]/).map((s) => s.trim()).filter(Boolean);\n  if (!PERIODS.length) PERIODS = ['1'];\n  const NP = PERIODS.length;\n  const SERIES = latinDigits(str(p.series, '')).split(/[\\n;]/).map((line) => {\n    const at = line.indexOf(':');\n    if (at < 0) return null;\n    const vals = line.slice(at + 1).split(/[,،]/).map((v) => Number(v.trim())).filter((v) => v === v && Number.isFinite(v));\n    if (!vals.length || !line.slice(0, at).trim()) return null;\n    return { name: line.slice(0, at).trim(), values: Array.from({ length: NP }, (_, i) => vals[Math.min(i, vals.length - 1)]) };\n  }).filter(Boolean).slice(0, 24);\n  const N = SERIES.length;\n  const BARS = Math.round(clamp(num(p.barCount, 6), 1, 24));\n  const PD = clamp(num(p.periodDuration, 2), 0.1, 30);\n  const DEC = Math.round(clamp(num(p.valueDecimals, 0), 0, 6));\n  const prefix = str(p.valuePrefix, ''), suffix = str(p.valueSuffix, ' ألف');\n  const ACC = hex(p.accent, '#c8452d');\n  const R = sideRight(p.side, title + (SERIES[0] ? SERIES[0].name : ''));\n  const PITCH = 760 / BARS, BAR_H = Math.max(12, PITCH * 0.62), K = 10, KF = PD / K, KN = NP > 1 ? (NP - 1) * K + 1 : 1;\n  const valueAt = (tt, s) => {\n    if (NP < 2) return s.values[0];\n    const u = tt / PD, i = clamp(Math.floor(u), 0, NP - 2), f = clamp(u - i, 0, 1);\n    return s.values[i] + (s.values[i + 1] - s.values[i]) * f;\n  };\n  const ranksAt = (m) => {\n    const order = SERIES.map((s, j) => ({ j, v: valueAt(m * KF, s) })).sort((a, b) => b.v - a.v || a.j - b.j);\n    const row = []; order.forEach((o, r) => { row[o.j] = r; }); return row;\n  };\n  const mk = t / KF, m0 = clamp(Math.floor(mk), 0, Math.max(0, KN - 2));\n  const ra = ranksAt(m0), rb = KN < 2 ? ra : ranksAt(m0 + 1), e = KN < 2 ? 0 : EZ.none(clamp(mk - m0, 0, 1));\n  const ease = e * e * (3 - 2 * e);\n  const fmt = (v) => digits(prefix + v.toLocaleString('en-US', { minimumFractionDigits: DEC, maximumFractionDigits: DEC }) + suffix);\n  const values = SERIES.map((s) => valueAt(t, s));\n  const byValue = values.map((v, j) => j).sort((a, b) => values[b] - values[a] || a - b);\n  const leader = N ? byValue[0] : -1;\n  const scaleMax = Math.max(N ? values[leader] * 1.06 : 1, 1e-6);\n  const ex = Math.pow(10, Math.floor(Math.log10(scaleMax / 4))), fr = scaleMax / 4 / ex;\n  const stepV = ex * (fr <= 1 ? 1 : fr <= 2 ? 2 : fr <= 5 ? 5 : 10);\n  const X = (x) => (R ? 1920 - x : x);\n  const period = digits(PERIODS[clamp(Math.floor(t / PD), 0, NP - 1)]);\n  const S = Math.min(W / 1920, H / 1080);\n  const ink = '#1f1d1b', dim = '#6b6560', paper = '#f5f3ef';\n  const A = R ? 'right' : 'left';\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', overflow: 'hidden', background: paper }}>\n      <div data-hf-side={A} style={{ position: 'absolute', width: 1920, height: 1080, left: (W - 1920 * S) / 2, top: (H - 1080 * S) / 2, transform: 'scale(' + S + ')', transformOrigin: '0 0', overflow: 'hidden', fontFamily, color: ink }}>\n        <div style={{ position: 'absolute', top: 58, left: 96, width: 1728, display: 'flex', flexDirection: R ? 'row-reverse' : 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>\n          <div style={{ textAlign: A }}>\n            <div style={{ fontSize: 46, fontWeight: 700, lineHeight: isRtl(title) ? 1.4 : 1.1, letterSpacing: lsp(title, '-0.015em'), ...bidi(title) }}>{title}</div>\n            <div style={{ marginTop: 10, fontSize: 19, color: dim, ...bidi(subtitle) }}>{subtitle}</div>\n          </div>\n          <div style={{ display: 'flex', flexDirection: 'column', alignItems: R ? 'flex-start' : 'flex-end' }}>\n            <div style={{ fontSize: 15, fontWeight: 600, color: dim, letterSpacing: lsp(caption, '0.18em'), textTransform: caps(caption), ...bidi(caption) }}>{caption}</div>\n            <div style={{ marginTop: 4, fontSize: 72, fontWeight: 700, lineHeight: 1, fontVariantNumeric: 'tabular-nums', letterSpacing: lsp(period, '-0.02em'), direction: 'ltr', unicodeBidi: 'isolate' }}>{period}</div>\n          </div>\n        </div>\n        <div style={{ position: 'absolute', left: 0, top: 236, width: 1920, height: 760, overflow: 'hidden' }}>\n          {SERIES.map((s, j) => {\n            const rank = ra[j] + (rb[j] - ra[j]) * ease;\n            const bw = (values[j] / scaleMax) * 1180;\n            const z = byValue.indexOf(j);\n            const label = fmt(values[j]);\n            return (\n              <div key={j} style={{ position: 'absolute', top: 0, left: 0, width: 1920, height: PITCH, zIndex: 1000 - z, opacity: clamp(BARS - rank, 0, 1), transform: 'translateY(' + rank * PITCH + 'px)' }}>\n                <div style={{ position: 'absolute', [A]: 96, width: 272, top: '50%', transform: 'translateY(-50%)', fontSize: 26, fontWeight: 600, lineHeight: 1.7, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', background: paper, ...bidi(s.name), textAlign: R ? 'left' : 'right' }}>{s.name}</div>\n                <div style={{ position: 'absolute', [A]: 400, top: '50%', height: BAR_H, width: Math.max(0, bw), marginTop: -BAR_H / 2, borderRadius: 3, background: j === leader ? ACC : ink }} />\n                <div style={{ position: 'absolute', [A]: 404, top: '50%', transform: 'translate(' + (R ? -bw : bw) + 'px, -50%)', padding: '0 12px', fontSize: 26, fontWeight: 600, lineHeight: 1.7, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', background: paper, ...bidi(label) }}>{label}</div>\n              </div>\n            );\n          })}\n        </div>\n        <div style={{ position: 'absolute', inset: 0, zIndex: 5000 }}>\n          {Array.from({ length: 12 }, (_, i) => {\n            const tv = i * stepV, on = tv <= scaleMax, tx = X(400 + (tv / scaleMax) * 1180), tick = fmt(tv);\n            return (\n              <div key={i} style={{ opacity: on ? 1 : 0 }}>\n                <div style={{ position: 'absolute', left: 0, top: 232, width: 1, height: 768, background: i === 0 ? 'rgba(31,29,27,0.5)' : 'rgba(31,29,27,0.11)', transform: 'translateX(' + tx + 'px)' }} />\n                <div style={{ position: 'absolute', left: 0, top: 198, fontSize: 17, fontWeight: 500, color: dim, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', transform: 'translateX(' + tx + 'px) translateX(-50%)', ...bidi(tick) }}>{on ? tick : ''}</div>\n              </div>\n            );\n          })}\n        </div>\n        <div style={{ position: 'absolute', [A]: 96, top: 1014, fontSize: 16, color: dim, ...bidi(footer) }}>{footer}</div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "bar-chart-race",
+        "type": "block",
+        "path": "registry/blocks/bar-chart-race/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-before-after-wipe",
+      "name": "مسح قبل وبعد — Before / After Wipe",
+      "desc": "لوحتين فوق بعض: «بعد» بتتمسح فوق «قبل» بخط فاصل ومقبض دائري لحد نسبة التوقف، مع شارات للوحتين. في العربي المسح بيبدأ من اليمين.",
+      "category": "infographics",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "labelA": "قبل",
+        "labelB": "بعد",
+        "restSplit": 50,
+        "wipeAt": 0.25,
+        "accent": "green",
+        "scheme": "dark",
+        "side": "auto",
+        "exit": "none"
+      },
+      "propSchema": [
+        {
+          "key": "labelA",
+          "type": "text",
+          "defaultValue": "قبل",
+          "label": "شارة «قبل»"
+        },
+        {
+          "key": "labelB",
+          "type": "text",
+          "defaultValue": "بعد",
+          "label": "شارة «بعد»"
+        },
+        {
+          "key": "restSplit",
+          "type": "number",
+          "defaultValue": 50,
+          "label": "نسبة التوقف %",
+          "min": 0,
+          "max": 100,
+          "step": 1
+        },
+        {
+          "key": "wipeAt",
+          "type": "number",
+          "defaultValue": 0.25,
+          "label": "بداية المسح (ثانية)",
+          "min": 0,
+          "max": 8,
+          "step": 0.05
+        },
+        {
+          "key": "accent",
+          "type": "select",
+          "defaultValue": "green",
+          "label": "لون التمييز",
+          "options": [
+            {
+              "label": "أخضر",
+              "value": "green"
+            },
+            {
+              "label": "أزرق",
+              "value": "blue"
+            },
+            {
+              "label": "بنفسجي",
+              "value": "violet"
+            }
+          ]
+        },
+        {
+          "key": "scheme",
+          "type": "select",
+          "defaultValue": "dark",
+          "label": "نظام الألوان",
+          "options": [
+            {
+              "label": "داكن (نص فاتح)",
+              "value": "dark"
+            },
+            {
+              "label": "فاتح (نص داكن)",
+              "value": "light"
+            }
+          ]
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة ظهور «بعد»",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "من الشمال",
+              "value": "left"
+            },
+            {
+              "label": "من اليمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "exit",
+          "type": "select",
+          "defaultValue": "none",
+          "label": "حركة الخروج",
+          "options": [
+            {
+              "label": "بدون خروج",
+              "value": "none"
+            },
+            {
+              "label": "تلاشٍ",
+              "value": "fade"
+            },
+            {
+              "label": "صعود مع تلاشٍ",
+              "value": "up"
+            }
+          ]
+        }
+      ],
+      "code": "const HfBeforeAfterWipe = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const light = p.scheme === 'light';\n  const T = light\n    ? { bg: '#f4f6f9', fg: '#14161b', surface: '#ffffff', border: '#dfe4ec', muted: '#94a3b8', brand: '#1d4ed8' }\n    : { bg: '#07111f', fg: '#f8fafc', surface: '#172033', border: '#334155', muted: '#94a3b8', brand: '#22c55e' };\n  const chip = (s) => ({ position: 'absolute', zIndex: 4, top: 4 * ch, padding: 1.2 * ch + 'px ' + 2.2 * cw + 'px', borderRadius: 999, fontSize: Math.min(3 * cw, 4.2 * ch), lineHeight: isRtl(s) ? 1.35 : 1, letterSpacing: lsp(s, '0.08em'), textTransform: caps(s), whiteSpace: 'nowrap', ...bidi(s) });\n\n  const la = str(p.labelA, 'قبل').trim(), lb = str(p.labelB, 'بعد').trim();\n  const R = sideRight(p.side, la + lb);\n  const acc = { green: T.brand, blue: '#38bdf8', violet: '#c5a3ff' }[pick(p.accent, ['green', 'blue', 'violet'], 'green')];\n  const exitMode = pick(p.exit, ['none', 'fade', 'up'], 'none');\n  const wipeAt = clamp(num(p.wipeAt, 0.25), 0, 8), rest = clamp(num(p.restSplit, 50), 0, 100);\n  const IN0 = wipeAt + 1.05, OUT0 = exitMode === 'none' ? 0 : 0.5;\n  const sc = D < IN0 + OUT0 ? D / (IN0 + OUT0) : 1;\n  const OUT = OUT0 * sc, OUT_START = IN0 * sc + Math.max(0, D - (IN0 + OUT0) * sc);\n  const stageIn = tw(0, Math.min(0.32 * sc, IN0 * sc), EZ.p2o);\n  const split = rest * tw(wipeAt * sc, 1.05 * sc, EZ.sio);\n  const div = tw(wipeAt * sc, Math.min(0.22 * sc, 1.05 * sc), EZ.p1o);\n  const out = exitMode === 'none' ? 0 : tw(OUT_START, OUT, EZ.p2i);\n  const A = R ? 'right' : 'left', B = R ? 'left' : 'right';\n  const fill = (after) => ({ position: 'absolute', inset: 0, background: after ? 'linear-gradient(135deg, ' + mixHex(T.brand, T.surface, 0.32) + ' 0%, ' + T.surface + ' 58%, ' + mixHex(acc, T.surface, 0.22) + ' 100%)' : T.surface, backgroundImage: after ? undefined : 'linear-gradient(' + alpha(T.border, 0.34) + ' ' + 0.12 * cw + 'px, transparent ' + 0.12 * cw + 'px), linear-gradient(90deg, ' + alpha(T.border, 0.34) + ' ' + 0.12 * cw + 'px, transparent ' + 0.12 * cw + 'px)', backgroundSize: after ? undefined : 5 * cw + 'px ' + 5 * cw + 'px', display: 'grid', placeItems: 'center' });\n  const mock = (after) => (\n    <div style={{ width: 56 * cw, height: 56 * ch, boxSizing: 'border-box', padding: 4 * ch + 'px ' + 4 * cw + 'px', border: 0.16 * cw + 'px solid ' + (after ? mixHex(acc, T.border, 0.52) : T.border), borderRadius: 2.4 * cm, background: after ? mixHex(T.surface, T.brand, 0.86) : mixHex(T.surface, T.bg, 0.88), boxShadow: '0 ' + 2 * ch + 'px ' + 5 * cw + 'px ' + alpha(T.bg, 0.45) }}>\n      <div style={{ width: '34%', height: 4.4 * ch, marginBottom: 4 * ch, borderRadius: 1.2 * ch, background: after ? acc : T.muted, opacity: after ? 0.92 : 0.5 }} />\n      {[92, 68, 44].map((w) => <div key={w} style={{ width: w + '%', height: 2.4 * ch, marginBottom: 2.6 * ch, borderRadius: 1.2 * ch, background: after ? mixHex(T.brand, T.fg, 0.7) : T.muted, opacity: after ? 0.75 : 0.4 }} />)}\n    </div>\n  );\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, background: T.bg, color: T.fg, overflow: 'hidden' }}>\n      <div data-hf-side={A} style={{ position: 'absolute', inset: 0, direction: R ? 'rtl' : 'ltr', opacity: stageIn * (1 - out), transform: 'translateY(' + (exitMode === 'up' ? -6 * ch * out : 0) + 'px)' }}>\n        <div style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>\n          <div style={fill(false)}>{mock(false)}</div>\n          {la ? <div style={{ ...chip(la), [B]: 4 * cw, border: 0.14 * cw + 'px solid ' + T.border, background: mixHex(T.surface, T.bg, 0.88), color: T.muted, fontWeight: 600 }}>{la}</div> : null}\n        </div>\n        <div style={{ position: 'absolute', inset: 0, zIndex: 2, overflow: 'hidden', clipPath: R ? 'inset(0 0 0 ' + (100 - split) + '%)' : 'inset(0 ' + (100 - split) + '% 0 0)' }}>\n          <div style={fill(true)}>{mock(true)}</div>\n          {lb ? <div style={{ ...chip(lb), [A]: 4 * cw, border: 0.14 * cw + 'px solid ' + mixHex(acc, T.border, 0.62), background: mixHex(T.surface, T.bg, 0.88), color: T.fg, fontWeight: 600 }}>{lb}</div> : null}\n        </div>\n        <div style={{ position: 'absolute', zIndex: 5, top: 0, bottom: 0, [A]: split + '%', width: 0.4 * cw, background: T.fg, transform: 'translateX(' + (R ? 50 : -50) + '%)', opacity: div, visibility: div > 0 ? 'visible' : 'hidden' }}>\n          <div style={{ position: 'absolute', top: '50%', left: '50%', width: Math.min(5 * cw, 7 * ch), height: Math.min(5 * cw, 7 * ch), transform: 'translate(-50%, -50%)', boxSizing: 'border-box', borderRadius: '50%', border: 0.3 * cw + 'px solid ' + acc, background: T.fg }} />\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "before-after-wipe",
+        "type": "component",
+        "path": "registry/components/before-after-wipe/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    },
+    {
+      "type": "mg-template",
+      "id": "hf-comparison-split",
+      "name": "مقارنة بشاشة مقسومة — Comparison Split",
+      "desc": "مقارنة بين شاشتين: نسخة باهتة «قبل» ونسخة مضيئة «بعد» بتتكشف بخط فاصل أفقي أو رأسي، وبعدين تختفي. الجهات بتتعكس للعربي.",
+      "category": "infographics",
+      "width": 1920,
+      "height": 1080,
+      "durationInFrames": 120,
+      "props": {
+        "labelA": "الطريقة القديمة",
+        "labelB": "مع الذكاء الاصطناعي",
+        "split": 50,
+        "orientation": "horizontal",
+        "side": "auto",
+        "accentColor": "#f8fafc"
+      },
+      "propSchema": [
+        {
+          "key": "labelA",
+          "type": "text",
+          "defaultValue": "الطريقة القديمة",
+          "label": "شارة الجهة الأولى"
+        },
+        {
+          "key": "labelB",
+          "type": "text",
+          "defaultValue": "مع الذكاء الاصطناعي",
+          "label": "شارة الجهة التانية"
+        },
+        {
+          "key": "split",
+          "type": "number",
+          "defaultValue": 50,
+          "label": "نسبة التقسيم %",
+          "min": 0,
+          "max": 100,
+          "step": 1
+        },
+        {
+          "key": "orientation",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "label": "اتجاه التقسيم",
+          "options": [
+            {
+              "label": "أفقي (جنب بعض)",
+              "value": "horizontal"
+            },
+            {
+              "label": "رأسي (فوق وتحت)",
+              "value": "vertical"
+            }
+          ]
+        },
+        {
+          "key": "side",
+          "type": "select",
+          "defaultValue": "auto",
+          "label": "جهة ظهور «بعد»",
+          "options": [
+            {
+              "label": "تلقائي حسب اتجاه النص",
+              "value": "auto"
+            },
+            {
+              "label": "من الشمال",
+              "value": "left"
+            },
+            {
+              "label": "من اليمين",
+              "value": "right"
+            }
+          ]
+        },
+        {
+          "key": "accentColor",
+          "type": "color",
+          "defaultValue": "#f8fafc",
+          "label": "لون النقاط"
+        }
+      ],
+      "code": "const HfComparisonSplit = ({ item }) => {\n\n  const frame = useCurrentFrame();\n  const vc = useVideoConfig();\n  const fps = vc.fps || 30;\n  const t = frame / fps;\n  const D = Math.max(1, vc.durationInFrames || 1) / fps;\n  const p = (item && item.props) || {};\n  const W = (item && item.width) || vc.width || 1920;\n  const H = (item && item.height) || vc.height || 1080;\n  const cw = W / 100;\n  const ch = H / 100;\n  const cm = Math.min(W, H) / 100;\n  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));\n  const k01 = (x) => clamp(x, 0, 1);\n  const mix = (a, b, k) => a + (b - a) * k;\n  const EZ = {\n    none: (x) => x,\n    p1o: Easing.out(Easing.quad), p1i: Easing.in(Easing.quad),\n    p2o: Easing.out(Easing.cubic), p2i: Easing.in(Easing.cubic), p2io: Easing.inOut(Easing.cubic),\n    p3o: Easing.out(Easing.poly(4)), p3i: Easing.in(Easing.poly(4)),\n    p4o: Easing.out(Easing.poly(5)), p4i: Easing.in(Easing.poly(5)),\n    sio: Easing.inOut(Easing.sin), xo: Easing.out(Easing.exp),\n    bo: (s) => Easing.out(Easing.back(s === undefined ? 1.70158 : s)),\n  };\n  const tw = (start, dur, ease) => {\n    const x = dur > 0 ? k01((t - start) / dur) : (t >= start ? 1 : 0);\n    return (ease || EZ.none)(x);\n  };\n  const yoyo = (start, half, ease) => {\n    if (half <= 0 || t <= start || t >= start + half * 2) return 0;\n    const u = (t - start) / half;\n    return (ease || EZ.none)(u <= 1 ? u : 2 - u);\n  };\n  const str = (v, d) => (v === undefined || v === null ? d : String(v));\n  const num = (v, d) => {\n    const n = Number(v);\n    return v === '' || v === null || v === undefined || !Number.isFinite(n) ? d : n;\n  };\n  const pick = (v, list, d) => (list.indexOf(v) >= 0 ? v : d);\n  const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);\n  const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));\n  const hexMix = (a, b, w) => {\n    const x = rgbOf(a), y = rgbOf(b);\n    return 'rgb(' + x.map((v, i) => Math.round(v * w + y[i] * (1 - w))).join(',') + ')';\n  };\n  const alpha = (c, a) => 'rgba(' + rgbOf(c).join(',') + ',' + a + ')';\n  const RTL_RE = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/;\n  const dirOf = (s) => {\n    const m = String(s).match(/[A-Za-z\\u00c0-\\u024f\\u0370-\\u03ff\\u0400-\\u04ff\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc]/);\n    return m && RTL_RE.test(m[0]) ? 'rtl' : 'ltr';\n  };\n  const isRtl = (s) => dirOf(s) === 'rtl';\n  const bidi = (s) => ({ direction: dirOf(s), unicodeBidi: 'plaintext' });\n  const lsp = (s, v) => (RTL_RE.test(String(s)) ? 0 : v);\n  const caps = (s) => (RTL_RE.test(String(s)) ? 'none' : 'uppercase');\n  const sideRight = (v, s) => (v === 'right' ? true : v === 'left' ? false : isRtl(s));\n  const HF_ACCENT = { green: '#71f5a7', blue: '#61a8ff', violet: '#c5a3ff' };\n\n  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';\n  const arabicDigits = p.numerals === 'arabic';\n  const digits = (s) => (arabicDigits\n    ? String(s).replace(/[0-9]/g, (d) => AR_DIGITS[Number(d)]).replace(/([٠-٩])([.,])(?=[٠-٩])/g, (m, d, sep) => d + (sep === '.' ? '٫' : '٬')).replace(/%/g, '٪')\n    : String(s));\n  const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/٫/g, '.').replace(/٬/g, ',');\n  const hexOf = (rgb) => '#' + rgb.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');\n  const mixHex = (a, b, w) => hexOf(rgbOf(a).map((v, i) => v * w + rgbOf(b)[i] * (1 - w)));\n\n  const light = p.scheme === 'light';\n  const T = light\n    ? { bg: '#f4f6f9', fg: '#14161b', surface: '#ffffff', border: '#dfe4ec', muted: '#94a3b8', brand: '#1d4ed8' }\n    : { bg: '#07111f', fg: '#f8fafc', surface: '#172033', border: '#334155', muted: '#94a3b8', brand: '#22c55e' };\n  const chip = (s) => ({ position: 'absolute', zIndex: 4, top: 4 * ch, padding: 1.2 * ch + 'px ' + 2.2 * cw + 'px', borderRadius: 999, fontSize: Math.min(3 * cw, 4.2 * ch), lineHeight: isRtl(s) ? 1.35 : 1, letterSpacing: lsp(s, '0.08em'), textTransform: caps(s), whiteSpace: 'nowrap', ...bidi(s) });\n\n  const la = str(p.labelA, 'الطريقة القديمة').trim(), lb = str(p.labelB, 'مع الذكاء الاصطناعي').trim();\n  const R = sideRight(p.side, la + lb);\n  const V = p.orientation === 'vertical';\n  const acc = hex(p.accentColor, '#f8fafc');\n  const target = clamp(num(p.split, 50), 0, 100);\n  const sc = D < 1.9 ? D / 1.9 : 1;\n  const OUT = 0.5 * sc, OUT_START = 1.4 * sc + Math.max(0, D - 1.9 * sc);\n  const split = target * tw(0.25 * sc, 1.05 * sc, EZ.sio);\n  const op = tw(0, 0.32 * sc, EZ.p2o) * (1 - tw(OUT_START, OUT, EZ.p2o));\n  const A = R ? 'right' : 'left', B = R ? 'left' : 'right';\n  const glow = alpha(T.fg, 0.45);\n  const clip = V ? 'inset(0 0 ' + (100 - split) + '% 0)' : R ? 'inset(0 0 0 ' + (100 - split) + '%)' : 'inset(0 ' + (100 - split) + '% 0 0)';\n  const win = (after) => (\n    <div style={{ position: 'absolute', [A]: 14 * cw, top: 18 * ch, width: 72 * cw, height: 64 * ch, overflow: 'hidden', borderRadius: Math.min(3 * cw, 5 * ch), border: 0.16 * cw + 'px solid ' + (after ? glow : T.border), background: after ? mixHex(T.fg, T.surface, 0.08) : mixHex(T.surface, T.muted, 0.9), boxShadow: '0 ' + 2.2 * ch + 'px ' + (after ? 7 : 6) * cw + 'px ' + (after ? 'rgba(0,0,0,0.18)' : alpha(T.bg, 0.5)) }}>\n      <div style={{ height: 12 * ch, display: 'flex', alignItems: 'center', gap: 1.2 * cw, padding: '0 ' + 2.4 * cw + 'px', borderBottom: 0.14 * cw + 'px solid ' + T.border }}>\n        {[0, 1, 2].map((d) => <div key={d} style={{ width: Math.min(2.2 * cw, 3.2 * ch), height: Math.min(2.2 * cw, 3.2 * ch), borderRadius: '50%', background: after ? acc : T.muted, opacity: after ? 1 : 0.55 }} />)}\n      </div>\n      <div style={{ position: 'relative', height: 52 * ch }}>\n        <div style={{ position: 'absolute', [A]: 7 * cw, top: 9 * ch, width: 31 * cw }}>\n          {[94, 72, 48].map((w) => <div key={w} style={{ width: w + '%', height: 2.3 * ch, marginBottom: 2.4 * ch, borderRadius: 2 * ch, background: after ? alpha(T.fg, 0.72) : T.muted, opacity: after ? 1 : 0.48 }} />)}\n        </div>\n        <div style={{ position: 'absolute', [B]: 7 * cw, top: 7 * ch, width: Math.min(22 * cw, 32 * ch), height: Math.min(22 * cw, 32 * ch), boxSizing: 'border-box', borderRadius: R ? '64% 36% 42% 58%' : '36% 64% 58% 42%', border: 0.3 * cw + 'px solid ' + (after ? glow : T.border), background: after ? alpha(T.fg, 0.72) : T.muted, boxShadow: after ? '0 0 ' + 5 * cw + 'px rgba(0,0,0,0.18)' : 'none', opacity: after ? 1 : 0.5 }} />\n      </div>\n    </div>\n  );\n  const grid = 'linear-gradient(' + alpha(T.border, 0.38) + ' ' + 0.12 * cw + 'px, transparent ' + 0.12 * cw + 'px), linear-gradient(90deg, ' + alpha(T.border, 0.38) + ' ' + 0.12 * cw + 'px, transparent ' + 0.12 * cw + 'px)';\n  const knob = Math.min(5 * cw, 7 * ch);\n  const fontFamily = 'Cairo, Inter, Segoe UI, Arial, system-ui, sans-serif';\n  return (\n    <AbsoluteFill style={{ pointerEvents: 'none', fontFamily, background: T.bg, color: T.fg, overflow: 'hidden' }}>\n      <div data-hf-side={A} style={{ position: 'absolute', inset: 0, direction: R ? 'rtl' : 'ltr', opacity: op }}>\n        <div style={{ position: 'absolute', inset: 0, background: T.surface, backgroundImage: grid, backgroundSize: 5 * cw + 'px ' + 5 * cw + 'px' }}>{win(false)}</div>\n        <div style={{ position: 'absolute', inset: 0, zIndex: 2, background: mixHex(T.fg, T.surface, 0.18), clipPath: clip }}>{win(true)}</div>\n        {la ? <div style={{ ...chip(la), ...(V ? { top: 'auto', bottom: 4 * ch } : {}), [B]: 4 * cw, border: 0.14 * cw + 'px solid ' + T.border, background: T.surface, color: T.muted, fontWeight: 700 }}>{la}</div> : null}\n        {lb ? <div style={{ ...chip(lb), [A]: 4 * cw, border: 0.14 * cw + 'px solid ' + glow, background: mixHex(T.fg, T.surface, 0.08), color: T.fg, fontWeight: 700 }}>{lb}</div> : null}\n        <div style={{ position: 'absolute', zIndex: 5, background: T.fg, boxShadow: '0 0 ' + 1.4 * cw + 'px ' + glow + ', 0 0 ' + 3 * cw + 'px rgba(0,0,0,0.45)', ...(V ? { left: 0, right: 0, top: split + '%', height: 0.45 * ch, transform: 'translateY(-50%)' } : { top: 0, bottom: 0, [A]: split + '%', width: 0.45 * cw, transform: 'translateX(' + (R ? 50 : -50) + '%)' }) }}>\n          <div style={{ position: 'absolute', top: '50%', left: '50%', width: knob, height: knob, transform: 'translate(-50%, -50%)', boxSizing: 'border-box', borderRadius: '50%', border: 0.3 * cw + 'px solid ' + T.bg, background: T.fg, boxShadow: '0 0 ' + 2.2 * cw + 'px ' + glow }} />\n        </div>\n      </div>\n    </AbsoluteFill>\n  );\n};",
+      "source": {
+        "project": "HyperFrames",
+        "item": "comparison-split",
+        "type": "component",
+        "path": "registry/components/comparison-split/",
+        "repository": "https://github.com/heygen-com/hyperframes",
+        "commit": "1428f87",
+        "license": "Apache-2.0",
+        "modified": "modified: re-implemented as a Remotion React template (GSAP timeline rewritten as frame-driven interpolate/Easing; variables exposed as props with Arabic labels; RTL-aware text; catalog fonts instead of upstream fonts)"
+      }
+    }
+  ]
+}

@@ -29,8 +29,17 @@ import { GEOM_GRID_H, GEOM_GRID_W, type GeomRect } from './geometry-math';
 import type { FrameGeom } from './geometry-math';
 import type { FaceDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
 
+/** Full-resolution person confidence (0..1) at the segmenter's output size. */
+export interface PersonConfidenceMask {
+  data: Float32Array;
+  width: number;
+  height: number;
+}
+
 export interface MediaPipeRuntime {
   segment: (canvas: HTMLCanvasElement) => { face: GeomRect | null; occ: Uint8Array };
+  /** Raw person mask for background removal; optional so geometry fakes stay valid. */
+  segmentMask?: (canvas: HTMLCanvasElement) => PersonConfidenceMask | null;
   delegate: 'CPU' | 'GPU';
   close: () => void;
 }
@@ -98,6 +107,7 @@ async function loadRuntime(signal: AbortSignal): Promise<MediaPipeRuntime | null
       return {
         delegate,
         segment: (canvas) => inferFrame(activeSegmenter, activeDetector, canvas),
+        segmentMask: (canvas) => personConfidence(activeSegmenter, canvas),
         close: () => {
           closeTask(activeDetector);
           closeTask(activeSegmenter);
@@ -193,6 +203,23 @@ export function __resetMediaPipeRuntime(): void {
 export function __setMediaPipeRuntimeLoaderForVerification(loader: RuntimeLoader | null): void {
   __resetMediaPipeRuntime();
   runtimeLoader = loader ?? loadRuntime;
+}
+
+function personConfidence(segmenter: ImageSegmenter, canvas: HTMLCanvasElement): PersonConfidenceMask | null {
+  try {
+    const result = segmenter.segment(canvas);
+    try {
+      const conf = result.confidenceMasks?.[0];
+      // Copy: the mask's backing store is released by close() below.
+      return conf ? { data: new Float32Array(conf.getAsFloat32Array()), width: conf.width, height: conf.height } : null;
+    } finally {
+      result.confidenceMasks?.forEach((mask) => mask.close());
+      result.categoryMask?.close();
+      result.close();
+    }
+  } catch {
+    return null;
+  }
 }
 
 function inferFrame(

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { sourceFramesToTimelineFrames, timelineFramesToSourceFrames } from '../editor/sourceLimit';
+import { waveformColumns, type TimelineDetail } from '../device/performanceDefaults';
 
 // Timeline clip previews: waveform peaks and video thumbnail strips. The server generates and caches
 // /api/waveform and /api/filmstrip (see server/plugins/media-preview.ts); this module only handles
@@ -207,14 +208,16 @@ export function filmstripBackground(
  */
 export function peaksPath(
   preview: ClipPreview,
-  { widthPx, height, fps, srcInFrame, durationInFrames, playbackRate }: {
+  { widthPx, height, fps, srcInFrame, durationInFrames, playbackRate, detail = 'standard' }: {
     widthPx: number; height: number; fps: number;
     srcInFrame: number; durationInFrames: number; playbackRate: number;
+    /** Device-tier timeline detail (src/device/performanceDefaults.ts); 'low' draws half the bars. */
+    detail?: TimelineDetail;
   },
 ): string {
   const { peaks, peaksPerSecond } = preview;
   if (!peaks.length || widthPx <= 0) return '';
-  const cols = Math.max(1, Math.min(2000, Math.floor(widthPx / 2)));
+  const cols = waveformColumns(widthPx, detail);
   const mid = height / 2;
   const perFrame = peaksPerSecond / fps; // How many peaks does one source frame correspond to?
   const startIdx = srcInFrame * perFrame;

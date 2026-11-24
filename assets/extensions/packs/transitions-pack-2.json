@@ -1,0 +1,974 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "transitions-pack-2",
+  "name": "انتقالات سينمائية - الجزء الثاني",
+  "version": "1.0.0",
+  "author": "Arabic Studio",
+  "description": "مجموعة ثانية من الانتقالات الإبداعية المتنوعة — Cinematic Transitions Part 2",
+  "items": [
+    {
+      "type": "transition",
+      "id": "tr-burn",
+      "name": "احتراق ورقي حار",
+      "desc": "حواف لهب متوهجة تلتهم الصورة لتكشف المشهد أسفلها — burn",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec3 color = vec3(0.9000, 0.4000, 0.2000);\n\n// Author: gre\n// License: MIT\n// Description: A crossfade that brightens toward a color in the middle\n// Tags: fade, color, flash\n// @color Color the images brighten toward\nvec4 transition (vec2 uv) {\n  return mix(\n    getFromColor(uv) + vec4(u_progress*color, 1.0),\n    getToColor(uv) + vec4((1.0-u_progress)*color, 1.0),\n    u_progress\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-burn0",
+      "name": "تآكل رمادي كربوني",
+      "desc": "تآكل يحاكي احتراق الحواف باللون الأسود الكربوني — burn0",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec3 burnColor = vec3(1.0000, 0.5000, 0.0000);\n\n// Author: liubailin2020@gmail.com\n// License: MIT\n// Description: The outgoing image burns away in noisy, glowing patches\n// Tags: burn, fire, noise\n\n// @color Color of the burning edges\n\nfloat random (in vec2 st) {\n    return fract(sin(dot(st.xy,\n                         vec2(12.9898,78.233)))*\n        43758.5453123);\n}\n\n// Based on Morgan McGuire @morgan3d\n// https://www.shadertoy.com/view/4dS3Wd\nfloat noise (in vec2 st) {\n    vec2 i = floor(st);\n    vec2 f = fract(st);\n\n    float a = random(i);\n    float b = random(i + vec2(1.0, 0.0));\n    float c = random(i + vec2(0.0, 1.0));\n    float d = random(i + vec2(1.0, 1.0));\n\n    vec2 u = f * f * (3.0 - 2.0 * f);\n\n    return mix(a, b, u.x) +\n            (c - a)* u.y * (1.0 - u.x) +\n            (d - b) * u.x * u.y;\n}\n\n#define OCTAVES 4\nfloat fbm (in vec2 st) {\n    float value = 0.0;\n    float amplitude = .5;\n    for (int i = 0; i < OCTAVES; i++) {\n        value += amplitude * noise(st);\n        st *= 2.;\n        amplitude *= .5;\n    }\n    return value;\n}\n\nvec4 transition (vec2 uv) {\n    if (u_progress <= 0.0) return getFromColor(uv);\n    if (u_progress >= 1.0) return getToColor(uv);\n    vec4 from = getFromColor(uv);\n    vec4 to = getToColor(uv);\n    float n = fbm(uv * 4.);\n    float l = smoothstep(u_progress, u_progress + 0.05, n);\n    float edge = (1.0 - l) * l * 5.0;\n    return mix(to, from, l) + vec4(burnColor, 0.0) * edge;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-chessboard",
+      "name": "رقعة الشطرنج التبادلية",
+      "desc": "خلايا شطرنج تتبادل الظهور تدريجياً بطريقة هندسية — chessboard",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_grid_num;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: lql\n// License: MIT\n// Description: A chessboard pattern of squares reveals the incoming image\n// Tags: grid, squares, pattern\n\n// @param Number of squares per row\n\nvec4 transition(vec2 uv) {\n    vec2 st = uv * u_grid_num;\n    vec2 idx = floor(st);\n    vec2 grid = fract(st);\n\n    vec4 a = getFromColor(uv);\n    vec4 b = getToColor(uv);\n\n    float checker = mod(idx.x + idx.y, 2.0);\n    float mixFactor;\n\n    if (u_progress <= 0.5) {\n        mixFactor = (checker > 0.5) ? step(grid.x, u_progress * 2.0) : 0.0;\n    } else {\n        mixFactor = (checker < 0.5) ? step(grid.x, (u_progress - 0.5) * 2.0) : 1.0;\n    }\n\n    return mix(a, b, mixFactor);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "grid_num",
+          "label": "Number of squares per row",
+          "default": 10,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-circle",
+      "name": "دائرة ناعمة متوسعة",
+      "desc": "دائرة ناعمة الحواف تكبر تدريجياً في وسط الشاشة — circle",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 center = vec2(0.5000, 0.5000);\nconst vec3 backColor = vec3(0.1000, 0.1000, 0.1000);\n\n// Author: Fernando Kuteken\n// License: MIT\n// Description: The outgoing image closes into a circle over a background color, then the incoming one opens from it\n// Tags: circle, iris, shape\n\n// @param Center of the circle\n// @color Background color\n\nvec4 transition (vec2 uv) {\n  \n  float distance = length(uv - center);\n  float radius = sqrt(8.0) * abs(u_progress - 0.5);\n  \n  if (distance > radius) {\n    return vec4(backColor, 1.0);\n  }\n  else {\n    if (u_progress < 0.5) return getFromColor(uv);\n    else return getToColor(uv);\n  }\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-circleopen",
+      "name": "انفتاح العدسة المستديرة",
+      "desc": "انفتاح دائري سريع يماثل فتحة غالق عدسة الكاميرا — circleopen",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool opening = true;\n\n// Author: gre\n// License: MIT\n// Description: A soft-edged circle opens from the center to reveal the incoming image\n// Tags: circle, iris, wipe\n// @param Softness of the circle's edge\n// @param Open the circle; false closes it instead\n\nconst vec2 center = vec2(0.5, 0.5);\nconst float SQRT_2 = 1.414213562373;\n\nvec4 transition (vec2 uv) {\n  float x = opening ? u_progress : 1.-u_progress;\n  float m = smoothstep(-u_smoothness, 0.0, SQRT_2*distance(center, uv) - x*(1.+u_smoothness));\n  return mix(getFromColor(uv), getToColor(uv), opening ? 1.-m : m);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of the circle's edge",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-colorphase",
+      "name": "تدرج فصول الألوان",
+      "desc": "تحول متدرج يعبر بين درجات لونية متعددة قبل الاستقرار — colorphase",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec4 fromStep = vec4(0.0000, 0.2000, 0.4000, 0.0000);\nconst vec4 toStep = vec4(0.6000, 0.8000, 1.0000, 1.0000);\n\n// Author: gre\n// License: MIT\n// Description: A crossfade in which each color channel changes at a different time\n// Tags: fade, color\n\n// Usage: fromStep and toStep must be in [0.0, 1.0] range \n// and all(fromStep) must be < all(toStep)\n\n// @range(0, 1) When each channel (r, g, b, a) starts changing\n// @range(0, 1) When each channel (r, g, b, a) finishes changing\n\nvec4 transition (vec2 uv) {\n  vec4 a = getFromColor(uv);\n  vec4 b = getToColor(uv);\n  return mix(a, b, smoothstep(fromStep, toStep, vec4(u_progress)));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-coord-from-in",
+      "name": "إحداثيات متداخلة ناعمة",
+      "desc": "إعادة توجيه الإحداثيات لرسم المشهد الجديد بانسيابية — coord-from-in",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: haiyoucuv\n// License: MIT\n// Description: A crossfade in which the colors of one image displace the other\n// Tags: displace, distort, blend\n\nvec4 transition (vec2 uv) {\n\n  vec4 coordTo = getToColor(uv);\n  vec4 coordFrom = getFromColor(uv);\n\n  return mix(\n    getFromColor(mix(uv, coordTo.rg, u_progress)),\n    getToColor(mix(coordFrom.rg, uv, u_progress)),\n    u_progress\n  );\n\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-crosshatch",
+      "name": "تظليل الخطوط المتقاطعة",
+      "desc": "تظليل بقلم الرصاص يتكون من خطوط متقاطعة تكشف المشهد — crosshatch",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_threshold;\nuniform float u_fadeEdge;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 center = vec2(0.5000, 0.5000);\n\n// License: MIT\n// Author: pthrasher\n// Description: The incoming image appears through a crosshatch of lines spreading from the center\n// Tags: pattern, lines, noise\n// adapted by gre from https://gist.github.com/pthrasher/04fd9a7de4012cbb03f6\n\n// @param Point the lines spread from\n\nfloat rand(vec2 co) {\n  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);\n}\nvec4 transition(vec2 p) {\n  float dist = distance(center, p) / u_threshold;\n  float r = u_progress - min(rand(vec2(p.y, 0.0)), rand(vec2(0.0, p.x)));\n  return mix(getFromColor(p), getToColor(p), mix(0.0, mix(step(dist, r), 1.0, smoothstep(1.0-u_fadeEdge, 1.0, u_progress)), smoothstep(0.0, u_fadeEdge, u_progress)));    \n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "threshold",
+          "label": "threshold",
+          "default": 3,
+          "min": 0,
+          "max": 9,
+          "step": 1
+        },
+        {
+          "key": "fadeEdge",
+          "label": "fadeEdge",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-crosswarp",
+      "name": "التواء مشوه متقاطع",
+      "desc": "تشويه مرن يمط المشهدين باتجاهين متضادين — crosswarp",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Eke Péter <peterekepeter@gmail.com>\n// License: MIT\n// Description: The outgoing image zooms in while the incoming one zooms out into place, sweeping from right to left\n// Tags: warp, zoom, horizontal\nvec4 transition(vec2 p) {\n  float x = u_progress;\n  x=smoothstep(.0,1.0,(x*2.0+p.x-1.0));\n  return mix(getFromColor((p-.5)*(1.-x)+.5), getToColor((p-.5)*x+.5), x);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-cube",
+      "name": "مكعب دوار ثلاثي الأبعاد",
+      "desc": "دوران مجسم ثلاثي الأبعاد يعكس إضاءة الواقع بدقة — cube",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_persp;\nuniform float u_unzoom;\nuniform float u_reflection;\nuniform float u_floating;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The two images are faces of a rotating 3D cube, with a floor u_reflection\n// Tags: 3d, cube, rotate, u_reflection\n// @range(0, 1) Amount of perspective\n// @range(0, 1) Strength of the u_reflection\n\nvec2 project (vec2 p) {\n  return p * vec2(1.0, -1.2) + vec2(0.0, -u_floating/100.);\n}\n\nbool inBounds (vec2 p) {\n  return all(lessThan(vec2(0.0), p)) && all(lessThan(p, vec2(1.0)));\n}\n\nvec4 bgColor (vec2 p, vec2 pfr, vec2 pto) {\n  vec4 c = vec4(0.0, 0.0, 0.0, 1.0);\n  pfr = project(pfr);\n  // FIXME avoid branching might help perf!\n  if (inBounds(pfr)) {\n    c += mix(vec4(0.0), getFromColor(pfr), u_reflection * mix(1.0, 0.0, pfr.y));\n  }\n  pto = project(pto);\n  if (inBounds(pto)) {\n    c += mix(vec4(0.0), getToColor(pto), u_reflection * mix(1.0, 0.0, pto.y));\n  }\n  return c;\n}\n\n// p : the position\n// u_persp : the perspective in [ 0, 1 ]\n// center : the xcenter in [0, 1] \\ 0.5 excluded\nvec2 xskew (vec2 p, float u_persp, float center) {\n  float x = mix(p.x, 1.0-p.x, center);\n  return (\n    (\n      vec2( x, (p.y - 0.5*(1.0-u_persp) * x) / (1.0+(u_persp-1.0)*x) )\n      - vec2(0.5-distance(center, 0.5), 0.0)\n    )\n    * vec2(0.5 / distance(center, 0.5) * (center<0.5 ? 1.0 : -1.0), 1.0)\n    + vec2(center<0.5 ? 0.0 : 1.0, 0.0)\n  );\n}\n\nvec4 transition(vec2 op) {\n  float uz = u_unzoom * 2.0*(0.5-distance(0.5, u_progress));\n  vec2 p = -uz*0.5+(1.0+uz) * op;\n  vec2 fromP = xskew(\n    (p - vec2(u_progress, 0.0)) / vec2(1.0-u_progress, 1.0),\n    1.0-mix(u_progress, 0.0, u_persp),\n    0.0\n  );\n  vec2 toP = xskew(\n    p / vec2(u_progress, 1.0),\n    mix(pow(u_progress, 2.0), 1.0, u_persp),\n    1.0\n  );\n  // FIXME avoid branching might help perf!\n  if (inBounds(fromP)) {\n    return getFromColor(fromP);\n  }\n  else if (inBounds(toP)) {\n    return getToColor(toP);\n  }\n  return bgColor(op, fromP, toP);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "persp",
+          "label": "Amount of perspective",
+          "default": 0.7,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "unzoom",
+          "label": "unzoom",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "reflection",
+          "label": "Strength of the reflection",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "floating",
+          "label": "floating",
+          "default": 3,
+          "min": 0,
+          "max": 9,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-directional-easing",
+      "name": "انزلاق اتجاهي انسيابي",
+      "desc": "حركة انزلاق متسارعة ومتباطئة تعطي وزناً طبيعياً — directional-easing",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 direction = vec2(0.0000, 1.0000);\n\n// Author: Max Plotnikov\n// License: MIT\n// Description: Like Directional, with an eased movement\n// Tags: slide, push, directional\n\n// @param Direction of the movement\n\nvec4 transition (vec2 uv) {\n  float easing = sqrt((2.0 - u_progress) * u_progress);\n  vec2 p = uv + easing * sign(direction);\n  vec2 f = fract(p);\n  return mix(\n    getToColor(f),\n    getFromColor(f),\n    step(0.0, p.y) * step(p.y, 1.0) * step(0.0, p.x) * step(p.x, 1.0)\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-directionalwarp",
+      "name": "التواء اتجاهي حركي",
+      "desc": "مط وتمويج اللقطة على طول مسار الحركة الاتجاهية — directionalwarp",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 direction = vec2(-1.0000, 1.0000);\n\n// Author: pschroen\n// License: MIT\n// Description: A diagonal wipe with a warped, smeared edge\n// Tags: wipe, warp, directional\n\n// @param Softness of the edge\n// @param Direction of the wipe\n\nconst vec2 center = vec2(0.5, 0.5);\n\nvec4 transition (vec2 uv) {\n  vec2 v = normalize(direction);\n  v /= abs(v.x) + abs(v.y);\n  float d = v.x * center.x + v.y * center.y;\n  float m = 1.0 - smoothstep(-u_smoothness, 0.0, v.x * uv.x + v.y * uv.y - (d - 0.5 + u_progress * (1.0 + u_smoothness)));\n  return mix(getFromColor((uv - 0.5) * (1.0 - m) + 0.5), getToColor((uv - 0.5) * m + 0.5), m);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of the edge",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-directionalwipe",
+      "name": "مسح اتجاهي بزاوية حادة",
+      "desc": "خط مسح مستقيم يتحرك بنعومة عبر زاوية محددة — directionalwipe",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 direction = vec2(1.0000, -1.0000);\n\n// Author: gre\n// License: MIT\n// Description: A soft-edged diagonal wipe\n// Tags: wipe, directional\n\n// @param Direction of the wipe\n// @param Softness of the edge\n \nconst vec2 center = vec2(0.5, 0.5);\n \nvec4 transition (vec2 uv) {\n  vec2 v = normalize(direction);\n  v /= abs(v.x)+abs(v.y);\n  float d = v.x * center.x + v.y * center.y;\n  float m =\n    (1.0-step(u_progress, 0.0)) * // there is something wrong with our formula that makes m not equals 0.0 with u_progress is 0.0\n    (1.0 - smoothstep(-u_smoothness, 0.0, v.x * uv.x + v.y * uv.y - (d-0.5+u_progress*(1.+u_smoothness))));\n  return mix(getFromColor(uv), getToColor(uv), m);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of the edge",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-dissolve",
+      "name": "تلاشي حبيبي تذويبي",
+      "desc": "تفتت الصورة إلى جزيئات مجهرية تذوب ببطء في المشهد القادم — dissolve",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_uLineWidth;\nuniform float u_uPow;\nuniform float u_uIntensity;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec3 uSpreadClr = vec3(1.0000, 0.0000, 0.0000);\nconst vec3 uHotClr = vec3(0.9000, 0.9000, 0.2000);\n\n// Author: hjm1fb\n// License: MIT\n// Description: The incoming image spreads over the outgoing one with a hot, glowing edge\n// Tags: dissolve, burn, glow\n// @color Color of the spreading edge\n// @color Color of the hottest part of the edge\n\nvec2 hash(vec2 p)  // replace this by something better\n{\n  p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));\n  return -1.0 + 2.0 * fract(sin(p) * 43758.5453123);\n}\n\nfloat noise(in vec2 p) {\n  const float K1 = 0.366025404;  // (sqrt(3)-1)/2;\n  const float K2 = 0.211324865;  // (3-sqrt(3))/6;\n\n  vec2 i = floor(p + (p.x + p.y) * K1);\n  vec2 a = p - i + (i.x + i.y) * K2;\n  float m = step(a.y, a.x);\n  vec2 o = vec2(m, 1.0 - m);\n  vec2 b = a - o + K2;\n  vec2 c = a - 1.0 + 2.0 * K2;\n  vec3 h = max(0.5 - vec3(dot(a, a), dot(b, b), dot(c, c)), 0.0);\n  vec3 n = h * h * h * h * vec3(dot(a, hash(i + 0.0)), dot(b, hash(i + o)), dot(c, hash(i + 1.0)));\n  return dot(n, vec3(70.0));\n}\n\nvec4 transition(vec2 uv) {\n  vec4 from = getFromColor(uv);\n  vec4 to = getToColor(uv);\n  vec4 outColor;\n  float burn;\n  burn = 0.5 + 0.5 * (0.299 * from.r + 0.587 * from.g + 0.114 * from.b);\n\n  float show = burn - u_progress;\n  if (show < 0.001) {\n    outColor = to;\n  } else {\n    float factor = 1.0 - smoothstep(0.0, u_uLineWidth, show);\n    vec3 burnColor = mix(uSpreadClr, uHotClr, factor);\n    burnColor = pow(burnColor, vec3(u_uPow)) * u_uIntensity;\n    vec3 finalRGB = mix(from.rgb, burnColor, factor * step(0.0001, u_progress));\n    outColor = vec4(finalRGB * from.a, from.a);\n  }\n  return outColor;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "uLineWidth",
+          "label": "uLineWidth",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "uPow",
+          "label": "uPow",
+          "default": 5,
+          "min": 0,
+          "max": 15,
+          "step": 1
+        },
+        {
+          "key": "uIntensity",
+          "label": "uIntensity",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-doorway",
+      "name": "انفتاح البوابة الملكية",
+      "desc": "ابتعاد المشهد الحالي كباب ينفتح على عالم اللقطة الجديدة — doorway",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_reflection;\nuniform float u_perspective;\nuniform float u_depth;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The outgoing image opens like double doors as the incoming one comes forward, with a floor u_reflection\n// Tags: doors, 3d, u_reflection\n// @param Strength of the u_reflection\n// @param Amount of u_perspective\n\nconst vec4 black = vec4(0.0, 0.0, 0.0, 1.0);\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec2 project (vec2 p) {\n  return p * vec2(1.0, -1.2) + vec2(0.0, -0.02);\n}\n\nvec4 bgColor (vec2 p, vec2 pto) {\n  vec4 c = black;\n  pto = project(pto);\n  if (inBounds(pto)) {\n    c += mix(black, getToColor(pto), u_reflection * mix(1.0, 0.0, pto.y));\n  }\n  return c;\n}\n\n\nvec4 transition (vec2 p) {\n  vec2 pfr = vec2(-1.), pto = vec2(-1.);\n  float middleSlit = 2.0 * abs(p.x-0.5) - u_progress;\n  if (middleSlit > 0.0) {\n    pfr = p + (p.x > 0.5 ? -1.0 : 1.0) * vec2(0.5*u_progress, 0.0);\n    float d = 1.0/(1.0+u_perspective*u_progress*(1.0-middleSlit));\n    pfr.y -= d/2.;\n    pfr.y *= d;\n    pfr.y += d/2.;\n  }\n  float size = mix(1.0, u_depth, 1.-u_progress);\n  pto = (p + vec2(-0.5, -0.5)) * vec2(size, size) + vec2(0.5, 0.5);\n  if (inBounds(pfr)) {\n    return getFromColor(pfr);\n  }\n  else if (inBounds(pto)) {\n    return getToColor(pto);\n  }\n  else {\n    return bgColor(p, pto);\n  }\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "reflection",
+          "label": "Strength of the reflection",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "perspective",
+          "label": "Amount of perspective",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "depth",
+          "label": "depth",
+          "default": 3,
+          "min": 0,
+          "max": 9,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-fade",
+      "name": "تلاشي ناعم متقاطع",
+      "desc": "الذوبان المتقاطع الأساسي بأعلى درجات النقاء البصري — fade",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: A linear crossfade between the two images\n// Tags: fade, blend\n\nvec4 transition (vec2 uv) {\n  return mix(\n    getFromColor(uv),\n    getToColor(uv),\n    u_progress\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-fadecolor",
+      "name": "تلاشي لوني عبر الأسود",
+      "desc": "تلاشي سريع يمر عبر لون محدد للراحة البصرية — fadecolor",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_colorPhase;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec3 color = vec3(0.0000, 0.0000, 0.0000);\n\n// Author: gre\n// License: MIT\n// Description: A fade through a solid color, black by default\n// Tags: fade, color\n// @color Color to fade through\n// @range(0, 1) How long the color shows in the middle\nvec4 transition (vec2 uv) {\n  return mix(\n    mix(vec4(color, 1.0), getFromColor(uv), smoothstep(1.0-u_colorPhase, 0.0, u_progress)),\n    mix(vec4(color, 1.0), getToColor(uv), smoothstep(    u_colorPhase, 1.0, u_progress)),\n    u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "colorPhase",
+          "label": "How long the color shows in th",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-fadegrayscale",
+      "name": "تلاشي عبر الرمادي",
+      "desc": "تحول لحظي إلى الأبيض والأسود أثناء التبديل بين المشاهد — fadegrayscale",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_intensity;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: A crossfade through grayscale\n// Tags: fade, grayscale, color\n\n// @range(0, 1) How long the grayscale phase lasts\n \nvec3 grayscale (vec3 color) {\n  return vec3(0.2126*color.r + 0.7152*color.g + 0.0722*color.b);\n}\n \nvec4 transition (vec2 uv) {\n  vec4 fc = getFromColor(uv);\n  vec4 tc = getToColor(uv);\n  return mix(\n    mix(vec4(grayscale(fc.rgb), 1.0), fc, smoothstep(1.0-u_intensity, 0.0, u_progress)),\n    mix(vec4(grayscale(tc.rgb), 1.0), tc, smoothstep(    u_intensity, 1.0, u_progress)),\n    u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "How long the grayscale phase l",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-flyeye",
+      "name": "عين الذبابة المنشورية",
+      "desc": "تكرار المشهد في مصفوفة عدسات مجهرية كأعين الحشرات — flyeye",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_size;\nuniform float u_zoom;\nuniform float u_colorSeparation;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The image breaks into a fly's-eye grid of lenses with color separation\n// Tags: lens, distort, chromatic\n\nvec4 transition(vec2 p) {\n  float inv = 1. - u_progress;\n  vec2 disp = u_size*vec2(cos(u_zoom*p.x), sin(u_zoom*p.y));\n  vec4 texTo = getToColor(p + inv*disp);\n  vec4 texFrom = vec4(\n    getFromColor(p + u_progress*disp*(1.0 - u_colorSeparation)).r,\n    getFromColor(p + u_progress*disp).g,\n    getFromColor(p + u_progress*disp*(1.0 + u_colorSeparation)).b,\n    1.0);\n  return texTo*u_progress + texFrom*inv;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "size",
+          "label": "size",
+          "default": 0.04,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "zoom",
+          "label": "zoom",
+          "default": 50,
+          "min": 0,
+          "max": 100,
+          "step": 1
+        },
+        {
+          "key": "colorSeparation",
+          "label": "colorSeparation",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-fragment",
+      "name": "شظايا زجاجية متناثرة",
+      "desc": "تكسر الكادر إلى شظايا عشوائية تتطاير كألواح الزجاج — fragment",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: lbl\n// License: MIT\n// Description: The outgoing image shatters into fragments that fly away\n// Tags: shatter, fragments\n\n#define POINTS 10\n\nfloat random(vec2 par) {\n    return fract(sin(dot(par.xy, vec2(12.9898, 78.233))) * 43758.5453);\n}\n\nvec2 random2(vec2 par) {\n    float rand = random(par);\n    return vec2(rand, random(par + rand));\n}\n\nvec4 transition (vec2 uv) {\n    if (u_progress <= 0.0) return getFromColor(uv);\n    if (u_progress >= 1.0) return getToColor(uv);\n\n    const float duration = 8.0;\n    float time = u_progress * duration;\n    vec2 point[POINTS];\n    for (int i = 0; i < POINTS; i++) {\n        point[i] = random2(vec2(float(i)));\n    }\n\n    vec4 col = getToColor(uv);\n\n    for (int i = 0; i < POINTS; i++) {\n        vec2 dir = normalize(random2(vec2(float(i), float(i) + 11.)));\n        float v = (1.0 + random(dir) * 0.5) * 0.2;\n        vec2 ofst = dir * clamp(time - 0.5, 0.0, duration) * v;\n        vec2 U = uv - ofst;\n\n        if (U.x < 0.0 || U.x > 1.0 || U.y < 0.0 || U.y > 1.0) continue;\n\n        float dist_i = distance(U, point[i]);\n        bool closest = true;\n        for (int j = 0; j < POINTS; j++) {\n            if (distance(U, point[j]) < dist_i) {\n                closest = false;\n                break;\n            }\n        }\n\n        if (closest) {\n            col = getFromColor(U);\n            break;\n        }\n    }\n    return col;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-heart",
+      "name": "قلب رومانسي متسع",
+      "desc": "شكل قلب رومانسي يتسع من الوسط للمناسبات والذكريات السعيدة — heart",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: A heart shape grows from the center to reveal the incoming image\n// Tags: shape, wipe, heart\n\nfloat inHeart (vec2 p, vec2 center, float size) {\n  if (size==0.0) return 0.0;\n  vec2 o = (p-center)/(1.6*size);\n  float a = o.x*o.x+o.y*o.y-0.3;\n  return step(a*a*a, o.x*o.x*o.y*o.y*o.y);\n}\nvec4 transition (vec2 uv) {\n  return mix(\n    getFromColor(uv),\n    getToColor(uv),\n    inHeart(uv, vec2(0.5, 0.4), u_progress)\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-hexagonalize",
+      "name": "خلايا النحل السداسية",
+      "desc": "شبكة خلايا سداسية تتجمع وتتلاشى كقرص عسل هندسي — hexagonalize",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_horizontalHexagons;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst int steps = 50;\n\n// Author: Fernando Kuteken\n// License: MIT\n// Description: Both images turn into hexagons, crossfade, then sharpen again\n// Tags: pixelate, hexagon, blend\n// Hexagonal math from: http://www.redblobgames.com/grids/hexagons/\n// @param Number of hexagons across\n\nstruct Hexagon {\n  float q;\n  float r;\n  float s;\n};\n\nHexagon createHexagon(float q, float r){\n  Hexagon hex;\n  hex.q = q;\n  hex.r = r;\n  hex.s = -q - r;\n  return hex;\n}\n\nHexagon roundHexagon(Hexagon hex){\n  \n  float q = floor(hex.q + 0.5);\n  float r = floor(hex.r + 0.5);\n  float s = floor(hex.s + 0.5);\n\n  float deltaQ = abs(q - hex.q);\n  float deltaR = abs(r - hex.r);\n  float deltaS = abs(s - hex.s);\n\n  if (deltaQ > deltaR && deltaQ > deltaS)\n    q = -r - s;\n  else if (deltaR > deltaS)\n    r = -q - s;\n  else\n    s = -q - r;\n\n  return createHexagon(q, r);\n}\n\nHexagon hexagonFromPoint(vec2 point, float size) {\n  \n  point.y /= u_aspect;\n  point = (point - 0.5) / size;\n  \n  float q = (sqrt(3.0) / 3.0) * point.x + (-1.0 / 3.0) * point.y;\n  float r = 0.0 * point.x + 2.0 / 3.0 * point.y;\n\n  Hexagon hex = createHexagon(q, r);\n  return roundHexagon(hex);\n  \n}\n\nvec2 pointFromHexagon(Hexagon hex, float size) {\n  \n  float x = (sqrt(3.0) * hex.q + (sqrt(3.0) / 2.0) * hex.r) * size + 0.5;\n  float y = (0.0 * hex.q + (3.0 / 2.0) * hex.r) * size + 0.5;\n  \n  return vec2(x, y * u_aspect);\n}\n\nvec4 transition (vec2 uv) {\n  \n  float dist = 2.0 * min(u_progress, 1.0 - u_progress);\n  dist = steps > 0 ? ceil(dist * float(steps)) / float(steps) : dist;\n  \n  float size = (sqrt(3.0) / 3.0) * dist / u_horizontalHexagons;\n  \n  vec2 point = dist > 0.0 ? pointFromHexagon(hexagonFromPoint(uv, size), size) : uv;\n\n  return mix(getFromColor(point), getToColor(point), u_progress);\n  \n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "horizontalHexagons",
+          "label": "Number of hexagons across",
+          "default": 20,
+          "min": 0,
+          "max": 40,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-kaleidoscope",
+      "name": "كاليدوسكوب عاكس ساحر",
+      "desc": "مرايا متقابلة تعكس أنماطاً دورية مدهشة كالمنظار السحري — kaleidoscope",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_speed;\nuniform float u_angle;\nuniform float u_power;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: nwoeanhinnogaehr\n// License: MIT\n// Description: A crossfade through a spinning kaleidoscope\n// Tags: kaleidoscope, distort, blend\n\nvec4 transition(vec2 uv) {\n  vec2 p = uv.xy / vec2(1.0).xy;\n  vec2 q = p;\n  float t = pow(u_progress, u_power)*u_speed;\n  p = p -0.5;\n  for (int i = 0; i < 7; i++) {\n    p = vec2(sin(t)*p.x + cos(t)*p.y, sin(t)*p.y - cos(t)*p.x);\n    t += u_angle;\n    p = abs(mod(p, 2.0) - 1.0);\n  }\n  abs(mod(p, 1.0));\n  return mix(\n    mix(getFromColor(q), getToColor(q), u_progress),\n    mix(getFromColor(p), getToColor(p), u_progress), 1.0 - 2.0*abs(u_progress - 0.5));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "speed",
+          "label": "speed",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        },
+        {
+          "key": "angle",
+          "label": "angle",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        },
+        {
+          "key": "power",
+          "label": "power",
+          "default": 1.5,
+          "min": 0,
+          "max": 4.5,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-luminance-melt",
+      "name": "ذوبان الإضاءة السائلة",
+      "desc": "سيلان الأجزاء المضيئة للأسفل كالشمع السائل المذاب — luminance_melt",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_l_threshold;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool direction = true;\nconst bool above = false;\n\n// Author: 0gust1\n// License: MIT\n// Description: The outgoing image melts away in noisy vertical streaks, depending on its brightness\n// Tags: melt, noise, luma\n//My own first transition — based on crosshatch code (from pthrasher), using  simplex noise formula (copied and pasted)\n//-> cooler with high contrasted images (isolated dark subject on light background f.e.)\n//TODO : try to rebase it on DoomTransition (from zeh)?\n//optimizations :\n//luminance (see http://stackoverflow.com/questions/596216/formula-to-determine-brightness-of-rgb-color#answer-596241)\n// Y = (R+R+B+G+G+G)/6\n//or Y = (R+R+R+B+G+G+G+G)>>3 \n\n\n//direction of movement :  0 : up, 1, down\n// @param Direction of the melt (false: up, true: down)\n//luminance threshold\n// @range(0, 1) Luminance threshold\n//does the movement takes effect above or below luminance threshold ?\n// @param Melt the parts above the threshold instead of below\n\n\n//Random function borrowed from everywhere\nfloat rand(vec2 co){\n  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);\n}\n\n\n// Simplex noise :\n// Description : Array and textureless GLSL 2D simplex noise function.\n//      Author : Ian McEwan, Ashima Arts.\n//  Maintainer : ijm\n//     Lastmod : 20110822 (ijm)\n//     License : MIT  \n//               2011 Ashima Arts. All rights reserved.\n//               Distributed under the MIT License. See LICENSE file.\n//               https://github.com/ashima/webgl-noise\n// \n\nvec3 mod289(vec3 x) {\n  return x - floor(x * (1.0 / 289.0)) * 289.0;\n}\n\nvec2 mod289(vec2 x) {\n  return x - floor(x * (1.0 / 289.0)) * 289.0;\n}\n\nvec3 permute(vec3 x) {\n  return mod289(((x*34.0)+1.0)*x);\n}\n\nfloat snoise(vec2 v)\n  {\n  const vec4 C = vec4(0.211324865405187,  // (3.0-sqrt(3.0))/6.0\n                      0.366025403784439,  // 0.5*(sqrt(3.0)-1.0)\n                     -0.577350269189626,  // -1.0 + 2.0 * C.x\n                      0.024390243902439); // 1.0 / 41.0\n// First corner\n  vec2 i  = floor(v + dot(v, C.yy) );\n  vec2 x0 = v -   i + dot(i, C.xx);\n\n// Other corners\n  vec2 i1;\n  //i1.x = step( x0.y, x0.x ); // x0.x > x0.y ? 1.0 : 0.0\n  //i1.y = 1.0 - i1.x;\n  i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);\n  // x0 = x0 - 0.0 + 0.0 * C.xx ;\n  // x1 = x0 - i1 + 1.0 * C.xx ;\n  // x2 = x0 - 1.0 + 2.0 * C.xx ;\n  vec4 x12 = x0.xyxy + C.xxzz;\n  x12.xy -= i1;\n\n// Permutations\n  i = mod289(i); // Avoid truncation effects in permutation\n  vec3 p = permute( permute( i.y + vec3(0.0, i1.y, 1.0 ))\n\t\t+ i.x + vec3(0.0, i1.x, 1.0 ));\n\n  vec3 m = max(0.5 - vec3(dot(x0,x0), dot(x12.xy,x12.xy), dot(x12.zw,x12.zw)), 0.0);\n  m = m*m ;\n  m = m*m ;\n\n// Gradients: 41 points uniformly over a line, mapped onto a diamond.\n// The ring size 17*17 = 289 is close to a multiple of 41 (41*7 = 287)\n\n  vec3 x = 2.0 * fract(p * C.www) - 1.0;\n  vec3 h = abs(x) - 0.5;\n  vec3 ox = floor(x + 0.5);\n  vec3 a0 = x - ox;\n\n// Normalise gradients implicitly by scaling m\n// Approximation of: m *= inversesqrt( a0*a0 + h*h );\n  m *= 1.79284291400159 - 0.85373472095314 * ( a0*a0 + h*h );\n\n// Compute final noise value at P\n  vec3 g;\n  g.x  = a0.x  * x0.x  + h.x  * x0.y;\n  g.yz = a0.yz * x12.xz + h.yz * x12.yw;\n  return 130.0 * dot(m, g);\n}\n\n// Simplex noise -- end\n\nfloat luminance(vec4 color){\n  //(0.299*R + 0.587*G + 0.114*B)\n  return color.r*0.299+color.g*0.587+color.b*0.114;\n}\n\nvec4 transition(vec2 uv) {\n  vec2 center = vec2(1.0, direction);\n  vec2 p = uv.xy / vec2(1.0).xy;\n  if (u_progress == 0.0) {\n    return getFromColor(p);\n  } else if (u_progress == 1.0) {\n    return getToColor(p);\n  } else {\n    float x = u_progress;\n    float dist = distance(center, p)- u_progress*exp(snoise(vec2(p.x, 0.0)));\n    float r = x - rand(vec2(p.x, 0.1));\n    float m;\n    if(above){\n     m = dist <= r && luminance(getFromColor(p))>u_l_threshold ? 1.0 : (u_progress*u_progress*u_progress);\n    }\n    else{\n     m = dist <= r && luminance(getFromColor(p))<u_l_threshold ? 1.0 : (u_progress*u_progress*u_progress);  \n    }\n    return mix(getFromColor(p), getToColor(p), m);    \n  }\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "l_threshold",
+          "label": "Luminance threshold",
+          "default": 0.8,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-morph",
+      "name": "تشكيل حيوي متداخل",
+      "desc": "تحول سلس يعيد تشكيل عناصر المشهد الأول إلى الثاني — morph",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_strength;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: paniq\n// License: MIT\n// Description: A crossfade in which each image is displaced by the other's colors, like a morph\n// Tags: morph, distort, blend\n// @param Strength of the displacement\n\nvec4 transition(vec2 p) {\n  vec4 ca = getFromColor(p);\n  vec4 cb = getToColor(p);\n  \n  vec2 oa = (((ca.rg+ca.b)*0.5)*2.0-1.0);\n  vec2 ob = (((cb.rg+cb.b)*0.5)*2.0-1.0);\n  vec2 oc = mix(oa,ob,0.5)*u_strength;\n  \n  float w0 = u_progress;\n  float w1 = 1.0-w0;\n  return mix(getFromColor(p+oc*w0), getToColor(p-oc*w1), u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "strength",
+          "label": "Strength of the displacement",
+          "default": 0.1,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-mosaic-transition",
+      "name": "مربعات الموزاييك الملونة",
+      "desc": "شبكة مربعات موزاييك تكبر وتصغر في تتابع إيقاعي — mosaic_transition",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_mosaicNum;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: YueDev\n// License: MIT\n// Description: Both images break into mosaic blocks that blend, then sharpen into the incoming image\n// Tags: mosaic, pixelate, blend\n\n// @param Number of mosaic blocks\n\nvec2 getMosaicUV(vec2 uv) {\n  float mosaicWidth = 2.0 / u_mosaicNum * min(u_progress, 1.0 - u_progress);\n  float mX = floor(uv.x / mosaicWidth) + 0.5;\n  float mY = floor(uv.y / mosaicWidth) + 0.5;\n  return vec2(mX * mosaicWidth, mY * mosaicWidth);\n}\n\nvec4 transition (vec2 uv) {\n  vec2 mosaicUV = min(u_progress, 1.0 - u_progress) == 0.0 ? uv : getMosaicUV(uv);\n  return mix(getFromColor(mosaicUV), getToColor(mosaicUV), u_progress * u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "mosaicNum",
+          "label": "Number of mosaic blocks",
+          "default": 10,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-multiply-blend",
+      "name": "دمج طبقي متضاعف",
+      "desc": "تداخل لوني سينمائي بمضاعفة كثافة درجات الإضاءة — multiply_blend",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Fernando Kuteken\n// License: MIT\n// Description: A crossfade through the multiplied blend of both images\n// Tags: blend, fade\n\nvec4 blend(vec4 a, vec4 b) {\n  return a * b;\n}\n\nvec4 transition (vec2 uv) {\n  \n  vec4 blended = blend(getFromColor(uv), getToColor(uv));\n  \n  if (u_progress < 0.5)\n    return mix(getFromColor(uv), blended, 2.0 * u_progress);\n  else\n    return mix(blended, getToColor(uv), 2.0 * u_progress - 1.0);\n}\n\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-old-tv-lost-signal",
+      "name": "انقطاع إشارة التلفاز",
+      "desc": "خطوط تشويش أفقية تحاكي فقدان إشارة البث التلفزيوني — old_tv_lost_signal",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: mernking (gitlab.com/Godswork)\n// License: MIT\n// Description: A crossfade with drifting tracking lines and tearing, like a TV losing its signal\n// Tags: retro, glitch, scanlines\n\nfloat hash(vec2 p) {\n    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);\n}\n\nvec4 transition(vec2 uv) {\n\n    float p = u_progress;\n    float strength = sin(p * 3.14159265);\n\n    vec2 tv = uv;\n\n    vec4 fromColor = getFromColor(tv);\n    vec4 toColor   = getToColor(tv);\n\n    vec4 color = mix(fromColor, toColor, p);\n\n    // horizontal tracking lines (key effect)\n    float lineY = floor(tv.y * 120.0);\n\n    float noise = hash(vec2(lineY, p * 20.0));\n\n    float line = step(0.92, noise);\n\n    // make lines drift during transition\n    float drift =\n        sin(tv.y * 30.0 + p * 10.0)\n        * 0.02\n        * strength;\n\n    vec4 shiftedFrom = getFromColor(tv + vec2(drift, 0.0));\n    vec4 shiftedTo   = getToColor(tv + vec2(drift, 0.0));\n\n    vec4 lineColor = mix(shiftedFrom, shiftedTo, p);\n\n    // apply tearing only on selected scanlines\n    color = mix(color, lineColor, line * strength);\n\n    // mild scanline darkening (CRT feel)\n    float scan =\n        sin(tv.y * 900.0) * 0.03;\n\n    color.rgb -= scan * strength;\n\n    return color;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-parametric-glitch",
+      "name": "خلل بارامتري مقسم",
+      "desc": "تقسيم رقمي للشاشة مع تموجات سريعة على المحورين — parametric_glitch",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_ampx;\nuniform float u_ampy;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Yoni Maltsman @friendlyspinach\n// License: MIT\n// Description: A crossfade with glitchy horizontal bands and color shifts\n// Tags: glitch, blend\n\n\n\n// @param Horizontal amplitude of the glitch\n// @param Vertical amplitude of the glitch\n\nvec4 transition (vec2 uv) {\n  vec4 from = getFromColor(uv);\n  vec4 to = getToColor(uv);\n  float r = from.r;\n  float g = from.g;\n  float b = from.b;\n  float sphere = r*r + g*g + b*b - 1.0; //3 to 1\n  float spiralX = cos(sphere - uv.x/(u_progress + .01));\n  float spiralY = sin(sphere - uv.y/(u_progress+.01));\n  vec2 st = uv;\n  st.x = fract(u_ampx*st.x*spiralX); //1 to 2\n  st.y = fract(u_ampy*st.y*spiralY);\n  vec2 diff = uv - st;\n  from = getFromColor(uv + u_progress*diff);\n  return mix(from, to, u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "ampx",
+          "label": "Horizontal amplitude of the gl",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        },
+        {
+          "key": "ampy",
+          "label": "Vertical amplitude of the glit",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-perlin",
+      "name": "ضوضاء بيرلن السحابية",
+      "desc": "تداخل عضوي ناعم يشبه تشكلات الغيوم وحركة السوائل — perlin",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_scale;\nuniform float u_smoothness;\nuniform float u_seed;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Rich Harris\n// License: MIT\n// Description: The incoming image appears through blobs of Perlin noise\n// Tags: noise, dissolve\n\n// @param Scale of the noise; higher values make smaller blobs\n// @param Softness of the blob edges\n\n// @param Random u_seed\n\n// http://byteblacksmith.com/improvements-to-the-canonical-one-liner-glsl-rand-for-opengl-es-2-0/\nfloat random(vec2 co)\n{\n    float a = u_seed;\n    float b = 78.233;\n    float c = 43758.5453;\n    float dt= dot(co.xy ,vec2(a,b));\n    float sn= mod(dt,3.14);\n    return fract(sin(sn) * c);\n}\n\n// 2D Noise based on Morgan McGuire @morgan3d\n// https://www.shadertoy.com/view/4dS3Wd\nfloat noise (in vec2 st) {\n    vec2 i = floor(st);\n    vec2 f = fract(st);\n\n    // Four corners in 2D of a tile\n    float a = random(i);\n    float b = random(i + vec2(1.0, 0.0));\n    float c = random(i + vec2(0.0, 1.0));\n    float d = random(i + vec2(1.0, 1.0));\n\n    // Smooth Interpolation\n\n    // Cubic Hermine Curve.  Same as SmoothStep()\n    vec2 u = f*f*(3.0-2.0*f);\n    // u = smoothstep(0.,1.,f);\n\n    // Mix 4 coorners porcentages\n    return mix(a, b, u.x) +\n            (c - a)* u.y * (1.0 - u.x) +\n            (d - b) * u.x * u.y;\n}\n\nvec4 transition (vec2 uv) {\n  vec4 from = getFromColor(uv);\n  vec4 to = getToColor(uv);\n  float n = noise(uv * u_scale);\n\n  float p = mix(-u_smoothness, 1.0 + u_smoothness, u_progress);\n  float lower = p - u_smoothness;\n  float higher = p + u_smoothness;\n\n  float q = smoothstep(lower, higher, n);\n\n  return mix(\n    from,\n    to,\n    1.0 - q\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "scale",
+          "label": "Scale of the noise; higher val",
+          "default": 4,
+          "min": 0,
+          "max": 12,
+          "step": 1
+        },
+        {
+          "key": "smoothness",
+          "label": "Softness of the blob edges",
+          "default": 0.01,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "seed",
+          "label": "Random seed",
+          "default": 12.9898,
+          "min": 0,
+          "max": 25.9796,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-pinwheel",
+      "name": "دولاب الهواء الدوار",
+      "desc": "أجنحة مروحية تدور من المركز لتبديل المشاهد بخفة — pinwheel",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_speed;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Mr Speaker\n// License: MIT\n// Description: A spinning pinwheel reveals the incoming image\n// Tags: pinwheel, radial, rotate\n\n// @param Rotation u_speed\n\nvec4 transition(vec2 uv) {\n  \n  vec2 p = uv.xy / vec2(1.0).xy;\n  \n  float circPos = atan(p.y - 0.5, p.x - 0.5) + u_progress * u_speed;\n  float modPos = mod(circPos, 3.1415 / 4.);\n  float signed = sign(u_progress - modPos);\n  \n  return mix(getToColor(p), getFromColor(p), step(signed, 0.5));\n  \n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "speed",
+          "label": "Rotation speed",
+          "default": 2,
+          "min": 0,
+          "max": 6,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-pixelize",
+      "name": "بكسلة الألعاب القديمة",
+      "desc": "تحول المشهد إلى بكسلات ضخمة كألعاب الفيديو التناظرية — pixelize",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst ivec2 squaresMin = ivec2(20, 20);\nconst int steps = 50;\n\n// Author: gre\n// License: MIT\n// Description: Both images pixelate, crossfade, then sharpen again\n// Tags: pixelate, blend\n// forked from https://gist.github.com/benraziel/c528607361d90a072e98\n\n// minimum number of squares (when the effect is at its higher level)\n// @param Number of squares at the strongest pixelation\n// zero disable the stepping\n// @param Number of pixelation steps; 0 for a continuous effect\n\nvec4 transition(vec2 uv) {\n  float d = min(u_progress, 1.0 - u_progress);\n  float dist = steps>0 ? ceil(d * float(steps)) / float(steps) : d;\n  vec2 squareSize = 2.0 * dist / vec2(squaresMin);\n  vec2 p = dist>0.0 ? (floor(uv / squareSize) + 0.5) * squareSize : uv;\n  return mix(getFromColor(p), getToColor(p), u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-polar-function",
+      "name": "بتلات قطبية هندسية",
+      "desc": "شكل هندسي يشبه بتلات الزهور ينفتح بحسابات قطبية دقيقة — polar_function",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst int segments = 5;\n\n// Author: Fernando Kuteken\n// License: MIT\n// Description: A flower shape with several petals grows to reveal the incoming image\n// Tags: shape, wipe, polar\n\n#define PI 3.14159265359\n\n// @param Number of petals\n\nvec4 transition (vec2 uv) {\n  \n  float angle = atan(uv.y - 0.5, uv.x - 0.5) - 0.5 * PI;\n  float normalized = (angle + 1.5 * PI) * (2.0 * PI);\n  \n  float radius = (cos(float(segments) * angle) + 4.0) / 4.0;\n  float difference = length(uv - vec2(0.5, 0.5));\n  \n  if (difference > radius * u_progress)\n    return getFromColor(uv);\n  else\n    return getToColor(uv);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-power-kaleido",
+      "name": "كاليدوسكوب خارق متحرك",
+      "desc": "منظار كاليدوسكوب عالي السرعة مصحوب بتكبير دوراني قوي — powerKaleido",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_scale;\nuniform float u_z;\nuniform float u_speed;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Name: Power Kaleido\n// Author: Boundless\n// License: MIT\n// Description: The image folds into an animated kaleidoscope before revealing the incoming one\n// Tags: kaleidoscope, distort\n#define PI 3.14159265358979\nconst float rad = 120.; // change this value to get different mirror effects\nconst float deg = rad / 180. * PI;\nvec2 refl(vec2 p,vec2 o,vec2 n)\n{\n\treturn 2.0*o+2.0*n*dot(p-o,n)-p;\n}\n\nvec2 rot(vec2 p, vec2 o, float a)\n{\n    float s = sin(a);\n    float c = cos(a);\n\treturn o + mat2(c, -s, s, c) * (p - o);\n}\n\nvec4 mainImage(vec2 uv)\n{\n  float dist = u_scale / 10.;\n  vec2 uv0 = uv;\n\tuv -= 0.5;\n  uv.x *= u_aspect;\n  uv *= u_z;\n  uv = rot(uv, vec2(0.0), u_progress*u_speed);\n  // uv.x = fract(uv.x/l/3.0)*l*3.0;\n\tfloat theta = u_progress*6.+PI/.5;\n\tfor(int iter = 0; iter < 10; iter++) {\n    for(float i = 0.; i < 2. * PI; i+=deg) {\n\t    float ts = sign(asin(cos(i))) == 1.0 ? 1.0 : 0.0;\n      if(((ts == 1.0) && (uv.y-dist*cos(i) > tan(i)*(uv.x+dist*+sin(i)))) || ((ts == 0.0) && (uv.y-dist*cos(i) < tan(i)*(uv.x+dist*+sin(i))))) {\n        uv = refl(vec2(uv.x+sin(i)*dist*2.,uv.y-cos(i)*dist*2.), vec2(0.,0.), vec2(cos(i),sin(i)));\n      }\n    }\n  }\n  uv += 0.5;\n  uv = rot(uv, vec2(0.5), u_progress*-u_speed);\n  uv -= 0.5;\n  uv.x /= u_aspect;\n  uv += 0.5;\n  uv = 2.*abs(uv/2.-floor(uv/2.+0.5));\n  vec2 uvMix = mix(uv,uv0,cos(u_progress*PI*2.)/2.+0.5);\n  vec4 color = mix(getFromColor(uvMix),getToColor(uvMix),cos((u_progress-1.)*PI)/2.+0.5);\n\treturn color;\n    \n}\nvec4 transition (vec2 uv) {\n  vec4 color = mainImage(uv);\n  return color;\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "scale",
+          "label": "scale",
+          "default": 2,
+          "min": 0,
+          "max": 6,
+          "step": 1
+        },
+        {
+          "key": "z",
+          "label": "z",
+          "default": 1.5,
+          "min": 0,
+          "max": 4.5,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "speed",
+          "default": 5,
+          "min": 0,
+          "max": 15,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-random-noisex",
+      "name": "ضوضاء رقمية مبعثرة",
+      "desc": "جزيئات تشويش رقمية عشوائية تغطي الشاشة لحظياً — randomNoisex",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: towrabbit\n// License: MIT\n// Description: The incoming image appears pixel by pixel in random noise\n// Tags: dissolve, noise\n\nfloat random (vec2 st) {\n    return fract(sin(dot(st.xy,vec2(12.9898,78.233)))*43758.5453123);\n}\nvec4 transition (vec2 uv) {\n  vec4 leftSide = getFromColor(uv);\n  vec4 rightSide = getToColor(uv);\n  float uvz = floor(random(uv)+u_progress);\n  return mix(leftSide,rightSide,uvz);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-randomsquares",
+      "name": "مربعات عشوائية متباينة",
+      "desc": "مربعات تتناثر عشوائياً في الكادر حتى اكتمال الصورة — randomsquares",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst ivec2 size = ivec2(10, 10);\n\n// Author: gre\n// License: MIT\n// Description: The incoming image appears in random squares\n// Tags: squares, grid, dissolve\n\n// @param Number of squares (columns, rows)\n// @param Softness of each square's switch\n \nfloat rand (vec2 co) {\n  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);\n}\n\nvec4 transition(vec2 p) {\n  float r = rand(floor(vec2(size) * p));\n  float m = smoothstep(0.0, -u_smoothness, r - (u_progress * (1.0 + u_smoothness)));\n  return mix(getFromColor(p), getToColor(p), m);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of each square's swit",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-ripple",
+      "name": "تموج مائي انسيابي",
+      "desc": "أمواج مائية دائرية هادئة تعبر سطح الفيديو برقة — ripple",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_amplitude;\nuniform float u_speed;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: Ripples spread from the center while crossfading\n// Tags: ripple, wave, blend\n// @param Frequency of the ripples\n// @param Speed of the ripples\n\nvec4 transition (vec2 uv) {\n  vec2 dir = uv - vec2(.5);\n  float dist = length(dir);\n  vec2 offset = dir * (sin(u_progress * dist * u_amplitude - u_progress * u_speed) + .5) / 30. * u_progress;\n  return mix(\n    getFromColor(uv + offset),\n    getToColor(uv),\n    smoothstep(0.2, 1.0, u_progress)\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "amplitude",
+          "label": "Frequency of the ripples",
+          "default": 100,
+          "min": 0,
+          "max": 200,
+          "step": 1
+        },
+        {
+          "key": "speed",
+          "label": "Speed of the ripples",
+          "default": 50,
+          "min": 0,
+          "max": 100,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-rotate-transition",
+      "name": "دوران اللقطة المحوري",
+      "desc": "دوران المشهد كاملاً حول نفسه بزاوية 360 درجة — rotateTransition",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: haiyoucuv\n// License: MIT\n// Description: The images spin around the center while crossfading\n// Tags: rotate, spin, blend\n\n#define PI 3.1415926\n\nvec2 rotate2D(in vec2 uv, in float angle){\n  \n  return uv * mat2(cos(angle), -sin(angle), sin(angle), cos(angle));\n}\nvec4 transition (vec2 uv) {\n  \n  vec2 p = fract(rotate2D(uv - 0.5, u_progress * PI * 2.0) + 0.5);\n\n  return mix(\n    getFromColor(p),\n    getToColor(p),\n    u_progress\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-rotate-scale-fade",
+      "name": "دوران مع تصغير وتلاشي",
+      "desc": "دوران سريع مع تقليص حجم الكادر وتلاشيه نحو الخلف — rotate_scale_fade",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_rotations;\nuniform float u_scale;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 center = vec2(0.5000, 0.5000);\nconst vec4 backColor = vec4(0.1500, 0.1500, 0.1500, 1.0000);\n\n// Author: Fernando Kuteken\n// License: MIT\n// Description: The outgoing image spins and zooms while fading to the incoming one, over a background color\n// Tags: rotate, zoom, fade\n\n#define PI 3.14159265359\n\n// @param Center of the rotation\n// @param Number of turns\n// @param Maximum zoom\n// @color Background color\n\nvec4 transition (vec2 uv) {\n  \n  vec2 difference = uv - center;\n  vec2 dir = normalize(difference);\n  float dist = length(difference);\n  \n  float angle = 2.0 * PI * u_rotations * u_progress;\n  \n  float c = cos(angle);\n  float s = sin(angle);\n  \n  float currentScale = mix(u_scale, 1.0, 2.0 * abs(u_progress - 0.5));\n  \n  vec2 rotatedDir = vec2(dir.x  * c - dir.y * s, dir.x * s + dir.y * c);\n  vec2 rotatedUv = center + rotatedDir * dist / currentScale;\n  \n  if (rotatedUv.x < 0.0 || rotatedUv.x > 1.0 ||\n      rotatedUv.y < 0.0 || rotatedUv.y > 1.0)\n    return backColor;\n    \n  return mix(getFromColor(rotatedUv), getToColor(rotatedUv), u_progress);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "rotations",
+          "label": "Number of turns",
+          "default": 1,
+          "min": 0,
+          "max": 2,
+          "step": 0.01
+        },
+        {
+          "key": "scale",
+          "label": "Maximum zoom",
+          "default": 8,
+          "min": 0,
+          "max": 24,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-scale-in",
+      "name": "انبثاق وتكبير من العمق",
+      "desc": "انبثاق سريع للمشهد الجديد من نقطة العمق إلى الأمام — scale-in",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: haiyoucuv\n// License: MIT\n// Description: The incoming image scales in from the center while fading in\n// Tags: zoom, fade\n\nvec4 scale(in vec2 uv){\n    uv = 0.5 + (uv - 0.5) * u_progress;\n    return getToColor(uv);\n}\n\nvec4 transition (vec2 uv) {\n  return mix(\n    getFromColor(uv),\n    scale(uv),\n    u_progress\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-in-horizontal",
+      "name": "انزلاق جانبي متقاطع",
+      "desc": "نصفا الشاشة ينزلقان أفقياً باتجاهين متعاكسين — splitSlideInHorizontal",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The incoming image slides in as two halves moving horizontally in opposite directions\n// Tags: slide, split, horizontal\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = reverse ? -1.0 : 1.0;\n  vec2 toP = (uv.y > 0.5) ?\n    vec2((uv.x - (u_progress * modifier)) + modifier, uv.y) :\n    vec2((uv.x + (u_progress * modifier)) - modifier, uv.y);\n\n  vec2 fromP = uv;\n\n  return inBounds(toP) ? getToColor(toP) : getFromColor(fromP);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-in-out-horizontal",
+      "name": "انزلاق أفقي تبادلي",
+      "desc": "خروج ودخول متزامن لنصفي الشاشة على المسار الأفقي — splitSlideInOutHorizontal",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The halves of both images slide horizontally in opposite directions, out and in at once\n// Tags: slide, split, horizontal\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = (uv.y > 0.5 ? 1.0 : -1.0) * (reverse ? -1.0 : 1.0) ;\n  vec2 fromP = vec2(uv.x + (u_progress * modifier), uv.y);\n  vec2 toP = vec2((uv.x + (u_progress * modifier)) - modifier, uv.y);\n\n  return inBounds(fromP) ? getFromColor(fromP) : getToColor(toP);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-in-out-vertical",
+      "name": "انزلاق رأسي تبادلي",
+      "desc": "خروج ودخول متزامن لنصفي الشاشة على المسار الرأسي — splitSlideInOutVertical",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The halves of both images slide vertically in opposite directions, out and in at once\n// Tags: slide, split, vertical\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = (uv.x > 0.5 ? 1.0 : -1.0) * (reverse ? -1.0 : 1.0) ;\n  vec2 fromP = vec2(uv.x, uv.y + (u_progress * modifier));\n  vec2 toP = vec2(uv.x, (uv.y + (u_progress * modifier)) - modifier);\n\n  return inBounds(fromP) ? getFromColor(fromP) : getToColor(toP);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-in-vertical",
+      "name": "انزلاق رأسي متقاطع",
+      "desc": "نصفا الشاشة ينزلقان رأسياً من الأعلى والأسفل معاً — splitSlideInVertical",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The incoming image slides in as two halves moving vertically in opposite directions\n// Tags: slide, split, vertical\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = reverse ? -1.0 : 1.0;\n  vec2 p = (uv.x > 0.5) ?\n    vec2(uv.x, (uv.y - (u_progress * modifier)) + modifier) :\n    vec2(uv.x, (uv.y + (u_progress * modifier)) - modifier);\n\n  return inBounds(p) ? getToColor(p) : getFromColor(uv);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-out-horizontal",
+      "name": "افتراق أفقي للمشهد",
+      "desc": "تباعد نصفي الشاشة أفقياً ليكشفا ما خلفهما — splitSlideOutHorizontal",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The outgoing image slides out as two halves moving horizontally in opposite directions\n// Tags: slide, split, horizontal\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = (uv.y > 0.5 ? 1.0 : -1.0) * (reverse ? -1.0 : 1.0) ;\n  vec2 p = vec2(uv.x + (u_progress * modifier), uv.y);\n\n  return inBounds(p) ? getFromColor(p) : getToColor(uv);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-split-slide-out-vertical",
+      "name": "افتراق رأسي للمشهد",
+      "desc": "تباعد نصفي الشاشة رأسياً ليكشفا محتوى اللقطة القادمة — splitSlideOutVertical",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reverse = false;\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: The outgoing image slides out as two halves moving vertically in opposite directions\n// Tags: slide, split, vertical\n\n// @param Swap the directions of the halves\n\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n\nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n\nvec4 transition (vec2 uv) {\n  float modifier = (uv.x > 0.5 ? 1.0 : -1.0) * (reverse ? -1.0 : 1.0) ;\n  vec2 p = vec2(uv.x, uv.y + (u_progress * modifier));\n\n  return inBounds(p) ? getFromColor(p) : getToColor(uv);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-squareswire",
+      "name": "مربعات سلكية متحركة",
+      "desc": "مربعات متدرجة تنزلق قطرياً لتشكل شبكة سلكية مميزة — squareswire",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst ivec2 squares = ivec2(10, 10);\nconst vec2 direction = vec2(1.0000, -0.5000);\n\n// Author: gre\n// License: MIT\n// Description: Squares grow along a diagonal sweep to reveal the incoming image\n// Tags: squares, grid, wipe, directional\n \n// @param Number of squares (columns, rows)\n// @param Direction of the sweep\n// @param Softness of the sweep\n\nconst vec2 center = vec2(0.5, 0.5);\nvec4 transition (vec2 p) {\n  vec2 v = normalize(direction);\n  v /= abs(v.x)+abs(v.y);\n  float d = v.x * center.x + v.y * center.y;\n  float offset = u_smoothness;\n  float pr = smoothstep(-offset, 0.0, v.x * p.x + v.y * p.y - (d-0.5+u_progress*(1.+offset)));\n  vec2 squarep = fract(p*vec2(squares));\n  vec2 squaremin = vec2(pr/2.0);\n  vec2 squaremax = vec2(1.0 - pr/2.0);\n  float a = (1.0 - step(u_progress, 0.0)) * step(squaremin.x, squarep.x) * step(squaremin.y, squarep.y) * step(squarep.x, squaremax.x) * step(squarep.y, squaremax.y);\n  return mix(getFromColor(p), getToColor(p), a);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of the sweep",
+          "default": 1.6,
+          "min": 0,
+          "max": 4.800000000000001,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-squeeze",
+      "name": "ضغط جانبي مرن",
+      "desc": "عصر وضغط المشهد أفقياً مع فصل طفيف لقنوات الألوان — squeeze",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_colorSeparation;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The outgoing image is squeezed into a line with color separation, revealing the incoming one\n// Tags: squeeze, chromatic, vertical\n \n// @param Amount of color separation\n \nvec4 transition (vec2 uv) {\n  float y = 0.5 + (uv.y-0.5) / (1.0-u_progress);\n  if (y < 0.0 || y > 1.0) {\n     return getToColor(uv);\n  }\n  else {\n    vec2 fp = vec2(uv.x, y);\n    vec2 off = u_progress * vec2(0.0, u_colorSeparation);\n    vec4 c = getFromColor(fp);\n    vec4 cn = getFromColor(fp - off);\n    vec4 cp = getFromColor(fp + off);\n    return vec4(cn.r, c.g, cp.b, c.a);\n  }\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "colorSeparation",
+          "label": "Amount of color separation",
+          "default": 0.04,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-static-wipe",
+      "name": "مسح ضوضائي كهربائي",
+      "desc": "حزام مسح كهربائي محبب يمر بسرعة عبر الكادر — static_wipe",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_u_max_static_span;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool u_transitionUpToDown = true;\n\n// Author: Ben Lucas\n// License: MIT\n// Description: A wipe from top to bottom with a band of TV static at its edge\n// Tags: wipe, static, noise, vertical\n\n#define PI 3.14159265359\n\nfloat rnd (vec2 st) {\n    return fract(sin(dot(st.xy,\n                         vec2(10,70)))*\n        12345.5453123);\n}\n\n// @param Wipe from top to bottom; false wipes from bottom to top\n// @param Maximum height of the static band\n\nvec4 transition (vec2 uv) {\n  \n\n  float span = u_u_max_static_span*pow(sin(PI*u_progress),0.5);\n  \n  float transitionEdge = u_transitionUpToDown ? 1.0-uv.y : uv.y;\n  float mixRatio = 1.0 - step(u_progress, transitionEdge);\n\n  vec4 transitionMix = mix(\n    getFromColor(uv),\n    getToColor(uv),\n    mixRatio\n  );\n  \n  float noiseEnvelope = smoothstep(u_progress-span, u_progress, transitionEdge) * (1.0 - smoothstep(u_progress, u_progress + span, transitionEdge));\n  vec4 noise = vec4(vec3(rnd(uv*(1.0+u_progress))), 1.0);\n  \n\n  return mix(transitionMix, noise, noiseEnvelope);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "u_max_static_span",
+          "label": "Maximum height of the static b",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-swap",
+      "name": "تبادل اللوحات ثلاثي الأبعاد",
+      "desc": "تبادل مقعدي اللقطتين في فضاء ثلاثي الأبعاد كالأوراق — swap",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_reflection;\nuniform float u_perspective;\nuniform float u_depth;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The two images swap places in 3D, with a floor u_reflection\n// Tags: 3d, swap, u_reflection\n// General parameters\n// @param Strength of the u_reflection\n// @param Amount of u_perspective\n \nconst vec4 black = vec4(0.0, 0.0, 0.0, 1.0);\nconst vec2 boundMin = vec2(0.0, 0.0);\nconst vec2 boundMax = vec2(1.0, 1.0);\n \nbool inBounds (vec2 p) {\n  return all(lessThan(boundMin, p)) && all(lessThan(p, boundMax));\n}\n \nvec2 project (vec2 p) {\n  return p * vec2(1.0, -1.2) + vec2(0.0, -0.02);\n}\n \nvec4 bgColor (vec2 p, vec2 pfr, vec2 pto) {\n  vec4 c = black;\n  pfr = project(pfr);\n  if (inBounds(pfr)) {\n    c += mix(black, getFromColor(pfr), u_reflection * mix(1.0, 0.0, pfr.y));\n  }\n  pto = project(pto);\n  if (inBounds(pto)) {\n    c += mix(black, getToColor(pto), u_reflection * mix(1.0, 0.0, pto.y));\n  }\n  return c;\n}\n \nvec4 transition(vec2 p) {\n  vec2 pfr, pto = vec2(-1.);\n \n  float size = mix(1.0, u_depth, u_progress);\n  float persp = u_perspective * u_progress;\n  pfr = (p + vec2(-0.0, -0.5)) * vec2(size/(1.0-u_perspective*u_progress), size/(1.0-size*persp*p.x)) + vec2(0.0, 0.5);\n \n  size = mix(1.0, u_depth, 1.-u_progress);\n  persp = u_perspective * (1.-u_progress);\n  pto = (p + vec2(-1.0, -0.5)) * vec2(size/(1.0-u_perspective*(1.0-u_progress)), size/(1.0-size*persp*(0.5-p.x))) + vec2(1.0, 0.5);\n\n  if (u_progress < 0.5) {\n    if (inBounds(pfr)) {\n      return getFromColor(pfr);\n    }\n    if (inBounds(pto)) {\n      return getToColor(pto);\n    }  \n  }\n  if (inBounds(pto)) {\n    return getToColor(pto);\n  }\n  if (inBounds(pfr)) {\n    return getFromColor(pfr);\n  }\n  return bgColor(p, pfr, pto);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "reflection",
+          "label": "Strength of the reflection",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "perspective",
+          "label": "Amount of perspective",
+          "default": 0.2,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "depth",
+          "label": "depth",
+          "default": 3,
+          "min": 0,
+          "max": 9,
+          "step": 1
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-tangent-motion-blur",
+      "name": "تمويه حركي مماسي",
+      "desc": "تمويه اتجاهي حاد يتبع المماس الحركي للكاميرا — tangentMotionBlur",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n\n// License: MIT\n// Author: chenkai\n// Description: The outgoing image is flung away along a curve with motion blur\n// Tags: motion-blur, rotate, slide\n// ported from https://codertw.com/%E7%A8%8B%E5%BC%8F%E8%AA%9E%E8%A8%80/671116/\n\nfloat rand (vec2 co) {\n  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);\n}\n \n// motion blur for texture from\nvec4 motionBlurFrom(vec2 _st, vec2 speed) {\n    vec2 texCoord = _st.xy / vec2(1.0).xy;\n    vec3 color = vec3(0.0);\n    float total = 0.0;\n    float offset = rand(_st);\n    for (float t = 0.0; t <= 20.0; t++) {\n        float percent = (t + offset) / 20.0;\n        float weight = 4.0 * (percent - percent * percent);\n        vec2 newuv = texCoord + speed * percent;\n        newuv = fract(newuv);\n        color += getFromColor(newuv).rgb * weight;\n        total += weight;\n    }\n    return vec4(color / total, 1.0);\n}\n\n// motion blur for texture to\nvec4 motionBlurTo(vec2 _st, vec2 speed) {\n    vec2 texCoord = _st.xy / vec2(1.0).xy;\n    vec3 color = vec3(0.0);\n    float total = 0.0;\n    float offset = rand(_st);\n    for (float t = 0.0; t <= 20.0; t++) {\n        float percent = (t + offset) / 20.0;\n        float weight = 4.0 * (percent - percent * percent);\n        vec2 newuv = texCoord + speed * percent;\n        newuv = fract(newuv);\n        color += getToColor(newuv).rgb * weight;\n        total += weight;\n    }\n    return vec4(color / total, 1.0);\n}\n\n\n// bezier in gpu\nfloat A(float aA1, float aA2) {\n    return 1.0 - 3.0 * aA2 + 3.0 * aA1;\n}\nfloat B(float aA1, float aA2) {\n    return 3.0 * aA2 - 6.0 * aA1;\n}\nfloat C(float aA1) {\n    return 3.0 * aA1;\n}\nfloat GetSlope(float aT, float aA1, float aA2) {\n    return 3.0 * A(aA1, aA2)*aT*aT + 2.0 * B(aA1, aA2) * aT + C(aA1);\n}\nfloat CalcBezier(float aT, float aA1, float aA2) {\n    return ((A(aA1, aA2)*aT + B(aA1, aA2))*aT + C(aA1))*aT;\n}\nfloat GetTForX(float aX, float mX1, float mX2) {\n    // iteration to solve\n    float aGuessT = aX;\n    for (int i = 0; i < 4; ++i) {\n        float currentSlope = GetSlope(aGuessT, mX1, mX2);\n        if (currentSlope == 0.0) return aGuessT;\n        float currentX = CalcBezier(aGuessT, mX1, mX2) - aX;\n        aGuessT -= currentX / currentSlope;\n    }\n    return aGuessT;\n}\nfloat KeySpline(float aX, float mX1, float mY1, float mX2, float mY2) {\n    if (mX1 == mY1 && mX2 == mY2) return aX; // linear\n    return CalcBezier(GetTForX(aX, mX1, mX2), mY1, mY2); // x to t, t to y\n}\n\n// norm distribution\nfloat normpdf(float x) {\n    float d = x - .5;\n    return exp(-20.*d*d);\n}\n\nvec2 rotateUv(vec2 uv, float angle, vec2 anchor, float zDirection) {\n    uv = uv - anchor; // anchor to origin\n    float s = sin(angle);\n\tfloat c = cos(angle);\n\tmat2 m = mat2(c, -s, s, c);\n    uv = m * uv;\n    uv += anchor; // anchor back\n    return uv;\n}\n\n\n\nvec4 transition (vec2 uv) {\n    \n    vec2 myst = uv;\n    float animationTime = u_progress; //getAnimationTime();\n    float easingTime = KeySpline(animationTime, .68,.01,.17,.98);\n    float blur = normpdf(easingTime);\n    float r = 0.;\n    float rotation = 180./180.*3.14159;\n    if (easingTime <= .5) {\n        r = rotation * easingTime;\n    } else {\n        r = -rotation + rotation * easingTime;\n    }\n\n    // rotation for current frame\n    vec2 mystCurrent = myst;\n    mystCurrent.y *= 1./u_aspect;\n    mystCurrent = rotateUv(mystCurrent, r, vec2(1., 0.), -1.);\n    mystCurrent.y *= u_aspect;\n    \n    // frame timeInterval by fps=30\n    float timeInterval = 0.0167*2.0;\n    if (easingTime <= .5) {\n        r = rotation * (easingTime+timeInterval);\n    } else {\n        r = -rotation + rotation * (easingTime+timeInterval);\n    }\n    \n    // rotation for next frame\n    vec2 mystNext = myst;\n    mystNext.y *= 1./u_aspect;\n    mystNext = rotateUv(mystNext, r, vec2(1., 0.), -1.);\n    mystNext.y *= u_aspect;\n    \n    // get speed at tagent direction\n    vec2 speed  = (mystNext - mystCurrent) / timeInterval * blur * 0.5;\n    if (easingTime <= .5) {\n        return motionBlurFrom(mystCurrent, speed);\n    } else {\n        return motionBlurTo(mystCurrent, speed);\n    }\n}\n\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-undulating-burn-out",
+      "name": "تموج حراري مشع",
+      "desc": "أمواج حرارية ملونة تذيب الصورة وتكشف ما تحتها — undulatingBurnOut",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst vec2 center = vec2(0.5000, 0.5000);\nconst vec3 color = vec3(0.0000, 0.0000, 0.0000);\n\n// License: MIT\n// Author: pthrasher\n// Description: A circle with a wavy edge burns out from the center to reveal the incoming image\n// Tags: circle, burn, wipe\n// adapted by gre from https://gist.github.com/pthrasher/8e6226b215548ba12734\n\n// @param Softness of the edge\n// @param Center of the circle\n// @color Color of the burning edge\n\nconst float M_PI = 3.14159265358979323846;\n\nfloat quadraticInOut(float t) {\n  float p = 2.0 * t * t;\n  return t < 0.5 ? p : -p + (4.0 * t) - 1.0;\n}\n\nfloat getGradient(float r, float dist) {\n  float d = r - dist;\n  return mix(\n    smoothstep(-u_smoothness, 0.0, r - dist * (1.0 + u_smoothness)),\n    -1.0 - step(0.005, d),\n    step(-0.005, d) * step(d, 0.01)\n  );\n}\n\nfloat getWave(vec2 p){\n  vec2 _p = p - center; // offset from center\n  float rads = atan(_p.y, _p.x);\n  float degs = degrees(rads) + 180.0;\n  vec2 range = vec2(0.0, M_PI * 30.0);\n  vec2 domain = vec2(0.0, 360.0);\n  float u_aspect = (M_PI * 30.0) / 360.0;\n  degs = degs * u_aspect;\n  float x = u_progress;\n  float magnitude = mix(0.02, 0.09, smoothstep(0.0, 1.0, x));\n  float offset = mix(40.0, 30.0, smoothstep(0.0, 1.0, x));\n  float ease_degs = quadraticInOut(sin(degs));\n  float deg_wave_pos = (ease_degs * magnitude) * sin(x * offset);\n  // The soft edge reaches `u_smoothness` beyond the radius and the burn band 0.005 inside it:\n  // start the radius below both so nothing but the outgoing image shows at u_progress 0\n  // (unchanged from u_progress 0.1 on).\n  return x - max(u_smoothness, 0.01) * (1.0 - smoothstep(0.0, 0.1, x)) + deg_wave_pos;\n}\n\nvec4 transition(vec2 p) {\n  float dist = distance(center, p);\n  float m = getGradient(getWave(p), dist);\n  vec4 cfrom = getFromColor(p);\n  vec4 cto = getToColor(p);\n  return mix(mix(cfrom, cto, m), mix(cfrom, vec4(color, 1.0), 0.75), step(m, -2.0));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "smoothness",
+          "label": "Softness of the edge",
+          "default": 0.03,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-wind",
+      "name": "عاصفة رياح أفقية",
+      "desc": "رياح سريعة تجرف أجزاء الصورة أفقياً كحبيبات الرمل — wind",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_size;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\nconst bool reversed = false;\n\n// Author: gre\n// License: MIT\n// Description: A ragged left-to-right wipe, as if the image was blown away by the wind\n// Tags: wipe, horizontal, noise\n\n// @range(0, 1) Width of the ragged edge\n// @param Wipe from right to left instead\n\nfloat rand (vec2 co) {\n  return fract(sin(dot(co.xy ,vec2(12.9898,78.233))) * 43758.5453);\n}\n\nvec4 transition (vec2 uv) {\n  float x = reversed ? 1. - uv.x : uv.x;\n  float r = rand(vec2(0, uv.y));\n  float m = smoothstep(0.0, -u_size, x*(1.0-u_size) + u_size*r - (u_progress * (1.0 + u_size)));\n  return mix(\n    getFromColor(uv),\n    getToColor(uv),\n    m\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "size",
+          "label": "Width of the ragged edge",
+          "default": 0.2,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-windowblinds",
+      "name": "ستائر النوافذ العصرية",
+      "desc": "شرائح ستائر عمودية تلتف لتستعرض المنظر الجديد — windowblinds",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Fabien Benetou\n// License: MIT\n// Description: A crossfade through horizontal window blinds\n// Tags: blinds, stripes, blend\n\nvec4 transition (vec2 uv) {\n  float t = u_progress;\n  \n  if (mod(floor(uv.y*100.*u_progress),2.)==0.)\n    t*=2.-.5;\n  \n  return mix(\n    getFromColor(uv),\n    getToColor(uv),\n    mix(t, u_progress, smoothstep(0.8, 1.0, u_progress))\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-windowslice",
+      "name": "شرائح زجاجية مقطوعة",
+      "desc": "أشرطة متقابلة تتحرك في اتجاهات متعاكسة لتغيير المشهد — windowslice",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\nuniform float u_count;\nuniform float u_smoothness;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: gre\n// License: MIT\n// Description: The incoming image appears through vertical slices that widen\n// Tags: slices, stripes, wipe\n\n// @param Number of slices\n// @param Softness of the slices' edges\n\nvec4 transition (vec2 p) {\n  float pr = smoothstep(-u_smoothness, 0.0, p.x - u_progress * (1.0 + u_smoothness));\n  float s = step(pr, fract(u_count * p.x));\n  return mix(getFromColor(p), getToColor(p), s);\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "props": [
+        {
+          "key": "count",
+          "label": "Number of slices",
+          "default": 10,
+          "min": 0,
+          "max": 30,
+          "step": 1
+        },
+        {
+          "key": "smoothness",
+          "label": "Softness of the slices' edges",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-wipe-down",
+      "name": "مسح مستقيم للأسفل",
+      "desc": "خط مسح ناعم ينزل من قمة الكادر إلى أسفله — wipeDown",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Jake Nelson\n// License: MIT\n// Description: A hard-edged wipe from top to bottom\n// Tags: wipe, vertical\n\nvec4 transition(vec2 uv) {\n  vec2 p=uv.xy/vec2(1.0).xy;\n  vec4 a=getFromColor(p);\n  vec4 b=getToColor(p);\n  return mix(a, b, step(1.0-p.y,u_progress));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-wipe-left",
+      "name": "مسح مستقيم لليسار",
+      "desc": "خط مسح ناعم يتحرك بثبات من اليمين نحو اليسار — wipeLeft",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Jake Nelson\n// License: MIT\n// Description: A hard-edged wipe from right to left\n// Tags: wipe, horizontal\n\nvec4 transition(vec2 uv) {\n  vec2 p=uv.xy/vec2(1.0).xy;\n  vec4 a=getFromColor(p);\n  vec4 b=getToColor(p);\n  return mix(a, b, step(1.0-p.x,u_progress));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-wipe-right",
+      "name": "مسح مستقيم لليمين",
+      "desc": "خط مسح ناعم يتحرك بسلاسة من اليسار نحو اليمين — wipeRight",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Jake Nelson\n// License: MIT\n// Description: A hard-edged wipe from left to right\n// Tags: wipe, horizontal\n\nvec4 transition(vec2 uv) {\n  vec2 p=uv.xy/vec2(1.0).xy;\n  vec4 a=getFromColor(p);\n  vec4 b=getToColor(p);\n  return mix(a, b, step(0.0+p.x,u_progress));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-wipe-up",
+      "name": "مسح مستقيم للأعلى",
+      "desc": "خط مسح ناعم يصعد من أسفل الكادر إلى قمته — wipeUp",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: Jake Nelson\n// License: MIT\n// Description: A hard-edged wipe from bottom to top\n// Tags: wipe, vertical\n\nvec4 transition(vec2 uv) {\n  vec2 p=uv.xy/vec2(1.0).xy;\n  vec4 a=getFromColor(p);\n  vec4 b=getToColor(p);\n  return mix(a, b, step(0.0+p.y,u_progress));\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-x-axis-translation",
+      "name": "إزاحة أفقية ممتدة",
+      "desc": "حركة كاميرا أفقية طبيعية تمتد بين المشهدين دون انقطاع — x_axis_translation",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: lizhongjian\n// License: MIT\n// Description: The outgoing image slides to the right, uncovering a crossfade to the incoming one\n// Tags: slide, horizontal, blend\n\nvec4 transition (vec2 uv) {\n  vec2 newUV = uv;\n  newUV.x -= u_progress;\n  if(uv.x >= u_progress)\n  {\n    return getFromColor(newUV);\n  }\n\n  \n  return mix(\n    getFromColor(uv),\n    getToColor(uv),\n    u_progress\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    },
+    {
+      "type": "transition",
+      "id": "tr-zoom-in-out",
+      "name": "زووم داخلي وخارجي مركب",
+      "desc": "تكبير متسارع متبوع بتراجع سلس لاستقرار اللقطة — zoomInOut",
+      "frag": "#version 300 es\nprecision highp float;\n\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nuniform vec2 u_resolution;\nuniform float u_aspect;\n\nin vec2 v_texCoord;\nout vec4 fragColor;\n\nvec4 getFromColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_outgoing, uv);\n}\n\nvec4 getToColor(vec2 uv) {\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    return vec4(0.0);\n  }\n  return texture(u_incoming, uv);\n}\n\n\n// Author: OllyOllyOlly\n// License: MIT\n// Description: Zooms into the outgoing image until it blurs into a flat color, then out to the incoming one\n// Tags: zoom, blur\n\nvec2 zoom(vec2 uv, float amount) {\n  return 0.5 + ((uv - 0.5) * (1.0 - amount));\n}\n\nvec4 transition (vec2 uv) {\n  float zoomFrom = smoothstep(0.0, 1.0, u_progress * 2.0);\n  float zoomTo = smoothstep(0.0, 1.0, (1.0 - u_progress) * 2.0);\n  float crossfade = smoothstep(0.4, 0.6, u_progress);\n  return mix(\n    getFromColor(zoom(uv, zoomFrom)),\n    getToColor(zoom(uv, zoomTo)),\n    crossfade\n  );\n}\n\n\nvoid main() {\n  fragColor = transition(v_texCoord);\n}\n",
+      "defaultDurationFrames": 20
+    }
+  ]
+}

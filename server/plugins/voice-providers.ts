@@ -2,6 +2,7 @@ import { proxyDispatcher } from '../outbound-proxy.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { ValidVoiceRequest, VoiceOptions } from './voice-types.ts';
+import { synthesizeEdgeSpeech, type EdgeSynthesisDeps, type EdgeSynthesisResult } from './voice-edge-provider.ts';
 // Proxy-aware fetch: attaches the configured outbound proxy (keystore
 // PROXY_URL or HTTPS_PROXY/HTTP_PROXY env) via undici dispatcher.
 type FetchInit = Parameters<typeof fetch>[1] & { dispatcher?: unknown };
@@ -227,6 +228,11 @@ export async function speechifyVoice(options: VoiceOptions, input: ValidVoiceReq
   const result = await response.json() as { audio_data?: string };
   if (!result.audio_data) throw new Error('Speechify returned no audio');
   return Buffer.from(result.audio_data, 'base64');
+}
+
+/** Free Edge TTS (keyless, risk-acknowledged): MP3 24 kHz plus word timings in ms. */
+export function edgeVoice(input: ValidVoiceRequest, deps?: EdgeSynthesisDeps): Promise<EdgeSynthesisResult> {
+  return synthesizeEdgeSpeech({ text: input.text, voice: input.voiceId, speed: input.speed }, deps);
 }
 
 export async function minimaxVoice(options: VoiceOptions, input: ValidVoiceRequest): Promise<MinimaxVoiceResult> {

@@ -2,6 +2,22 @@ import type { CSSProperties } from 'react';
 import type { CaptionLayout, CaptionsData, CaptionTemplate } from './types';
 import { captionStyleFor, type CaptionStyle, type CaptionStyleOverride } from './styles';
 import { fontFamilyCss } from '../fonts/googleFontCatalog';
+import { captionDirectionStyle, directionalFlexEdge, type CaptionDirection } from './captionDirection';
+
+/** Bundled Arabic face: RTL pages fall back to it when the preset font has no Arabic glyphs. */
+const RTL_FALLBACK_FONT = 'Cairo';
+
+/** Direction + font stack for one RTL caption block (LTR returns nothing: legacy renders unchanged). */
+export function captionDirectionalTextStyle(preset: CaptionStyle, direction: CaptionDirection): CSSProperties {
+  if (direction !== 'rtl') return {};
+  const family = preset.fontFamily.trim() || 'system-ui';
+  return {
+    ...captionDirectionStyle(direction),
+    fontFamily: family === RTL_FALLBACK_FONT
+      ? fontFamilyCss(family, 'system-ui, sans-serif')
+      : fontFamilyCss(family, `${RTL_FALLBACK_FONT}, system-ui, sans-serif`),
+  };
+}
 
 /** Template preset merged with the caption's explicit style override. */
 export function effectivePreset(captions: CaptionsData): CaptionStyle {
@@ -184,12 +200,13 @@ export function captionTextStyle(
   };
 }
 
-/** Word flow honors the same alignment in both single- and multi-lane rendering. */
-export function captionFlowStyle(preset: CaptionStyle): CSSProperties {
-  const align = normalizedTextAlign(preset.textAlign);
-  const edge = align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center';
+/** Word flow honors the same alignment in both single- and multi-lane rendering.
+ *  RTL flows start at the right edge, so word 0 (and the karaoke walk) begins there. */
+export function captionFlowStyle(preset: CaptionStyle, direction: CaptionDirection = 'ltr'): CSSProperties {
+  const edge = directionalFlexEdge(normalizedTextAlign(preset.textAlign), direction);
   const stacked = preset.displayMode === 'stacked';
   return {
+    ...captionDirectionStyle(direction),
     display: 'flex',
     flexDirection: stacked ? 'column' : 'row',
     flexWrap: 'wrap',

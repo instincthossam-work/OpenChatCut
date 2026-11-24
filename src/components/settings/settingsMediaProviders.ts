@@ -4,10 +4,15 @@ import {
   routeSelect,
   secret,
   text,
+  type KeyStatusResponse,
   type SettingsField,
   type SettingsGroup,
   type SettingsVendorPage,
 } from './settingsFields';
+import { EDGE_ARABIC_VOICES, EDGE_DEFAULT_VOICE } from '../../../shared/edge-tts-voices';
+
+/** Settings page key of the free Edge TTS provider (risk-gated custom pane). */
+export const EDGE_TTS_SETTINGS_PAGE = 'voice/edge';
 
 const MINIMAX_NOTE = 'MiniMax 同一个 Key，配置一次全能力（生图 / 配音 / 视频 / 音乐）通用。';
 
@@ -16,8 +21,10 @@ const COMMON_TRANSCRIPTION_FIELDS: readonly SettingsField[] = [
     name: 'TRANSCRIPTION_LANGUAGE',
     label: '转写语言',
     kind: 'select',
-    defaultLabel: '中文（zh）',
+    // Unset means auto-detect (shared/transcription-language.ts), never a forced language.
+    defaultLabel: '自动检测（auto）',
     options: [
+      { value: 'auto', label: '自动检测（auto）' },
       { value: 'zh', label: '中文（zh）' },
       { value: 'en', label: '英语（en）' },
       { value: 'it', label: '意大利语（it）' },
@@ -28,6 +35,7 @@ const COMMON_TRANSCRIPTION_FIELDS: readonly SettingsField[] = [
       { value: 'de', label: '德语（de）' },
       { value: 'ru', label: '俄语（ru）' },
       { value: 'pt', label: '葡萄牙语（pt）' },
+      { value: 'ar', label: '阿拉伯语（ar）' },
     ],
   },
   {
@@ -74,7 +82,7 @@ const localTranscriptionPage = transcriptionPage('local', 'localasr', '本地模
     label: '默认模型',
     kind: 'select',
     defaultLabel: '自动（按设备内存选择）',
-    note: '选中的模型需已下载；未选择时按设备内存自动挑选（内存 ≥6GB 用 Small，否则 Base）。',
+    note: '选中的模型需已下载；未选择时默认 Base，转写阿拉伯语或自动检测且 Small 已下载时改用 Small（阿拉伯语更准）。',
     options: [
       { value: 'tiny', label: 'Whisper Tiny（约 100MB · 最快）' },
       { value: 'base', label: 'Whisper Base（约 80MB · 均衡）' },
@@ -110,6 +118,7 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
     { value: 'gemini', label: 'Google Gemini' },
     { value: 'mistral', label: 'Mistral Voxtral' },
     { value: 'cartesia', label: 'Cartesia' },
+    { value: 'edge', label: 'Edge TTS（免费）' },
   ]),
   vendors: [
     {
@@ -189,6 +198,16 @@ export const VOICE_SETTINGS_GROUP: SettingsGroup = {
         modelText('CARTESIA_TTS_MODEL', '配音模型', 'sonic-3'),
       ],
     },
+    {
+      // Keyless and unofficial: EdgeTtsVendorPane adds the risk acknowledgement and a test button.
+      key: EDGE_TTS_SETTINGS_PAGE, vendor: 'edgetts', title: 'Edge TTS（免费 · 非官方接口）',
+      note: '微软 Edge「朗读」免费语音，埃及阿拉伯语效果好；同时保存逐词时间轴（words.json），字幕无需再转写。无需 API Key，但必须先确认风险提示。',
+      fields: [{
+        name: 'EDGE_TTS_VOICE', label: '默认音色', kind: 'text', defaultLabel: EDGE_DEFAULT_VOICE,
+        note: '建议列表为阿拉伯语音色（ar-EG 为埃及口音）；也可以填写其它 Edge 语音 ID，如 en-US-AriaNeural。',
+        options: EDGE_ARABIC_VOICES.map((voice) => ({ value: voice.id, label: voice.id })),
+      }],
+    },
   ],
 };
 
@@ -205,7 +224,7 @@ export const TRANSCRIPTION_SETTINGS_GROUP: SettingsGroup = {
     { value: 'groq', label: 'Groq（云端）' },
     { value: 'elevenlabs', label: 'ElevenLabs Scribe（云端）' },
     { value: 'cartesia', label: 'Cartesia（云端）' },
-  ], 'AssemblyAI（默认）'),
+  ], '自动（有 AssemblyAI Key 用云端，否则本地模型）'),
   vendors: [
     transcriptionPage('assemblyai', 'assemblyai', 'AssemblyAI', [secret('ASSEMBLYAI_API_KEY', 'API Key')]),
     localAsrPage,
@@ -254,6 +273,7 @@ export const ROUTE_NEEDS: Record<string, readonly (readonly string[])[]> = {
   gemini: [['GEMINI_API_KEY']],
   mistral: [['LLM_MISTRAL_API_KEY']],
   cartesia: [['CARTESIA_API_KEY']],
+  edge: [['EDGE_TTS_RISK_ACK']],
   assemblyai: [['ASSEMBLYAI_API_KEY']],
   local: [[]],
   deepgram: [['DEEPGRAM_API_KEY']],
@@ -265,3 +285,17 @@ export const ROUTE_NEEDS: Record<string, readonly (readonly string[])[]> = {
   atlas: [['ATLASCLOUD_API_KEY']],
   sonilo: [['SONILO_API_KEY']],
 };
+
+/** Exact non-secret values a route additionally needs (mirrors `models` in src/agent/capabilities.ts):
+ *  a risk acknowledgement counts only as '1' — unticking stores '0', which is still a "configured" key. */
+export const ROUTE_MODELS: Record<string, Readonly<Record<string, string>>> = {
+  edge: { EDGE_TTS_RISK_ACK: '1' },
+};
+
+/** Whether a PREFERRED_* route option is usable with the current key status. */
+export function routeConfigured(status: KeyStatusResponse | null, route: string): boolean {
+  const has = (name: string): boolean => Boolean(status?.keys?.[name]?.configured);
+  const keysOk = Boolean(ROUTE_NEEDS[route]?.some((group) => group.every(has)));
+  const models = ROUTE_MODELS[route] ?? {};
+  return keysOk && Object.entries(models).every(([name, value]) => status?.models?.[name] === value);
+}

@@ -19,6 +19,12 @@ import {
   untranscribedTimelineItemIdsForRevision,
 } from './transcribe-jobs';
 import type { TranscriptWord } from './types';
+import { applyLiveKeyStatus } from '../agent/capabilities';
+
+// The queue-driven sections below exercise AssemblyAI through the user's default
+// provider. Without a saved provider, that default is AssemblyAI only once its key
+// is configured (otherwise free local Whisper), so mark the key as configured.
+applyLiveKeyStatus({ ASSEMBLYAI_API_KEY: { configured: true } });
 
 const originalFetch = globalThis.fetch;
 const projectId = 'project-asr-verify';

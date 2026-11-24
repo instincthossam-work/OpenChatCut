@@ -51,6 +51,12 @@ export default {
   '青白字 + 荧光绿': 'Cool white type + neon green',
   '科技风青绿高亮': 'Techy teal highlight',
   '中文展示字体': 'Chinese display typeface',
+  // Arabic presets: their names are Arabic in every locale, only the hints translate.
+  '开罗粗体白字黑描边，当前词变黄': 'Bold Cairo white with a black outline; the current word turns yellow',
+  '当前词套黄色圆角框，突出关键词': 'Yellow rounded box on the current word to punch keywords',
+  '跟着说话逐词点亮成绿色': 'Each word lights up green as it is spoken',
+  '整句黑底条，阿拉伯语经典字幕': 'Full-line black bar, classic Arabic subtitles',
+  '超大字两词一屏 + 粉色高亮框': 'Huge type, two words per screen + pink highlight box',
   // CaptionsControls — Panel header/state
   '字幕': 'Captions',
   '收起': 'Collapse',

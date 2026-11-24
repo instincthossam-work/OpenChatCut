@@ -39,6 +39,9 @@ const CJK_START = /[㐀-鿿぀-ヿ가-힯]/u;
 const PUNCT_ONLY = /^[\p{P}]+$/u;
 const CJK_PUNCT_CHARS = /[，。！？；：、“”‘’（）【】《》「」『』〈〉〔〕｛｝〖〗…—～·]|[｡､]/;
 const LATIN_PUNCT_CHARS = /[.,!?;:'"()[\]{}/\\@#$%^&*\-+=<>|~`]/;
+/** Arabic comma, semicolon, question mark, full stop, percent and quotes. */
+const ARABIC_PUNCT_CHARS = /[\u060C\u061B\u061F\u06D4\u066A«»]/;
+const RTL_LETTER = /[\u0590-\u05FF\u0620-\u064A\u066E-\u06D3\u06D5\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 type WordScript = 'punctuation' | 'number' | 'cjk' | 'latin' | 'mixed';
 
@@ -55,7 +58,11 @@ function charClass(ch: string): number {
   if (c >= 256 && c <= 591) return 1;
   if ((c >= 48 && c <= 57) || (c >= 65296 && c <= 65305)) return 3;
   if (ch === ' ' || ch === '\u00A0' || ch === '\u3000') return 5;
-  if (CJK_PUNCT_CHARS.test(ch) || LATIN_PUNCT_CHARS.test(ch)) return 4;
+  if (CJK_PUNCT_CHARS.test(ch) || LATIN_PUNCT_CHARS.test(ch) || ARABIC_PUNCT_CHARS.test(ch)) return 4;
+  if ((c >= 0x0660 && c <= 0x0669) || (c >= 0x06F0 && c <= 0x06F9)) return 3;
+  // Arabic/Hebrew are space-separated alphabets: they join and break like Latin
+  // words (logical order; the renderer handles RTL), not as "other" symbols.
+  if (RTL_LETTER.test(ch)) return 1;
   return 6; // ponytail: Agent pairs will no longer be subdivided and will be calculated according to other
 }
 
@@ -145,6 +152,9 @@ function cjkPunctPriority(text: string): number | null {
   if ((CJK_PUNCT.sentenceEnd as readonly string[]).includes(last)) return 100;
   if ((CJK_PUNCT.clauseBreak as readonly string[]).includes(last)) return 80;
   if ((CJK_PUNCT.quoteEnd as readonly string[]).includes(last)) return 70;
+  // Arabic question mark / full stop end a sentence; Arabic comma / semicolon end a clause.
+  if (last === '\u061F' || last === '\u06D4') return 100;
+  if (last === '\u060C' || last === '\u061B') return 80;
   return null;
 }
 

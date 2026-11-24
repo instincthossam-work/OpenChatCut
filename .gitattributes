@@ -1,0 +1,4 @@
+# Extension packs are installed with a sha256 check over their exact bytes
+# (assets/extensions/registry.json). Never let checkout convert them to CRLF.
+/assets/extensions/** text eol=lf
+/scripts/extensions/** text eol=lf

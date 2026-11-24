@@ -27,6 +27,8 @@ export const PLUGIN_LIMITS = {
 export const PACK_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export const ITEM_ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 export const PROP_KEY_RE = /^[a-zA-Z_][a-zA-Z0-9_]{0,30}$/;
+/** Library category id (e.g. `lower-thirds`): letters/digits in any script, `-`, `_`, space; ≤40 chars */
+export const CATEGORY_RE = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u;
 
 /** Adjustable numeric property (identical to CustomTransitionProp / FxNumberProperty) */
 export interface PluginNumberProp {
@@ -44,6 +46,8 @@ interface PluginItemBase {
   desc?: string;
   /** Preview image: data:image/* Inline (≤128KB) or same-origin/https URL; use the resource library card directly */
   thumb?: string;
+  /** Optional library category id (CATEGORY_RE); templates fall back to '扩展' when absent */
+  category?: string;
 }
 
 /** MG template: When applying, the code snapshot is entered into item.code (existing mechanism), and the sandbox is always used during runtime */
@@ -63,6 +67,8 @@ export interface PluginMgTemplateItem extends PluginItemBase {
     type: string;
     defaultValue?: unknown;
     label?: string;
+    /** type=select choices (same shape as Tpl.propSchema options) */
+    options?: Array<string | { label: string; value: string }>;
     min?: number;
     max?: number;
     step?: number;

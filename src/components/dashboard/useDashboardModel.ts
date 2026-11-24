@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { getAgentModelSnapshot, subscribeAgentModels, type AgentModelSnapshot } from '../../agent/model-selection';
+import { getPerformanceSettings } from '../../device/performanceStore';
 import { useT } from '../../i18n/locale';
 import { loadProject, loadProjectThumb, saveProjectThumb } from '../../persist/projectStore';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
@@ -51,7 +52,8 @@ export interface DashboardModel {
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
-const THUMB_RENDER_CONCURRENCY = 2;
+// Poster renders (/render-still) run with the device-tier background concurrency
+// (1 on low-end machines, 2 by default; Settings → Performance can pin it).
 const THUMB_RENDER_VERSION = 1;
 const thumbKey = (project: ProjectMeta) => project.updatedAt + THUMB_RENDER_VERSION;
 
@@ -113,7 +115,8 @@ async function hydrateProjectPosters(
       }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(THUMB_RENDER_CONCURRENCY, queue.length) }, worker));
+  const concurrency = getPerformanceSettings().backgroundConcurrency;
+  await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, worker));
 }
 
 function useProjectPosters(projects: ProjectMeta[]): Readonly<Record<string, string>> {

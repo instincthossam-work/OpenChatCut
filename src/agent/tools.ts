@@ -17,6 +17,7 @@ import { MEDIA_POOL_TOOL_NAMES, MEDIA_POOL_TOOL_SCHEMAS } from './tools/schemas/
 import { TRACK_TOOL_NAMES, TRACK_TOOL_SCHEMAS } from './tools/schemas/track-tools';
 import { DESIGN_TOOL_NAMES, DESIGN_TOOL_SCHEMAS } from './tools/schemas/design-tools';
 import { STOCK_TOOL_NAMES, STOCK_TOOL_SCHEMAS } from './tools/schemas/stock-tools';
+import { SCRIPT_TO_VIDEO_TOOL_NAMES, SCRIPT_TO_VIDEO_TOOL_SCHEMAS } from './tools/schemas/script-to-video-tools';
 import { CAPTIONS_TOOL_NAMES, CAPTIONS_TOOL_SCHEMAS } from './tools/schemas/captions-tools';
 import { CAPTION_AVOIDANCE_TOOL_NAMES, CAPTION_AVOIDANCE_TOOL_SCHEMAS } from './tools/caption-avoidance-tools';
 import { PLACE_GRAPHICS_TOOL_NAMES, PLACE_GRAPHICS_TOOL_SCHEMAS } from './tools/placement-tools';
@@ -56,6 +57,7 @@ import { SILENCE_TOOL_NAMES, SILENCE_TOOL_SCHEMAS } from './tools/schemas/silenc
 import { COLOR_SCOPE_TOOL_NAMES, COLOR_SCOPE_TOOL_SCHEMAS } from './tools/schemas/color-scope-tools';
 import { AUTO_GRADE_TOOL_NAMES, AUTO_GRADE_TOOL_SCHEMAS } from './tools/schemas/auto-grade-tools';
 import { BEAT_TOOL_NAMES, BEAT_TOOL_SCHEMAS } from './tools/schemas/beat-tools';
+import { BACKGROUND_REMOVAL_TOOL_NAMES, BACKGROUND_REMOVAL_TOOL_SCHEMAS } from './tools/schemas/background-removal-tools';
 import {
   MUSIC_INTELLIGENCE_TOOL_NAMES,
   MUSIC_INTELLIGENCE_TOOL_SCHEMAS,
@@ -106,6 +108,8 @@ export const TOOL_SCHEMAS: AgentToolSchema[] = [
   ...DESIGN_TOOL_SCHEMAS,
   // Online asset import (download_media / push_asset + search_stock_media; import_url_asset alias)
   ...STOCK_TOOL_SCHEMAS,
+  // Script → Video: topic → Egyptian-Arabic script → Edge TTS → visuals → word-synced captions → one-undo new sequence.
+  ...SCRIPT_TO_VIDEO_TOOL_SCHEMAS,
   // Word-level caption overrides: hide or replace words and force line breaks.
   ...CAPTIONS_TOOL_SCHEMAS,
   // Auto-avoid captions that cover the speaker's face (visual geometry).
@@ -184,6 +188,8 @@ export const TOOL_SCHEMAS: AgentToolSchema[] = [
   ...AUTO_GRADE_TOOL_SCHEMAS,
   // Beat detection: local DSP reports BPM, beats, and downbeats and can add timeline markers for beat cuts.
   ...BEAT_TOOL_SCHEMAS,
+  // Offline person cutout (MediaPipe selfie segmenter) → new alpha asset, optional one-undo clip replace.
+  ...BACKGROUND_REMOVAL_TOOL_SCHEMAS,
   // Cached Beat This + CLAP inspection, deterministic rhythm edit planning, and one-batch video splitting.
   ...MUSIC_INTELLIGENCE_TOOL_SCHEMAS,
   ...AGENT_PATH_IMPORT_SCHEMAS,
@@ -235,6 +241,7 @@ const EXECUTOR_GROUPS: ReadonlyArray<readonly [ReadonlySet<string>, ToolExecutor
   [EFFECT_TOOL_NAMES, async () => (await import('./tools/effect-tools')).execEffectTool],
   [DESIGN_TOOL_NAMES, async () => (await import('./tools/design-tools')).execDesignTool],
   [STOCK_TOOL_NAMES, async () => (await import('./tools/stock-tools')).execStockTool],
+  [SCRIPT_TO_VIDEO_TOOL_NAMES, async () => (await import('./tools/script-to-video-tools')).execScriptToVideoTool],
   [CAPTIONS_TOOL_NAMES, async () => (await import('./tools/captions-tools')).execCaptionsTool],
   [CAPTION_AVOIDANCE_TOOL_NAMES, async () => (await import('./tools/caption-avoidance-tools')).execCaptionAvoidanceTool],
   [PLACE_GRAPHICS_TOOL_NAMES, async () => (await import('./tools/placement-tools')).execPlaceGraphicsTool],
@@ -277,6 +284,7 @@ const EXECUTOR_GROUPS: ReadonlyArray<readonly [ReadonlySet<string>, ToolExecutor
   [COLOR_SCOPE_TOOL_NAMES, async () => (await import('./tools/color-scope-tools')).execColorScopeTool],
   [AUTO_GRADE_TOOL_NAMES, async () => (await import('./tools/auto-grade-tools')).execAutoGradeTool],
   [BEAT_TOOL_NAMES, async () => (await import('./tools/beat-tools')).execBeatTool],
+  [BACKGROUND_REMOVAL_TOOL_NAMES, async () => (await import('./tools/background-removal-tools')).execBackgroundRemovalTool],
   [MUSIC_INTELLIGENCE_TOOL_NAMES, async () => (
     await import('./tools/music-intelligence-tools')
   ).execMusicIntelligenceTool],

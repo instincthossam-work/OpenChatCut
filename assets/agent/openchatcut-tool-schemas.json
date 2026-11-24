@@ -1162,7 +1162,7 @@
     },
     {
       "name": "submit_image",
-      "description": "Generate one or more AI images (Fal catalog, gpt-image-2, nano-banana, MiniMax image-01, WaveSpeed, BytePlus Seedream, or xAI Grok Imagine), save them to the project media pool, and optionally propose adding them to the active timeline. Call only when the user explicitly requested the generation.",
+      "description": "Generate one or more AI images (Fal catalog, gpt-image-2, nano-banana, MiniMax image-01, WaveSpeed, BytePlus Seedream, xAI Grok Imagine, or agy = Google AI Pro subscription via the local Antigravity CLI), save them to the project media pool, and optionally propose adding them to the active timeline. Call only when the user explicitly requested the generation. model=agy returns a jobId instead of assets: follow the returned `next` (track_progress) until it succeeds; the image then lands in the media pool.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1175,9 +1175,10 @@
               "wavespeed",
               "byteplus",
               "grok-imagine",
-              "fal"
+              "fal",
+              "agy"
             ],
-            "description": "gpt-image-2 is the default; nano-banana is best for reference-heavy work; image-01 is MiniMax (at most 9 outputs; one subject reference when R2 is configured); wavespeed is WaveSpeed AI (fast generic image models, no references); byteplus is BytePlus ModelArk Seedream (no references yet); grok-imagine is xAI Grok Imagine (text-to-image only, no references, at most 4 outputs, 1K/2K)."
+            "description": "gpt-image-2 is the default; nano-banana is best for reference-heavy work; image-01 is MiniMax (at most 9 outputs; one subject reference when R2 is configured); wavespeed is WaveSpeed AI (fast generic image models, no references); byteplus is BytePlus ModelArk Seedream (no references yet); grok-imagine is xAI Grok Imagine (text-to-image only, no references, at most 4 outputs, 1K/2K); agy is the Google AI Pro subscription through the local Antigravity CLI (no API key; renders Arabic text inside images well; JPEG only, no transparency; about 1 minute per image, asynchronous job; aspectRatio 1:1/2:3/3:2/3:4/4:3/9:16/16:9 only; no width/height/imageSize; up to 4 reference images for edits; at most 4 outputs, generated one after another)."
           },
           "falModel": {
             "type": "string",
@@ -1266,7 +1267,7 @@
               "type": "string"
             },
             "maxItems": 16,
-            "description": "Project image asset IDs. Limits: GPT 16, Gemini 14, MiniMax 1 subject reference (MiniMax needs configured R2)."
+            "description": "Project image asset IDs. Limits: GPT 16, Gemini 14, agy 4, MiniMax 1 subject reference (MiniMax needs configured R2)."
           },
           "maskAssetId": {
             "type": "string",
@@ -1335,7 +1336,7 @@
     },
     {
       "name": "submit_voice",
-      "description": "Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, or Cartesia. Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; MiniMax timbreWeights may mix voices with an empty voiceId.",
+      "description": "Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, Cartesia, or edge (free Microsoft Edge voices, strong Egyptian Arabic; also saves word timings for captions). Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; MiniMax timbreWeights may mix voices with an empty voiceId.",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -1351,9 +1352,10 @@
               "openai",
               "gemini",
               "mistral",
-              "cartesia"
+              "cartesia",
+              "edge"
             ],
-            "description": "Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable."
+            "description": "Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable. edge is keyless (unofficial endpoint, enabled only after the user accepted its risk warning in Settings); it returns MP3 plus a words.json sidecar with per-word timings in ms."
           },
           "text": {
             "type": "string",
@@ -1362,7 +1364,7 @@
           },
           "voiceId": {
             "type": "string",
-            "description": "Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing and Doubao when a default speaker ID is saved in Settings. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider."
+            "description": "Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing, Doubao when a default speaker ID is saved in Settings, and edge (defaults to the Settings voice, else ar-EG-SalmaNeural). edge voices: ar-EG-SalmaNeural (Egyptian female), ar-EG-ShakirNeural (Egyptian male), or another Edge Neural id such as ar-SA-ZariyahNeural / ar-AE-HamdanNeural. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider."
           },
           "modelId": {
             "type": "string",
@@ -1378,7 +1380,7 @@
             "type": "number",
             "minimum": 0.5,
             "maximum": 2,
-            "description": "ElevenLabs (0.7–1.2), MiniMax (0.5–2), OpenAI, or Cartesia only. Defaults to 1; provider/model support is validated server-side."
+            "description": "ElevenLabs (0.7–1.2), MiniMax (0.5–2), OpenAI, Cartesia, or edge (0.5–2, prosody rate) only. Defaults to 1; provider/model support is validated server-side."
           },
           "similarityBoost": {
             "type": "number",
@@ -2128,7 +2130,7 @@
     },
     {
       "name": "track_progress",
-      "description": "Inspect or wait for asynchronous generation jobs returned by Sonilo submit_sound, submit_music, and submit_video. Successful results are added to the project media pool exactly once. For target=transcription, poll automatic ingest-time ASR readiness by assetIds instead of jobIds; a succeeded asset then carries a word-level transcript that clips inherit. target=upload checks whether each asset's media file is reachable (blob placeholders report running until relinked to /media/uploads); target=visual-analysis polls contact-sheet warm / frame-readiness jobs (enqueue on ingest; use view_asset_frames / view_timeline_frames for actual vision).",
+      "description": "Inspect or wait for asynchronous generation jobs returned by Sonilo submit_sound, submit_music, submit_video, and submit_image with model=agy. Successful results are added to the project media pool exactly once. For target=transcription, poll automatic ingest-time ASR readiness by assetIds instead of jobIds; a succeeded asset then carries a word-level transcript that clips inherit. target=upload checks whether each asset's media file is reachable (blob placeholders report running until relinked to /media/uploads); target=visual-analysis polls contact-sheet warm / frame-readiness jobs (enqueue on ingest; use view_asset_frames / view_timeline_frames for actual vision).",
       "input_schema": {
         "type": "object",
         "properties": {
@@ -2668,6 +2670,128 @@
         },
         "required": [
           "query"
+        ]
+      }
+    },
+    {
+      "name": "create_video_from_topic",
+      "description": "Script → Video: build a complete faceless short from a topic in ONE call and open it as a NEW sequence. Pipeline: Egyptian-Arabic script split into scenes (or your own `scenes`) → free Edge TTS per scene → visuals per scene (stock footage when a stock key is set, else AI images when an image route is ready, else offline colour title cards) → Arabic word-synced captions from the TTS word boundaries (no transcription pass) → optional low-volume background music. The whole assembly is one undo step. Takes from ~30 s (stock/offline) to several minutes (AI images, ~1 min each); progress is streamed. Requires the user's Edge TTS risk acknowledgement (Settings → Voice → Edge TTS) unless voiceover=false; on code \"voice_not_acknowledged\" tell the user to tick it there, do not retry. Pass `scenes` when you already wrote the script (skips the extra LLM call). Keep each narration to spoken Egyptian Arabic.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "Video topic (any language; narration is written in Egyptian Arabic), or the full script when scriptMode=verbatim."
+          },
+          "durationSeconds": {
+            "type": "number",
+            "minimum": 10,
+            "maximum": 180,
+            "description": "Target length in seconds (default 60; typical 30/60/90)."
+          },
+          "aspect": {
+            "type": "string",
+            "enum": [
+              "9:16",
+              "16:9",
+              "1:1"
+            ],
+            "description": "Canvas of the new sequence (default 9:16)."
+          },
+          "voice": {
+            "type": "string",
+            "description": "Edge voice id (default ar-EG-SalmaNeural; male: ar-EG-ShakirNeural)."
+          },
+          "visualSource": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "stock",
+              "ai-image",
+              "offline"
+            ],
+            "description": "auto = stock → AI image → offline cards per scene (default)."
+          },
+          "scriptMode": {
+            "type": "string",
+            "enum": [
+              "generate",
+              "verbatim"
+            ],
+            "description": "generate (default) writes the script; verbatim narrates `topic` as given."
+          },
+          "sceneCount": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 12,
+            "description": "Scene count (default from duration: 30 s → 4, 60 s → 6, 90 s → 9)."
+          },
+          "captionStyle": {
+            "type": "string",
+            "enum": [
+              "ar-bold-stroke",
+              "ar-keyword-box",
+              "ar-karaoke",
+              "ar-subtitle-bar",
+              "ar-reels-pop"
+            ],
+            "description": "Arabic caption preset (default ar-karaoke)."
+          },
+          "backgroundMusic": {
+            "type": "boolean",
+            "description": "Add the bundled music bed at low volume (default true)."
+          },
+          "voiceover": {
+            "type": "boolean",
+            "description": "false = no TTS (captions on estimated timing); default true."
+          },
+          "speed": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 2,
+            "description": "TTS speed (default 1)."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Name of the new sequence (default: the script title)."
+          },
+          "scenes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "description": "Optional pre-written script. Each scene: narration (spoken Arabic), keywords (2-4 ENGLISH stock search terms), optional visual (English image prompt) and title (short on-screen Arabic title).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "narration": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "keywords": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 4
+                },
+                "visual": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "narration"
+              ]
+            }
+          }
+        },
+        "required": [
+          "topic"
         ]
       }
     },
@@ -5047,6 +5171,27 @@
             "minimum": 1,
             "maximum": 500,
             "description": "Cap created markers (default 120)."
+          }
+        }
+      }
+    },
+    {
+      "name": "remove_background",
+      "description": "Remove the background behind people in a video or image (green-screen style cutout) on-device and offline with the bundled MediaPipe selfie segmenter. Produces a NEW media-pool asset with real alpha (WebM VP9/VP8 with alpha for video, PNG for images); audio is kept. Works best on people/talking heads, not on arbitrary objects. Runs sequentially at low resolution with feathered, temporally smoothed edges; long clips take time (roughly real-time or slower on a weak laptop) and only one removal runs at a time. Pass itemId (timeline clip) or assetId (media pool). With itemId, replaceClip=true also swaps that clip onto the cut-out in the same single undo step; place a background clip on a lower track to show through.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "description": "Timeline video/image clip id (prefix ok). Takes precedence over assetId."
+          },
+          "assetId": {
+            "type": "string",
+            "description": "Media-pool video/image asset id (prefix ok)."
+          },
+          "replaceClip": {
+            "type": "boolean",
+            "description": "Only with itemId: replace the clip source with the cut-out (one undo step). Default false (just adds the asset)."
           }
         }
       }

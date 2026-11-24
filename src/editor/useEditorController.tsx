@@ -76,7 +76,7 @@ function useEditorUiStage(props: EditorProps, base: BaseStage, environment: Envi
     projectId: props.project.id, doc, commands, stateRef: agent.stateRef, docRef: agent.docRef,
     playerRef: agent.playerRef, flushBeforeLeaveRef: agent.flushBeforeLeaveRef, onHome: props.onHome,
   });
-  const panels = useEditorWorkspacePanels({ commands });
+  const panels = useEditorWorkspacePanels({ commands, getPlayhead: dialogs.getPlayhead });
   const ingest = useEditorMediaIngest({
     commands, projectId: props.project.id, assets: doc.assets, stateRef: agent.stateRef,
     docRef: agent.docRef, getPlayhead: dialogs.getPlayhead, setChatCollapsed: panels.setChatCollapsed,

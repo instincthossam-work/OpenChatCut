@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseLibraryDrag, setLibraryDrag } from '../library/drag';
+import { libraryDragLaneKind, parseLibraryDrag, setLibraryDrag } from '../library/drag';
 import {
   EDITOR_DRAG_MIME,
   hasEditorDrag,
@@ -35,6 +35,15 @@ assert.deepEqual(
   parseEditorDrag({ dataTransfer: library } as unknown as React.DragEvent),
   { v: 1, source: 'library', id: 'fx-1', name: '电影颗粒', resourceKind: 'fx' },
 );
+
+// Lane-kind hint is readable from `types` during dragover (new-lane drop zone).
+assert.equal(libraryDragLaneKind({ dataTransfer: library } as unknown as React.DragEvent), null, 'fx never opens a lane');
+for (const [kind, lane] of [['template', 'video'], ['sound', 'audio']] as const) {
+  const transfer = new FakeDataTransfer();
+  setLibraryDrag({ dataTransfer: transfer } as unknown as React.DragEvent, { kind, id: `${kind}-1`, name: kind });
+  assert.equal(libraryDragLaneKind({ dataTransfer: transfer } as unknown as React.DragEvent), lane);
+  assert.equal(parseLibraryDrag({ dataTransfer: transfer } as unknown as React.DragEvent)?.kind, kind);
+}
 
 const invalid = new FakeDataTransfer();
 invalid.setData(EDITOR_DRAG_MIME, '{"v":1,"source":"media","id":"","name":"x","assetKind":"video"}');

@@ -59,4 +59,9 @@ export default {
   '青白字 + 荧光绿': 'Testo bianco freddo + verde neon',
   '科技风青绿高亮': 'Highlight verde acqua in stile tech',
   '中文展示字体': 'Font display cinese',
+  '开罗粗体白字黑描边，当前词变黄': 'Cairo bianco in grassetto con contorno nero; la parola corrente diventa gialla',
+  '当前词套黄色圆角框，突出关键词': 'Riquadro giallo arrotondato sulla parola corrente per le parole chiave',
+  '跟着说话逐词点亮成绿色': 'Ogni parola si illumina di verde mentre viene pronunciata',
+  '整句黑底条，阿拉伯语经典字幕': 'Barra nera su tutta la frase, sottotitoli arabi classici',
+  '超大字两词一屏 + 粉色高亮框': 'Testo enorme, due parole per schermata + riquadro rosa',
 } as Record<string, string>;

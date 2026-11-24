@@ -2,6 +2,7 @@ import type { TimelineItem } from '../../editor/types';
 import { filmstripBackground, peaksPath, useClipPreview } from '../../media/clipPreview';
 import type { TimelineFrameWindow } from './timelineUtil';
 import { clipMediaGeometry, type ClipMediaGeometry } from './clipMediaGeometry';
+import { usePerformanceSettings } from '../../device/usePerformance';
 
 // Media preview layer within the clip: The video track displays thumbnail frame bars and the sound waves of the clip's own audio track.
 // Data comes from /api/waveform, /api/filmstrip (see src/media/clipPreview.ts); geometry button
@@ -73,6 +74,7 @@ export function ClipMediaLayers({ item, px, fps, height, clipStartFrame, duratio
   visibleWindow: TimelineFrameWindow;
 }) {
   const preview = useClipPreview(item.src, item.kind, item.sourceRevision);
+  const { timelineDetail } = usePerformanceSettings();
   const geometry = clipMediaGeometry({
     clipStartFrame, durationInFrames, srcInFrame, playbackRate, px, visibleWindow,
   });
@@ -88,6 +90,7 @@ export function ClipMediaLayers({ item, px, fps, height, clipStartFrame, duratio
     ? peaksPath(preview, {
         widthPx: geometry.widthPx, height: waveH, fps,
         srcInFrame: geometry.srcInFrame, durationInFrames: geometry.durationInFrames, playbackRate,
+        detail: timelineDetail,
       })
     : '';
 

@@ -119,6 +119,27 @@ const XAI_OAUTH_PAGE: SettingsVendorPage = {
   }],
 };
 
+const ANTIGRAVITY_PAGE: SettingsVendorPage = {
+  key: 'llm/antigravity',
+  vendor: 'antigravity',
+  title: 'Google Antigravity',
+  connection: 'antigravity',
+  note: '使用 Google AI 订阅（Pro / Ultra）通过本地安装并登录的 Antigravity CLI (agy) 运行 Agent。'
+    + '凭据由官方 CLI 管理，OpenChatCut 不会读取、复制或保存任何 Google 凭据。',
+  fields: [
+    {
+      name: 'ANTIGRAVITY_MODEL', label: 'Antigravity 模型', kind: 'text',
+      defaultLabel: 'Antigravity 默认模型', discoverableModel: true,
+      note: '登录后可读取当前订阅可用的模型，也可以手动填写模型 ID。仅支持工具调用的模型可用于编辑。',
+    },
+    {
+      name: 'ANTIGRAVITY_REASONING_EFFORT', label: '推理强度', kind: 'select',
+      options: [{ value: '', label: '模型默认' }],
+      note: '读取模型后显示当前模型支持的档位；留空使用该模型的默认值。',
+    },
+  ],
+};
+
 // Sponsored placement: OFox sits 4th in Agent 大脑 (Anthropic, OpenAI,
 // OpenAI · Codex, OFox), independent of its position in LLM_PROVIDER_PRESETS.
 const OFOX_PRESET = LLM_PROVIDER_PRESETS.find((preset) => preset.id === 'ofox');
@@ -127,6 +148,7 @@ const AGENT_VENDOR_PAGES: readonly SettingsVendorPage[] = LLM_PROVIDER_PRESETS.f
   if (preset.id === 'ofox') return [];
   const page = llmPage(preset);
   if (preset.id === 'anthropic') return [page, CLAUDE_CODE_PAGE];
+  if (preset.id === 'gemini') return [page, ANTIGRAVITY_PAGE];
   if (preset.id !== 'openai') return [page];
   return OFOX_PRESET
     ? [page, CODEX_PAGE, llmPage(OFOX_PRESET), COPILOT_PAGE]

@@ -70,9 +70,9 @@ export function contextWindowForPreparation(
   previous?: AgentContextUsage,
 ): { readonly tokens: number; readonly estimated: boolean } {
   const resolved = choice.capabilities.contextWindowTokens;
-  // Codex and Copilot both report the model's real context window with their
+  // Codex, Copilot, and Antigravity report the model's real context window with their
   // usage events, so a measured value outranks the catalog estimate.
-  const reportedRuntimeWindow = (choice.backend === 'codex' || choice.backend === 'copilot')
+  const reportedRuntimeWindow = (choice.backend === 'codex' || choice.backend === 'copilot' || choice.backend === 'antigravity')
     && resolved.source !== 'settings-override'
     && previous?.modelId === choice.id
     && previous.contextWindowEstimated === false;
@@ -93,9 +93,9 @@ async function summarizeForPreparation(
     maxInputTokens,
     maxOutputTokens,
     (prompt, outputTokens) => {
-      if (options.choice.backend === 'copilot') {
-        // The browser loop has no Copilot turn runner; server runs own that path.
-        throw new Error('Copilot summarization runs server-side only.');
+      if (options.choice.backend === 'copilot' || options.choice.backend === 'antigravity') {
+        // The browser loop has no Copilot / Antigravity turn runner; server runs own that path.
+        throw new Error(`${options.choice.backend === 'copilot' ? 'Copilot' : 'Antigravity'} summarization runs server-side only.`);
       }
       return options.choice.backend === 'codex'
         ? summarizeWithCodex(prompt, outputTokens, options)

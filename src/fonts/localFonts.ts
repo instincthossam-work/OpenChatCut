@@ -41,6 +41,12 @@ export const LOCAL_CJK_FONTS: readonly LocalCjkFont[] = [
   // project weights from 100 through 900 stay offline without synthetic aliases.
   { family: 'Noto Sans SC', importName: 'NotoSansSC', aliasZh: ['Noto Sans CJK SC', '思源黑体'],
     stylesheet: '/fonts/noto-sans-sc/noto-sans-sc.css', weightRange: [100, 900] },
+  // Cairo — SIL Open Font License 1.1 (github.com/google/fonts/tree/main/ofl/cairo),
+  // Fontsource variable WOFF2 shards (Arabic / Latin / Latin Ext). The bundled
+  // Arabic face for the Arabic motion templates, so preview and every render
+  // host shape Arabic with the same font instead of a system fallback.
+  { family: 'Cairo', importName: 'Cairo', aliasZh: ['Cairo Variable'],
+    stylesheet: '/fonts/cairo/cairo.css', weightRange: [200, 1000] },
   // Deyihei — SIL Open Font License 1.1(github.com/atelier-anchor/smiley-sans, v2.0.1)
   { family: 'Smiley Sans', importName: 'SmileySans', aliasZh: ['得意黑'],
     files: { 400: '/fonts/smiley-sans/SmileySans-Oblique.woff2' } },

@@ -49,6 +49,11 @@ export interface ImportMediaHooks {
   onCanonical?: (asset: MediaAsset, duplicateAssetId: string) => void;
   /** Fired once server path (post-normalize) is ready — same id as placeholder, same `durationFps`. */
   onReady?: (asset: MediaAsset, durationFps: number) => void;
+  /**
+   * Skip the server compatibility normalize for generated alpha WebM (it would
+   * re-encode to H.264 and drop the alpha channel). The bytes are already CFR VP8/VP9.
+   */
+  preserveAlpha?: boolean;
 }
 
 function hooksOf(arg?: UploadProgress | ImportMediaHooks): ImportMediaHooks {
@@ -349,9 +354,10 @@ async function uploadPreparedMedia(
 async function resolveReadySource(
   prepared: PreparedMediaImport,
   uploaded: UploadedMediaImport,
+  preserveAlpha = false,
 ): Promise<ReadyMediaSource> {
   const { fps, kind, meta } = prepared;
-  if (!shouldNormalizeImportedVideo(kind, uploaded.desktopImport)) {
+  if (preserveAlpha || !shouldNormalizeImportedVideo(kind, uploaded.desktopImport)) {
     return {
       src: uploaded.src,
       width: meta.width,
@@ -406,7 +412,7 @@ export async function importMedia(
       hooks.onCanonical?.(uploaded.canonicalAsset, prepared.id);
       return uploaded.canonicalAsset;
     }
-    const readySource = await resolveReadySource(prepared, uploaded);
+    const readySource = await resolveReadySource(prepared, uploaded, hooks.preserveAlpha);
     hooks.onProgress?.(1);
     if (readySource.src === uploaded.src && !uploaded.desktopImport) {
       void putMediaBlob(readySource.src, file, {

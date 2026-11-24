@@ -1,4 +1,5 @@
 import type { CaptionTemplate } from './types.js';
+import type { CaptionDirectionSetting } from './captionDirection.js';
 
 export interface CaptionStyle {
   id: CaptionTemplate;
@@ -47,6 +48,8 @@ export interface CaptionStyle {
   background?: string;
   /** Opacity applied to the configured caption background only. */
   backgroundOpacity?: number;
+  /** Writing direction; unset/`auto` detects RTL (Arabic, Hebrew) from each page's text. */
+  direction?: CaptionDirectionSetting;
 }
 
 // The first 9 presets follow PRD §4.17 (bundle only evidences "Bubble Pop" —
@@ -75,7 +78,21 @@ export const CAPTION_STYLES: CaptionStyle[] = [
   { id: 'product', label: 'Product Beam', labelZh: '产品绿标', hint: '青白字 + 荧光绿', fontFamily: 'Sora', fontSize: .038, fontWeight: 800, color: '#F7FFF9', highlightColor: '#071007', highlightBackground: '#A3FF12', strokeColor: '#000', strokeWidth: 0, textShadow: 'none' },
   { id: 'signal', label: 'Signal Flux', labelZh: '信号青', hint: '科技风青绿高亮', fontFamily: 'Unbounded', fontSize: .034, fontWeight: 800, color: '#EAFBFF', highlightColor: '#061016', highlightBackground: '#4DFFDF', strokeColor: '#000', strokeWidth: 0, textShadow: '0 0 6px #4dffdf2e,0 3px 10px #000b', textTransform: 'uppercase' },
   { id: 'deyi-card', label: 'Deyi Card', labelZh: '得意黑', hint: '中文展示字体', fontFamily: 'Smiley Sans', fontSize: .042, fontWeight: 400, color: '#fff', highlightColor: '#fff', strokeColor: '#000', strokeWidth: 0, textShadow: 'none' },
+  // Arabic short-form presets on the bundled Cairo face (OFL). Their display
+  // name is Arabic in every locale, so labelZh carries the Arabic name verbatim
+  // (t() returns an unknown key unchanged). Taller line height leaves room for
+  // Arabic ascenders/descenders; letterSpacing stays 0 so letters keep joining.
+  { id: 'ar-bold-stroke', label: 'Arabic Bold Stroke', labelZh: 'عريض بحدود', hint: '开罗粗体白字黑描边，当前词变黄', fontFamily: 'Cairo', fontSize: .05, fontWeight: 900, lineHeight: 1.4, color: '#FFFFFF', highlightColor: '#FFE14D', strokeColor: '#000000', strokeWidth: 7, textShadow: '0 3px 8px #000c', wordsPerPage: 4 },
+  { id: 'ar-keyword-box', label: 'Arabic Keyword Box', labelZh: 'صندوق الكلمة', hint: '当前词套黄色圆角框，突出关键词', fontFamily: 'Cairo', fontSize: .046, fontWeight: 800, lineHeight: 1.45, color: '#FFFFFF', highlightColor: '#111111', highlightBackground: '#FFD600', boxBorderRadius: 12, strokeColor: '#000000', strokeWidth: 2, textShadow: '0 2px 6px #000b', wordsPerPage: 4 },
+  { id: 'ar-karaoke', label: 'Arabic Karaoke', labelZh: 'كاريوكي', hint: '跟着说话逐词点亮成绿色', fontFamily: 'Cairo', fontSize: .046, fontWeight: 800, lineHeight: 1.4, color: '#F1F5F9', highlightColor: '#22E36B', strokeColor: '#0B0B0B', strokeWidth: 4, textShadow: '0 2px 8px #000c', wordsPerPage: 5 },
+  { id: 'ar-subtitle-bar', label: 'Arabic Subtitle Bar', labelZh: 'شريط ترجمة', hint: '整句黑底条，阿拉伯语经典字幕', fontFamily: 'Cairo', fontSize: .04, fontWeight: 700, lineHeight: 1.5, color: '#FFFFFF', highlightColor: '#FFFFFF', strokeColor: '#000000', strokeWidth: 0, textShadow: 'none', wholeLine: true, background: '#000000c9', boxBorderRadius: 10 },
+  { id: 'ar-reels-pop', label: 'Arabic Reels Pop', labelZh: 'ريلز', hint: '超大字两词一屏 + 粉色高亮框', fontFamily: 'Cairo', fontSize: .072, fontWeight: 900, lineHeight: 1.35, color: '#FFFFFF', highlightColor: '#FFFFFF', highlightBackground: '#FF2E63', boxBorderRadius: 14, strokeColor: '#1A1A1A', strokeWidth: 5, textShadow: '0 4px 10px #000b', wordsPerPage: 2 },
 ];
+
+/** Presets designed for Arabic captions (Cairo, RTL). */
+export const ARABIC_CAPTION_TEMPLATES = [
+  'ar-bold-stroke', 'ar-keyword-box', 'ar-karaoke', 'ar-subtitle-bar', 'ar-reels-pop',
+] as const satisfies readonly CaptionTemplate[];
 
 export const CAPTION_STYLE_BY_ID = Object.fromEntries(CAPTION_STYLES.map((style) => [style.id, style])) as Record<CaptionTemplate, CaptionStyle>;
 

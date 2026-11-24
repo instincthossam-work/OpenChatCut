@@ -3,7 +3,11 @@ import { TOOL_SCHEMAS } from './tools';
 import { ASK_MODE_TOOL_SCHEMAS } from './ask-mode-tools';
 import { ToolActivation } from './tool-activation';
 import type { AgentSettings } from './settings/agentSettings';
-import { getActiveAgentModelChoice } from './model-selection';
+import {
+  getActiveAgentModelChoice,
+  isAntigravityRiskAcknowledged,
+  isCodexRiskAcknowledged,
+} from './model-selection';
 import { buildPreparedServerRun, type PreparedServerRun } from './serverRunPayload';
 import type { AgentSendOptions } from './useAgentRun';
 import { createAgentRetry, type DisplayMessage } from './agent-session';
@@ -113,8 +117,23 @@ async function prepareServerRunPayload(
     || (choice.backend !== 'api'
       && choice.backend !== 'codex'
       && choice.backend !== 'copilot'
-      && choice.backend !== 'claude-code')) {
-    environment.appendMessage({ role: 'error', text: '服务端运行仅支持已配置的 API / Codex / Copilot / Claude Code 模型。' });
+      && choice.backend !== 'claude-code'
+      && choice.backend !== 'antigravity')) {
+    environment.appendMessage({ role: 'error', text: '服务端运行仅支持已配置的 API / Codex / Copilot / Claude Code / Antigravity 模型。' });
+    return null;
+  }
+  if (choice.backend === 'antigravity' && !isAntigravityRiskAcknowledged()) {
+    environment.appendMessage({
+      role: 'error',
+      text: 'تنبيه: يجب تأكيد إخلاء المسؤولية لـ Antigravity في الإعدادات قبل استخدام هذا النموذج.\nPlease acknowledge the Antigravity risk warning in Settings before using this model.',
+    });
+    return null;
+  }
+  if (choice.backend === 'codex' && !isCodexRiskAcknowledged()) {
+    environment.appendMessage({
+      role: 'error',
+      text: 'تنبيه: يجب تأكيد إخلاء المسؤولية لـ Codex في الإعدادات قبل استخدام هذا النموذج.\nPlease acknowledge the Codex risk warning in Settings before using this model.',
+    });
     return null;
   }
   return buildPreparedServerRun({

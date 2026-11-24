@@ -1,4 +1,4 @@
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
 import { purgeProjectCascade } from '../persist/mediaCleanup';
 import {
   createProject,
@@ -65,7 +65,7 @@ export function useDashboardActions(refresh: () => Promise<void>): DashboardActi
   return {
     onOpen: (id) => navigateTo(`#/editor/${id}`),
     onNew: async () => {
-      const project = await createProject(randomProjectName(), emptyProjectDoc());
+      const project = await createProject(randomProjectName(getLocale()), emptyProjectDoc());
       await refresh();
       navigateTo(`#/editor/${project.id}`);
     },

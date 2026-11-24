@@ -17,6 +17,10 @@ import type { SemanticMatch } from './semantic-search/types';
 import type { MediaSortKey, MediaTypeFilter } from './mediaPoolFilter';
 import { mediaViewToggleLabel } from './mediaView';
 import { DirectoryImportActions } from './DirectoryImportActions';
+import { GenerateImageDialog } from './GenerateImageDialog';
+import type { MobileUploadRecord } from './mobileUploadApi';
+import { useImageGeneration } from './useImageGeneration';
+import { requestScriptToVideo } from '../script-to-video/openRequest';
 
 export type MediaToolbarMenu = 'sort' | 'filter' | 'actions' | null;
 const SORT_OPTIONS = [['newest', '最新导入'], ['name', '名称 A–Z'], ['duration', '时长']] as const;
@@ -51,6 +55,10 @@ interface MediaPoolToolbarProps {
   onSortChange: (sort: MediaSortKey) => void;
   onTypeChange: (type: MediaTypeFilter) => void;
   onFavoritesChange: () => void;
+  /** Current pool selection; selected images can be used as generation references. */
+  selectedAssets?: MediaAsset[];
+  /** Import a generated server file (/media/uploads/...) into the pool. Enables "Generate image". */
+  onImportGenerated?: (record: MobileUploadRecord) => Promise<void>;
 }
 
 interface ToolbarMenuLifecycle {
@@ -129,6 +137,15 @@ function useToolbarMenuLifecycle(
 export function MediaPoolToolbar(props: MediaPoolToolbarProps) {
   const t = useT();
   const lifecycle = useToolbarMenuLifecycle(props.menu, props.onMenuChange);
+  const generation = useImageGeneration(props.onImportGenerated);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const generateButtonRef = useRef<HTMLButtonElement>(null);
+  const generating = generation.state.phase === 'running';
+  const openGenerate = props.onImportGenerated ? () => setGenerateOpen(true) : undefined;
+  const closeGenerate = useCallback(() => {
+    setGenerateOpen(false);
+    queueMicrotask(() => generateButtonRef.current?.focus());
+  }, []);
   return (
     <div className="cc-media-toolbar">
       <label className="cc-media-search">
@@ -138,15 +155,18 @@ export function MediaPoolToolbar(props: MediaPoolToolbarProps) {
       <SemanticSearchControls scopeId={props.scopeId} assets={props.assets} onResultsChange={props.onSemanticResults} openRequest={props.semanticOpenRequest} />
       <button className="cc-media-icon cc-tip" aria-label={t('上传素材')} data-tip={t('上传素材')} disabled={props.busy} onClick={props.onUpload}><Icon name="upload" size={19} /></button>
       {props.busy && props.uploadRatio != null && <span className="cc-media-upload-pct" title={t('上传中')}>{Math.round(props.uploadRatio * 100)}%</span>}
+      {openGenerate && <button ref={generateButtonRef} className={`cc-media-icon cc-tip${generating ? ' active cc-genimg-running' : ''}`} aria-label={t(generating ? '正在生成图片…' : '生成图片')} data-tip={t(generating ? '正在生成图片…' : '生成图片')} onClick={openGenerate}><Icon name="wand" size={18} /></button>}
+      {generateOpen && <GenerateImageDialog generation={generation} selectedAssets={props.selectedAssets ?? []} onClose={closeGenerate} />}
+      <button className="cc-media-icon cc-tip" aria-label={t('从主题生成视频')} data-tip={t('从主题生成视频')} onClick={() => requestScriptToVideo()}><Icon name="film" size={18} /></button>
       <button className="cc-media-icon cc-tip" aria-label={t(mediaViewToggleLabel(props.view))} data-tip={t(mediaViewToggleLabel(props.view))} onClick={props.onViewChange}><Icon name={props.view === 'grid' ? 'list' : 'grid'} size={19} /></button>
       <SortMenu {...props} lifecycle={lifecycle} />
       <FilterMenu {...props} lifecycle={lifecycle} />
-      <ActionsMenu {...props} lifecycle={lifecycle} />
+      <ActionsMenu {...props} lifecycle={lifecycle} onGenerateImage={openGenerate} />
     </div>
   );
 }
 
-type MenuProps = MediaPoolToolbarProps & { lifecycle: ToolbarMenuLifecycle };
+type MenuProps = MediaPoolToolbarProps & { lifecycle: ToolbarMenuLifecycle; onGenerateImage?: () => void };
 function portalToolbarPopover(popover: ReactNode): ReactNode {
   return popover && typeof document !== 'undefined' ? createPortal(popover, document.body) : popover;
 }
@@ -205,6 +225,8 @@ function ActionsMenu(props: MenuProps) {
     props.lifecycle.close();
   };
   const popover = open && <div ref={props.lifecycle.menuRef} role="dialog" aria-label={t('更多操作')} className="cc-media-popover cc-media-actions-menu cc-media-toolbar-menu-fixed" style={props.lifecycle.actionsStyle}>
+    {props.onGenerateImage && <button onClick={() => run(props.onGenerateImage!)}><Icon name="wand" size={15} />{t('生成图片（AI）…')}</button>}
+    <button onClick={() => run(() => requestScriptToVideo())}><Icon name="film" size={15} />{t('从主题生成视频…')}</button>
     <button onClick={() => runModal(props.onMobileUpload)}><Icon name="qrCode" size={15} />{t('手机传素材')}</button>
     {props.canAddSolid && <button onClick={() => run(props.onAddSolid, true)}><span className="cc-media-solid-icon">{t('色')}</span>{t('添加纯色')}</button>}
     <button onClick={() => runModal(props.onCreateFolder)}><Icon name="folderPlus" size={16} />{t('新建文件夹')}</button>

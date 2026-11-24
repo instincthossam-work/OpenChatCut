@@ -2,7 +2,7 @@
 // On-device whisper ASR worker (transformers.js). WebGPU backend where available
 // (Metal/D3D12/Vulkan), wasm fallback. Word-level timestamps via return_timestamps.
 // Models are loaded only through the same-origin proxy from immutable catalog revisions.
-import { env, pipeline, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
+import { env, pipeline, Tensor, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
 import type {
   AsrChunk, AsrResult, LocalAsrWorkerFailure, LocalAsrWorkerRequest, LocalAsrWorkerResponse,
 } from './local-asr-types';
@@ -139,6 +139,45 @@ function toChunks(output: WhisperOutput): AsrChunk[] {
   return chunks;
 }
 
+interface WhisperDetectionParts {
+  processor: (audio: Float32Array) => Promise<{ input_features: unknown }>;
+  model: ((inputs: Record<string, unknown>) => Promise<{ logits?: { data?: ArrayLike<number> } }>) & {
+    generation_config?: { lang_to_id?: Record<string, number>; decoder_start_token_id?: number };
+  };
+}
+
+/**
+ * transformers.js has no language detection (an unset language decodes as
+ * English), so `auto` would turn Arabic speech into an English "translation".
+ * Whisper predicts the spoken language as the first token after
+ * <|startoftranscript|>: run one decoder step on the first 30 s window and take
+ * the most likely language token. Null when the model cannot tell.
+ */
+async function detectLanguage(samples: Float32Array): Promise<string | null> {
+  const parts = asr as unknown as WhisperDetectionParts | null;
+  const langToId = parts?.model.generation_config?.lang_to_id;
+  const start = parts?.model.generation_config?.decoder_start_token_id;
+  if (!parts || !langToId || typeof start !== 'number') return null;
+  const window = samples.subarray(0, Math.min(samples.length, 30 * ASR_INFERENCE_CONTRACT.sampleRate));
+  const { input_features } = await parts.processor(window);
+  const { logits } = await parts.model({
+    input_features,
+    decoder_input_ids: new Tensor('int64', BigInt64Array.from([BigInt(start)]), [1, 1]),
+  });
+  const scores = logits?.data;
+  if (!scores) return null;
+  let best: string | null = null;
+  let bestScore = -Infinity;
+  for (const [token, id] of Object.entries(langToId)) {
+    const score = Number(scores[id]);
+    if (Number.isFinite(score) && score > bestScore) {
+      bestScore = score;
+      best = /^<\|([a-z]{2,3}(?:-[a-z]+)?)\|>$/i.exec(token)?.[1] ?? null;
+    }
+  }
+  return best;
+}
+
 async function transcribe(
   request: Extract<LocalAsrWorkerRequest, { type: 'transcribe' }>,
 ): Promise<AsrResult> {
@@ -148,11 +187,14 @@ async function transcribe(
   if (n === 0 || n > MAX_AUDIO_SAMPLES) {
     throw new Error(`Audio length out of range (${Math.round(n / ASR_INFERENCE_CONTRACT.sampleRate)}s; max ${ASR_INFERENCE_CONTRACT.maxAudioSeconds}s)`);
   }
+  const language = request.language === 'auto'
+    ? await detectLanguage(request.samples).catch(() => null) ?? undefined
+    : request.language;
   const output = await asr(request.samples, {
     return_timestamps: 'word',
     chunk_length_s: ASR_INFERENCE_CONTRACT.chunkSeconds,
     stride_length_s: ASR_INFERENCE_CONTRACT.strideSeconds,
-    language: request.language,
+    language,
   }).catch((error: unknown) => {
     // A failed run leaves the ORT session in an unusable state; drop it so the
     // next request reloads instead of compounding the exhausted heap.
@@ -164,7 +206,7 @@ async function transcribe(
     }
     throw error;
   }) as unknown as WhisperOutput;
-  return { text: output.text ?? '', chunks: toChunks(output) };
+  return { text: output.text ?? '', chunks: toChunks(output), ...(language ? { language } : {}) };
 }
 
 function validateRequest(value: unknown): LocalAsrWorkerRequest {

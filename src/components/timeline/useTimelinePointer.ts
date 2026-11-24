@@ -24,7 +24,8 @@ import {
 import { emitSelectionRef, resolveTimelinePick, type TimelinePickDrag } from '../../agent/selection-refs';
 import { hasOperationalTranscript } from '../../transcript/types';
 import { isWindowedMotionGraphic } from '../../editor/motionGraphicTime';
-import { SNAP_PX, type Drag, type DragMode, type EditMode } from './timelineUtil';
+import { SNAP_PX, type Drag, type DragMode, type EditMode, type NewTrackZone } from './timelineUtil';
+import { clipLaneKind, moveSelectionToNewTrack, type ClipLaneKind } from './newTrackDrop';
 import { commitTimelineDragGesture, predecessorRightEdge } from './timelineDragCommit';
 export { commitTimelineDragGesture } from './timelineDragCommit';
 
@@ -75,6 +76,8 @@ interface PointerDeps {
   isOverChatComposer?: (clientX: number, clientY: number) => boolean;
   /** Add the frozen mixed selection to chat instead of committing a timeline move. */
   onDropSelectionToChat?: (selection: TimelineMarqueeSelection) => void;
+  /** New-lane zone when the pointer is past the outermost lane of `kind` (CapCut drag-to-new-track). */
+  newTrackZoneFromClientY?: (clientY: number, kind: ClipLaneKind) => NewTrackZone | null;
 }
 
 export function useTimelinePointer(deps: PointerDeps) {
@@ -82,6 +85,7 @@ export function useTimelinePointer(deps: PointerDeps) {
     state, commands, editMode, snapping, pickMode, px,
     playheadRef, scrollRef, frameFromClientX, trackFromClientY, selectionInMarquee,
     onMarqueeCaptionSelect, selectedCaptions, isOverChatComposer, onDropSelectionToChat,
+    newTrackZoneFromClientY,
   } = deps;
   const [drag, setDrag, dragRef] = usePointerState<Drag | null>(null);
   // pen mode: one opacity keyframe dot being dragged (live preview, atomic commit on release)
@@ -262,10 +266,13 @@ export function useTimelinePointer(deps: PointerDeps) {
       : snapped.deltaF;
     const deltaF = Math.min(Math.max(selectionDelta, floor), cap);
     const snapAt = deltaF === snapped.deltaF ? snapped.snapAt : null;
-    const targetTrack = currentDrag.mode === 'move'
+    const laneKind = currentDrag.mode === 'move' ? clipLaneKind(state, currentDrag.baseTrack) : null;
+    const newTrack = laneKind ? newTrackZoneFromClientY?.(clientY, laneKind) ?? null : null;
+    // In the new-lane zone the clip previews on its own lane; the zone indicator shows the target.
+    const targetTrack = currentDrag.mode === 'move' && !newTrack
       ? trackFromClientY(clientY)
       : currentDrag.baseTrack;
-    setDrag({ ...currentDrag, deltaF, targetTrack, snapAt }, publish);
+    setDrag({ ...currentDrag, deltaF, targetTrack, snapAt, newTrack }, publish);
   };
   const flushPointerMove = (publish: boolean) => {
     if (pointerMoveRaf.current) cancelAnimationFrame(pointerMoveRaf.current);
@@ -385,13 +392,16 @@ export function useTimelinePointer(deps: PointerDeps) {
         && trackKind(state, currentDrag.targetTrack) === trackKind(state, currentDrag.baseTrack)
         && !state.tracks?.[currentDrag.targetTrack]?.locked;
       const track = validTrack ? currentDrag.targetTrack : currentDrag.baseTrack;
-      const next = moveTimelineSelectionByDelta(
-        state,
-        dragSelectionRef.current.itemIds,
-        dragSelectionRef.current.captionSelections,
-        currentDrag.deltaF,
-        track !== currentDrag.baseTrack ? { from: currentDrag.baseTrack, to: track } : null,
-      );
+      const { itemIds, captionSelections } = dragSelectionRef.current;
+      const next = currentDrag.newTrack
+        ? moveSelectionToNewTrack(state, itemIds, captionSelections, currentDrag.deltaF, currentDrag.baseTrack, currentDrag.newTrack, `track_${crypto.randomUUID()}`) ?? state
+        : moveTimelineSelectionByDelta(
+          state,
+          itemIds,
+          captionSelections,
+          currentDrag.deltaF,
+          track !== currentDrag.baseTrack ? { from: currentDrag.baseTrack, to: track } : null,
+        );
       if (next !== state) commands.applyState(next);
     } else {
       commitTimelineDragGesture(state, commands, currentDrag, editMode);

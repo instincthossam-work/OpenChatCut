@@ -10,6 +10,7 @@ import { paginate } from '../../captions/types';
 import type { TranscriptWord } from '../../transcript/types';
 import { applyWordOverrides, resolveCaptionWords, resolveCaptionWordIndices } from '../../captions/resolve';
 import { __resetCaptionPresetMemory } from '../../captions/presetStore';
+import { ARABIC_CAPTION_TEMPLATES, CAPTION_STYLES } from '../../captions/styles';
 import { makeDraft } from '../../editor/store';
 import type { TimelineState } from '../../editor/types';
 import { docFromTimeline } from '../../persist/projectStore';
@@ -286,9 +287,12 @@ assert.equal(en.enabled, true);
 assert.equal(en.template, 'netflix', 'enable preset picks the template');
 assert.equal(draft3.getState().captions?.sourceItemId, 'clip', 'enable anchors to the transcribed clip');
 
-// template 无参 → 列全部内建(21 源套系 + 黑底白字默认);应用一个 → 只改 template,保留其它
+// template 无参 → 列全部内建(与 CAPTION_STYLES 注册表一致,含阿拉伯语预设);应用一个 → 只改 template,保留其它
 const tlist = await execCaptionsTool('edit_captions', { action: 'template' }, ctx3) as { presets: { id: string }[] };
-assert.equal(tlist.presets.length, 22, 'lists all built-in presets (21 + black-bar)');
+assert.deepEqual(tlist.presets.map((p) => p.id), CAPTION_STYLES.map((s) => s.id), 'lists every built-in preset from the registry');
+assert.ok(tlist.presets.some((p) => p.id === 'black-bar'), 'black-bar default is listed');
+assert.ok(ARABIC_CAPTION_TEMPLATES.length > 0, 'Arabic presets are registered');
+for (const id of ARABIC_CAPTION_TEMPLATES) assert.ok(tlist.presets.some((p) => p.id === id), `Arabic preset ${id} is listed`);
 await execCaptionsTool('edit_captions', { action: 'template', templatePreset: 'bili' }, ctx3);
 assert.equal(draft3.getState().captions?.template, 'bili');
 

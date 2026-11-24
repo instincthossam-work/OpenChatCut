@@ -23,6 +23,14 @@ import {
 import { ASR_INFERENCE_CONTRACT } from '../shared/asr-inference-contract.ts';
 import { resolveGgmlPath } from '../shared/asr-ggml-cache.ts';
 import { NativeAsrWorkerLifecycle } from './native-asr-worker-lifecycle.ts';
+import {
+  nativeAsrDecodeOptions,
+  whisperCliArgs,
+  whisperServerArgs,
+  whisperServerForm,
+  whisperServerText,
+  type WhisperServerVerboseJson,
+} from './native-asr-decode.ts';
 import { extractPcm } from './native-asr-pcm.ts';
 import {
   nativeGgmlFileName,
@@ -95,18 +103,7 @@ function runWhisperCli(
   signal?: AbortSignal,
 ): Promise<{ jsonPath: string; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const args = [
-      '-m', ggmlPath,
-      '-f', wavPath,
-      '-t', '8',
-      '-l', language,
-      '-ml', '20',
-      '-sow',
-      '-ojf',
-      '-nt',
-      '-of', wavPath,
-    ];
-    if (!useGpu) args.push('-ng');
+    const args = whisperCliArgs(ggmlPath, wavPath, language, useGpu, nativeAsrDecodeOptions(language));
     const child: ChildProcess = spawn(requireRuntime().whisperCliPath, args, {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
@@ -182,15 +179,17 @@ async function ensureWhisperServer(ggmlPath: string): Promise<{ child: ChildProc
   const bin = serverBinaryPath();
   if (!existsSync(bin)) throw new Error('whisper-server is unavailable; falling back to whisper-cli.');
   const serverPort = await freePort();
-  const child = spawn(bin, [
-    '-m', ggmlPath,
-    '--host', '127.0.0.1',
-    '--port', String(serverPort),
-    '-t', '8',
-  ], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+  const child = spawn(bin, whisperServerArgs(ggmlPath, serverPort), {
+    stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true,
+  });
   child.stderr?.resume();
+  child.once('error', () => undefined);
   const deadline = Date.now() + SERVER_READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
+  // A server that already exited will never answer: on Windows with an old
+  // VC++ runtime (MSVCP140 14.0.x) whisper-server crashes right after loading
+  // the model, and waiting out the deadline cost every transcription 20 s
+  // before the whisper-cli fallback ran.
+  while (Date.now() < deadline && child.exitCode === null && child.signalCode === null) {
     try {
       const response = await fetch(`http://127.0.0.1:${serverPort}/health`);
       if (response.ok) {
@@ -213,26 +212,15 @@ async function transcribeViaServer(
   signal?: AbortSignal,
 ): Promise<{ text: string; chunks: DesktopAsrChunk[] }> {
   const srv = await ensureWhisperServer(ggmlPath);
-  const form = new FormData();
-  form.append('file', new Blob([await readFile(wavPath)], { type: 'audio/wav' }), 'input.wav');
-  form.append('response_format', 'verbose_json');
-  if (language !== 'auto') form.append('language', language);
+  const audio = new Blob([await readFile(wavPath)], { type: 'audio/wav' });
   const response = await fetch(`http://127.0.0.1:${srv.port}/inference`, {
     method: 'POST',
-    body: form,
+    body: whisperServerForm(audio, language, nativeAsrDecodeOptions(language)),
     signal,
   });
   if (!response.ok) throw new Error(`whisper-server inference failed (${response.status})`);
-  const json = await response.json() as {
-    segments?: readonly {
-      text?: string;
-      words?: readonly { word?: string; start?: number; end?: number }[];
-    }[];
-  };
-  const text = (json.segments ?? [])
-    .map((segment) => (segment.text ?? '').trim())
-    .filter(Boolean)
-    .join('\n');
+  const json = await response.json() as WhisperServerVerboseJson;
+  const text = whisperServerText(json);
   const chunks = whisperWordsToChunks(json.segments?.flatMap((segment) => segment.words ?? []));
   return { text, chunks };
 }

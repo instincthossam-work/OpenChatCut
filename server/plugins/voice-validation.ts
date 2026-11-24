@@ -99,6 +99,20 @@ function validateMinimalProvider(input: VoiceRequest, label: string): void {
     input.subtitleEnable, input.subtitleType],
   `${label} only accepts text, voiceId, and modelId`);
 }
+/** Edge (free, unofficial endpoint): text, voiceId/voice, and speed (prosody rate) only. */
+function validateEdge(input: VoiceRequest, text: string): void {
+  range(input.speed, 0.5, 2, 'speed');
+  if (text.length > 5_000) throw new Error('Edge TTS text must be at most 5000 characters');
+  reject([input.modelId, input.stability, input.similarityBoost, input.style, input.useSpeakerBoost, input.languageCode,
+    input.seed, input.outputFormat, input.instructions, input.optimizeStreamingLatency, input.enableLogging,
+    input.applyTextNormalization, input.applyLanguageTextNormalization, input.pronunciationDictionaryLocators,
+    input.previousText, input.nextText, input.previousRequestIds, input.nextRequestIds, input.speedRatio, input.emotion,
+    input.loudnessRatio, input.pitch, input.volume, input.sampleRate, input.bitrate, input.audioFormat, input.channel,
+    input.forceCbr, input.stream, input.excludeAggregatedAudio, input.languageBoost, input.textNormalization,
+    input.latexRead, input.pronunciations, input.timbreWeights, input.voiceModify, input.subtitleEnable, input.subtitleType],
+  'Edge TTS only accepts text, voiceId (or voice), and speed');
+}
+
 function isAiProvider(provider: string | undefined): provider is 'openai' | 'gemini' | 'mistral' | 'cartesia' {
   return provider === 'openai' || provider === 'gemini' || provider === 'mistral' || provider === 'cartesia';
 }
@@ -128,11 +142,19 @@ function validateAiProvider(input: VoiceRequest, provider: 'openai' | 'gemini' |
 export function validateVoiceRequest(input: VoiceRequest): ValidVoiceRequest {
   const provider = input.provider;
   if (provider !== 'elevenlabs' && provider !== 'doubao' && provider !== 'minimax'
-    && provider !== 'inworld' && provider !== 'fishaudio' && provider !== 'speechify' && !isAiProvider(provider)) {
+    && provider !== 'inworld' && provider !== 'fishaudio' && provider !== 'speechify' && provider !== 'edge'
+    && !isAiProvider(provider)) {
     throw new Error('unsupported voice provider');
   }
   const text = String(input.text ?? '').trim();
-  const requestedVoiceId = String(input.voiceId ?? '').trim();
+  const requestedVoiceId = String(input.voiceId ?? '').trim() || (provider === 'edge' ? String(input.voice ?? '').trim() : '');
+  if (provider === 'edge') {
+    if (!text) throw new Error('text is required');
+    validateEdge(input, text);
+    // Empty voiceId → Settings default (EDGE_TTS_VOICE) → ar-EG-SalmaNeural, resolved by the provider.
+    return { ...input, provider, text, voiceId: requestedVoiceId, outputFormat: 'mp3', sampleRate: 24_000,
+      audioFormat: 'mp3', channel: 1 };
+  }
   const voiceId = requestedVoiceId || (provider === 'minimax' && !input.timbreWeights?.length ? 'female-yujie' : '');
   if (!text) throw new Error('text is required');
   if (!voiceId && !(provider === 'minimax' && input.timbreWeights?.length) && provider !== 'doubao') {

@@ -9,6 +9,9 @@ import { ALL_FX, LUT_EFFECTS } from '../../gl/fx/effects';
 import { Icon, type IconName } from '../icons';
 import { useT } from '../../i18n/locale';
 import { contextReferenceItems } from './clipContextSelection';
+import { startBackgroundRemoval } from '../../background-removal/runBackgroundRemoval';
+import { getBackgroundRemovalHost } from '../../background-removal/removalHost';
+import { removalSourceKind } from '../../background-removal/removalPlan';
 
 // speed presets for the variable speed submenu
 const SPEED_PRESETS = [0.25, 0.5, 1, 1.5, 2, 4] as const;
@@ -185,6 +188,11 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
   const displayedRate = displaySpeedRate(rate);
   const reviewFrame = Math.max(item.startFrame, Math.min(playhead, item.startFrame + item.durationInFrames - 1));
   const run = (fn: () => void) => () => { fn(); onClose(); };
+  const canRemoveBg = !!item.src && !!removalSourceKind(item.kind);
+  const removeBackground = (replace: boolean) => startBackgroundRemoval(
+    { src: item.src ?? '', kind: item.kind, name: item.sourceFilename ?? item.name },
+    { replaceItemId: replace ? item.id : undefined, host: getBackgroundRemovalHost() ?? { commands, getState: () => timeline } },
+  );
 
   const copyFx = () => onCopyFx({ filters: item.filters, transform: item.transform, zoom: item.zoom, fadeInFrames: item.fadeInFrames, fadeOutFrames: item.fadeOutFrames });
   const pasteFx = () => {
@@ -291,6 +299,8 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       <Sep />
       <Item label={t('导出 MG 动画')} icon="download" disabled={!isDom} onClick={run(() => onExportMg(item))} />
       <Item label={t('转为视频')} icon="film" disabled={item.kind === 'audio'} onClick={run(() => onConvertToVideo(item))} />
+      <Item label={t('去除背景')} icon="wand" disabled={!canRemoveBg} onClick={run(() => removeBackground(false))} />
+      <Item label={t('去除背景并替换片段')} icon="swap" disabled={!canRemoveBg || !canRelink} onClick={run(() => removeBackground(true))} />
       <Sep />
       <Item
         label={batchN > 1 ? t('删除（{n}）', { n: batchN }) : t('删除')}

@@ -2,8 +2,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
 import { generateAiVoice, isAiVoiceProvider } from './voice-ai-sdk.ts';
-import { saveVoiceAudio, saveVoiceSubtitle } from './voice-media.ts';
-import { doubaoVoice, elevenLabsVoice, fishAudioVoice, inworldVoice, minimaxVoice, speechifyVoice } from './voice-providers.ts';
+import { EDGE_SAMPLE_RATE, EdgeTtsError } from './voice-edge-provider.ts';
+import { saveVoiceAudio, saveVoiceSubtitle, saveVoiceWords } from './voice-media.ts';
+import {
+  doubaoVoice, edgeVoice, elevenLabsVoice, fishAudioVoice, inworldVoice, minimaxVoice, speechifyVoice,
+} from './voice-providers.ts';
 import type { VoiceOptions, VoiceProvider, VoiceRequest } from './voice-types.ts';
 import { validateVoiceRequest } from './voice-validation.ts';
 
@@ -27,6 +30,14 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+function sendError(res: ServerResponse, error: unknown, log: (message: string) => void, tag: string): void {
+  const message = error instanceof Error ? error.message : String(error);
+  log(`[${tag}] ${message}`);
+  sendJson(res, 400, error instanceof EdgeTtsError ? { error: message, code: error.code } : { error: message });
+}
+
+const EDGE_PREVIEW_TEXT = 'أهلًا بيكم، ده اختبار للصوت.';
+
 function audioDescriptor(provider: VoiceProvider, outputFormat: string, audioFormat: string, sampleRate: number) {
   if (provider === 'elevenlabs') {
     const [codec, rate] = outputFormat.split('_');
@@ -40,10 +51,34 @@ export function voiceGenerationPlugin(options: VoiceOptions): Plugin {
   return {
     name: 'openchatcut-voice-generation',
     configureServer(server) {
+      const log = (message: string) => server.config.logger.error(message);
+      // Settings "test voice": synthesize a short line and stream the MP3 back without saving an asset.
+      server.middlewares.use('/generate/voice-preview/edge', async (req, res) => {
+        if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed — use POST' }); return; }
+        try {
+          const body = await readJson(req);
+          const input = validateVoiceRequest({ provider: 'edge', voiceId: body.voiceId, text: body.text || EDGE_PREVIEW_TEXT });
+          const result = await edgeVoice(input);
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'audio/mpeg');
+          res.setHeader('X-Edge-Voice', result.voice);
+          res.setHeader('X-Edge-Word-Count', String(result.words.length));
+          res.end(result.audio);
+        } catch (error) {
+          sendError(res, error, log, 'generate:voice-preview');
+        }
+      });
       server.middlewares.use('/generate/voice', async (req, res) => {
         if (req.method !== 'POST') { sendJson(res, 405, { error: 'method not allowed — use POST' }); return; }
         try {
           const input = validateVoiceRequest(await readJson(req));
+          if (input.provider === 'edge') {
+            const result = await edgeVoice(input);
+            const saved = await saveVoiceAudio(result.audio, 'mp3', EDGE_SAMPLE_RATE);
+            const wordsPath = await saveVoiceWords(saved.path, result.words);
+            sendJson(res, 200, { ...saved, wordsPath, wordCount: result.words.length, voice: result.voice });
+            return;
+          }
           if (isAiVoiceProvider(input.provider)) {
             const audio = await generateAiVoice(options, input);
             const saved = await saveVoiceAudio(audio.bytes, audio.codec, audio.sampleRate);
@@ -66,9 +101,7 @@ export function voiceGenerationPlugin(options: VoiceOptions): Plugin {
           const subtitlePath = subtitleUrl ? await saveVoiceSubtitle(subtitleUrl) : undefined;
           sendJson(res, 200, { ...saved, subtitlePath });
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          server.config.logger.error(`[generate:voice] ${message}`);
-          sendJson(res, 400, { error: message });
+          sendError(res, error, log, 'generate:voice');
         }
       });
     },

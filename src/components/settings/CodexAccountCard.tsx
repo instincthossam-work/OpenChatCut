@@ -11,6 +11,8 @@ import {
   safeHttpsUrl, type CodexSettingsController,
 } from './useCodexSettings';
 
+import { RiskWarningBox } from './RiskWarningBox';
+
 const COPY_FEEDBACK_MS = 1_600;
 
 type AccountState = 'loading' | 'missing' | 'signed-out' | 'pending' | 'signed-in' | 'api-key' | 'error';
@@ -27,15 +29,22 @@ function accountState(controller: CodexSettingsController): AccountState {
   return 'signed-out';
 }
 
-export function CodexAccountCard({ controller }: {
+export function CodexAccountCard({
+  controller,
+  acknowledged = true,
+  onToggleAcknowledge,
+}: {
   controller: CodexSettingsController;
+  acknowledged?: boolean;
+  onToggleAcknowledge?: (checked: boolean) => void | Promise<void>;
 }) {
   const state = accountState(controller);
   return (
     <section style={card} aria-live="polite">
       <StatusSummary state={state} controller={controller} />
+      <RiskWarningBox acknowledged={acknowledged} onToggleAcknowledge={onToggleAcknowledge ?? (() => {})} />
       {state === 'pending' && <LoginDetails login={controller.login} />}
-      <ActionRow state={state} controller={controller}
+      <ActionRow state={state} controller={controller} acknowledged={acknowledged}
         onLoadModels={() => { void controller.discoverModels(); }} />
       {state !== 'error' && (controller.error ?? controller.status?.error) && (
         <div role="alert" style={errorText}>{controller.error ?? controller.status?.error}</div>
@@ -129,18 +138,19 @@ function ValueRow({ label, value, href, prominent = false }: {
   );
 }
 
-function ActionRow({ state, controller, onLoadModels }: {
-  state: AccountState; controller: CodexSettingsController; onLoadModels: () => void;
+function ActionRow({ state, controller, acknowledged = true, onLoadModels }: {
+  state: AccountState; controller: CodexSettingsController; acknowledged?: boolean; onLoadModels: () => void;
 }) {
   const t = useT();
   const busy = controller.loginBusy || controller.logoutBusy || controller.loading || controller.modelBusy;
+  const unackTitle = !acknowledged ? t('请先确认上方的风险提示') : undefined;
   if (state === 'loading' || state === 'missing' || state === 'error') {
     return <div style={actions}><ActionButton disabled={busy} onClick={() => { void controller.refresh(); }}>{controller.loading ? t('刷新中…') : t('刷新状态')}</ActionButton></div>;
   }
   if (state === 'signed-in') {
     return (
       <div style={actions}>
-        <ActionButton primary disabled={busy} onClick={onLoadModels}>{controller.modelBusy ? t('读取中…') : t('读取模型')}</ActionButton>
+        <ActionButton primary disabled={busy || !acknowledged} title={unackTitle} onClick={onLoadModels}>{controller.modelBusy ? t('读取中…') : t('读取模型')}</ActionButton>
         <ActionButton disabled={busy} onClick={() => { void controller.refresh(); }}>{controller.loading ? t('刷新中…') : t('刷新状态')}</ActionButton>
         <ActionButton danger disabled={busy} onClick={() => { void controller.logout(); }}>{controller.logoutBusy ? t('正在退出…') : t('退出登录')}</ActionButton>
       </div>
@@ -164,20 +174,20 @@ function ActionRow({ state, controller, onLoadModels }: {
   }
   return (
     <div style={actions}>
-      <ActionButton primary disabled={busy} onClick={() => { void controller.startLogin('chatgpt'); }}>{controller.loginBusy ? t('正在启动…') : t('浏览器登录')}</ActionButton>
-      <ActionButton disabled={busy} onClick={() => { void controller.startLogin('chatgptDeviceCode'); }}>{t('使用设备代码')}</ActionButton>
+      <ActionButton primary disabled={busy || !acknowledged} title={unackTitle} onClick={() => { void controller.startLogin('chatgpt'); }}>{controller.loginBusy ? t('正在启动…') : t('浏览器登录')}</ActionButton>
+      <ActionButton disabled={busy || !acknowledged} title={unackTitle} onClick={() => { void controller.startLogin('chatgptDeviceCode'); }}>{t('使用设备代码')}</ActionButton>
       <ActionButton disabled={busy} onClick={() => { void controller.refresh(); }}>{controller.loading ? t('刷新中…') : t('刷新状态')}</ActionButton>
     </div>
   );
 }
 
-function ActionButton({ children, onClick, disabled = false, primary = false, danger = false }: {
-  children: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; danger?: boolean;
+function ActionButton({ children, onClick, disabled = false, primary = false, danger = false, title }: {
+  children: ReactNode; onClick: () => void; disabled?: boolean; primary?: boolean; danger?: boolean; title?: string;
 }) {
   const color = danger ? theme.danger : primary ? theme.onAccent : theme.text;
   const background = primary ? theme.accent : 'transparent';
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
+    <button type="button" onClick={onClick} disabled={disabled} title={title}
       style={{ ...button, color, background, opacity: disabled ? 0.5 : 1, cursor: disabled ? 'default' : 'pointer' }}>
       {children}
     </button>

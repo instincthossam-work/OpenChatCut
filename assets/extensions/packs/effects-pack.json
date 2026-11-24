@@ -1,0 +1,1308 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "effects-pack",
+  "name": "مؤثرات بصرية إبداعية",
+  "version": "1.0.0",
+  "author": "Arabic Studio",
+  "description": "حزمة شاملة من المؤثرات البصرية الحديثة بأسلوب كاب كات — Creative Video Effects",
+  "items": [
+    {
+      "type": "fx",
+      "id": "fx-zoom-blur",
+      "name": "تمويه انقضاضي",
+      "desc": "تمويه حركي شعاعي يركز على نقطة محددة في الكادر — Zoom Blur",
+      "props": [
+        {
+          "key": "amount",
+          "label": "الشدة",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "center_x",
+          "label": "المركز الأفقي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "center_y",
+          "label": "المركز الرأسي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_amount;\nuniform float u_center_x;\nuniform float u_center_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 center = vec2(u_center_x, u_center_y);\n  vec2 toCenter = center - v_texCoord;\n  vec4 sum = vec4(0.0);\n  float totalWeight = 0.0;\n  const int SAMPLES = 16;\n  for (int i = 0; i < SAMPLES; i++) {\n    float percent = (float(i) + 0.5) / float(SAMPLES);\n    float weight = 1.0 - percent * 0.5;\n    vec2 uv = v_texCoord + toCenter * percent * u_amount * 0.45;\n    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {\n      sum += texture(u_input, uv) * weight;\n      totalWeight += weight;\n    }\n  }\n  fragColor = totalWeight > 0.0 ? (sum / totalWeight) : vec4(0.0);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-beat-pulse",
+      "name": "نبض الإيقاع",
+      "desc": "تكبير دوري نابض متوافق مع النغمات والإيقاعات السريعة — Beat Pulse Zoom",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "frequency",
+          "label": "التردد",
+          "default": 2,
+          "min": 0.5,
+          "max": 8,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_intensity;\nuniform float u_frequency;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  float phase = fract(u_time * u_frequency);\n  float pulse = pow(1.0 - phase, 3.0) * u_intensity * 0.25;\n  float scale = 1.0 + pulse;\n  vec2 uv = (v_texCoord - 0.5) / scale + 0.5;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-strobe-flash",
+      "name": "وميض ساطع",
+      "desc": "ومضات ضوء بيضاء إيقاعية للانتقالات والمشاهد الحماسية — Strobe White Flash",
+      "props": [
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 4,
+          "min": 0.5,
+          "max": 12,
+          "step": 0.5
+        },
+        {
+          "key": "intensity",
+          "label": "السطوع",
+          "default": 0.8,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_speed;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 c = texture(u_input, v_texCoord);\n  float flash = pow(max(0.0, sin(u_time * u_speed * 3.14159265)), 8.0) * u_intensity;\n  fragColor = vec4(mix(c.rgb, vec3(c.a), flash), c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-bw-flash",
+      "name": "وميض أحادي",
+      "desc": "وميض درامي يتناوب بين الألوان والأبيض والأسود — B&W Pulse Flash",
+      "props": [
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 3,
+          "min": 0.5,
+          "max": 10,
+          "step": 0.5
+        },
+        {
+          "key": "intensity",
+          "label": "التباين",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_speed;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 c = texture(u_input, v_texCoord);\n  float pulse = 0.5 + 0.5 * sin(u_time * u_speed * 3.14159265);\n  float luma = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n  vec3 bw = vec3(luma);\n  bw = mix(vec3(0.5 * c.a), bw, 1.0 + u_intensity * 0.5);\n  fragColor = vec4(mix(c.rgb, bw, pulse * u_intensity), c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-vhs-retro",
+      "name": "شريط في إتش إس",
+      "desc": "مظهر أشرطة الفيديو التناظرية القديمة مع تموج الألوان — VHS Tape Artifacts",
+      "props": [
+        {
+          "key": "noise_amount",
+          "label": "الضوضاء",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "color_bleed",
+          "label": "تسريب الألوان",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "wobble",
+          "label": "التموج",
+          "default": 0.3,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_noise_amount;\nuniform float u_color_bleed;\nuniform float u_wobble;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) {\n  p = fract(p * vec2(443.897, 441.423));\n  p += dot(p, p.yx + 19.19);\n  return fract((p.x + p.y) * p.x);\n}\nvoid main() {\n  vec2 uv = v_texCoord;\n  float lineNoise = sin(uv.y * 300.0 + u_time * 20.0) * 0.001 * u_wobble;\n  float tapeGlitch = step(0.985, sin(uv.y * 8.0 - u_time * 4.0)) * (hash(vec2(u_time, uv.y)) - 0.5) * 0.04 * u_wobble;\n  uv.x += lineNoise + tapeGlitch;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  float shift = u_color_bleed * 0.008;\n  vec4 rCol = texture(u_input, clamp(uv + vec2(shift, 0.0), 0.0, 1.0));\n  vec4 gCol = texture(u_input, uv);\n  vec4 bCol = texture(u_input, clamp(uv - vec2(shift, 0.0), 0.0, 1.0));\n  float grain = (hash(uv * 100.0 + fract(u_time * 17.0)) - 0.5) * 0.15 * u_noise_amount;\n  vec3 col = vec3(rCol.r, gCol.g, bCol.b) + grain * gCol.a;\n  fragColor = vec4(col, gCol.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-vintage-scratches",
+      "name": "خدوش السينما القديمة",
+      "desc": "خدوش طولية عشوائية ورعشة ضوء الأفلام الصامتة القديمة — Old Film Scratches",
+      "props": [
+        {
+          "key": "density",
+          "label": "كثافة الخدوش",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "flicker",
+          "label": "الوميض",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 1,
+          "min": 0.2,
+          "max": 3,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_density;\nuniform float u_flicker;\nuniform float u_speed;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat rand(float x) { return fract(sin(x) * 43758.5453123); }\nvoid main() {\n  vec4 col = texture(u_input, v_texCoord);\n  float t = floor(u_time * u_speed * 18.0);\n  float flick = 1.0 + (rand(t) - 0.5) * 0.25 * u_flicker;\n  col.rgb *= flick;\n  float scratch1 = smoothstep(0.002, 0.0, abs(v_texCoord.x - rand(t * 1.37)));\n  float scratch2 = smoothstep(0.0015, 0.0, abs(v_texCoord.x - rand(t * 2.89)));\n  float scratch = (scratch1 * 0.7 + scratch2 * 0.5) * u_density * step(0.3, rand(t * 0.71));\n  col.rgb += vec3(scratch * col.a);\n  fragColor = col;\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-heat-haze",
+      "name": "سراب حراري",
+      "desc": "تموجات تصاعدية تحاكي حرارة الشمس والرمال الحارقة — Heat Haze Shimmer",
+      "props": [
+        {
+          "key": "strength",
+          "label": "قوة السراب",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 2.5,
+          "min": 0.5,
+          "max": 6,
+          "step": 0.1
+        },
+        {
+          "key": "scale",
+          "label": "التردد",
+          "default": 25,
+          "min": 5,
+          "max": 60,
+          "step": 1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_strength;\nuniform float u_speed;\nuniform float u_scale;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float waveX = sin(uv.y * u_scale + u_time * u_speed) * 0.01 * u_strength;\n  float waveY = cos(uv.x * u_scale * 0.8 + u_time * u_speed * 1.2) * 0.006 * u_strength;\n  vec2 sampledUv = uv + vec2(waveX, waveY);\n  if (sampledUv.x < 0.0 || sampledUv.x > 1.0 || sampledUv.y < 0.0 || sampledUv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, sampledUv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-water-wave",
+      "name": "أمواج مائية",
+      "desc": "تموجات انسيابية أفقية كحركة المسطحات المائية الهادئة — Water Wave Motion",
+      "props": [
+        {
+          "key": "amplitude",
+          "label": "الارتفاع",
+          "default": 0.03,
+          "min": 0,
+          "max": 0.1,
+          "step": 0.005
+        },
+        {
+          "key": "frequency",
+          "label": "الكثافة",
+          "default": 16,
+          "min": 2,
+          "max": 40,
+          "step": 1
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 2,
+          "min": 0.2,
+          "max": 6,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_amplitude;\nuniform float u_frequency;\nuniform float u_speed;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float wave = sin(uv.y * u_frequency + u_time * u_speed) * u_amplitude;\n  vec2 sampledUv = vec2(uv.x + wave, uv.y);\n  if (sampledUv.x < 0.0 || sampledUv.x > 1.0 || sampledUv.y < 0.0 || sampledUv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, sampledUv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-water-ripple",
+      "name": "دوائر تموج الماء",
+      "desc": "تموجات دائرية تتسع من المركز كقطرة ماء تسقط في بركة — Water Droplet Ripple",
+      "props": [
+        {
+          "key": "amplitude",
+          "label": "السعة",
+          "default": 0.035,
+          "min": 0,
+          "max": 0.08,
+          "step": 0.005
+        },
+        {
+          "key": "frequency",
+          "label": "التردد",
+          "default": 22,
+          "min": 5,
+          "max": 50,
+          "step": 1
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 3,
+          "min": 0.5,
+          "max": 8,
+          "step": 0.2
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_aspect;\nuniform float u_amplitude;\nuniform float u_frequency;\nuniform float u_speed;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 p = v_texCoord - vec2(0.5);\n  p.x *= u_aspect;\n  float d = length(p);\n  float ripple = sin(d * u_frequency - u_time * u_speed) * u_amplitude * exp(-d * 2.0);\n  vec2 dir = d > 0.0001 ? normalize(p) : vec2(0.0);\n  dir.x /= u_aspect;\n  vec2 uv = v_texCoord + dir * ripple;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-swirl",
+      "name": "دوامة ملتفة",
+      "desc": "التفاف حلزوني دوامي للمشهد حول المركز — Spiral Swirl Warp",
+      "props": [
+        {
+          "key": "strength",
+          "label": "القوة",
+          "default": 3,
+          "min": -8,
+          "max": 8,
+          "step": 0.1
+        },
+        {
+          "key": "radius",
+          "label": "نصف القطر",
+          "default": 0.5,
+          "min": 0.1,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "center_x",
+          "label": "المركز الأفقي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "center_y",
+          "label": "المركز الرأسي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_aspect;\nuniform float u_strength;\nuniform float u_radius;\nuniform float u_center_x;\nuniform float u_center_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 center = vec2(u_center_x, u_center_y);\n  vec2 p = v_texCoord - center;\n  p.x *= u_aspect;\n  float d = length(p);\n  if (d < u_radius) {\n    float percent = (u_radius - d) / u_radius;\n    float theta = percent * percent * u_strength;\n    float s = sin(theta);\n    float c = cos(theta);\n    p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);\n  }\n  p.x /= u_aspect;\n  vec2 uv = p + center;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-bulge",
+      "name": "انتفاخ محدب",
+      "desc": "تشويه عدسة منتفخة تبرز تفاصيل المركز — Spherical Bulge Warp",
+      "props": [
+        {
+          "key": "strength",
+          "label": "القوة",
+          "default": 0.55,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "radius",
+          "label": "نصف القطر",
+          "default": 0.45,
+          "min": 0.1,
+          "max": 0.9,
+          "step": 0.02
+        },
+        {
+          "key": "center_x",
+          "label": "المركز الأفقي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "center_y",
+          "label": "المركز الرأسي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_aspect;\nuniform float u_strength;\nuniform float u_radius;\nuniform float u_center_x;\nuniform float u_center_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 center = vec2(u_center_x, u_center_y);\n  vec2 p = v_texCoord - center;\n  p.x *= u_aspect;\n  float d = length(p);\n  if (d < u_radius) {\n    float norm = d / u_radius;\n    float factor = pow(sin(norm * 1.5707963), 1.0 - u_strength * 0.8);\n    p = (norm > 0.0001) ? normalize(p) * factor * u_radius : p;\n  }\n  p.x /= u_aspect;\n  vec2 uv = p + center;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-pinch",
+      "name": "انكماش مقعر",
+      "desc": "سحب المشهد للداخل باتجاه المركز بأسلوب قمعي — Inward Pinch Warp",
+      "props": [
+        {
+          "key": "strength",
+          "label": "القوة",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "radius",
+          "label": "نصف القطر",
+          "default": 0.45,
+          "min": 0.1,
+          "max": 0.9,
+          "step": 0.02
+        },
+        {
+          "key": "center_x",
+          "label": "المركز الأفقي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        },
+        {
+          "key": "center_y",
+          "label": "المركز الرأسي",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_aspect;\nuniform float u_strength;\nuniform float u_radius;\nuniform float u_center_x;\nuniform float u_center_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 center = vec2(u_center_x, u_center_y);\n  vec2 p = v_texCoord - center;\n  p.x *= u_aspect;\n  float d = length(p);\n  if (d < u_radius) {\n    float norm = d / u_radius;\n    float factor = pow(norm, 1.0 + u_strength * 2.0);\n    p = (norm > 0.0001) ? normalize(p) * factor * u_radius : p;\n  }\n  p.x /= u_aspect;\n  vec2 uv = p + center;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-vortex-tunnel",
+      "name": "نفق الدوامة",
+      "desc": "نفق لانهائي عميق يلتف بحركة ديناميكية مستمرة — Vortex Depth Tunnel",
+      "props": [
+        {
+          "key": "depth",
+          "label": "العمق",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "twist",
+          "label": "الالتواء",
+          "default": 1.5,
+          "min": -4,
+          "max": 4,
+          "step": 0.1
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 1.2,
+          "min": 0,
+          "max": 4,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_depth;\nuniform float u_twist;\nuniform float u_speed;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 p = v_texCoord - vec2(0.5);\n  float r = length(p);\n  float a = atan(p.y, p.x);\n  float tunnelZ = (0.1 + (1.0 - u_depth) * 0.4) / max(r, 0.001);\n  float angle = a + tunnelZ * u_twist + u_time * u_speed;\n  vec2 uv = vec2(fract(angle / 6.2831853), fract(tunnelZ));\n  vec4 col = texture(u_input, uv);\n  float vignette = smoothstep(0.0, 0.4, r);\n  fragColor = vec4(col.rgb * vignette, col.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-frosted-glass",
+      "name": "زجاج مثلج",
+      "desc": "انكسار ضوئي مشتت يحاكي النظر عبر زجاج محبب مثلج — Frosted Glass Refraction",
+      "props": [
+        {
+          "key": "roughness",
+          "label": "الخشونة",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "scale",
+          "label": "حجم الحبيبات",
+          "default": 45,
+          "min": 10,
+          "max": 120,
+          "step": 2
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_roughness;\nuniform float u_scale;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) {\n  p = fract(p * vec2(123.34, 456.21));\n  p += dot(p, p + 45.32);\n  return fract(p.x * p.y);\n}\nvoid main() {\n  vec2 grid = floor(v_texCoord * u_scale);\n  float n1 = hash(grid);\n  float n2 = hash(grid + vec2(11.0, 37.0));\n  vec2 offset = (vec2(n1, n2) - 0.5) * 0.03 * u_roughness;\n  vec2 uv = clamp(v_texCoord + offset, 0.0, 1.0);\n  fragColor = texture(u_input, uv);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-neon-cyber",
+      "name": "حواف النيون السايبر",
+      "desc": "خطوط إشعاعية ملونة زاهية تبرز حواف العناصر بأسلوب سايبربانك — Cyberpunk Neon Glow",
+      "props": [
+        {
+          "key": "glow",
+          "label": "شدة التوهج",
+          "default": 1.4,
+          "min": 0.2,
+          "max": 3,
+          "step": 0.1
+        },
+        {
+          "key": "thickness",
+          "label": "سماكة الخط",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1
+        },
+        {
+          "key": "color_shift",
+          "label": "تحول اللون",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_resolution_x;\nuniform float u_resolution_y;\nuniform float u_glow;\nuniform float u_thickness;\nuniform float u_color_shift;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 stepSize = (u_thickness / vec2(1920.0, 1080.0));\n  vec4 center = texture(u_input, v_texCoord);\n  vec4 left = texture(u_input, v_texCoord - vec2(stepSize.x, 0.0));\n  vec4 right = texture(u_input, v_texCoord + vec2(stepSize.x, 0.0));\n  vec4 up = texture(u_input, v_texCoord - vec2(0.0, stepSize.y));\n  vec4 down = texture(u_input, v_texCoord + vec2(0.0, stepSize.y));\n  vec4 diff = abs(left - right) + abs(up - down);\n  float edge = dot(diff.rgb, vec3(0.333)) * u_glow;\n  vec3 neon1 = vec3(0.0, 0.9, 1.0);\n  vec3 neon2 = vec3(1.0, 0.0, 0.7);\n  vec3 neon = mix(neon1, neon2, fract(v_texCoord.x + v_texCoord.y + u_color_shift));\n  vec3 finalRgb = mix(center.rgb * 0.3, neon, min(1.0, edge * 2.0));\n  fragColor = vec4(finalRgb * center.a, center.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-comic-ink",
+      "name": "حبر القصص المصورة",
+      "desc": "أسلوب كتب الكومكس المصورة مع خطوط حبر سوداء وتدرج لوني — Comic Book Ink",
+      "props": [
+        {
+          "key": "line_weight",
+          "label": "سماكة الخط",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1
+        },
+        {
+          "key": "ink_levels",
+          "label": "مستويات اللون",
+          "default": 4,
+          "min": 2,
+          "max": 8,
+          "step": 1
+        },
+        {
+          "key": "saturation",
+          "label": "التشبع",
+          "default": 1.3,
+          "min": 0.5,
+          "max": 2.5,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_line_weight;\nuniform float u_ink_levels;\nuniform float u_saturation;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 d = u_line_weight / vec2(1920.0, 1080.0);\n  vec4 c = texture(u_input, v_texCoord);\n  float lumaC = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n  float lumaR = dot(texture(u_input, v_texCoord + vec2(d.x, 0.0)).rgb, vec3(0.299, 0.587, 0.114));\n  float lumaD = dot(texture(u_input, v_texCoord + vec2(0.0, d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float edge = (abs(lumaC - lumaR) + abs(lumaC - lumaD)) * 8.0;\n  float inkLine = 1.0 - smoothstep(0.25, 0.5, edge);\n  vec3 poster = floor(c.rgb * u_ink_levels + 0.5) / u_ink_levels;\n  float gray = dot(poster, vec3(0.299, 0.587, 0.114));\n  poster = mix(vec3(gray), poster, u_saturation);\n  fragColor = vec4(poster * inkLine * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-pencil-sketch",
+      "name": "رسم بقلم الرصاص",
+      "desc": "تحويل المشهد إلى تخطيط فني مرسوم بأقلام الرصاص على الورق — Graphite Pencil Sketch",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الحدة",
+          "default": 0.85,
+          "min": 0,
+          "max": 1.5,
+          "step": 0.05
+        },
+        {
+          "key": "paper_tint",
+          "label": "نقاء الورق",
+          "default": 0.92,
+          "min": 0.5,
+          "max": 1,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nuniform float u_paper_tint;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 d = 1.5 / vec2(1920.0, 1080.0);\n  vec4 c = texture(u_input, v_texCoord);\n  float l0 = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n  float l1 = dot(texture(u_input, v_texCoord + vec2(d.x, d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float edge = abs(l0 - l1);\n  float sketch = 1.0 - edge * 10.0 * u_intensity;\n  vec3 paper = vec3(u_paper_tint, u_paper_tint * 0.98, u_paper_tint * 0.93);\n  vec3 col = paper * clamp(sketch, 0.0, 1.0);\n  fragColor = vec4(col * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-thermal-vision",
+      "name": "رؤية حرارية",
+      "desc": "محاكاة كاميرات التصوير الحراري بالأشعة تحت الحمراء — FLIR Thermal Imaging",
+      "props": [
+        {
+          "key": "sensitivity",
+          "label": "الحساسية",
+          "default": 1,
+          "min": 0.2,
+          "max": 2.5,
+          "step": 0.05
+        },
+        {
+          "key": "contrast",
+          "label": "التباين",
+          "default": 1.2,
+          "min": 0.5,
+          "max": 2,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_sensitivity;\nuniform float u_contrast;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvec3 thermalMap(float t) {\n  t = clamp(t, 0.0, 1.0);\n  vec3 c0 = vec3(0.05, 0.05, 0.3);\n  vec3 c1 = vec3(0.1, 0.2, 0.8);\n  vec3 c2 = vec3(0.9, 0.1, 0.4);\n  vec3 c3 = vec3(1.0, 0.8, 0.1);\n  vec3 c4 = vec3(1.0, 1.0, 1.0);\n  if (t < 0.25) return mix(c0, c1, t / 0.25);\n  if (t < 0.5) return mix(c1, c2, (t - 0.25) / 0.25);\n  if (t < 0.75) return mix(c2, c3, (t - 0.5) / 0.25);\n  return mix(c3, c4, (t - 0.75) / 0.25);\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float luma = dot(src.rgb, vec3(0.299, 0.587, 0.114));\n  float val = pow(luma * u_sensitivity, u_contrast);\n  vec3 col = thermalMap(val);\n  fragColor = vec4(col * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-night-vision",
+      "name": "منظار رؤية ليلية",
+      "desc": "منظار عسكري باللون الأخضر الفسفوري مع تحبب ونقاط الشاشة — Night Vision Goggles",
+      "props": [
+        {
+          "key": "brightness",
+          "label": "السطوع",
+          "default": 1.3,
+          "min": 0.5,
+          "max": 3,
+          "step": 0.1
+        },
+        {
+          "key": "grain_amount",
+          "label": "التحبب",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "vignette",
+          "label": "عتمة الحواف",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_brightness;\nuniform float u_grain_amount;\nuniform float u_vignette;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) {\n  p = fract(p * vec2(123.34, 456.21));\n  p += dot(p, p + 45.32);\n  return fract(p.x * p.y);\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float luma = dot(src.rgb, vec3(0.299, 0.587, 0.114)) * u_brightness;\n  float grain = (hash(v_texCoord * 200.0 + fract(u_time * 23.0)) - 0.5) * 0.3 * u_grain_amount;\n  float scanline = sin(v_texCoord.y * 600.0) * 0.04;\n  float d = length(v_texCoord - 0.5);\n  float vig = 1.0 - smoothstep(0.3, 0.75, d) * u_vignette;\n  vec3 green = vec3(0.1, 1.0, 0.25) * (luma + grain + scanline) * vig;\n  fragColor = vec4(clamp(green, 0.0, 1.0) * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-xray",
+      "name": "أشعة إكس السينية",
+      "desc": "مظهر تصوير إشعاعي عالي التباين بدرجات الأبيض والأسود — X-Ray Radiology",
+      "props": [
+        {
+          "key": "exposure",
+          "label": "التعريض",
+          "default": 1.2,
+          "min": 0.5,
+          "max": 2.5,
+          "step": 0.05
+        },
+        {
+          "key": "contrast",
+          "label": "التباين",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 3,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_exposure;\nuniform float u_contrast;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float luma = dot(src.rgb, vec3(0.299, 0.587, 0.114));\n  float inv = 1.0 - luma * u_exposure;\n  inv = clamp(inv, 0.0, 1.0);\n  float bone = pow(inv, u_contrast);\n  vec3 tint = mix(vec3(0.1, 0.2, 0.35), vec3(0.9, 0.95, 1.0), bone);\n  fragColor = vec4(tint * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-anaglyph-3d",
+      "name": "نظارات ثلاثية الأبعاد",
+      "desc": "تأثير التجسيم اللوني أحمر/أزرق سماوي لنظارات الثري دي الكلاسيكية — Anaglyph 3D",
+      "props": [
+        {
+          "key": "offset",
+          "label": "الإزاحة",
+          "default": 0.015,
+          "min": -0.05,
+          "max": 0.05,
+          "step": 0.002
+        },
+        {
+          "key": "mix_amount",
+          "label": "الشدة",
+          "default": 1,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_offset;\nuniform float u_mix_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 base = texture(u_input, v_texCoord);\n  vec2 uvR = clamp(v_texCoord + vec2(u_offset, 0.0), 0.0, 1.0);\n  vec2 uvGB = clamp(v_texCoord - vec2(u_offset, 0.0), 0.0, 1.0);\n  vec4 cR = texture(u_input, uvR);\n  vec4 cGB = texture(u_input, uvGB);\n  vec3 ana = vec3(cR.r, cGB.g, cGB.b);\n  fragColor = vec4(mix(base.rgb, ana, u_mix_amount), base.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-hue-animated",
+      "name": "دوران الألوان المستمر",
+      "desc": "دوران طيفي حيوي يتنقل بسلاسة عبر جميع درجات الألوان — Rainbow Hue Cycle",
+      "props": [
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 1,
+          "min": 0.1,
+          "max": 4,
+          "step": 0.1
+        },
+        {
+          "key": "saturation",
+          "label": "التشبع",
+          "default": 1.1,
+          "min": 0,
+          "max": 2,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_speed;\nuniform float u_saturation;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvec3 rgb2hsv(vec3 c) {\n  vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);\n  vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));\n  vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));\n  float d = q.x - min(q.w, q.y);\n  float e = 1.0e-10;\n  return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);\n}\nvec3 hsv2rgb(vec3 c) {\n  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);\n  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);\n  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec3 hsv = rgb2hsv(src.rgb);\n  hsv.x = fract(hsv.x + u_time * u_speed * 0.2);\n  hsv.y = clamp(hsv.y * u_saturation, 0.0, 1.0);\n  fragColor = vec4(hsv2rgb(hsv), src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-rainbow-sweep",
+      "name": "مسح ألوان الطيف",
+      "desc": "أطياف لونية متدرجة تتدفق بنعومة عبر الشاشة — Prismatic Rainbow Sweep",
+      "props": [
+        {
+          "key": "frequency",
+          "label": "التردد",
+          "default": 3,
+          "min": 0.5,
+          "max": 8,
+          "step": 0.2
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 1.5,
+          "min": 0.2,
+          "max": 5,
+          "step": 0.1
+        },
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_frequency;\nuniform float u_speed;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvec3 rainbow(float t) {\n  return 0.5 + 0.5 * cos(6.2831853 * (vec3(0.0, 0.33, 0.67) + t));\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float wave = (v_texCoord.x + v_texCoord.y) * u_frequency + u_time * u_speed;\n  vec3 spectrum = rainbow(wave);\n  vec3 col = mix(src.rgb, src.rgb * spectrum * 1.8, u_intensity);\n  fragColor = vec4(col, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-cinematic-bars",
+      "name": "أشرطة سينمائية عريضة",
+      "desc": "إطار سينمائي أسود عريض بأبعاد الأفلام العالمية مع حواف ناعمة — Anamorphic Letterbox",
+      "props": [
+        {
+          "key": "bar_size",
+          "label": "حجم الشريط",
+          "default": 0.12,
+          "min": 0,
+          "max": 0.35,
+          "step": 0.01
+        },
+        {
+          "key": "feather",
+          "label": "نعومة الحافة",
+          "default": 0.005,
+          "min": 0,
+          "max": 0.03,
+          "step": 0.001
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_bar_size;\nuniform float u_feather;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float f = max(0.0001, u_feather);\n  float maskTop = smoothstep(u_bar_size, u_bar_size + f, v_texCoord.y);\n  float maskBottom = smoothstep(1.0 - u_bar_size, 1.0 - u_bar_size - f, v_texCoord.y);\n  float barMask = maskTop * maskBottom;\n  fragColor = vec4(src.rgb * barMask, src.a * barMask);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-split-dual",
+      "name": "شاشة منقسمة ثنائية",
+      "desc": "تقسيم الفيديو لشاشتين متجاورتين مع حد فاصل أنيق — Dual Split Screen",
+      "props": [
+        {
+          "key": "border_width",
+          "label": "عرض الفاصل",
+          "default": 0.008,
+          "min": 0,
+          "max": 0.03,
+          "step": 0.002
+        },
+        {
+          "key": "zoom",
+          "label": "التقريب",
+          "default": 1.15,
+          "min": 1,
+          "max": 2,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_border_width;\nuniform float u_zoom;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  float halfWidth = 0.5;\n  float d = abs(v_texCoord.x - halfWidth);\n  if (d < u_border_width) {\n    fragColor = vec4(vec3(1.0), 1.0);\n    return;\n  }\n  float localX = v_texCoord.x < halfWidth ? v_texCoord.x * 2.0 : (v_texCoord.x - halfWidth) * 2.0;\n  vec2 uv = vec2(localX, v_texCoord.y);\n  uv = (uv - 0.5) / u_zoom + 0.5;\n  uv = clamp(uv, 0.0, 1.0);\n  fragColor = texture(u_input, uv);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-split-tri",
+      "name": "شاشة منقسمة ثلاثية",
+      "desc": "عرض ثلاثي طولي متوازي بأسلوب المجلات والموضة — Tri Split Screen",
+      "props": [
+        {
+          "key": "border_width",
+          "label": "عرض الفاصل",
+          "default": 0.006,
+          "min": 0,
+          "max": 0.025,
+          "step": 0.002
+        },
+        {
+          "key": "zoom",
+          "label": "التقريب",
+          "default": 1.2,
+          "min": 1,
+          "max": 2,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_border_width;\nuniform float u_zoom;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  float third = 1.0 / 3.0;\n  float d1 = abs(v_texCoord.x - third);\n  float d2 = abs(v_texCoord.x - 2.0 * third);\n  if (d1 < u_border_width || d2 < u_border_width) {\n    fragColor = vec4(vec3(1.0), 1.0);\n    return;\n  }\n  float colIndex = floor(v_texCoord.x / third);\n  float localX = (v_texCoord.x - colIndex * third) * 3.0;\n  vec2 uv = vec2(localX, v_texCoord.y);\n  uv = (uv - 0.5) / u_zoom + 0.5;\n  uv = clamp(uv, 0.0, 1.0);\n  fragColor = texture(u_input, uv);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-split-quad",
+      "name": "شاشة منقسمة رباعية",
+      "desc": "شبكة فيديو 2×2 بأربعة أقسام متماثلة — 2x2 Quad Split Grid",
+      "props": [
+        {
+          "key": "border_width",
+          "label": "عرض الفاصل",
+          "default": 0.008,
+          "min": 0,
+          "max": 0.03,
+          "step": 0.002
+        },
+        {
+          "key": "zoom",
+          "label": "التقريب",
+          "default": 1.2,
+          "min": 1,
+          "max": 2,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_border_width;\nuniform float u_zoom;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  float dx = abs(v_texCoord.x - 0.5);\n  float dy = abs(v_texCoord.y - 0.5);\n  if (dx < u_border_width || dy < u_border_width) {\n    fragColor = vec4(vec3(1.0), 1.0);\n    return;\n  }\n  vec2 uv = fract(v_texCoord * 2.0);\n  uv = (uv - 0.5) / u_zoom + 0.5;\n  uv = clamp(uv, 0.0, 1.0);\n  fragColor = texture(u_input, uv);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-quad-mirror",
+      "name": "انعكاس مرآة رباعي",
+      "desc": "انعكاس متماثل في أربعة اتجاهات متقابلة — Quad 4-Way Mirror",
+      "props": [
+        {
+          "key": "center_x",
+          "label": "المركز الأفقي",
+          "default": 0.5,
+          "min": 0.2,
+          "max": 0.8,
+          "step": 0.01
+        },
+        {
+          "key": "center_y",
+          "label": "المركز الرأسي",
+          "default": 0.5,
+          "min": 0.2,
+          "max": 0.8,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_center_x;\nuniform float u_center_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  uv.x = uv.x > u_center_x ? 2.0 * u_center_x - uv.x : uv.x;\n  uv.y = uv.y > u_center_y ? 2.0 * u_center_y - uv.y : uv.y;\n  uv = clamp(uv, 0.0, 1.0);\n  fragColor = texture(u_input, uv);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-shake-pulse",
+      "name": "هزة ارتجاجية",
+      "desc": "ارتجاج مباغت للكاميرا يحاكي الصدمات والانفجارات الصوتية — Kinetic Shake Pulse",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "frequency",
+          "label": "التردد",
+          "default": 2,
+          "min": 0.5,
+          "max": 6,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_intensity;\nuniform float u_frequency;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(float n) { return fract(sin(n) * 43758.5453123); }\nvoid main() {\n  float phase = fract(u_time * u_frequency);\n  float decay = exp(-phase * 6.0);\n  float shock = decay * u_intensity * 0.04;\n  float t = floor(u_time * 60.0);\n  vec2 offset = vec2(hash(t) - 0.5, hash(t + 100.0) - 0.5) * shock;\n  vec2 uv = v_texCoord + offset;\n  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {\n    fragColor = vec4(0.0);\n  } else {\n    fragColor = texture(u_input, uv);\n  }\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-scanlines",
+      "name": "خطوط المسح التلفزيوني",
+      "desc": "خطوط المسح النقطية الأفقية لشاشات التلفاز الكلاسيكية — TV CRT Scanlines",
+      "props": [
+        {
+          "key": "density",
+          "label": "الكثافة",
+          "default": 350,
+          "min": 50,
+          "max": 800,
+          "step": 10
+        },
+        {
+          "key": "opacity",
+          "label": "الشفافية",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "flicker",
+          "label": "الوميض",
+          "default": 0.15,
+          "min": 0,
+          "max": 0.6,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_density;\nuniform float u_opacity;\nuniform float u_flicker;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float line = 0.5 + 0.5 * sin(v_texCoord.y * u_density + u_time * 5.0);\n  float f = 1.0 + sin(u_time * 50.0) * 0.05 * u_flicker;\n  float dark = mix(1.0, line * f, u_opacity);\n  fragColor = vec4(src.rgb * dark, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-chromatic-zoom",
+      "name": "تشتت لوني تكبيري",
+      "desc": "فصل قنوات الألوان بتكبير متدرج لكل لون نحو الحواف — Chromatic Zoom Dispersion",
+      "props": [
+        {
+          "key": "aberration",
+          "label": "مقدار التشتت",
+          "default": 0.025,
+          "min": 0,
+          "max": 0.06,
+          "step": 0.002
+        },
+        {
+          "key": "center_zoom",
+          "label": "التقريب",
+          "default": 1.1,
+          "min": 1,
+          "max": 1.5,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_aberration;\nuniform float u_center_zoom;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 p = v_texCoord - 0.5;\n  vec2 uvR = p / (u_center_zoom * (1.0 + u_aberration)) + 0.5;\n  vec2 uvG = p / u_center_zoom + 0.5;\n  vec2 uvB = p / (u_center_zoom * (1.0 - u_aberration)) + 0.5;\n  float r = (uvR.x >= 0.0 && uvR.x <= 1.0 && uvR.y >= 0.0 && uvR.y <= 1.0) ? texture(u_input, uvR).r : 0.0;\n  float g = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0) ? texture(u_input, uvG).g : 0.0;\n  float b = (uvB.x >= 0.0 && uvB.x <= 1.0 && uvB.y >= 0.0 && uvB.y <= 1.0) ? texture(u_input, uvB).b : 0.0;\n  float a = (uvG.x >= 0.0 && uvG.x <= 1.0 && uvG.y >= 0.0 && uvG.y <= 1.0) ? texture(u_input, uvG).a : 0.0;\n  fragColor = vec4(r, g, b, a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-lens-flare",
+      "name": "توهج العدسة السينمائي",
+      "desc": "شريط ضوئي أفقي ساطع يماثل عدسات الأنامورفيك السينمائية — Anamorphic Lens Flare",
+      "props": [
+        {
+          "key": "intensity",
+          "label": "السطوع",
+          "default": 0.75,
+          "min": 0,
+          "max": 1.5,
+          "step": 0.05
+        },
+        {
+          "key": "streak_length",
+          "label": "امتداد الشعاع",
+          "default": 0.65,
+          "min": 0.1,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "pos_x",
+          "label": "الموضع الأفقي",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        },
+        {
+          "key": "pos_y",
+          "label": "الموضع الرأسي",
+          "default": 0.4,
+          "min": 0,
+          "max": 1,
+          "step": 0.02
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_intensity;\nuniform float u_streak_length;\nuniform float u_pos_x;\nuniform float u_pos_y;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec2 lightPos = vec2(u_pos_x, u_pos_y);\n  vec2 diff = v_texCoord - lightPos;\n  float distY = abs(diff.y);\n  float streak = exp(-distY * 120.0) * exp(-abs(diff.x) / (u_streak_length * 0.8));\n  float halo = exp(-length(diff) * 15.0);\n  vec3 flareCol = vec3(0.2, 0.6, 1.0) * streak * 2.0 + vec3(1.0, 0.9, 0.7) * halo;\n  flareCol *= u_intensity;\n  fragColor = vec4(src.rgb + flareCol * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-bokeh-sparkles",
+      "name": "دوائر بوكيه متلألئة",
+      "desc": "دوائر ضوئية ناعمة متحركة تحاكي عزل العدسات المفتوحة — Shimmering Bokeh Sparkles",
+      "props": [
+        {
+          "key": "density",
+          "label": "الكثافة",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "size",
+          "label": "حجم الدوائر",
+          "default": 0.04,
+          "min": 0.01,
+          "max": 0.1,
+          "step": 0.005
+        },
+        {
+          "key": "speed",
+          "label": "السرعة",
+          "default": 0.8,
+          "min": 0.1,
+          "max": 3,
+          "step": 0.1
+        },
+        {
+          "key": "brightness",
+          "label": "السطوع",
+          "default": 1.2,
+          "min": 0.2,
+          "max": 2.5,
+          "step": 0.1
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_density;\nuniform float u_size;\nuniform float u_speed;\nuniform float u_brightness;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) {\n  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec3 bokeh = vec3(0.0);\n  float t = u_time * u_speed;\n  for (int i = 0; i < 12; i++) {\n    float fi = float(i);\n    vec2 pos = vec2(hash(vec2(fi, 1.0)), fract(hash(vec2(fi, 2.0)) - t * 0.15));\n    float d = length(v_texCoord - pos);\n    float circle = smoothstep(u_size, u_size * 0.2, d);\n    vec3 col = 0.5 + 0.5 * cos(vec3(0.0, 1.0, 2.0) + fi);\n    bokeh += col * circle;\n  }\n  bokeh *= u_density * u_brightness * 0.35;\n  fragColor = vec4(src.rgb + bokeh * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-rain-overlay",
+      "name": "هطول الأمطار",
+      "desc": "زخات مطر متساقطة بانسيابية ومائلة مع الرياح — Procedural Rain Overlay",
+      "props": [
+        {
+          "key": "density",
+          "label": "كثافة المطر",
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "speed",
+          "label": "سرعة الهطول",
+          "default": 2.8,
+          "min": 0.5,
+          "max": 6,
+          "step": 0.2
+        },
+        {
+          "key": "slant",
+          "label": "ميلان الرياح",
+          "default": 0.15,
+          "min": -0.5,
+          "max": 0.5,
+          "step": 0.05
+        },
+        {
+          "key": "opacity",
+          "label": "الوضوح",
+          "default": 0.45,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_density;\nuniform float u_speed;\nuniform float u_slant;\nuniform float u_opacity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec2 uv = v_texCoord;\n  uv.x -= uv.y * u_slant;\n  vec2 rainGrid = vec2(uv.x * 120.0, uv.y * 15.0 + u_time * u_speed * 12.0);\n  vec2 id = floor(rainGrid);\n  float h = hash(id);\n  float drop = 0.0;\n  if (h > (1.0 - u_density * 0.4)) {\n    float fracY = fract(rainGrid.y);\n    float fracX = abs(fract(rainGrid.x) - 0.5);\n    drop = smoothstep(0.1, 0.0, fracX) * (1.0 - fracY) * fracY * 4.0;\n  }\n  vec3 col = src.rgb + vec3(drop * u_opacity * 0.8);\n  fragColor = vec4(col, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-snow-overlay",
+      "name": "تساقط الثلوج",
+      "desc": "حبات ثلج ناعمة تتهادى برقة مع تموجات الهواء — Drifting Snowflakes",
+      "props": [
+        {
+          "key": "density",
+          "label": "كثافة الثلج",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "speed",
+          "label": "سرعة السقوط",
+          "default": 1,
+          "min": 0.2,
+          "max": 3.5,
+          "step": 0.1
+        },
+        {
+          "key": "sway",
+          "label": "تمايل الرياح",
+          "default": 0.35,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        },
+        {
+          "key": "size",
+          "label": "حجم الحبات",
+          "default": 0.018,
+          "min": 0.005,
+          "max": 0.05,
+          "step": 0.002
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_density;\nuniform float u_speed;\nuniform float u_sway;\nuniform float u_size;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float flakes = 0.0;\n  float t = u_time * u_speed;\n  for (int i = 0; i < 16; i++) {\n    float fi = float(i);\n    float startX = hash(vec2(fi, 1.0));\n    float swayX = sin(t * 1.5 + fi) * 0.05 * u_sway;\n    vec2 flakePos = vec2(startX + swayX, fract(hash(vec2(fi, 2.0)) - t * 0.2));\n    float d = length(v_texCoord - flakePos);\n    flakes += smoothstep(u_size, 0.0, d);\n  }\n  flakes *= u_density * 0.75;\n  fragColor = vec4(src.rgb + vec3(flakes * src.a), src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-soft-dream-glow",
+      "name": "توهج حالم ناعم",
+      "desc": "إشراقة ضبابية ساحرة تنشر هالة دافئة على المناطق المضيئة — Soft Dream Glow Filter",
+      "props": [
+        {
+          "key": "glow_radius",
+          "label": "نطاق التوهج",
+          "default": 0.015,
+          "min": 0.002,
+          "max": 0.04,
+          "step": 0.002
+        },
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 0.65,
+          "min": 0,
+          "max": 1.5,
+          "step": 0.05
+        },
+        {
+          "key": "threshold",
+          "label": "عتبة السطوع",
+          "default": 0.5,
+          "min": 0.1,
+          "max": 0.9,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_glow_radius;\nuniform float u_intensity;\nuniform float u_threshold;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec4 bloom = vec4(0.0);\n  float count = 0.0;\n  for (float x = -2.0; x <= 2.0; x += 1.0) {\n    for (float y = -2.0; y <= 2.0; y += 1.0) {\n      vec2 off = vec2(x, y) * u_glow_radius;\n      vec4 tap = texture(u_input, clamp(v_texCoord + off, 0.0, 1.0));\n      float lum = dot(tap.rgb, vec3(0.299, 0.587, 0.114));\n      float weight = smoothstep(u_threshold, 1.0, lum);\n      bloom += tap * weight;\n      count += 1.0;\n    }\n  }\n  bloom /= count;\n  vec3 col = src.rgb + bloom.rgb * u_intensity;\n  fragColor = vec4(col, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-prism-split",
+      "name": "انكسار المنشور الثلاثي",
+      "desc": "تشتيت بصري لثلاث نسخ طيفية متمايزة — Triangular Prism Refraction",
+      "props": [
+        {
+          "key": "distance",
+          "label": "مسافة الانكسار",
+          "default": 0.018,
+          "min": 0,
+          "max": 0.05,
+          "step": 0.002
+        },
+        {
+          "key": "intensity",
+          "label": "الشدة",
+          "default": 0.7,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_distance;\nuniform float u_intensity;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 base = texture(u_input, v_texCoord);\n  vec2 p1 = v_texCoord + vec2(0.0, u_distance);\n  vec2 p2 = v_texCoord + vec2(-0.866 * u_distance, -0.5 * u_distance);\n  vec2 p3 = v_texCoord + vec2(0.866 * u_distance, -0.5 * u_distance);\n  vec4 c1 = texture(u_input, clamp(p1, 0.0, 1.0));\n  vec4 c2 = texture(u_input, clamp(p2, 0.0, 1.0));\n  vec4 c3 = texture(u_input, clamp(p3, 0.0, 1.0));\n  vec3 prism = (c1.rgb + c2.rgb + c3.rgb) / 3.0;\n  fragColor = vec4(mix(base.rgb, prism, u_intensity), base.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-dither-retro",
+      "name": "تنقيط ريترو باير",
+      "desc": "مظهر شاشات الحواسيب القديمة ونظام التنقيط المنظم — 8-Bit Bayer Dithering",
+      "props": [
+        {
+          "key": "color_depth",
+          "label": "عمق الألوان",
+          "default": 6,
+          "min": 2,
+          "max": 16,
+          "step": 1
+        },
+        {
+          "key": "mix_amount",
+          "label": "الشدة",
+          "default": 0.75,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_color_depth;\nuniform float u_mix_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat bayer4(vec2 p) {\n  int x = int(mod(p.x, 4.0));\n  int y = int(mod(p.y, 4.0));\n  int idx = x + y * 4;\n  int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);\n  return float(m[idx]) / 16.0 - 0.5;\n}\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  float dither = bayer4(gl_FragCoord.xy) / u_color_depth;\n  vec3 quant = floor((src.rgb + dither) * u_color_depth + 0.5) / u_color_depth;\n  fragColor = vec4(mix(src.rgb, quant, u_mix_amount), src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-edge-sobel",
+      "name": "مخطط الحواف التقني",
+      "desc": "إبراز المعالم والتفاصيل الهندسية بأسلوب المخططات التكنولوجية — Tech Blueprint Edge",
+      "props": [
+        {
+          "key": "thickness",
+          "label": "سماكة الخطوط",
+          "default": 1.5,
+          "min": 0.5,
+          "max": 4,
+          "step": 0.1
+        },
+        {
+          "key": "sensitivity",
+          "label": "الحساسية",
+          "default": 1.2,
+          "min": 0.2,
+          "max": 3,
+          "step": 0.1
+        },
+        {
+          "key": "mix_amount",
+          "label": "الشدة",
+          "default": 0.8,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_thickness;\nuniform float u_sensitivity;\nuniform float u_mix_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 d = u_thickness / vec2(1920.0, 1080.0);\n  vec4 c = texture(u_input, v_texCoord);\n  float lumaTL = dot(texture(u_input, v_texCoord + vec2(-d.x, -d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float lumaTR = dot(texture(u_input, v_texCoord + vec2(d.x, -d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float lumaBL = dot(texture(u_input, v_texCoord + vec2(-d.x, d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float lumaBR = dot(texture(u_input, v_texCoord + vec2(d.x, d.y)).rgb, vec3(0.299, 0.587, 0.114));\n  float gx = -lumaTL + lumaTR - lumaBL + lumaBR;\n  float gy = -lumaTL - lumaTR + lumaBL + lumaBR;\n  float edge = length(vec2(gx, gy)) * u_sensitivity * 4.0;\n  vec3 edgeCol = vec3(0.1, 0.75, 1.0) * edge;\n  vec3 outRgb = mix(c.rgb, edgeCol, u_mix_amount);\n  fragColor = vec4(outRgb * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-solarize",
+      "name": "سولارايز فوتوغرافي",
+      "desc": "انعكاس درجات الإضاءة الكيميائي في غرف التحميض المظلمة — Sabatier Solarization",
+      "props": [
+        {
+          "key": "threshold",
+          "label": "العتبة",
+          "default": 0.5,
+          "min": 0.1,
+          "max": 0.9,
+          "step": 0.05
+        },
+        {
+          "key": "contrast",
+          "label": "التباين",
+          "default": 1.4,
+          "min": 0.5,
+          "max": 3,
+          "step": 0.1
+        },
+        {
+          "key": "mix_amount",
+          "label": "الشدة",
+          "default": 0.85,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_threshold;\nuniform float u_contrast;\nuniform float u_mix_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec4 src = texture(u_input, v_texCoord);\n  vec3 rgb = src.rgb;\n  vec3 solar = abs(rgb - vec3(u_threshold)) / (1.0 - u_threshold);\n  solar = pow(solar, vec3(u_contrast));\n  vec3 col = mix(src.rgb, solar, u_mix_amount);\n  fragColor = vec4(col * src.a, src.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-color-emboss",
+      "name": "نقش بارز ملون",
+      "desc": "تجسيم ثلاثي الأبعاد بارز يمنح الصورة ملمس النحت البارز — Bas-Relief Color Emboss",
+      "props": [
+        {
+          "key": "strength",
+          "label": "بروز النقش",
+          "default": 2.2,
+          "min": 0.2,
+          "max": 5,
+          "step": 0.1
+        },
+        {
+          "key": "angle",
+          "label": "زاوية الضوء",
+          "default": 0.785,
+          "min": 0,
+          "max": 6.28,
+          "step": 0.05
+        },
+        {
+          "key": "mix_amount",
+          "label": "الشدة",
+          "default": 0.7,
+          "min": 0,
+          "max": 1,
+          "step": 0.05
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_strength;\nuniform float u_angle;\nuniform float u_mix_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 d = 2.0 / vec2(1920.0, 1080.0);\n  vec2 lightDir = vec2(cos(u_angle), sin(u_angle)) * d;\n  vec4 c = texture(u_input, v_texCoord);\n  vec4 c1 = texture(u_input, v_texCoord - lightDir);\n  vec4 c2 = texture(u_input, v_texCoord + lightDir);\n  vec3 diff = (c1.rgb - c2.rgb) * u_strength;\n  vec3 embossed = c.rgb + diff;\n  fragColor = vec4(mix(c.rgb, embossed, u_mix_amount), c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-digital-slice",
+      "name": "شرائح التشويش الرقمي",
+      "desc": "انزلاق شرائح أفقية مع تشوه لوني متقطع كخلل البث الرقمي — Digital Slice Glitch",
+      "props": [
+        {
+          "key": "frequency",
+          "label": "التردد",
+          "default": 2.5,
+          "min": 0.5,
+          "max": 8,
+          "step": 0.2
+        },
+        {
+          "key": "slice_depth",
+          "label": "عمق الإزاحة",
+          "default": 0.035,
+          "min": 0,
+          "max": 0.1,
+          "step": 0.005
+        },
+        {
+          "key": "rgb_shift",
+          "label": "انفصال الألوان",
+          "default": 0.015,
+          "min": 0,
+          "max": 0.05,
+          "step": 0.002
+        }
+      ],
+      "frag": "#version 300 es\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_time;\nuniform float u_frequency;\nuniform float u_slice_depth;\nuniform float u_rgb_shift;\nin vec2 v_texCoord;\nout vec4 fragColor;\nfloat hash(float n) { return fract(sin(n) * 43758.5453123); }\nvoid main() {\n  vec2 uv = v_texCoord;\n  float sliceId = floor(uv.y * 20.0);\n  float t = floor(u_time * u_frequency * 8.0);\n  float rnd = hash(sliceId + t * 37.0);\n  float isGlitch = step(0.75, rnd);\n  float shift = (hash(sliceId * 3.0 + t) - 0.5) * u_slice_depth * isGlitch;\n  uv.x += shift;\n  if (uv.x < 0.0 || uv.x > 1.0) {\n    fragColor = vec4(0.0);\n    return;\n  }\n  float r = texture(u_input, clamp(uv + vec2(u_rgb_shift * isGlitch, 0.0), 0.0, 1.0)).r;\n  vec4 gCol = texture(u_input, uv);\n  float b = texture(u_input, clamp(uv - vec2(u_rgb_shift * isGlitch, 0.0), 0.0, 1.0)).b;\n  fragColor = vec4(r, gCol.g, b, gCol.a);\n}\n"
+    }
+  ]
+}

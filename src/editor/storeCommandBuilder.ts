@@ -3,6 +3,7 @@ import type { AtomicAction, ProjectDispatch } from './reduce';
 import { maxOrder, projectReduce } from './reduce';
 import { sourceRevisionOf } from './mediaSourceRevision';
 import { isTimelineMediaAssetKind } from './mediaTypes';
+import { planOverlayPlacement } from './overlayPlacement';
 import { planOverwrite } from './overwrite';
 import {
   resolveTimelineRenderPlan,
@@ -58,15 +59,16 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
     const pending = takePendingTrackCreates();
     dispatch(pending.length ? { type: 'batch', label, actions: [...pending, action] } : action);
   };
-  const pickTrack = (ref: TrackId | undefined, kind: TrackKind): TrackId => {
+  /** `fresh` forces a new lane (drag past the outermost lane / overlay with no free lane). */
+  const pickTrack = (ref: TrackId | undefined, kind: TrackKind, fresh?: { order?: number }): TrackId => {
     const state = activeTimeline(getDoc());
-    const existing = resolveTrackId(state, ref, kind) ?? defaultTrackId(state, kind);
+    const existing = fresh ? null : resolveTrackId(state, ref, kind) ?? defaultTrackId(state, kind);
     if (existing) return existing;
     const id = uid('track');
     // Staged, not dispatched: the enclosing command commits it with its own
     // action. Any command that does not use dispatchWithTracks/placeItem still
     // gets it flushed as part of its next batch.
-    pendingTrackCreates.push({ type: 'track.create', track: { id, kind } });
+    pendingTrackCreates.push({ type: 'track.create', track: { id, kind }, ...(fresh?.order !== undefined ? { order: fresh.order } : {}) });
     return id;
   };
   const placeItem = (
@@ -192,9 +194,12 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
       setDesignStyle: (style) => dispatch({ type: 'design.set', style }),
       patchDesignStyle: (patch) => dispatch({ type: 'design.patch', patch }),
       addMotionGraphic: (tpl, at) => {
+        const overlay = at?.layer === 'overlay'
+          ? planOverlayPlacement(activeTimeline(getDoc()), tpl.durationInFrames, at.startFrame ?? 0)
+          : null;
         const item = {
           id: uid('item'),
-          track: pickTrack(at?.track, 'video'),
+          track: pickTrack(overlay ? overlay.track : at?.track, 'video', overlay?.newTrack ? {} : at?.newTrack),
           durationInFrames: tpl.durationInFrames,
           kind: 'motion-graphic' as const,
           templateId: tpl.id,
@@ -204,7 +209,7 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
           width: tpl.width,
           height: tpl.height,
         };
-        placeItem(item, at);
+        placeItem(item, overlay ? { ...at, startFrame: overlay.startFrame } : at);
       },
       addAudio: (asset, at) => {
         const assets = getDoc().assets;
@@ -221,7 +226,7 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
         };
         const item = {
           id: uid('item'),
-          track: pickTrack(at?.track, 'audio'),
+          track: pickTrack(at?.track, 'audio', at?.newTrack),
           durationInFrames: asset.durationInFrames,
           kind: 'audio' as const,
           name: asset.name,
@@ -268,7 +273,7 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
         const item = asset.kind === 'motion-graphic'
           ? {
               id: uid('item'),
-              track: pickTrack(at?.track, 'video'),
+              track: pickTrack(at?.track, 'video', at?.newTrack),
               durationInFrames: asset.durationInFrames,
               kind: 'motion-graphic' as const,
               templateId: asset.id,
@@ -283,7 +288,7 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
             }
           : {
               id: uid('item'),
-              track: pickTrack(at?.track, asset.kind === 'audio' ? 'audio' : 'video'),
+              track: pickTrack(at?.track, asset.kind === 'audio' ? 'audio' : 'video', at?.newTrack),
               durationInFrames: asset.durationInFrames,
               kind: asset.kind as Exclude<typeof asset.kind, 'motion-graphic'>,
               sourceAssetId: asset.id,

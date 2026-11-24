@@ -4,6 +4,7 @@
 import { joinCaptionWords, type CaptionPage, type CaptionsData } from './types';
 import type { TimelineItem } from '../editor/types';
 import { buildCaptionPages } from './captionPages';
+import { subtitleLineWithDirection } from './captionDirection';
 
 /** ms → SRT timecode `HH:MM:SS,mmm`. */
 export function srtTimestamp(ms: number): string {
@@ -30,7 +31,8 @@ export function captionPages(captions: CaptionsData, items: TimelineItem[], fps:
 export function captionsToSrt(captions: CaptionsData, items: TimelineItem[], fps: number): string {
   const pages = captionPages(captions, items, fps);
   return pages
-    .map((page, index) => `${index + 1}\n${srtTimestamp(page.start)} --> ${srtTimestamp(page.end)}\n${pageText(page)}`)
+    // RTL cues get a leading RLM so LTR-default players still place Arabic punctuation correctly.
+    .map((page, index) => `${index + 1}\n${srtTimestamp(page.start)} --> ${srtTimestamp(page.end)}\n${subtitleLineWithDirection(pageText(page))}`)
     .join('\n\n') + (pages.length ? '\n' : '');
 }
 

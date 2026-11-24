@@ -13,7 +13,6 @@ import {
 
 interface TimelineRulerProps {
   state: TimelineState;
-  empty: boolean;
   px: number;
   majorFrames: number;
   minorFrames: number;
@@ -33,7 +32,7 @@ interface TimelineRulerProps {
 }
 
 export function TimelineRuler({
-  state, empty, px, majorFrames, minorFrames, minorTicksPerMajor, rulerEndFrame, visibleWindow,
+  state, px, majorFrames, minorFrames, minorTicksPerMajor, rulerEndFrame, visibleWindow,
   pickMode, startPick, seekTo, rulerTimecodeRef, playheadFrame, zoneIn, zoneOut,
   markers, onEditMarker, pinnedMarkerId,
 }: TimelineRulerProps) {
@@ -63,11 +62,9 @@ export function TimelineRuler({
     >
       <div className="cc-ruler-head" style={{ width: HEADER_W }}><span ref={rulerTimecodeRef}>{fmtClock(playheadFrame, state.fps)}</span></div>
       <div style={{ position: 'relative', flex: 1, overflow: 'hidden' }}>
-        {empty
-          ? Array.from({ length: 5 }).map((_, i) => (
-              <span key={i} style={{ position: 'absolute', left: `${i * 25}%`, top: 6, transform: i === 4 ? 'translateX(-100%)' : undefined }}>{fmtRuler(i * state.fps * 10, state.fps)}</span>
-            ))
-          : Array.from({ length: tickWindow.majorCount }).map((_, offset) => {
+        {/* An empty timeline uses the same frame↔pixel scale as drops and seeks, so
+            the ruler never promises a drop position the timeline will not use. */}
+        {Array.from({ length: tickWindow.majorCount }).map((_, offset) => {
               const i = tickWindow.firstMajor + offset * tickWindow.majorStride;
               const f = i * majorFrames;
               const left = f * px;

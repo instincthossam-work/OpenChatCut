@@ -308,6 +308,19 @@ function auditUiFile(filePath, keys) {
   return issues;
 }
 
+// t(cond ? '甲' : '乙') / t(a || '丙'): every literal branch is a lookup key.
+function translationKeyLiterals(node) {
+  const expression = unwrapExpression(node);
+  if (!expression) return [];
+  if (expression.type === 'ConditionalExpression') {
+    return [...translationKeyLiterals(expression.consequent), ...translationKeyLiterals(expression.alternate)];
+  }
+  if (expression.type === 'LogicalExpression') {
+    return [...translationKeyLiterals(expression.left), ...translationKeyLiterals(expression.right)];
+  }
+  return isStringLiteralLike(expression) ? [expression] : [];
+}
+
 const keys = englishKeys();
 const sourceFiles = walk(SOURCE_ROOT).filter((filePath) => {
   if (!/\.tsx?$/.test(filePath)) return false;
@@ -324,11 +337,12 @@ const translationIssues = sourceFiles.flatMap((filePath) => {
       && node.callee.type === 'Identifier'
       && node.callee.name === 't'
       && node.arguments[0]
-      && isStringLiteralLike(node.arguments[0])
     ) {
-      const text = literalText(node.arguments[0]);
-      if (text && CJK.test(text) && !keys.has(text)) {
-        issues.push(issue(file, node.arguments[0], `英文词典缺少：${JSON.stringify(text)}`));
+      for (const literal of translationKeyLiterals(node.arguments[0])) {
+        const text = literalText(literal);
+        if (text && CJK.test(text) && !keys.has(text)) {
+          issues.push(issue(file, literal, `英文词典缺少：${JSON.stringify(text)}`));
+        }
       }
     }
   });

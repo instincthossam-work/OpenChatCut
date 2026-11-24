@@ -40,8 +40,10 @@ function PropControl({ spec, value, onChange }: PropSchemaFieldProps): ReactNode
   if (spec.type === 'font') return <FontField spec={spec} value={value} onChange={onChange} />;
   if (spec.type === 'select') return <SelectField spec={spec} value={value} onChange={onChange} />;
   if (spec.type === 'image' || spec.type === 'asset' || spec.type === 'video') return <MediaField spec={spec} value={value} onChange={onChange} />;
-  if (spec.type === 'text') return <textarea className="cc-insp-textarea" rows={resolveInspectorTextAreaRows(value)} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} style={{ ...FIELD_STYLE, resize: 'vertical', fontFamily: 'inherit' }} />;
-  return <input type="text" value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} style={FIELD_STYLE} />;
+  // dir="auto": Arabic/Hebrew template text gets an RTL base direction, so
+  // "3 خطوات" or "أطلقه اليوم!" read in the field the way the template renders them.
+  if (spec.type === 'text') return <textarea className="cc-insp-textarea" dir="auto" rows={resolveInspectorTextAreaRows(value)} value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} style={{ ...FIELD_STYLE, resize: 'vertical', fontFamily: 'inherit' }} />;
+  return <input type="text" dir="auto" value={String(value ?? '')} onChange={(event) => onChange(event.target.value)} style={FIELD_STYLE} />;
 }
 
 function NumberField({ spec, value, onChange }: PropSchemaFieldProps) {

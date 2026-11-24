@@ -6,11 +6,11 @@ import { MINIMAX_LANGUAGE_BOOSTS } from '../../../shared/media-provider-params';
 export const GENERATE_TOOL_SCHEMAS: AgentToolSchema[] = [
   {
     name: 'submit_image',
-    description: 'Generate one or more AI images (Fal catalog, gpt-image-2, nano-banana, MiniMax image-01, WaveSpeed, BytePlus Seedream, or xAI Grok Imagine), save them to the project media pool, and optionally propose adding them to the active timeline. Call only when the user explicitly requested the generation.',
+    description: 'Generate one or more AI images (Fal catalog, gpt-image-2, nano-banana, MiniMax image-01, WaveSpeed, BytePlus Seedream, xAI Grok Imagine, or agy = Google AI Pro subscription via the local Antigravity CLI), save them to the project media pool, and optionally propose adding them to the active timeline. Call only when the user explicitly requested the generation. model=agy returns a jobId instead of assets: follow the returned `next` (track_progress) until it succeeds; the image then lands in the media pool.',
     input_schema: {
       type: 'object',
       properties: {
-        model: { type: 'string', enum: ['gpt-image-2', 'nano-banana', 'image-01', 'wavespeed', 'byteplus', 'grok-imagine', 'fal'], description: 'gpt-image-2 is the default; nano-banana is best for reference-heavy work; image-01 is MiniMax (at most 9 outputs; one subject reference when R2 is configured); wavespeed is WaveSpeed AI (fast generic image models, no references); byteplus is BytePlus ModelArk Seedream (no references yet); grok-imagine is xAI Grok Imagine (text-to-image only, no references, at most 4 outputs, 1K/2K).' },
+        model: { type: 'string', enum: ['gpt-image-2', 'nano-banana', 'image-01', 'wavespeed', 'byteplus', 'grok-imagine', 'fal', 'agy'], description: 'gpt-image-2 is the default; nano-banana is best for reference-heavy work; image-01 is MiniMax (at most 9 outputs; one subject reference when R2 is configured); wavespeed is WaveSpeed AI (fast generic image models, no references); byteplus is BytePlus ModelArk Seedream (no references yet); grok-imagine is xAI Grok Imagine (text-to-image only, no references, at most 4 outputs, 1K/2K); agy is the Google AI Pro subscription through the local Antigravity CLI (no API key; renders Arabic text inside images well; JPEG only, no transparency; about 1 minute per image, asynchronous job; aspectRatio 1:1/2:3/3:2/3:4/4:3/9:16/16:9 only; no width/height/imageSize; up to 4 reference images for edits; at most 4 outputs, generated one after another).' },
         falModel: { type: 'string', enum: FAL_IMAGE_MODELS.map((model) => model.id), description: `With model=fal, select a curated Fal image model; omitted uses the saved Fal image default. ${FAL_IMAGE_MODELS.map((model) => `${model.id}: ${falModelSummary(model)}`).join('; ')}. Model-specific limits are validated before submission.` },
         prompt: { type: 'string', description: 'Detailed description of the image to generate.' },
         name: { type: 'string', description: 'Short descriptive asset name shown in the media pool.' },
@@ -20,7 +20,7 @@ export const GENERATE_TOOL_SCHEMAS: AgentToolSchema[] = [
         width: { type: 'integer', minimum: 512, maximum: 3840, description: 'Send only when the user explicitly requests custom pixel dimensions. Requires height and omission of aspectRatio. MiniMax max 2048.' },
         height: { type: 'integer', minimum: 512, maximum: 3840, description: 'Send only when the user explicitly requests custom pixel dimensions. Requires width and omission of aspectRatio. MiniMax max 2048.' },
         quality: { type: 'string', enum: ['low', 'medium', 'high', 'auto'], description: 'gpt-image-2 only; defaults to high.' },
-        referenceAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 16, description: 'Project image asset IDs. Limits: GPT 16, Gemini 14, MiniMax 1 subject reference (MiniMax needs configured R2).' },
+        referenceAssetIds: { type: 'array', items: { type: 'string' }, maxItems: 16, description: 'Project image asset IDs. Limits: GPT 16, Gemini 14, agy 4, MiniMax 1 subject reference (MiniMax needs configured R2).' },
         maskAssetId: { type: 'string', description: 'gpt-image-2 edits only. Project image mask; transparent pixels are replaced.' },
         count: { type: 'integer', minimum: 1, maximum: 10, description: 'Number of images; defaults to 1. image-01 max 9.' },
         background: { type: 'string', enum: ['transparent', 'opaque', 'auto'], description: 'gpt-image-2 only. Output background.' },
@@ -36,16 +36,16 @@ export const GENERATE_TOOL_SCHEMAS: AgentToolSchema[] = [
   },
   {
     name: 'submit_voice',
-    description: 'Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, or Cartesia. Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; MiniMax timbreWeights may mix voices with an empty voiceId.',
+    description: 'Generate one TTS audio asset with ElevenLabs, Doubao, MiniMax, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, Cartesia, or edge (free Microsoft Edge voices, strong Egyptian Arabic; also saves word timings for captions). Creates a media-pool asset only; it does not place or replace timeline items. Confirm a configured provider and concrete provider-specific voice; MiniMax timbreWeights may mix voices with an empty voiceId.',
     input_schema: {
       type: 'object',
       properties: {
-        provider: { type: 'string', enum: ['elevenlabs', 'doubao', 'minimax', 'inworld', 'fishaudio', 'speechify', 'openai', 'gemini', 'mistral', 'cartesia'], description: 'Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable.' },
+        provider: { type: 'string', enum: ['elevenlabs', 'doubao', 'minimax', 'inworld', 'fishaudio', 'speechify', 'openai', 'gemini', 'mistral', 'cartesia', 'edge'], description: 'Required opt-in provider. Use only a provider listed as configured in capabilities. Voice IDs and catalogs are never interchangeable. edge is keyless (unofficial endpoint, enabled only after the user accepted its risk warning in Settings); it returns MP3 plus a words.json sidecar with per-word timings in ms.' },
         text: { type: 'string', minLength: 1, description: 'Text to synthesize.' },
-        voiceId: { type: 'string', description: 'Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing and Doubao when a default speaker ID is saved in Settings. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider.' },
+        voiceId: { type: 'string', description: 'Concrete provider-specific voice ID confirmed by the user. Required except MiniMax timbreWeights mixing, Doubao when a default speaker ID is saved in Settings, and edge (defaults to the Settings voice, else ar-EG-SalmaNeural). edge voices: ar-EG-SalmaNeural (Egyptian female), ar-EG-ShakirNeural (Egyptian male), or another Edge Neural id such as ar-SA-ZariyahNeural / ar-AE-HamdanNeural. For Doubao, pass the exact Volcengine speaker ID verbatim (for example S_5wulnA7i2 or zh_female_vv_uranus_bigtts); it is sent unchanged as references[].speaker. Do not invent a preset or reuse an ID from another provider.' },
         modelId: { type: 'string', description: 'ElevenLabs, Inworld, Fish Audio, Speechify, OpenAI, Gemini, Mistral, or Cartesia only. Omit to use the configured model.' },
         stability: { type: 'number', minimum: 0, maximum: 1, description: 'ElevenLabs only. Defaults to 0.5.' },
-        speed: { type: 'number', minimum: 0.5, maximum: 2, description: 'ElevenLabs (0.7–1.2), MiniMax (0.5–2), OpenAI, or Cartesia only. Defaults to 1; provider/model support is validated server-side.' },
+        speed: { type: 'number', minimum: 0.5, maximum: 2, description: 'ElevenLabs (0.7–1.2), MiniMax (0.5–2), OpenAI, Cartesia, or edge (0.5–2, prosody rate) only. Defaults to 1; provider/model support is validated server-side.' },
         similarityBoost: { type: 'number', minimum: 0, maximum: 1, description: 'ElevenLabs voice_settings.similarity_boost.' },
         style: { type: 'number', minimum: 0, maximum: 1, description: 'ElevenLabs voice_settings.style.' },
         useSpeakerBoost: { type: 'boolean', description: 'ElevenLabs speaker boost.' },
@@ -184,7 +184,7 @@ export const GENERATE_TOOL_SCHEMAS: AgentToolSchema[] = [
   },
   {
     name: 'track_progress',
-    description: 'Inspect or wait for asynchronous generation jobs returned by Sonilo submit_sound, submit_music, and submit_video. Successful results are added to the project media pool exactly once.',
+    description: 'Inspect or wait for asynchronous generation jobs returned by Sonilo submit_sound, submit_music, submit_video, and submit_image with model=agy. Successful results are added to the project media pool exactly once.',
     input_schema: {
       type: 'object',
       properties: {

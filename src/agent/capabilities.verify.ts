@@ -2,7 +2,7 @@
 // (no vite define) fallback of the configured-capabilities manifest.
 //   npx tsx src/agent/capabilities.verify.ts
 import assert from 'node:assert/strict';
-import { applyLiveKeyStatus, applyLiveModels, capabilitiesPrompt, CONFIGURED_CAPS, type CapabilityKey } from './capabilities';
+import { applyLiveKeyStatus, applyLiveModels, capabilitiesPrompt, capabilityProviderChoices, CONFIGURED_CAPS, type CapabilityKey } from './capabilities';
 
 const ALL_OFF: Record<CapabilityKey, boolean> = {
   image: false, voice: false, video: false, music: false, sound: false,
@@ -112,5 +112,32 @@ assert.ok(ofox.includes('Video generation(submit_video · user default: OFox(mod
 assert.ok(ofox.includes('Image generation(submit_image · available: gpt-image(model=gpt-image-2) — use it directly)'));
 applyLiveKeyStatus({});
 assert.ok(!capabilitiesPrompt({ ...ALL_OFF, video: true }).includes('OFox(model=ofox)'), 'unconfigured OFox stays hidden');
+
+// agy (Google AI Pro via Antigravity CLI): keyless, gated on the accepted risk warning ('1', not '0')
+applyLiveKeyStatus({ ANTIGRAVITY_RISK_ACK: { configured: true } });
+applyLiveModels({ ANTIGRAVITY_RISK_ACK: '0' });
+assert.ok(!capabilitiesPrompt({ ...ALL_OFF, image: true }).includes('model=agy'), 'unticked risk warning ("0") keeps agy hidden');
+assert.deepEqual(capabilityProviderChoices('image'), { options: [], preferred: undefined });
+applyLiveModels({ ANTIGRAVITY_RISK_ACK: '1' });
+const agyOnly = capabilitiesPrompt({ ...ALL_OFF, image: true });
+assert.ok(agyOnly.includes('available: Antigravity (Google AI Pro)(model=agy) — use it directly'), 'agy as the only image route is picked by default');
+assert.equal(capabilityProviderChoices('image').preferred, 'agy');
+applyLiveKeyStatus({ ANTIGRAVITY_RISK_ACK: { configured: true }, GEMINI_API_KEY: { configured: true } });
+applyLiveModels({ ANTIGRAVITY_RISK_ACK: '1', PREFERRED_IMAGE_VENDOR: 'nano-banana' });
+assert.equal(capabilityProviderChoices('image').preferred, 'nano-banana', 'a saved image default wins over agy');
+assert.deepEqual(capabilityProviderChoices('image').options.map((option) => option.arg), ['nano-banana', 'agy']);
+applyLiveKeyStatus({});
+applyLiveModels({});
+
+// Edge TTS (free, unofficial endpoint): keyless voice, gated on its own risk acknowledgement
+applyLiveKeyStatus({ EDGE_TTS_RISK_ACK: { configured: true } });
+applyLiveModels({ EDGE_TTS_RISK_ACK: '0' });
+assert.ok(!capabilitiesPrompt({ ...ALL_OFF, voice: true }).includes('provider=edge'), 'unticked Edge risk warning keeps edge hidden');
+applyLiveModels({ EDGE_TTS_RISK_ACK: '1' });
+assert.ok(capabilitiesPrompt({ ...ALL_OFF, voice: true }).includes('available: Edge TTS (free)(provider=edge) — use it directly'),
+  'acknowledged Edge TTS is the single voice route');
+assert.deepEqual(capabilityProviderChoices('voice').options.map((option) => option.arg), ['edge']);
+applyLiveKeyStatus({});
+applyLiveModels({});
 
 console.log('capabilities.verify: ok');

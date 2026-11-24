@@ -13,6 +13,7 @@ import {
 import type { CodexAgentStatus } from '../../../shared/codex-agent';
 import type { CopilotAgentStatus } from '../../../shared/copilot-agent';
 import type { ClaudeCodeAgentStatus } from '../../../shared/claude-code-agent';
+import type { AntigravityAgentStatus } from '../../../shared/antigravity-agent';
 import type { VendorId } from './vendorIcons';
 import {
   directory,
@@ -30,10 +31,10 @@ import {
 } from './settingsFields';
 import {
   LOCAL_ASR_SETTINGS_ROUTE,
-  ROUTE_NEEDS,
   TRANSCRIPTION_SETTINGS_GROUP,
   VOICE_SETTINGS_GROUP,
   localAsrPage,
+  routeConfigured,
 } from './settingsMediaProviders';
 import { AGENT_VENDOR_PAGES_WITH_VISION, PROXY_PAGE } from './settingsAgentProviders';
 
@@ -302,6 +303,10 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
                   { value: '1.5', label: '150%' },
                 ] },
             ] },
+          // Rendered by PerformancePane (PERFORMANCE_SETTINGS_PAGE); values live in src/device/performanceStore.ts.
+          { key: 'display/performance', vendor: 'localasr', title: '性能', icon: 'sliders',
+            note: '推荐值根据本机硬件自动选择；你改过的项会一直保留，直到点击「恢复推荐设置」。修改立即生效，只保存在本机。',
+            fields: [] },
         ] },
     ],
   },
@@ -356,9 +361,10 @@ export function vendorConfigured(
   codexStatus?: CodexAgentStatus | null,
   copilotStatus?: CopilotAgentStatus | null,
   claudeCodeStatus?: ClaudeCodeAgentStatus | null,
+  antigravityStatus?: AntigravityAgentStatus | null,
 ): boolean {
   if (page.connection === 'codex') {
-    return Boolean(codexStatus?.installed && codexStatus.account?.type === 'chatgpt');
+    return Boolean(status?.models?.CODEX_RISK_ACK === '1' && codexStatus?.installed && codexStatus.account?.type === 'chatgpt');
   }
   if (page.connection === 'copilot') {
     return Boolean(copilotStatus?.installed && copilotStatus.supported && copilotStatus.authenticated);
@@ -366,9 +372,14 @@ export function vendorConfigured(
   if (page.connection === 'claude-code') {
     return Boolean(claudeCodeStatus?.installed && claudeCodeStatus.account?.loggedIn);
   }
+  if (page.connection === 'antigravity') {
+    return Boolean(status?.models?.ANTIGRAVITY_RISK_ACK === '1' && antigravityStatus?.installed && antigravityStatus.supported && antigravityStatus.authenticated);
+  }
   if (page.connection === 'xai-oauth') {
     return Boolean(status?.keys?.LLM_XAI_OAUTH_API_KEY?.configured);
   }
+  // Keyless Edge TTS: the accepted risk warning ('1') is the whole configuration.
+  if (page.key === 'voice/edge') return status?.models?.EDGE_TTS_RISK_ACK === '1';
   if (!status) return false;
   if (isLocalLlmProvider(page.vendor)) {
     const names = llmProviderConfigNames(page.vendor);
@@ -385,10 +396,11 @@ export function groupConfigured(
   codexStatus?: CodexAgentStatus | null,
   copilotStatus?: CopilotAgentStatus | null,
   claudeCodeStatus?: ClaudeCodeAgentStatus | null,
+  antigravityStatus?: AntigravityAgentStatus | null,
 ): boolean {
   if (group.key === 'llm' || group.key === 'proxy') {
     return group.vendors.some((page) =>
-      vendorConfigured(status, page, codexStatus, copilotStatus, claudeCodeStatus));
+      vendorConfigured(status, page, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus));
   }
   return status ? Boolean(status.caps[group.key]) : false;
 }
@@ -400,11 +412,12 @@ export function categoryGroupStats(
   codexStatus?: CodexAgentStatus | null,
   copilotStatus?: CopilotAgentStatus | null,
   claudeCodeStatus?: ClaudeCodeAgentStatus | null,
+  antigravityStatus?: AntigravityAgentStatus | null,
 ): { done: number; total: number } {
   return {
     done: category.groups
       .filter((group) =>
-        groupConfigured(status, group, codexStatus, copilotStatus, claudeCodeStatus)).length,
+        groupConfigured(status, group, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus)).length,
     total: category.groups.length,
   };
 }
@@ -431,10 +444,7 @@ export function selectOptionLabel(
   status: KeyStatusResponse | null, field: SettingsField, opt: SelectOption,
 ): string {
   if (!field.name.startsWith('PREFERRED_') || opt.value === '') return t(opt.label);
-  const needs = ROUTE_NEEDS[opt.value];
-  const has = (n: string): boolean => Boolean(status?.keys[n]?.configured);
-  const ok = Boolean(needs?.some((group) => group.every(has)));
-  return ok ? t(opt.label) : t('{name}（未配置）', { name: t(opt.label) });
+  return routeConfigured(status, opt.value) ? t(opt.label) : t('{name}（未配置）', { name: t(opt.label) });
 }
 
 /** Input box placeholder: secret / Ordinary text never backfills, only describes the status; model text describes the default value.*/

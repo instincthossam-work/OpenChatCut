@@ -32,7 +32,9 @@ export function whisperLanguage(language: string | undefined): string {
   if (!value || value === 'auto' || value === 'autodetect') return 'auto';
   if (value.startsWith('zh') || value === 'cmn' || value === 'yue') return 'zh';
   if (value.startsWith('en')) return 'en';
-  return value.slice(0, 3);
+  // Primary subtag: a regional tag like 'ar-EG' used to become 'ar-', which
+  // whisper.cpp rejects as an unknown language.
+  return (value.split(/[-_]/)[0] ?? '').slice(0, 3) || 'auto';
 }
 
 // whisper.cpp emits BPE tokens, not words: only a token whose raw text begins

@@ -142,6 +142,7 @@ export default {
   '静音轨道': 'Mute track',
   '轨道已静音': 'Track muted',
   '解锁轨道': 'Unlock track',
+  '锁定轨道': 'Lock track',
   '重命名轨道': 'Rename track',
   '轨道名称（留空恢复默认）': 'Track name (leave empty to reset to default)',
   '音乐': 'Music',

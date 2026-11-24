@@ -16,6 +16,7 @@ import {
   createExportJobStore,
   type ExportJobStore,
 } from '../export/backgroundExportStore';
+import { onOpenSettingsRequest } from '../app/settingsRequest';
 import { subscribeAgentExportJobs } from '../export/agentExportTracking';
 import { resumePersistedServerExports } from '../export/serverExportOperation';
 import { useEditorPanelLayout, type EditorPanelLayout } from '../hooks/useEditorPanelLayout';
@@ -73,6 +74,7 @@ export function useEditorWorkspaceDialogs({
   const [settingsRoute, setSettingsRoute] = useState<string | undefined>(undefined);
   const shortcutApiRef = useRef<TimelineShortcutApi | null>(null);
   const getPlayhead = useCallback(() => playerRef.current?.getCurrentFrame() ?? 0, [playerRef]);
+  useEffect(() => onOpenSettingsRequest((route) => { setSettingsRoute(route); setShowSettings(true); }), []);
 
   useAutomaticVersions(projectId, doc);
 
@@ -105,15 +107,21 @@ export interface EditorWorkspacePanels {
 
 interface EditorWorkspacePanelsInput {
   commands: Pick<EditorCommands, 'addMotionGraphic'>;
+  getPlayhead: () => number;
 }
 
 export function useEditorWorkspacePanels({
   commands,
+  getPlayhead,
 }: EditorWorkspacePanelsInput): EditorWorkspacePanels {
   const [chatCollapsed, setChatCollapsed] = usePersistedState('cc.chatCollapsed', false);
   const panelLayout = useEditorPanelLayout(chatCollapsed);
   const [inspectorCollapsed, setInspectorCollapsed] = usePersistedState('cc.inspectorCollapsed', false);
-  const addTemplate = useCallback((template: Tpl) => commands.addMotionGraphic(template), [commands]);
+  // Library add (card "+" / double-click): overlay over the picture at the playhead, CapCut-style.
+  const addTemplate = useCallback(
+    (template: Tpl) => commands.addMotionGraphic(template, { startFrame: getPlayhead(), layer: 'overlay' }),
+    [commands, getPlayhead],
+  );
 
   return {
     chatCollapsed,

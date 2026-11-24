@@ -1,0 +1,333 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "zooms-pack",
+  "name": "حركات التكبير والانقضاض",
+  "version": "1.0.0",
+  "author": "Arabic Studio",
+  "description": "حركات زووم وبنش وكين بيرنز إيقاعية جاهزة لمونتاج الفيديوهات — Dynamic Zoom Motion",
+  "items": [
+    {
+      "type": "zoom",
+      "id": "zoom-ken-burns-in",
+      "name": "كين بيرنز تقريب سينمائي",
+      "desc": "تقريب بطيء انسيابي يمنح الصور والمشاهد الثابتة حياة سينمائية — Ken Burns Slow Push",
+      "envelope": [
+        0,
+        0.1,
+        0.22,
+        0.38,
+        0.55,
+        0.72,
+        0.86,
+        0.95,
+        1
+      ],
+      "magnification": 1.25,
+      "shape": "slow-push"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-ken-burns-out",
+      "name": "كين بيرنز تراجع سينمائي",
+      "desc": "ابتعاد تدريجي هادئ يكشف تفاصيل الكادر ببطء — Ken Burns Slow Pull",
+      "envelope": [
+        1,
+        0.95,
+        0.86,
+        0.72,
+        0.55,
+        0.38,
+        0.22,
+        0.1,
+        0
+      ],
+      "magnification": 1.25,
+      "shape": "zoom-out"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-punch-center",
+      "name": "انقضاض على المركز",
+      "desc": "تقريب خاطف على مركز المشهد يركز الانتباه على الحدث — Dramatic Center Punch",
+      "envelope": [
+        0,
+        0.75,
+        0.95,
+        1,
+        1
+      ],
+      "magnification": 1.5,
+      "shape": "punch"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-punch-top",
+      "name": "انقضاض على الوجه",
+      "desc": "تقريب سريع نحو الثلث العلوي للتركيز على ملامح المتحدث — Face Focus Punch",
+      "envelope": [
+        0,
+        0.8,
+        1,
+        1
+      ],
+      "magnification": 1.55,
+      "focalPointX": 0.5,
+      "focalPointY": 0.28,
+      "shape": "punch"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-punch-left",
+      "name": "انقضاض على اليسار",
+      "desc": "تقريب سريع مركز على يسار الكادر لمتابعة حركة الشخصية — Left Subject Punch",
+      "envelope": [
+        0,
+        0.8,
+        1,
+        1
+      ],
+      "magnification": 1.45,
+      "focalPointX": 0.28,
+      "focalPointY": 0.5,
+      "shape": "punch"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-punch-right",
+      "name": "انقضاض على اليمين",
+      "desc": "تقريب سريع مركز على يمين الكادر لإبراز العناصر الجانبية — Right Subject Punch",
+      "envelope": [
+        0,
+        0.8,
+        1,
+        1
+      ],
+      "magnification": 1.45,
+      "focalPointX": 0.72,
+      "focalPointY": 0.5,
+      "shape": "punch"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-bounce-in",
+      "name": "تكبير ارتدادي مرن",
+      "desc": "حركة تقريب تتجاوز الهدف وترتد بمرونة لافتة — Elastic Bounce In",
+      "envelope": [
+        0,
+        0.45,
+        1.18,
+        0.92,
+        1.04,
+        1
+      ],
+      "magnification": 1.4,
+      "shape": "bounce"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-bounce-punch",
+      "name": "انقضاض ارتدادي حماسي",
+      "desc": "ضربة زووم سريعة مع ارتداد ديناميكي قوي لمقاطع الموسيقى — High Energy Bounce Punch",
+      "envelope": [
+        0,
+        1.25,
+        0.94,
+        1.03,
+        1
+      ],
+      "magnification": 1.6,
+      "shape": "bounce"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-pulse-single",
+      "name": "نبضة تكبير مفردة",
+      "desc": "نبضة تقريب واحدة سريعة تعود لمستوى الكادر الأصلي — Single Rhythmic Pulse",
+      "envelope": [
+        0,
+        0.35,
+        1,
+        0.35,
+        0
+      ],
+      "magnification": 1.35,
+      "shape": "pulse"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-pulse-double",
+      "name": "نبضة تكبير مزدوجة",
+      "desc": "نبضتان متتاليتان كدقات القلب مع المقاطع الحماسية — Double Beat Pulse",
+      "envelope": [
+        0,
+        0.7,
+        0.15,
+        1,
+        0.25,
+        0
+      ],
+      "magnification": 1.4,
+      "shape": "pulse"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-slow-push-tight",
+      "name": "تقريب درامي بطيء",
+      "desc": "اقتراب تدريجي بطيء يعزز الجدية واللحظات المؤثرة في الحوار — Intimate Dramatic Push",
+      "envelope": [
+        0,
+        0.12,
+        0.28,
+        0.48,
+        0.7,
+        0.88,
+        1
+      ],
+      "magnification": 1.35,
+      "focalPointX": 0.5,
+      "focalPointY": 0.38,
+      "shape": "slow-push"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-snap-in",
+      "name": "تكبير فوري خاطف",
+      "desc": "قفزة تكبير فورية بدون تمهيد للمفاجآت والكوميديا — Instant Snap In",
+      "envelope": [
+        0,
+        0.98,
+        1,
+        1
+      ],
+      "magnification": 1.5,
+      "shape": "snap"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-whip-in",
+      "name": "تسارع سوطي سريع",
+      "desc": "تسارع هائل نحو الهدف يتوقف بثبات فجائي — Whip Acceleration In",
+      "envelope": [
+        0,
+        0.04,
+        0.18,
+        0.65,
+        1.12,
+        1
+      ],
+      "magnification": 1.45,
+      "shape": "whip-in"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-ease-in-out",
+      "name": "انتقال انسيابي متزن",
+      "desc": "تسارع وتباطؤ متناغم يمنح إحساساً سلساً بالاحترافية — Smooth S-Curve Ease",
+      "envelope": [
+        0,
+        0.06,
+        0.22,
+        0.5,
+        0.78,
+        0.94,
+        1
+      ],
+      "magnification": 1.3,
+      "shape": "ease-in"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-glide-left",
+      "name": "انزلاق تقريبي لليسار",
+      "desc": "حركة كاميرا مركبة تقترب وتنزلق تدريجياً نحو اليسار — Pan & Push Left",
+      "envelope": [
+        0,
+        0.25,
+        0.55,
+        0.82,
+        1
+      ],
+      "magnification": 1.3,
+      "focalPointX": 0.25,
+      "focalPointY": 0.5
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-glide-right",
+      "name": "انزلاق تقريبي لليمين",
+      "desc": "حركة كاميرا تقترب وتنزلق بسلاسة نحو اليمين — Pan & Push Right",
+      "envelope": [
+        0,
+        0.25,
+        0.55,
+        0.82,
+        1
+      ],
+      "magnification": 1.3,
+      "focalPointX": 0.75,
+      "focalPointY": 0.5
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-recoil-out",
+      "name": "ارتداد تراجعي نابض",
+      "desc": "تراجع فجائي سريع يعقبه ارتداد زنبركي خفيف — Spring Recoil Zoom Out",
+      "envelope": [
+        1,
+        1.15,
+        0.25,
+        0.05,
+        0
+      ],
+      "magnification": 1.35,
+      "shape": "bounce"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-stutter-step",
+      "name": "تقريب مدرج ثلاثي",
+      "desc": "تكبير مقسم على ثلاث درجات متتابعة كضربات الكاميرا — 3-Step Stutter Push",
+      "envelope": [
+        0,
+        0.33,
+        0.33,
+        0.66,
+        0.66,
+        1
+      ],
+      "magnification": 1.5
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-micro-breathe",
+      "name": "تنفس المشهد الهادئ",
+      "desc": "حركة نبض خفيفة جداً تمنح اللقطات الحوارية حياة دون تشتيت — Subtle Breathing Pulse",
+      "envelope": [
+        0,
+        0.35,
+        0.8,
+        1,
+        0.8,
+        0.35,
+        0
+      ],
+      "magnification": 1.08,
+      "shape": "pulse"
+    },
+    {
+      "type": "zoom",
+      "id": "zoom-action-crash",
+      "name": "زووم اصطدامي حاد",
+      "desc": "تكبير عنيف وسريع جداً مع ارتداد قوي لمقاطع الأكشن — Action Crash Zoom",
+      "envelope": [
+        0,
+        0.85,
+        1.38,
+        0.96,
+        1
+      ],
+      "magnification": 1.75,
+      "shape": "whip-in"
+    }
+  ]
+}

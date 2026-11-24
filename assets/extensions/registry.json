@@ -1,0 +1,98 @@
+[
+  {
+    "id": "transitions-pack-1",
+    "name": "انتقالات سينمائية - الجزء الأول",
+    "description": "مجموعة أولى من الانتقالات السينمائية المتنوعة — Cinematic Transitions Part 1",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/transitions-pack-1.json",
+    "sha256": "26dd4e44b50287af1e4d54f65bed57b9f8f7f623bc283809e03610c2e47ff8b7",
+    "categories": [
+      "transition"
+    ]
+  },
+  {
+    "id": "transitions-pack-2",
+    "name": "انتقالات سينمائية - الجزء الثاني",
+    "description": "مجموعة ثانية من الانتقالات الإبداعية المتنوعة — Cinematic Transitions Part 2",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/transitions-pack-2.json",
+    "sha256": "4793b6d1860a8126aee5fad563b4c8fd56965b10add9453bab26139513d39309",
+    "categories": [
+      "transition"
+    ]
+  },
+  {
+    "id": "effects-pack",
+    "name": "مؤثرات بصرية إبداعية",
+    "description": "حزمة شاملة من المؤثرات البصرية الحديثة بأسلوب كاب كات — Creative Video Effects",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/effects-pack.json",
+    "sha256": "0c1a93a8502adbd279176b6c7e2495cf64d1acf59938fb18b243cb51b1175484",
+    "categories": [
+      "fx"
+    ]
+  },
+  {
+    "id": "luts-pack",
+    "name": "فلاتر وتدرجات لونية",
+    "description": "مجموعة تدرجات لونية سينمائية احترافية للمشاهد وصناع المحتوى — Cinematic Color Looks",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/luts-pack.json",
+    "sha256": "2da5aab62e97e79d1b4473c61d97aff5e5d7f197c630b1479201a65173989ea6",
+    "categories": [
+      "lut"
+    ]
+  },
+  {
+    "id": "zooms-pack",
+    "name": "حركات التكبير والانقضاض",
+    "description": "حركات زووم وبنش وكين بيرنز إيقاعية جاهزة لمونتاج الفيديوهات — Dynamic Zoom Motion",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/zooms-pack.json",
+    "sha256": "9841fdf006943b263e9554798e51acaf70570801c0dbc296d298087c7d0545c5",
+    "categories": [
+      "zoom"
+    ]
+  },
+  {
+    "id": "motion-pack",
+    "name": "عناوين ونصوص متحركة — Motion & Titles",
+    "description": "حزمة عناوين نيون، شاشات كاميرات HUD، أشرطة إخبارية، وبطاقات اشتراك وتقييم — Kinetic Typography & Overlays",
+    "author": "Arabic Studio",
+    "version": "1.0.0",
+    "url": "/extensions/packs/motion-pack.json",
+    "sha256": "56172a00d0a23413d632de01826ee76bcbecac1301913d3ba2b526c7c66266ee",
+    "categories": [
+      "mg"
+    ]
+  },
+  {
+    "id": "hyperframes-pack-1",
+    "name": "مكتبة HyperFrames — الجزء الأول",
+    "description": "أشرطة تعريف، عناوين حركية، تمييز نصوص، دعوات للإجراء، عدادات ورسوم بيانية وخلفيات من مكتبة HyperFrames مُعاد بناؤها لمحرر OpenChatCut مع دعم العربية — HyperFrames Library Part 1 (Apache-2.0)",
+    "author": "Arabic Studio · HyperFrames (HeyGen)",
+    "version": "1.0.0",
+    "url": "/extensions/packs/hyperframes-pack-1.json",
+    "sha256": "cebdccea9b5cf19ba9a2e0841eec12f09e4ecf5b7864925aa92d8311847193ac",
+    "categories": [
+      "mg"
+    ]
+  },
+  {
+    "id": "hyperframes-pack-2",
+    "name": "مكتبة HyperFrames — الجزء التاني",
+    "description": "مؤثرات على الإيقاع، عدّادات بعجلات وبكرات، كروت تابعنا وآراء العملاء، سباق أعمدة ومقارنات قبل وبعد — عربي أولاً بخط القاهرة واتجاه من اليمين — HyperFrames Library Part 2 (Apache-2.0)",
+    "author": "Arabic Studio · HyperFrames (HeyGen)",
+    "version": "1.0.0",
+    "url": "/extensions/packs/hyperframes-pack-2.json",
+    "sha256": "e427e1e286d3ab064097f9d468ea74cd6c4a84a1e9a4587eae60dff0c5d1f401",
+    "categories": [
+      "mg"
+    ]
+  }
+]

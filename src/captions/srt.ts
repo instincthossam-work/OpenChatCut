@@ -1,4 +1,5 @@
 import type { TranscriptWord } from '../transcript/types';
+import { stripBidiControls } from './captionDirection';
 
 const TIMECODE = /^(\d{1,3}):([0-5]\d):([0-5]\d)[,.](\d{1,3})\s*-->\s*(\d{1,3}):([0-5]\d):([0-5]\d)[,.](\d{1,3})(?:\s+.*)?$/;
 
@@ -24,13 +25,14 @@ function decodeEntity(entity: string): string {
 }
 
 function cueText(lines: string[]): string {
-  return lines
+  // RTL subtitles often carry RLM/embedding marks: layout hints, not caption text.
+  return stripBidiControls(lines
     .map((line) => line.trim())
     .filter(Boolean)
     .join(' ')
     .replace(/<\/?(?:b|i|u|font)(?:\s+[^>]*)?>/gi, '')
     .replace(/\{\\[^}]+\}/g, '')
-    .replace(/&(?:amp|apos|gt|lt|nbsp|quot|#39|#\d+|#x[\da-f]+);/gi, decodeEntity)
+    .replace(/&(?:amp|apos|gt|lt|nbsp|quot|#39|#\d+|#x[\da-f]+);/gi, decodeEntity))
     .trim();
 }
 

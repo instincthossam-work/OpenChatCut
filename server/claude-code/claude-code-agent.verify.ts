@@ -370,17 +370,14 @@ try {
     await turn;
     assert.deepEqual(events, [{ type: 'session', sessionId: 'fake-session-hang' }],
       'an aborted turn emits no terminal error: the caller already knows it aborted');
-    // Windows spawns through a cmd.exe shim, so the pid here is a grandchild
-    // that `child.kill()` does not necessarily reach; assert the guarantee on
-    // the platforms where the CLI is the direct child.
-    if (process.platform !== 'win32') {
-      let alive = true;
-      for (let attempt = 0; attempt < 400 && alive; attempt += 1) {
-        await sleep(25);
-        try { process.kill(pid, 0); } catch { alive = false; }
-      }
-      assert.equal(alive, false, 'aborting the turn terminates the CLI child');
+    // Windows spawns through a cmd.exe shim, so the pid here is a grandchild:
+    // the runner kills the whole process tree, and the guarantee holds there too.
+    let alive = true;
+    for (let attempt = 0; attempt < 400 && alive; attempt += 1) {
+      await sleep(25);
+      try { process.kill(pid, 0); } catch { alive = false; }
     }
+    assert.equal(alive, false, 'aborting the turn terminates the CLI child (and its shim tree on Windows)');
   }
 } finally {
   await rm(directory, { recursive: true, force: true }).catch(() => {});

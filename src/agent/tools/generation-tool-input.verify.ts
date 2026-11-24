@@ -73,6 +73,18 @@ assert.equal(byteplusImage.imageSize, '2K');
 assert.equal(byteplusImage.promptOptimizer, undefined, 'BytePlus must not receive MiniMax-only options');
 assert.equal(byteplusImage.quality, undefined, 'BytePlus must not receive GPT-only options');
 
+const agyImage = buildSubmitImageArgs({
+  model: 'agy', prompt: 'خلفية القاهرة وقت الغروب', name: 'cairo', aspectRatio: '9:16',
+  referenceAssetIds: ['img-1'], count: 2, quality: 'high', background: 'transparent', seed: 3, promptOptimizer: true,
+});
+assert.equal(agyImage.model, 'agy');
+assert.equal(agyImage.aspectRatio, '9:16');
+assert.deepEqual(agyImage.referenceAssetIds, ['img-1'], 'agy keeps reference images for edits');
+assert.equal(agyImage.count, 2);
+assert.equal(agyImage.quality, undefined, 'agy must not receive GPT-only options');
+assert.equal(agyImage.background, undefined, 'agy has no transparency option');
+assert.equal(agyImage.seed, undefined, 'agy must not receive MiniMax seed');
+
 const hailuo = buildSubmitVideoArgs({
   model: 'hailuo', prompt: 'camera orbit', durationSeconds: 6, ratio: '16:9', resolution: '720p',
   refImages: [], mode: 'std', promptOptimizer: false, generateAudio: true, seed: 4,
@@ -212,6 +224,16 @@ const speechifyVoice = buildSubmitVoiceArgs({
 });
 assert.equal(speechifyVoice.modelId, 'simba-english');
 assert.equal(speechifyVoice.volume, undefined, 'Speechify must not receive MiniMax controls');
+
+const edgeVoice = buildSubmitVoiceArgs({
+  provider: 'edge', text: 'أهلًا بيكم في القناة', voiceId: 'ar-EG-SalmaNeural', speed: 1.1, pitch: 2, modelId: 'x',
+});
+assert.equal(edgeVoice.provider, 'edge', 'edge must not fall back to ElevenLabs');
+assert.equal(edgeVoice.voiceId, 'ar-EG-SalmaNeural');
+assert.equal(edgeVoice.speed, 1.1, 'edge forwards speed as the prosody rate');
+assert.equal(edgeVoice.pitch, undefined, 'edge must not receive Doubao/MiniMax controls');
+assert.equal(edgeVoice.modelId, undefined, 'edge has no model choice');
+assert.equal(buildSubmitVoiceArgs({ provider: 'edge', text: 'hi' }).voiceId, '', 'edge voiceId may be omitted (server default)');
 
 const genericVoiceInput = {
   text: 'Configured provider voice',

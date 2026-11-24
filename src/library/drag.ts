@@ -41,6 +41,9 @@ export function setLibraryDrag(
     resourceKind: payload.kind,
   });
   e.dataTransfer.setData(LIBRARY_DRAG_MIME, json);
+  // Lane-kind hint: payload data is unreadable during dragover, types are not.
+  const lane = payload.kind === 'template' ? 'video' : payload.kind === 'sound' ? 'audio' : null;
+  if (lane) e.dataTransfer.setData(`${LIBRARY_DRAG_MIME}-lane-${lane}`, '1');
   // Fallback for environments that strip custom MIME types
   e.dataTransfer.setData('text/plain', json);
   e.dataTransfer.effectAllowed = 'copy';
@@ -64,6 +67,13 @@ export function hasLibraryDrag(e: React.DragEvent): boolean {
   const types = Array.from(e.dataTransfer.types ?? []);
   // Prefer our private MIME; some browsers only expose text/plain during dragover
   return types.includes(LIBRARY_DRAG_MIME) || types.includes('text/plain');
+}
+
+/** Lane a library drag lands on (template → video, sound → audio); null for clip-only kinds. */
+export function libraryDragLaneKind(e: React.DragEvent): 'video' | 'audio' | null {
+  const types = Array.from(e.dataTransfer.types ?? []);
+  if (types.includes(`${LIBRARY_DRAG_MIME}-lane-video`)) return 'video';
+  return types.includes(`${LIBRARY_DRAG_MIME}-lane-audio`) ? 'audio' : null;
 }
 
 /** true when drop payload is ours (not a random text/file drag) */

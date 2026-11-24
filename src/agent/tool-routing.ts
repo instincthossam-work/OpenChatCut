@@ -48,7 +48,7 @@ const ROUTING_GROUPS: readonly RoutingGroup[] = [
   },
   {
     requestContext: [
-      ['elevenlabs', 'doubao', 'minimax', 'inworld', 'fish audio', 'fishaudio', 'speechify', 'openai', 'gemini', 'mistral', 'cartesia'],
+      ['elevenlabs', 'doubao', 'minimax', 'inworld', 'fish audio', 'fishaudio', 'speechify', 'openai', 'gemini', 'mistral', 'cartesia', 'edge'],
       ['tts', 'text-to-speech', 'speech synthesis', 'voice generation', 'voiceover generation', '配音', '语音合成'],
     ],
     tools: ['submit_voice', 'track_progress', 'rerun_generation'],
@@ -105,6 +105,14 @@ const ROUTING_GROUPS: readonly RoutingGroup[] = [
     ],
   },
   {
+    requestKeywords: [
+      'script to video', 'video from topic', 'video about', 'faceless video', 'text to video',
+      '一键成片', '文字成片', '脚本成片', '主题生成视频',
+      'فيديو عن', 'اعمل فيديو', 'اعملي فيديو', 'سكريبت لفيديو', 'فيديو من موضوع',
+    ],
+    tools: ['create_video_from_topic', 'manage_timelines', 'edit_captions'],
+  },
+  {
     requestKeywords: ['import', 'upload', 'download', 'media', 'asset', 'stock', '素材', '导入', '上传', '下载', '媒体', '版权'],
     tools: [
       'search_media', 'manage_media_pool', 'download_media', 'push_asset', 'import_url_asset',
@@ -153,6 +161,14 @@ const ROUTING_GROUPS: readonly RoutingGroup[] = [
       'web_browser', 'web_search', 'web_map', 'web_crawl', 'web_batch_scrape', 'manage_skill',
       'install_skill', 'run_skill_script', 'run_code', 'search_fonts',
     ],
+  },
+  {
+    mutating: true,
+    requestKeywords: [
+      'remove background', 'remove the background', 'background removal', 'green screen', 'cutout',
+      'transparent background', 'matting', '去除背景', '去背景', '抠像', '抠图', 'إزالة الخلفية', 'شيل الخلفية',
+    ],
+    tools: ['remove_background', 'edit_item', 'undo_last_change'],
   },
 ];
 const ROUTING_TERM_PATTERNS = new Map<string, RegExp>();

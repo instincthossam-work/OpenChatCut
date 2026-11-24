@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { ClaudeCodeTurnRequest, ClaudeCodeTurnStreamEvent } from '../../shared/claude-code-agent.ts';
+import { killProcessTree } from '../process-tree.ts';
 import { claudeCodeCommand } from './command.ts';
 
 /**
@@ -313,9 +314,20 @@ export async function runClaudeCodeTurn(
     const pendingTools = new Map<string, PendingToolUse>();
     let sawResult = false;
     let stderrTail = '';
-    const onAbort = () => { child.kill(); };
-    signal.addEventListener('abort', onAbort, { once: true });
     const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+    // Listeners first: a spawn failure (ENOENT, EACCES, …) is an 'error' event,
+    // and an unhandled one would crash the server. 'close' (not 'exit') settles
+    // the turn, and it is registered before reading so a child that exits while
+    // the stream is still draining cannot be missed.
+    const settled = new Promise<{ code: number | null; spawnError?: Error }>((resolve) => {
+      child.once('error', (error) => { rl.close(); resolve({ code: null, spawnError: error }); });
+      child.once('close', (code) => resolve({ code }));
+    });
+    // On Windows the CLI runs behind a cmd.exe shim; killing only the shim
+    // leaves the real CLI holding stdout open, so the whole tree goes.
+    const onAbort = () => { killProcessTree(child); };
+    signal.addEventListener('abort', onAbort, { once: true });
+    if (signal.aborted) onAbort();
     child.stderr.on('data', (chunk: Buffer) => {
       stderrTail = (stderrTail + chunk.toString('utf8')).slice(-4000);
     });
@@ -334,14 +346,14 @@ export async function runClaudeCodeTurn(
         if (record_.type === 'result') sawResult = true;
         for (const event of translateClaudeCodeLine(record_, pendingTools)) emit(event);
       }
-      const { promise, resolve } = Promise.withResolvers<number | null>();
-      child.once('exit', (code) => resolve(code));
-      const exitCode = await promise;
+      const { code: exitCode, spawnError } = await settled;
       if (!sawResult) {
         if (signal.aborted) {
           // Aborted before completion — no terminal event needed, the caller already knows.
         } else {
-          const message = stderrTail.trim() || `Claude Code CLI exited with code ${exitCode ?? 'unknown'}.`;
+          const message = spawnError
+            ? `Claude Code CLI could not start: ${spawnError.message}`
+            : stderrTail.trim() || `Claude Code CLI exited with code ${exitCode ?? 'unknown'}.`;
           emit({ type: 'error', message });
           emit({ type: 'done' });
         }
@@ -349,7 +361,7 @@ export async function runClaudeCodeTurn(
     } finally {
       signal.removeEventListener('abort', onAbort);
       rl.close();
-      if (!child.killed) child.kill();
+      killProcessTree(child);
     }
   });
 }

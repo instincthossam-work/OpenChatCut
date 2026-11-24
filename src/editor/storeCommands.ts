@@ -38,12 +38,16 @@ export interface AddAudioResult {
   sourceAssetId: string;
 }
 
+/** `newTrack`: place on a freshly created lane (drag past the outermost lane), committed with the item as one undo step. */
+export interface NewTrackPlacement { newTrack?: { order?: number } }
+
 export interface EditorCommands {
-  addMotionGraphic: (tpl: Tpl, at?: { track?: TrackId; startFrame?: number; ripple?: boolean; overwrite?: boolean }) => void;
-  addAudio: (asset: AudioAsset, at?: { track?: TrackId; startFrame?: number; ripple?: boolean; overwrite?: boolean }) => AddAudioResult;
+  /** `layer: 'overlay'` (library add button): ignore `track` and land over the content at `startFrame` (see planOverlayPlacement). */
+  addMotionGraphic: (tpl: Tpl, at?: { track?: TrackId; startFrame?: number; ripple?: boolean; overwrite?: boolean; layer?: 'overlay' } & NewTrackPlacement) => void;
+  addAudio: (asset: AudioAsset, at?: { track?: TrackId; startFrame?: number; ripple?: boolean; overwrite?: boolean } & NewTrackPlacement) => AddAudioResult;
   /** `durationFps`: the rate `asset.durationInFrames` was counted at, when probed before a rate change. */
   addAsset: (asset: MediaAsset, durationFps?: number) => void;
-  addMediaItem: (asset: MediaAsset, at?: { track?: TrackId; startFrame?: number; srcInFrame?: number; ripple?: boolean; overwrite?: boolean }) => string;
+  addMediaItem: (asset: MediaAsset, at?: { track?: TrackId; startFrame?: number; srcInFrame?: number; ripple?: boolean; overwrite?: boolean } & NewTrackPlacement) => string;
   /** Add an instance of another timeline without copying its contents. */
   addSequence: (timelineId: string, at?: {
     track?: TrackId;

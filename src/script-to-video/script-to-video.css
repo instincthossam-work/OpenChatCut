@@ -1,0 +1,6 @@
+.cc-genimg-dialog.cc-s2v-dialog { width:min(580px,calc(100vw - 32px)); }
+.cc-s2v-row { display:flex; flex-wrap:wrap; gap:10px; }
+.cc-s2v-row .cc-genimg-field { flex:1 1 150px; }
+.cc-s2v-warn { display:flex; flex-direction:column; gap:6px; border:0.5px solid var(--cc-warning, var(--cc-accent)); border-radius:5px; padding:9px 10px; font-size:12px; line-height:1.45; }
+.cc-s2v-warnings { margin:0; padding-inline-start:18px; color:var(--cc-text-dim); font-size:11px; line-height:1.5; }
+.cc-s2v-caps { color:var(--cc-text-dim); font-size:11px; }

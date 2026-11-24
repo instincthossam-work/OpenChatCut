@@ -16,9 +16,11 @@ import { t } from '../i18n/locale';
 import { tryDesktopNativeAsr, warmUpDesktopNativeAsr } from './desktop-native-asr';
 import { desktopNativeInferenceEnabled } from './desktop-inference-preference';
 import {
-  asrEngineReady, assertBrowserAsrReady, fetchLocalAsrCatalog, fetchLocalAsrModelStatus,
+  asrEngineReady, assertBrowserAsrReady, fetchLocalAsrCatalog,
   type LocalAsrModelStatus,
 } from './local-asr-readiness';
+import { languageAutoTier } from './asr-language-tier';
+import { AUTO_TRANSCRIPTION_LANGUAGE, resolveTranscriptionLanguage } from '../../shared/transcription-language';
 
 const TARGET_SR = ASR_INFERENCE_CONTRACT.sampleRate;
 /** WebGPU load can hang on software renderers (headless/SwiftShader); force-fail
@@ -288,7 +290,7 @@ async function tryNativeEngine(
   const native = await tryDesktopNativeAsr({
     sourcePath: await transcriptionSourceForPath(path, opts),
     config,
-    language: opts.languageCode ?? 'zh',
+    language: opts.languageCode ?? AUTO_TRANSCRIPTION_LANGUAGE,
     onProgress: (progress, file) => reportModelProgress(onWait, progress, file),
     onFallback: (reason) => {
       failure = reason;
@@ -296,6 +298,34 @@ async function tryNativeEngine(
     },
   });
   return native ? { result: native.result } : { failure };
+}
+
+/**
+ * Device-profile config for `language`, plus that tier's catalog row. The
+ * catalog is read once: it both says which tiers can run here (for the
+ * per-language auto tier) and gates the chosen tier's engines.
+ */
+async function chooseLocalAsrModel(
+  language: string | undefined,
+  nativeEnabled: boolean,
+  catalog?: readonly LocalAsrModelStatus[] | null,
+): Promise<{ config: AsrConfig; status: LocalAsrModelStatus | null }> {
+  const profile = await detectDeviceProfile();
+  const models = catalog === undefined ? await fetchLocalAsrCatalog() : catalog;
+  const ready = new Set((models ?? [])
+    .filter((model) => asrEngineReady(model, 'browser') || (nativeEnabled && asrEngineReady(model, 'native')))
+    .map((model) => model.modelId));
+  const config = chooseAsrConfig(profile, languageAutoTier(language, ready));
+  return { config, status: models?.find((model) => model.modelId === config.modelId) ?? null };
+}
+
+/** Saved transcription language (provider.ts owns the key; read directly to avoid an import cycle). */
+function storedTranscriptionLanguage(): string {
+  try {
+    return resolveTranscriptionLanguage(globalThis.localStorage?.getItem('cc.transcriptionLanguage'));
+  } catch {
+    return AUTO_TRANSCRIPTION_LANGUAGE;
+  }
 }
 
 /** Transcribe a same-origin media path with the on-device model. */
@@ -311,13 +341,11 @@ export async function localTranscribePathResumable(
   await onCheckpoint(checkpoint);
   onWait?.();
 
-  const profile = await detectDeviceProfile();
-  const config = chooseAsrConfig(profile);
+  const nativeEnabled = desktopNativeInferenceEnabled();
   // Each engine needs only its own files (#168), so readiness is checked per
   // engine right before it runs: the companion for whisper.cpp, then the ONNX
   // export for the browser fallback.
-  const status = await fetchLocalAsrModelStatus(config.modelId);
-  const nativeEnabled = desktopNativeInferenceEnabled();
+  const { config, status } = await chooseLocalAsrModel(opts.languageCode, nativeEnabled);
   const native = nativeEnabled ? await tryNativeEngine(path, opts, config, status, onWait) : {};
   if (native.result) {
     await onCheckpoint({ ...checkpoint, providerStatus: 'completed' });
@@ -334,7 +362,7 @@ export async function localTranscribePathResumable(
   client.attachProgress((progress, file) => reportModelProgress(onWait, progress, file));
   await runTranscriptionStage(t('模型加载'), () => client.ensureLoaded(config));
   await onCheckpoint({ ...checkpoint, providerStatus: 'processing' });
-  const result = await runTranscriptionStage(t('模型推理'), () => client.transcribe(samples, opts.languageCode ?? 'zh'));
+  const result = await runTranscriptionStage(t('模型推理'), () => client.transcribe(samples, opts.languageCode ?? AUTO_TRANSCRIPTION_LANGUAGE));
   await onCheckpoint({ ...checkpoint, providerStatus: 'completed' });
   return toTranscriptResult(result);
 }
@@ -361,10 +389,10 @@ export function __resetLocalAsrClient(): void {
  */
 export async function warmUpLocalAsr(catalog?: readonly LocalAsrModelStatus[]): Promise<void> {
   try {
-    const profile = await detectDeviceProfile();
-    const config = chooseAsrConfig(profile);
     const models = catalog ?? await fetchLocalAsrCatalog() ?? [];
-    const status = models.find((model) => model.modelId === config.modelId);
+    const { config, status } = await chooseLocalAsrModel(
+      storedTranscriptionLanguage(), desktopNativeInferenceEnabled(), models,
+    );
     if (!status) return;
     if (asrEngineReady(status, 'native') && await warmUpDesktopNativeAsr(config)) return;
     if (asrEngineReady(status, 'browser')) await getSharedClient().ensureLoaded(config);

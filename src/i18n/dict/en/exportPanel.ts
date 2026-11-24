@@ -22,6 +22,7 @@ export default {
   'WebCodecs · 硬件加速': 'WebCodecs · Hardware accelerated',
   'WebCodecs · 本机编码': 'WebCodecs · Local encoding',
   '本机兼容渲染': 'Local compatibility renderer',
+  'ProRes 422 HQ · 本机母带': 'ProRes 422 HQ · Local mezzanine',
   '保存到': 'Save to',
   '浏览器下载目录': 'Browser downloads',
   '保存位置由浏览器下载设置决定': 'The browser controls the download location',

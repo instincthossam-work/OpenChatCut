@@ -91,6 +91,12 @@ MODEL-OPT-PLAN.md
 # Stable regressions are *.verify.* by convention (see the *.check.* rule
 # above), so they are never local-only.
 !/scripts/*.verify.mjs
+# Extension library generator + verifier (source of assets/extensions/)
+!/scripts/extensions/
+# Production static server behind `npm run serve:prod` / `npm run prod`
+!/scripts/serve-production.mts
+# Local ASR benchmark (run by hand) + its scoring verify (in verify:speech-providers)
+!/scripts/asr-bench/
 
 # Local marketing assets and drafts
 /marketing/

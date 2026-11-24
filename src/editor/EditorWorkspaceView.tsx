@@ -9,6 +9,7 @@ import { Timeline } from '../components/timeline/Timeline';
 import { TimelineTabs } from '../components/timeline/TimelineTabs';
 import { Divider } from '../components/Divider';
 import { AppToastHost } from '../ui/AppToastHost';
+import { ScriptToVideoHost } from '../script-to-video/ScriptToVideoHost';
 // Opened on demand, so they load on demand — see workspaceDialogs.tsx.
 import {
   DesignStylePanel, ExportDialog, SettingsDialog, ShortcutsDialog, VersionHistory,
@@ -103,6 +104,8 @@ export function EditorWorkspaceView(props: EditorWorkspaceViewProps) {
       </div>
       {renderTimeline(props)}
       <AppToastHost />
+      {/* Script → Video wizard: opened from the media pool via requestScriptToVideo(). */}
+      <ScriptToVideoHost ctx={props.chatPanel.ctx} />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { normalizeLlmMessages, withoutModelImages } from './messages';
 import { getActiveAgentModelChoice, getAgentModelSnapshot, type AgentModelChoice } from './model-selection';
 import { effectiveOutputTokenBudget } from './context-compaction';
 import type { AgentCacheMode } from './settings/agentSettings';
+import { antigravityGenerationChoice, generateAntigravityText } from './antigravity/generate-text';
 
 export {
   MODEL,
@@ -222,6 +223,18 @@ export async function generateAgentText(options: {
   maxOutputTokens: number;
 }): Promise<string> {
   const choice = generationChoice();
+  if (!choice) {
+    // Subscription-only setup (no API model): run a tool-less agy completion.
+    const antigravity = antigravityGenerationChoice();
+    if (antigravity) {
+      return generateAntigravityText(antigravity, {
+        system: options.system,
+        prompt: options.prompt,
+        messages: options.messages,
+        timeoutMs: generationTimeoutMs(options.maxOutputTokens),
+      });
+    }
+  }
   const provider = choice?.provider ?? PROVIDER;
   const model = choice?.model ?? MODEL;
   const apiMode = choice?.openAiApiMode ?? OPENAI_API_MODE;

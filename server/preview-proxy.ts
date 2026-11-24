@@ -108,19 +108,54 @@ export async function probePreviewSource(file: string, signal: AbortSignal): Pro
   };
 }
 
-export function previewProxyReason(probe: PreviewSourceProbe, force: boolean): string | null {
+/**
+ * `standard`: proxy above 1920x1080, capped at 1080p. `lite` (the editor's
+ * low-end device default, src/device/performanceDefaults.ts): also proxy
+ * sources whose short edge is >= 1080 and cap every proxy at a 720p short edge.
+ */
+export type PreviewProxyProfile = 'standard' | 'lite';
+
+export function parsePreviewProxyProfile(value: string | null): PreviewProxyProfile {
+  return value === 'lite' ? 'lite' : 'standard';
+}
+
+export function previewProxyReason(
+  probe: PreviewSourceProbe,
+  force: boolean,
+  profile: PreviewProxyProfile = 'standard',
+): string | null {
   if (force) return 'direct-preview-failed';
   if (probe.width > 1920 || probe.height > 1080) return 'high-resolution';
+  if (profile === 'lite' && Math.min(probe.width, probe.height) >= 1080) return 'low-end-device';
   if (probe.longGop) return 'long-gop';
   if (probe.unstableCodec) return 'unstable-codec';
   return null;
 }
 
-export async function buildPreviewProxy(file: string, output: string, signal: AbortSignal): Promise<void> {
+export function previewProxyScaleFilter(profile: PreviewProxyProfile = 'standard'): string {
+  if (profile === 'lite') {
+    // Short edge <= 720 in either orientation; -2 keeps the aspect ratio on an even size.
+    return "scale='if(gte(iw,ih),-2,min(720,iw))':'if(gte(iw,ih),min(720,ih),-2)'";
+  }
+  return "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2";
+}
+
+function proxyCacheKind(profile: PreviewProxyProfile): { proxy: string; status: string } {
+  return profile === 'lite'
+    ? { proxy: 'proxy-lite', status: 'proxy-lite-status' }
+    : { proxy: 'proxy', status: 'proxy-status' };
+}
+
+export async function buildPreviewProxy(
+  file: string,
+  output: string,
+  signal: AbortSignal,
+  profile: PreviewProxyProfile = 'standard',
+): Promise<void> {
   await runPreviewProcess(ffmpegBin(), [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', '-i', file,
     '-map', '0:v:0', '-map', '0:a:0?', '-sn', '-dn',
-    '-vf', "scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+    '-vf', previewProxyScaleFilter(profile),
     '-c:v', 'libx264', ...ffmpegThreadArgs(), '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
     '-force_key_frames', 'expr:gte(t,n_forced*0.5)', '-movflags', '+faststart',
     '-c:a', 'aac', '-b:a', '160k', output,
@@ -182,6 +217,7 @@ async function createProxyPayload(
   hit: PreviewHit,
   src: string,
   force: boolean,
+  profile: PreviewProxyProfile,
   proxyPath: string,
   statusPath: string,
   deps: PreviewProxyDependencies,
@@ -189,14 +225,14 @@ async function createProxyPayload(
 ): Promise<ProxyPayload> {
   const probe = await probePreviewSource(hit.file, signal);
   const source = sourcePayload(src, probe);
-  const reason = previewProxyReason(probe, force);
+  const reason = previewProxyReason(probe, force, profile);
   if (!reason) return { source, proxy: { status: 'not-needed', reason: 'source-compatible' } };
-  const previewSrc = `/api/preview-proxy-file?src=${encodeURIComponent(src)}`;
+  const previewSrc = `/api/preview-proxy-file?src=${encodeURIComponent(src)}${profile === 'lite' ? '&profile=lite' : ''}`;
   if (existsSync(proxyPath)) return { source, proxy: { status: 'ready', reason, previewSrc } };
   const failed = await previousFailure(statusPath);
   if (failed) return { source, proxy: { status: 'failed', ...failed } };
   try {
-    await deps.atomicBuild(proxyPath, (tmp) => buildPreviewProxy(hit.file, tmp, signal));
+    await deps.atomicBuild(proxyPath, (tmp) => buildPreviewProxy(hit.file, tmp, signal, profile));
     await unlink(statusPath).catch(() => {});
     return { source, proxy: { status: 'ready', reason, previewSrc } };
   } catch (error) {
@@ -219,14 +255,16 @@ export async function handlePreviewProxy(
     const url = new URL(req.url ?? '/', 'http://localhost');
     const src = url.searchParams.get('src') ?? '';
     const force = url.searchParams.get('force') === '1';
-    const proxyPath = deps.cachePath(hit.name, hit.source, 'proxy', 'mp4');
-    const statusPath = deps.cachePath(hit.name, hit.source, 'proxy-status', 'json');
+    const profile = parsePreviewProxyProfile(url.searchParams.get('profile'));
+    const kind = proxyCacheKind(profile);
+    const proxyPath = deps.cachePath(hit.name, hit.source, kind.proxy, 'mp4');
+    const statusPath = deps.cachePath(hit.name, hit.source, kind.status, 'json');
     let payload = await deps.runDerivative(req, res, proxyPath, (signal) => (
-      createProxyPayload(hit, src, force, proxyPath, statusPath, deps, signal)
+      createProxyPayload(hit, src, force, profile, proxyPath, statusPath, deps, signal)
     ));
     if (force && payload.proxy.status === 'not-needed') {
       payload = await deps.runDerivative(req, res, `${proxyPath}#force`, (signal) => (
-        createProxyPayload(hit, src, true, proxyPath, statusPath, deps, signal)
+        createProxyPayload(hit, src, true, profile, proxyPath, statusPath, deps, signal)
       ), proxyPath);
     }
     if (!res.destroyed) deps.sendJson(res, 200, payload);
@@ -243,7 +281,8 @@ export async function handlePreviewProxyFile(
   try {
     const hit = await deps.resolve(req, res);
     if (!hit) return;
-    const proxyPath = deps.cachePath(hit.name, hit.source, 'proxy', 'mp4');
+    const profile = parsePreviewProxyProfile(new URL(req.url ?? '/', 'http://localhost').searchParams.get('profile'));
+    const proxyPath = deps.cachePath(hit.name, hit.source, proxyCacheKind(profile).proxy, 'mp4');
     if (!existsSync(proxyPath)) {
       deps.sendJson(res, 404, { error: 'preview proxy is not ready' });
       return;

@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { templateViolation } from '../../src/template-static-check.ts';
 
 const DEFAULT_ROOT_DIR = join(homedir(), '.openchatcut', 'plugins');
 const FORMAT = 'openchatcut-plugin@1';
@@ -48,6 +49,16 @@ function validPack(value: unknown): StoredPack | null {
     installedAt: value.installedAt,
     enabled: value.enabled !== false,
   };
+}
+
+/** First MG template whose code breaks the sandbox rules (same rules as install-time validatePack). */
+function unsafeTemplate(pack: StoredPack): string | null {
+  for (const item of pack.items as unknown[]) {
+    if (!isRecord(item) || item.type !== 'mg-template') continue;
+    const reason = typeof item.code === 'string' ? templateViolation(item.code) : 'code 缺失';
+    if (reason) return `${String(item.id)}: ${reason}`;
+  }
+  return null;
 }
 
 function validIndexEntry(value: unknown): IndexEntry | null {
@@ -179,6 +190,8 @@ async function handleRequest(rootDir: string, req: IncomingMessage, res: ServerR
   if (req.method === 'PUT' && id) {
     const pack = validPack(await readBody(req));
     if (!pack || pack.id !== id) { sendJson(res, 400, { error: 'invalid extension pack' }); return; }
+    const unsafe = unsafeTemplate(pack);
+    if (unsafe) { sendJson(res, 400, { error: `unsafe template code (${unsafe})` }); return; }
     await serializeWrite(() => savePack(rootDir, pack));
     sendJson(res, 200, { ok: true });
     return;

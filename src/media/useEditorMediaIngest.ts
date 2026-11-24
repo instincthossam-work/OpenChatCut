@@ -21,6 +21,7 @@ import { createMediaAssetsChatSeed, importMedia, readyMediaAssetsForPaste, type 
 import { enqueueTranscription, getTranscribeJob, shouldTranscribe, untranscribedTimelineItemIdsForRevision, type TranscribeJob } from '../transcript/transcribe-jobs';
 import { shouldAutoTranscribeIngest } from '../transcript/provider';
 import { showAppToast } from '../ui/appToast';
+import { useBackgroundRemovalHost } from '../background-removal/useBackgroundRemovalHost';
 
 type Translate = typeof translate;
 type ChatSeed = { text: string; nonce: number; references?: AgentReference[] } | null;
@@ -403,6 +404,7 @@ export function useEditorMediaIngest(options: EditorMediaIngestOptions) {
   const timeline = useTimelineImports(options, startAssetTranscription, pool.importToPool);
   const pasteMediaAssets = useMediaPaste(options);
   const ai = useMediaAISeeds(options);
+  useBackgroundRemovalHost(options.commands, options.stateRef);
   return {
     startAssetTranscription: retryAssetTranscription,
     ...pool,

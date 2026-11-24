@@ -1,7 +1,9 @@
 // Pure plugin-package validation at the installation boundary: schema and size limits, GLSL tokens,
 // CUBE dry runs, and envelope ranges. Browser-side compilation stays in install.ts; npm test runs this file through tsx.
 import { parseCube } from "../gl/fx/cube.js";
+import { templateRejection, templateViolation } from "../template-static-check.js";
 import {
+  CATEGORY_RE,
   ITEM_ID_RE,
   PACK_ID_RE,
   PLUGIN_FORMAT,
@@ -114,12 +116,19 @@ function checkItem(errors: string[], item: unknown, index: number): void {
     errors.push(`${at}: desc 超长(≤${PLUGIN_LIMITS.maxDescLen})`);
   }
   checkThumb(errors, at, item.thumb);
+  if (item.category !== undefined && (!isStr(item.category) || !CATEGORY_RE.test(item.category)))
+    errors.push(`${at}: category 非法(${CATEGORY_RE})`);
   switch (item.type) {
     case "mg-template": {
       if (!isStr(item.code) || !item.code.trim())
         errors.push(`${at}: code 缺失`);
       else if (bytes(item.code) > PLUGIN_LIMITS.maxCodeBytes)
         errors.push(`${at}: code 超过 ${PLUGIN_LIMITS.maxCodeBytes / 1024}KB`);
+      else {
+        // Same static sandbox rules as template-host: reject before the pack is stored, not at first render.
+        const violation = templateViolation(item.code);
+        if (violation) errors.push(`${at}: code ${templateRejection(violation)}`);
+      }
       for (const dim of ["width", "height"] as const) {
         const v = item[dim];
         if (v !== undefined && (!isNum(v) || v < 16 || v > 8192))
@@ -137,6 +146,12 @@ function checkItem(errors: string[], item: unknown, index: number): void {
           for (const [i, s] of item.propSchema.entries()) {
             if (!isObj(s) || !isStr(s.key) || !isStr(s.type)) {
               errors.push(`${at}.propSchema[${i}]: 需要 key/type 字符串`);
+            } else if (s.options !== undefined && (
+              !Array.isArray(s.options)
+              || s.options.length > 64
+              || !s.options.every((o) => isStr(o) || (isObj(o) && isStr(o.label) && isStr(o.value)))
+            )) {
+              errors.push(`${at}.propSchema[${i}]: options 必须是 ≤64 项的字符串或 {label,value} 数组`);
             }
           }
         }

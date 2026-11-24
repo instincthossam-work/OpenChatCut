@@ -113,6 +113,11 @@ assert.equal(keyStatus().caps.video, false, 'unconfigured OFox leaves existing v
 seedKeystore({ ...isolatedSeed, LLM_OFOX_API_KEY: 'ofox-test-key' });
 assert.equal(keyStatus().caps.video, true, 'OFox alone enables video generation');
 assert.equal(keyStatus().caps.image, false, 'OFox does not enable unimplemented image generation');
+seedKeystore({ ...isolatedSeed, EDGE_TTS_RISK_ACK: '0' });
+assert.equal(keyStatus().caps.voice, false, 'unticked Edge TTS risk warning ("0") keeps keyless voice off');
+seedKeystore({ ...isolatedSeed, EDGE_TTS_RISK_ACK: '1' });
+assert.equal(keyStatus().caps.voice, true, 'acknowledged Edge TTS risk enables keyless voice');
+assert.equal(keyStatus().models.EDGE_TTS_RISK_ACK, '1', 'Edge TTS acknowledgement is echoed to the settings UI');
 seedKeystore({ ...isolatedSeed, FAL_KEY: 'fal-secret', FAL_IMAGE_MODEL: 'nano-banana-2', FAL_VIDEO_MODEL: 'seedance-2.5' } as Record<string, string>);
 const falStatus = keyStatus();
 assert.equal(falStatus.models.FAL_IMAGE_MODEL, 'nano-banana-2');
@@ -147,6 +152,7 @@ seedKeystore({ ...isolatedSeed, [MODEL_CAPABILITY_OVERRIDES_KEY]: 'invalid' });
 const MODEL_ROUTING_NAMES = [
   'LLM_PROVIDER', 'LLM_MODEL', 'CODEX_MODEL', 'CODEX_REASONING_EFFORT', 'LLM_OPENAI_API_MODE',
   'COPILOT_MODEL', 'COPILOT_REASONING_EFFORT', 'CLAUDE_CODE_MODEL',
+  'ANTIGRAVITY_MODEL', 'ANTIGRAVITY_REASONING_EFFORT', 'ANTIGRAVITY_RISK_ACK', 'CODEX_RISK_ACK',
   MODEL_CAPABILITY_OVERRIDES_KEY,
   'FAL_IMAGE_MODEL', 'FAL_VIDEO_MODEL',
   'GEMINI_IMAGE_MODEL', 'IMAGE_BASE_URL', 'GEMINI_BASE_URL',
@@ -160,6 +166,7 @@ const MODEL_ROUTING_NAMES = [
   'WAVESPEED_IMAGE_MODEL', 'BYTEPLUS_IMAGE_MODEL', 'BYTEPLUS_VIDEO_MODEL',
   'XAI_IMAGE_MODEL', 'XAI_VIDEO_MODEL', 'OFOX_VIDEO_MODEL',
   'INWORLD_TTS_MODEL', 'FISHAUDIO_TTS_MODEL', 'SPEECHIFY_TTS_MODEL',
+  'EDGE_TTS_RISK_ACK', 'EDGE_TTS_VOICE', // Free Edge TTS: risk acknowledgement + default voice
   'PREFERRED_IMAGE_VENDOR', 'PREFERRED_VOICE_VENDOR', 'PREFERRED_VIDEO_VENDOR', 'PREFERRED_MUSIC_VENDOR',
   'PREFERRED_TRANSCRIPTION_PROVIDER', 'TRANSCRIPTION_LANGUAGE', 'TRANSCRIPTION_DIARIZATION', 'AUTO_TRANSCRIBE_INGEST', 'UI_SCALE', 'UI_SCALE_BASE', 'UI_LOCALE',
   'LOCAL_ASR_MODEL', // On-device ASR model tier: '' | tiny | base | small | medium

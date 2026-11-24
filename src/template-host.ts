@@ -21,6 +21,7 @@ import {
   useCurrentFrame, useVideoConfig, interpolate, interpolateColors,
   spring, Easing, random, Img as RemotionImg, Video, Audio, Sequence, AbsoluteFill, staticFile,
 } from 'remotion';
+import { validateTemplate } from './template-static-check';
 
 export type MgItem = { props: Record<string, unknown>; width: number; height: number };
 export type MgComponent = React.FC<{ item: MgItem }>;
@@ -91,41 +92,9 @@ const SHADOW = [
   'alert', 'prompt', 'confirm', 'open', 'Worker', 'SharedWorker', 'Notification',
 ];
 
-// Layer 1: static blocklist (targets usage patterns, not bare words in comments).
-const FORBIDDEN: [RegExp, string][] = [
-  [/\bimport\s*[({]/, 'dynamic import()'],
-  [/(^|[^.\w])import\s+[\w{*"']/m, 'import statement'],
-  [/\brequire\s*\(/, 'require()'],
-  [/\beval\b/, 'eval (any form)'],
-  [/\barguments\b/, 'arguments'],
-  [/\bnew\s+Function\b/, 'new Function'],
-  [/\.\s*constructor\b/, '.constructor (escape vector)'],
-  [/\bwindow\s*[.[]/, 'window access'],
-  [/\bdocument\s*[.[]/, 'document access'],
-  [/\bglobalThis\b/, 'globalThis'],
-  [/\bfetch\s*\(/, 'fetch()'],
-  [/\bnew\s+(XMLHttpRequest|WebSocket|EventSource|Worker)\b/, 'network/worker'],
-  [/\b(localStorage|sessionStorage|indexedDB)\s*[.[]/, 'storage access'],
-  [/\.\s*cookie\b/, 'cookie access'],
-  [/\bimportScripts\b/, 'importScripts'],
-  [/\b(setTimeout|setInterval)\s*\(/, 'timers'],
-  [/while\s*\(\s*true\s*\)/, 'infinite loop while(true)'],
-  [/for\s*\(\s*;\s*;\s*\)/, 'infinite loop for(;;)'],
-  [/\bdebugger\b/, 'debugger'],
-];
-
-// strip comments so prose like "video window." doesn't trip the blocklist.
-// (only used for the security scan — the original code is what actually runs.)
-function stripComments(code: string): string {
-  return code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-}
-
-export function validateTemplate(code: string): void {
-  const scan = stripComments(code);
-  for (const [re, reason] of FORBIDDEN) {
-    if (re.test(scan)) throw new Error(`sandbox 拒绝：检测到「${reason}」`);
-  }
-}
+// Layer 1: static blocklist. The rules live in a pure module so install-time
+// validation (src/plugins/validate.ts) enforces exactly the same set.
+export { validateTemplate };
 
 const cache = new Map<string, MgComponent>();
 const pending = new Map<string, Promise<MgComponent>>();

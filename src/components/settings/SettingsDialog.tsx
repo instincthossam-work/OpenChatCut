@@ -12,6 +12,7 @@ import {
 } from '../../transcript/provider';
 import { isTranscriptionProviderId } from '../../transcript/types';
 import { isAsrModelTier } from '../../../shared/asr-models';
+import { defaultTranscriptionProvider, resolveTranscriptionLanguage } from '../../../shared/transcription-language';
 import { setAutoTranscribeIngest } from '../../transcript/provider';
 import { FieldRow, ON, VendorPane, WARN, type FieldCtx } from './settingsVendorPane';
 import { useCodexSettings } from './useCodexSettings';
@@ -19,7 +20,9 @@ import { useClaudeCodeSettings } from './useClaudeCodeSettings';
 import type { CodexAgentStatus } from '../../../shared/codex-agent';
 import type { CopilotAgentStatus } from '../../../shared/copilot-agent';
 import type { ClaudeCodeAgentStatus } from '../../../shared/claude-code-agent';
+import type { AntigravityAgentStatus } from '../../../shared/antigravity-agent';
 import { useCopilotSettings } from './useCopilotSettings';
+import { useAntigravitySettings } from './useAntigravitySettings';
 import { stageFieldValue } from './codexReasoning';
 import { SettingsVersionControl } from './SettingsVersionControl';
 import {
@@ -79,9 +82,9 @@ function useKeyStatus(): {
 }
 
 /** Keep runtime transcription preferences in sync with server-saved settings. */
-function syncTranscriptionPreferences(models: Record<string, string>): void {
+function syncTranscriptionPreferences(models: Record<string, string>, hasAssemblyAiKey: boolean): void {
   try {
-    localStorage.setItem(TRANSCRIPTION_LANGUAGE_KEY, models.TRANSCRIPTION_LANGUAGE?.trim() || 'zh');
+    localStorage.setItem(TRANSCRIPTION_LANGUAGE_KEY, resolveTranscriptionLanguage(models.TRANSCRIPTION_LANGUAGE));
     localStorage.setItem(
       TRANSCRIPTION_DIARIZATION_KEY,
       models.TRANSCRIPTION_DIARIZATION === '0' ? '0' : '1',
@@ -90,7 +93,9 @@ function syncTranscriptionPreferences(models: Record<string, string>): void {
     // Best-effort; runtime language and diarization defaults remain in effect.
   }
   const provider = models.PREFERRED_TRANSCRIPTION_PROVIDER;
-  setPreferredTranscriptionProvider(isTranscriptionProviderId(provider) ? provider : 'assemblyai');
+  setPreferredTranscriptionProvider(isTranscriptionProviderId(provider)
+    ? provider
+    : defaultTranscriptionProvider(hasAssemblyAiKey));
   const ingest = models.AUTO_TRANSCRIBE_INGEST;
   if (ingest === 'off' || ingest === 'local' || ingest === 'all') setAutoTranscribeIngest(ingest);
 }
@@ -221,6 +226,7 @@ function useFieldContext(
   reveal: boolean,
   refreshStatus: () => Promise<void>,
   copilotEnabled: boolean,
+  antigravityEnabled: boolean,
   openPage: (route: string) => void,
 ): FieldCtx {
   const [modelOptions, setModelOptions] = useState<Record<string, readonly string[]>>({});
@@ -230,6 +236,7 @@ function useFieldContext(
     modelValue(status, 'CODEX_REASONING_EFFORT'),
   );
   const copilot = useCopilotSettings(copilotEnabled);
+  const antigravity = useAntigravitySettings(antigravityEnabled);
   const claudeCode = useClaudeCodeSettings(modelValue(status, 'CLAUDE_CODE_MODEL'));
   const onStage = (field: SettingsField, raw: string): void => {
     const staged = stageFieldValue(values, field, raw, status, codex.models, autoClearedEffort);
@@ -251,7 +258,7 @@ function useFieldContext(
       : { ...previous, [field.name]: '' });
   };
   return {
-    status, values, reveal, onStage, onToggleClear, modelOptions, codex, copilot, claudeCode,
+    status, values, reveal, onStage, onToggleClear, modelOptions, codex, copilot, claudeCode, antigravity,
     refreshStatus, openPage,
     onModelsDiscovered: (name, models) => {
       setModelOptions((previous) => ({ ...previous, [name]: [...new Set(models)] }));
@@ -281,10 +288,10 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
     }
   };
   const ctx = useFieldContext(status, values, setValues, reveal, refreshStatus,
-    page.connection === 'copilot', openPage);
+    page.connection === 'copilot', page.connection === 'antigravity', openPage);
   useEffect(() => {
     if (!status?.models) return;
-    syncTranscriptionPreferences(status.models);
+    syncTranscriptionPreferences(status.models, status.keys.ASSEMBLYAI_API_KEY?.configured === true);
     syncLocalAsrModel(status.models.LOCAL_ASR_MODEL);
   }, [status]);
   const { save, saving, msg, error } = useSaveKeys(values, (next) => {
@@ -305,6 +312,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
   const codexStatus = ctx.codex.status;
   const copilotStatus = ctx.copilot.status;
   const claudeCodeStatus = ctx.claudeCode.status;
+  const antigravityStatus = ctx.antigravity.status;
 
   const shownError = error ?? loadError;
   const message = shownError ? { text: shownError, color: WARN }
@@ -331,7 +339,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
         </header>
         <div style={bodyRow}>
           <CapabilityTree status={status} codexStatus={codexStatus} copilotStatus={copilotStatus}
-            claudeCodeStatus={claudeCodeStatus}
+            claudeCodeStatus={claudeCodeStatus} antigravityStatus={antigravityStatus}
             activeGroup={group.key} onSelect={selectGroup} />
           <VendorList group={group} activeVendor={page.key} onSelectVendor={selectVendor} ctx={ctx} />
           <VendorPane page={page} hint={group.hint} ctx={ctx} />
@@ -346,11 +354,12 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
 // ── Left column (categories can be folded → capabilities can be selected) ──────────────────────────────────────
 
 function CapabilityTree({
-  status, codexStatus, copilotStatus, claudeCodeStatus, activeGroup, onSelect,
+  status, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus, activeGroup, onSelect,
 }: {
   status: KeyStatusResponse | null; codexStatus: CodexAgentStatus | null;
   copilotStatus: CopilotAgentStatus | null;
   claudeCodeStatus: ClaudeCodeAgentStatus | null;
+  antigravityStatus: AntigravityAgentStatus | null;
   activeGroup: string; onSelect: (key: string) => void;
 }) {
   const t = useT();
@@ -366,7 +375,7 @@ function CapabilityTree({
       <div style={treeScroll}>
         {SETTINGS_CATEGORIES.map((cat) => (
           <TreeCategory key={cat.key} category={cat} status={status} codexStatus={codexStatus}
-            copilotStatus={copilotStatus} claudeCodeStatus={claudeCodeStatus}
+            copilotStatus={copilotStatus} claudeCodeStatus={claudeCodeStatus} antigravityStatus={antigravityStatus}
             open={!collapsed.has(cat.key)} activeGroup={activeGroup}
             onToggle={() => toggle(cat.key)} onSelect={onSelect} />
         ))}
@@ -382,14 +391,15 @@ interface TreeCategoryProps {
   category: SettingsCategory; status: KeyStatusResponse | null; codexStatus: CodexAgentStatus | null;
   copilotStatus: CopilotAgentStatus | null;
   claudeCodeStatus: ClaudeCodeAgentStatus | null;
+  antigravityStatus: AntigravityAgentStatus | null;
   open: boolean; activeGroup: string; onToggle: () => void; onSelect: (key: string) => void;
 }
 
 function TreeCategory({
-  category, status, codexStatus, copilotStatus, claudeCodeStatus, open, activeGroup, onToggle, onSelect,
+  category, status, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus, open, activeGroup, onToggle, onSelect,
 }: TreeCategoryProps) {
   const t = useT();
-  const { done, total } = categoryGroupStats(status, category, codexStatus, copilotStatus, claudeCodeStatus);
+  const { done, total } = categoryGroupStats(status, category, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus);
   return (
     <div>
       <button type="button" onClick={onToggle} title={open ? t('收起') : t('展开')} style={catRow}>
@@ -404,7 +414,7 @@ function TreeCategory({
       </button>
       {open && category.groups.map((g) => (
         <GroupRow key={g.key} title={g.title}
-          on={groupConfigured(status, g, codexStatus, copilotStatus, claudeCodeStatus)}
+          on={groupConfigured(status, g, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus)}
           active={g.key === activeGroup} onSelect={() => onSelect(g.key)} />
       ))}
     </div>
@@ -435,7 +445,7 @@ function VendorList({ group, activeVendor, onSelectVendor, ctx }: {
       {group.route && <div style={routeBox}><FieldRow field={group.route} ctx={ctx} /></div>}
       {group.vendors.map((p) => (
         <VendorRow key={p.key} page={p}
-          on={vendorConfigured(ctx.status, p, ctx.codex.status, ctx.copilot.status, ctx.claudeCode.status)}
+          on={vendorConfigured(ctx.status, p, ctx.codex.status, ctx.copilot.status, ctx.claudeCode.status, ctx.antigravity.status)}
           active={p.key === activeVendor} onSelect={() => onSelectVendor(p.key)} />
       ))}
     </div>

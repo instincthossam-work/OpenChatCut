@@ -1,5 +1,6 @@
 import type { CaptionPacing } from './types';
 import type { CaptionStyleOverride } from './styles';
+import { isCaptionDirectionSetting } from './captionDirection';
 
 // Map an edit_captions `style` JSON payload onto the serializable caption
 // model. Typography, paint and box fields are consumed by the same shared
@@ -20,7 +21,7 @@ const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim
 /** Style fields with no representable target → reported, not applied. */
 const UNSUPPORTED: Record<string, true> = {
   opacity: true, variant: true, maxLines: true, maxCharactersPerLine: true, maxCharsPerLine: true,
-  direction: true, highlightUnit: true, hidePunctuation: true,
+  highlightUnit: true, hidePunctuation: true,
 };
 
 /** Pacing vocabulary → OpenChatCut's two modes (auto/phrase/sentence → phrase). */
@@ -114,6 +115,10 @@ export function mapCaptionStyle(json: Record<string, unknown>, canvasHeight: num
   const wpp = num(json.wordsPerPage);
   if (wpp !== undefined) o.wordsPerPage = Math.max(1, Math.round(wpp));
 
+  // writing direction: rtl/ltr pin it; auto (or unset) detects RTL from the caption text
+  const direction = str(json.direction)?.toLowerCase();
+  if (isCaptionDirectionSetting(direction)) o.direction = direction;
+
   const pacing = mapPacing(json.pacing);
 
   // Report any input fields this build cannot represent.
@@ -125,7 +130,7 @@ export function mapCaptionStyle(json: Record<string, unknown>, canvasHeight: num
     shadow: true, shadowStrength: true, shadowOff: true, textShadowSize: true,
     background: true, backgroundColor: true, backgroundOpacity: true, backgroundRadius: true, backgroundOff: true, borderRadius: true,
     boxBorderColor: true, boxBorderWidth: true, boxBorderOpacity: true, boxBorderRadius: true, boxShadow: true, boxShadowSize: true,
-    textTransform: true, displayMode: true, wordsPerPage: true, pacing: true,
+    textTransform: true, displayMode: true, wordsPerPage: true, pacing: true, direction: true,
   };
   for (const k of Object.keys(json)) if (!applied[k]) ignored.push(k + (UNSUPPORTED[k] ? '' : '?'));
 

@@ -1,0 +1,287 @@
+[
+  {
+    "id": "mg-camcorder-hud",
+    "name": "شاشة كاميرا كلاسيكية — Camcorder HUD",
+    "description": "مؤثر كاميرا تصوير احترافي مع مؤشر تسجيل وامض، بطارية، عداد زمني، ومؤشرات زوايا الكاميرا",
+    "category": "talking-head-overlays",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 300,
+    "thumb": null,
+    "props": {
+      "recLabel": "REC",
+      "badgeText": "4K 60FPS",
+      "dateText": "2026.10.30",
+      "batteryPercent": 88,
+      "accentColor": "#ff3344",
+      "textColor": "#ffffff"
+    },
+    "propSchema": [
+      {
+        "key": "recLabel",
+        "type": "text",
+        "defaultValue": "REC",
+        "label": "نص التسجيل"
+      },
+      {
+        "key": "badgeText",
+        "type": "text",
+        "defaultValue": "4K 60FPS",
+        "label": "جودة الكاميرا"
+      },
+      {
+        "key": "dateText",
+        "type": "text",
+        "defaultValue": "2026.10.30",
+        "label": "التاريخ"
+      },
+      {
+        "key": "batteryPercent",
+        "type": "number",
+        "defaultValue": 88,
+        "label": "نسبة البطارية",
+        "min": 10,
+        "max": 100
+      },
+      {
+        "key": "accentColor",
+        "type": "color",
+        "defaultValue": "#ff3344",
+        "label": "لون مؤشر التسجيل"
+      },
+      {
+        "key": "textColor",
+        "type": "color",
+        "defaultValue": "#ffffff",
+        "label": "لون النصوص"
+      }
+    ],
+    "code": "const MgCamcorderHud = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const textColor = p.textColor || '#ffffff';\n  const accentColor = p.accentColor || '#ff3344';\n  const recLabel = String(p.recLabel || 'REC');\n  const badgeText = String(p.badgeText || '4K 60FPS');\n  const dateText = String(p.dateText || '2026.10.30');\n  const battery = Math.min(100, Math.max(10, Number(p.batteryPercent) || 88));\n  // Letter spacing breaks Arabic letter joining; keep it for Latin labels only.\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n\n  // Blinking REC dot (every 30 frames)\n  const blink = Math.floor(frame / (fps * 0.5)) % 2 === 0;\n\n  // Realtime timecode based on current frame\n  const totalSeconds = Math.floor(frame / fps);\n  const framesMod = frame % fps;\n  const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');\n  const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');\n  const seconds = String(totalSeconds % 60).padStart(2, '0');\n  const framesStr = String(framesMod).padStart(2, '0');\n  const timecode = hours + ':' + minutes + ':' + seconds + ':' + framesStr;\n\n  const bracketStyle = {\n    position: 'absolute',\n    width: 60,\n    height: 60,\n    borderColor: 'rgba(255,255,255,0.7)',\n    borderStyle: 'solid',\n    pointerEvents: 'none',\n  };\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      padding: '48px 64px',\n      color: textColor,\n      // Space Mono keeps the Latin HUD monospaced; Cairo (bundled) shapes Arabic labels before any system font.\n      fontFamily: 'Space Mono, Cairo, ui-monospace, monospace, system-ui, sans-serif',\n      boxSizing: 'border-box',\n      pointerEvents: 'none',\n    }\n  },\n    // Top Left: REC + Blinking Dot\n    React.createElement('div', {\n      style: {\n        position: 'absolute',\n        top: 48,\n        left: 64,\n        display: 'flex',\n        alignItems: 'center',\n        gap: 12,\n        fontWeight: 800,\n        fontSize: 28,\n        letterSpacing: rtl(recLabel) ? 0 : 2,\n        textShadow: '0 2px 8px rgba(0,0,0,0.8)',\n      }\n    },\n      React.createElement('div', {\n        style: {\n          width: 18,\n          height: 18,\n          borderRadius: '50%',\n          backgroundColor: accentColor,\n          opacity: blink ? 1 : 0.2,\n          boxShadow: blink ? '0 0 14px ' + accentColor : 'none',\n        }\n      }),\n      React.createElement('span', null, recLabel)\n    ),\n\n    // Top Right: Battery + Quality Badge\n    React.createElement('div', {\n      style: {\n        position: 'absolute',\n        top: 48,\n        right: 64,\n        display: 'flex',\n        alignItems: 'center',\n        gap: 16,\n        fontSize: 22,\n        fontWeight: 700,\n        textShadow: '0 2px 8px rgba(0,0,0,0.8)',\n      }\n    },\n      React.createElement('div', {\n        style: {\n          padding: '4px 12px',\n          border: '1.5px solid rgba(255,255,255,0.8)',\n          borderRadius: 4,\n          fontSize: 18,\n          background: 'rgba(0,0,0,0.4)',\n        }\n      }, badgeText),\n      React.createElement('div', {\n        style: {\n          display: 'flex',\n          alignItems: 'center',\n          gap: 6,\n        }\n      },\n        React.createElement('span', null, battery + '%'),\n        React.createElement('div', {\n          style: {\n            width: 38,\n            height: 18,\n            border: '2px solid rgba(255,255,255,0.8)',\n            borderRadius: 3,\n            padding: 2,\n            position: 'relative',\n          }\n        },\n          React.createElement('div', {\n            style: {\n              width: battery + '%',\n              height: '100%',\n              backgroundColor: battery > 20 ? '#10b981' : '#ef4444',\n              borderRadius: 1,\n            }\n          }),\n          React.createElement('div', {\n            style: {\n              position: 'absolute',\n              right: -5,\n              top: 4,\n              width: 3,\n              height: 7,\n              backgroundColor: 'rgba(255,255,255,0.8)',\n              borderRadius: '0 1px 1px 0',\n            }\n          })\n        )\n      )\n    ),\n\n    // Four Corner Viewfinder Brackets\n    React.createElement('div', { style: Object.assign({}, bracketStyle, { top: 40, left: 40, borderWidth: '3px 0 0 3px' }) }),\n    React.createElement('div', { style: Object.assign({}, bracketStyle, { top: 40, right: 40, borderWidth: '3px 3px 0 0' }) }),\n    React.createElement('div', { style: Object.assign({}, bracketStyle, { bottom: 40, left: 40, borderWidth: '0 0 3px 3px' }) }),\n    React.createElement('div', { style: Object.assign({}, bracketStyle, { bottom: 40, right: 40, borderWidth: '0 3px 3px 0' }) }),\n\n    // Center Crosshairs\n    React.createElement('div', {\n      style: {\n        position: 'absolute',\n        top: '50%',\n        left: '50%',\n        transform: 'translate(-50%, -50%)',\n        width: 32,\n        height: 32,\n        opacity: 0.45,\n      }\n    },\n      React.createElement('div', { style: { position: 'absolute', top: 15, left: 0, width: 32, height: 2, background: '#fff' } }),\n      React.createElement('div', { style: { position: 'absolute', top: 0, left: 15, width: 2, height: 32, background: '#fff' } })\n    ),\n\n    // Bottom Left: Date & Time\n    React.createElement('div', {\n      style: {\n        position: 'absolute',\n        bottom: 48,\n        left: 64,\n        fontSize: 24,\n        fontWeight: 700,\n        letterSpacing: rtl(dateText) ? 0 : 2,\n        textShadow: '0 2px 8px rgba(0,0,0,0.8)',\n      }\n    }, dateText),\n\n    // Bottom Right: Ticking Timecode\n    React.createElement('div', {\n      style: {\n        position: 'absolute',\n        bottom: 48,\n        right: 64,\n        fontSize: 26,\n        fontWeight: 800,\n        letterSpacing: 2,\n        textShadow: '0 2px 8px rgba(0,0,0,0.8)',\n      }\n    }, timecode)\n  );\n};"
+  },
+  {
+    "id": "mg-kinetic-slam",
+    "name": "عنوان إيقاعي حماسي — Kinetic Slam Title",
+    "description": "عنوان نصي متفجر يدخل بحركة اندفاع ارتدادية عالية الطاقة، ممتاز لبدايات الريلز والشورتس الفيروسية",
+    "category": "title-cards",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 180,
+    "thumb": null,
+    "props": {
+      "headline": "سر النجاح في صناعة المحتوى",
+      "subtext": "3 خطوات عملية ستغير مسارك بالكامل",
+      "accentColor": "#38bdf8",
+      "textColor": "#ffffff",
+      "fontSize": 84
+    },
+    "propSchema": [
+      {
+        "key": "headline",
+        "type": "text",
+        "defaultValue": "سر النجاح في صناعة المحتوى",
+        "label": "العنوان الرئيسي"
+      },
+      {
+        "key": "subtext",
+        "type": "text",
+        "defaultValue": "3 خطوات عملية ستغير مسارك بالكامل",
+        "label": "النص الفرعي"
+      },
+      {
+        "key": "accentColor",
+        "type": "color",
+        "defaultValue": "#38bdf8",
+        "label": "لون التمييز"
+      },
+      {
+        "key": "textColor",
+        "type": "color",
+        "defaultValue": "#ffffff",
+        "label": "لون النص"
+      },
+      {
+        "key": "fontSize",
+        "type": "number",
+        "defaultValue": 84,
+        "label": "حجم الخط",
+        "min": 48,
+        "max": 140
+      }
+    ],
+    "code": "const MgKineticSlam = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const headline = String(p.headline || 'سر النجاح في صناعة المحتوى');\n  const subtext = String(p.subtext || '3 خطوات عملية ستغير مسارك بالكامل');\n  const accentColor = p.accentColor || '#38bdf8';\n  const textColor = p.textColor || '#ffffff';\n  const fontSize = Number(p.fontSize) || 84;\n  // Base direction follows the text, so \"3 خطوات\" / \"!\" sit on the RTL end.\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n  const bidi = (s) => ({ direction: rtl(s) ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' });\n\n  // Spring slam physics\n  const slam = spring({\n    frame,\n    fps,\n    config: { damping: 11, mass: 0.7, stiffness: 180 },\n  });\n\n  const scale = interpolate(slam, [0, 1], [2.2, 1]);\n  const opacity = interpolate(slam, [0, 0.4, 1], [0, 1, 1]);\n  \n  // Subtext delayed slide up\n  const subSlide = spring({\n    frame: frame - 12,\n    fps,\n    config: { damping: 14, mass: 0.6, stiffness: 140 },\n  });\n  const subY = interpolate(subSlide, [0, 1], [40, 0]);\n  const subOpacity = interpolate(subSlide, [0, 1], [0, 1]);\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      display: 'flex',\n      flexDirection: 'column',\n      justifyContent: 'center',\n      alignItems: 'center',\n      padding: '0 80px',\n      textAlign: 'center',\n      fontFamily: 'Cairo, Segoe UI, Arial, sans-serif',\n      boxSizing: 'border-box',\n    }\n  },\n    // Main Headline Container\n    React.createElement('div', {\n      style: Object.assign({\n        transform: 'scale(' + scale + ')',\n        opacity: opacity,\n        fontSize: fontSize,\n        fontWeight: 900,\n        color: textColor,\n        lineHeight: 1.25,\n        letterSpacing: rtl(headline) ? 0 : '-0.5px',\n        maxWidth: '92%',\n      }, bidi(headline))\n    },\n      // The shadow is a filter, not text-shadow: with background-clip:text a\n      // text-shadow lets the gradient paint through the blur as a hard-edged box.\n      React.createElement('span', {\n        style: {\n          background: 'linear-gradient(135deg, ' + textColor + ' 60%, ' + accentColor + ')',\n          WebkitBackgroundClip: 'text',\n          WebkitTextFillColor: 'transparent',\n          display: 'inline-block',\n          // The gradient only paints inside this box: pad it (net-zero via margin)\n          // so Arabic dots below the baseline and hamza above stay filled.\n          padding: '0.15em 0.08em 0.35em',\n          margin: '-0.15em -0.08em -0.35em',\n          filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.6)) drop-shadow(0 2px 8px rgba(0,0,0,0.45))',\n        }\n      }, headline)\n    ),\n\n    // Subtext Tagline\n    subtext ? React.createElement('div', {\n      style: Object.assign({\n        transform: 'translateY(' + subY + 'px)',\n        opacity: Math.max(0, subOpacity),\n        marginTop: 28,\n        fontSize: Math.round(fontSize * 0.44),\n        fontWeight: 700,\n        color: accentColor,\n        background: 'rgba(15, 23, 42, 0.75)',\n        backdropFilter: 'blur(16px)',\n        border: '1px solid rgba(255, 255, 255, 0.12)',\n        borderRadius: 999,\n        padding: '12px 36px',\n        boxShadow: '0 8px 24px rgba(0,0,0,0.4)',\n      }, bidi(subtext))\n    }, subtext) : null\n  );\n};"
+  },
+  {
+    "id": "mg-cyber-lower-third",
+    "name": "شريط تعريفي نيون — Cyber Lower Third",
+    "description": "شريط هوية احترافي بستايل تقني حديث مع توهج نيون وألوان قابلة للتخصيص الكامل",
+    "category": "lower-thirds",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 210,
+    "thumb": null,
+    "props": {
+      "nameText": "م. حسام الدين",
+      "roleText": "خبير الذكاء الاصطناعي وصناعة المحتوى",
+      "neonColor": "#06b6d4",
+      "bgDark": "rgba(8, 14, 26, 0.88)"
+    },
+    "propSchema": [
+      {
+        "key": "nameText",
+        "type": "text",
+        "defaultValue": "م. حسام الدين",
+        "label": "الاسم الرئيسي"
+      },
+      {
+        "key": "roleText",
+        "type": "text",
+        "defaultValue": "خبير الذكاء الاصطناعي وصناعة المحتوى",
+        "label": "الصفة أو الحساب"
+      },
+      {
+        "key": "neonColor",
+        "type": "color",
+        "defaultValue": "#06b6d4",
+        "label": "لون النيون"
+      }
+    ],
+    "code": "const MgCyberLowerThird = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const nameText = String(p.nameText || 'م. حسام الدين');\n  const roleText = String(p.roleText || 'خبير الذكاء الاصطناعي وصناعة المحتوى');\n  const neon = p.neonColor || '#06b6d4';\n  const bg = p.bgDark || 'rgba(8, 14, 26, 0.88)';\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n  const bidi = (s) => ({ direction: rtl(s) ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' });\n\n  const entrance = spring({\n    frame,\n    fps,\n    config: { damping: 13, mass: 0.6, stiffness: 140 },\n  });\n\n  // Arabic names mirror the whole bar: anchored right, sliding in from the right,\n  // neon edge and square corner on the left, beam growing leftwards.\n  const R = rtl(nameText);\n  const slideX = interpolate(entrance, [0, 1], [R ? 100 : -100, 0]);\n  const barWidth = interpolate(entrance, [0, 1], [0, 100]);\n  const opacity = interpolate(entrance, [0, 0.5, 1], [0, 1, 1]);\n  const thinEdge = '1px solid rgba(255,255,255,0.08)';\n  const neonEdge = '4px solid ' + neon;\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      display: 'flex',\n      flexDirection: 'column',\n      justifyContent: 'flex-end',\n      direction: R ? 'rtl' : 'ltr',\n      padding: '0 80px 80px 80px',\n      fontFamily: 'Cairo, Segoe UI, Arial, sans-serif',\n      boxSizing: 'border-box',\n      pointerEvents: 'none',\n    }\n  },\n    React.createElement('div', {\n      style: {\n        transform: 'translateX(' + slideX + 'px)',\n        opacity: opacity,\n        display: 'inline-flex',\n        flexDirection: 'column',\n        alignItems: 'flex-start',\n        position: 'relative',\n        maxWidth: 720,\n      }\n    },\n      // Glow pill\n      React.createElement('div', {\n        style: {\n          background: bg,\n          backdropFilter: 'blur(20px)',\n          borderRight: R ? thinEdge : neonEdge,\n          borderTop: '1px solid rgba(255,255,255,0.15)',\n          borderBottom: '1px solid rgba(255,255,255,0.1)',\n          borderLeft: R ? neonEdge : thinEdge,\n          borderRadius: R ? '0 12px 12px 12px' : '12px 0 12px 12px',\n          padding: '16px 28px',\n          boxShadow: '0 12px 36px rgba(0,0,0,0.6), 0 0 24px ' + neon + '44',\n        }\n      },\n        // Name\n        React.createElement('div', {\n          style: Object.assign({\n            fontSize: 34,\n            fontWeight: 800,\n            color: '#ffffff',\n            lineHeight: 1.2,\n            textShadow: '0 2px 8px rgba(0,0,0,0.7)',\n          }, bidi(nameText))\n        }, nameText),\n        // Role\n        React.createElement('div', {\n          style: Object.assign({\n            fontSize: 20,\n            fontWeight: 600,\n            color: neon,\n            marginTop: 6,\n            letterSpacing: rtl(roleText) ? 0 : '0.3px',\n          }, bidi(roleText))\n        }, roleText)\n      ),\n      // Animated underline beam\n      React.createElement('div', {\n        style: {\n          height: 3,\n          width: barWidth + '%',\n          background: 'linear-gradient(' + (R ? '270deg' : '90deg') + ', ' + neon + ', transparent)',\n          boxShadow: '0 0 10px ' + neon,\n          marginTop: 4,\n          borderRadius: 2,\n        }\n      })\n    )\n  );\n};"
+  },
+  {
+    "id": "mg-social-subscribe",
+    "name": "شريط اشتراك ومتابعة — Social Subscribe Bar",
+    "description": "بطاقة تفاعلية لمطالبة المشاهدين بالمتابعة والاشتراك مع جرس تنبيهات متحرك",
+    "category": "call-to-action",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 240,
+    "thumb": null,
+    "props": {
+      "channelName": "قناة صانع المحتوى",
+      "handleText": "@CreatorStudio",
+      "buttonText": "اشتراك",
+      "subscribedText": "مشترك ✓",
+      "accentColor": "#ef4444"
+    },
+    "propSchema": [
+      {
+        "key": "channelName",
+        "type": "text",
+        "defaultValue": "قناة صانع المحتوى",
+        "label": "اسم القناة"
+      },
+      {
+        "key": "handleText",
+        "type": "text",
+        "defaultValue": "@CreatorStudio",
+        "label": "المعرف"
+      },
+      {
+        "key": "buttonText",
+        "type": "text",
+        "defaultValue": "اشتراك",
+        "label": "نص الزر قبل النقر"
+      },
+      {
+        "key": "subscribedText",
+        "type": "text",
+        "defaultValue": "مشترك ✓",
+        "label": "نص الزر بعد النقر"
+      },
+      {
+        "key": "accentColor",
+        "type": "color",
+        "defaultValue": "#ef4444",
+        "label": "لون الزر"
+      }
+    ],
+    "code": "const MgSocialSubscribe = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const channel = String(p.channelName || 'قناة صانع المحتوى');\n  const handle = String(p.handleText || '@CreatorStudio');\n  const btnText = String(p.buttonText || 'اشتراك');\n  const doneText = String(p.subscribedText || 'مشترك ✓');\n  const accent = p.accentColor || '#ef4444';\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n  const bidi = (s) => ({ direction: rtl(s) ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' });\n\n  const pop = spring({\n    frame,\n    fps,\n    config: { damping: 12, mass: 0.5, stiffness: 150 },\n  });\n\n  const scale = interpolate(pop, [0, 1], [0.8, 1]);\n  const opacity = interpolate(pop, [0, 1], [0, 1]);\n\n  // Click trigger at frame 60\n  const isClicked = frame >= 60;\n  const clickPop = spring({\n    frame: frame - 60,\n    fps,\n    config: { damping: 10, mass: 0.4, stiffness: 220 },\n  });\n  const btnScale = isClicked ? interpolate(clickPop, [0, 0.4, 1], [1, 0.88, 1]) : 1;\n\n  // Bell ring after click\n  const bellSwing = isClicked ? Math.sin((frame - 60) * 0.45) * Math.max(0, 1 - (frame - 60) / 40) * 16 : 0;\n\n  // An Arabic channel reads right-to-left: avatar on the right, bell on the left,\n  // and the name/handle column aligned to the right; Latin keeps the LTR row.\n  const R = rtl(channel);\n  const textAlign = R ? 'right' : 'left';\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      display: 'flex',\n      justifyContent: 'flex-end',\n      alignItems: 'center',\n      paddingBottom: 72,\n      fontFamily: 'Cairo, Segoe UI, Arial, sans-serif',\n      boxSizing: 'border-box',\n      pointerEvents: 'none',\n    }\n  },\n    React.createElement('div', {\n      style: {\n        transform: 'scale(' + scale + ')',\n        opacity: opacity,\n        direction: R ? 'rtl' : 'ltr',\n        display: 'flex',\n        alignItems: 'center',\n        gap: 24,\n        background: 'rgba(15, 23, 42, 0.92)',\n        backdropFilter: 'blur(20px)',\n        border: '1.5px solid rgba(255, 255, 255, 0.16)',\n        borderRadius: 999,\n        padding: R ? '14px 22px 14px 28px' : '14px 28px 14px 22px',\n        boxShadow: '0 16px 40px rgba(0,0,0,0.5)',\n      }\n    },\n      // Avatar placeholder\n      React.createElement('div', {\n        style: {\n          width: 56,\n          height: 56,\n          borderRadius: '50%',\n          background: 'linear-gradient(135deg, ' + accent + ', #f97316)',\n          display: 'flex',\n          alignItems: 'center',\n          justifyContent: 'center',\n          color: '#fff',\n          fontWeight: 800,\n          fontSize: 24,\n          boxShadow: '0 4px 12px ' + accent + '66',\n        }\n      }, channel.slice(0, 1) || '★'),\n\n      // Text Info\n      React.createElement('div', {\n        style: {\n          display: 'flex',\n          flexDirection: 'column',\n          textAlign: textAlign,\n        }\n      },\n        React.createElement('div', {\n          style: Object.assign({\n            fontSize: 22,\n            fontWeight: 800,\n            color: '#ffffff',\n            lineHeight: 1.2,\n          }, bidi(channel), { textAlign: textAlign })\n        }, channel),\n        React.createElement('div', {\n          style: Object.assign({\n            fontSize: 16,\n            fontWeight: 600,\n            color: 'rgba(255, 255, 255, 0.6)',\n            marginTop: 3,\n          }, bidi(handle), { textAlign: textAlign })\n        }, handle)\n      ),\n\n      // Subscribe Button\n      React.createElement('div', {\n        style: Object.assign({\n          transform: 'scale(' + btnScale + ')',\n          background: isClicked ? 'rgba(255,255,255,0.18)' : accent,\n          color: '#ffffff',\n          fontWeight: 800,\n          fontSize: 18,\n          padding: '10px 24px',\n          borderRadius: 999,\n          boxShadow: isClicked ? 'none' : '0 4px 14px ' + accent + '77',\n        }, bidi(isClicked ? doneText : btnText))\n      }, isClicked ? doneText : btnText),\n\n      // Bell Icon\n      React.createElement('div', {\n        style: {\n          transform: 'rotate(' + bellSwing + 'deg)',\n          fontSize: 26,\n          color: isClicked ? '#fbbf24' : 'rgba(255,255,255,0.6)',\n        }\n      }, '🔔')\n    )\n  );\n};"
+  },
+  {
+    "id": "mg-breaking-news-bar",
+    "name": "شريط خبر عاجل — Breaking News Banner",
+    "description": "شريط إخباري متحرك بأسلوب القنوات التلفزيونية العالمية مع وميض عاجل وشريط نص متحرك",
+    "category": "infographics",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 270,
+    "thumb": null,
+    "props": {
+      "badgeText": "عاجل",
+      "headlineText": "تحديثات حصرية: إطلاق أقوى نموذج مونتاج ذكي مخصص لصناع المحتوى العرب",
+      "accentColor": "#dc2626"
+    },
+    "propSchema": [
+      {
+        "key": "badgeText",
+        "type": "text",
+        "defaultValue": "عاجل",
+        "label": "شارة الخبر"
+      },
+      {
+        "key": "headlineText",
+        "type": "text",
+        "defaultValue": "تحديثات حصرية: إطلاق أقوى نموذج مونتاج ذكي مخصص لصناع المحتوى العرب",
+        "label": "نص الخبر"
+      },
+      {
+        "key": "accentColor",
+        "type": "color",
+        "defaultValue": "#dc2626",
+        "label": "لون الشارة"
+      }
+    ],
+    "code": "const MgBreakingNewsBar = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const badge = String(p.badgeText || 'عاجل');\n  const headline = String(p.headlineText || 'تحديثات حصرية: إطلاق أقوى نموذج مونتاج ذكي');\n  const accent = p.accentColor || '#dc2626';\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n  // An Arabic bar reads right-to-left: badge on the right, and an over-long\n  // headline is clipped at its end (left) instead of losing its first words.\n  const barDirection = rtl(headline) ? 'rtl' : 'ltr';\n\n  const entrance = spring({\n    frame,\n    fps,\n    config: { damping: 14, mass: 0.6, stiffness: 130 },\n  });\n  const barY = interpolate(entrance, [0, 1], [100, 0]);\n  const opacity = interpolate(entrance, [0, 0.4, 1], [0, 1, 1]);\n\n  // Subtle pulse on badge\n  const pulse = Math.sin(frame * 0.12) * 0.08 + 1;\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      display: 'flex',\n      flexDirection: 'column',\n      justifyContent: 'flex-end',\n      fontFamily: 'Cairo, Segoe UI, Arial, sans-serif',\n      boxSizing: 'border-box',\n      pointerEvents: 'none',\n      padding: '0 0 48px 0',\n    }\n  },\n    React.createElement('div', {\n      style: {\n        transform: 'translateY(' + barY + 'px)',\n        opacity: opacity,\n        width: '100%',\n        direction: barDirection,\n        display: 'flex',\n        alignItems: 'stretch',\n        height: 68,\n        background: 'rgba(10, 12, 18, 0.94)',\n        borderTop: '2px solid rgba(255, 255, 255, 0.2)',\n        boxShadow: '0 -8px 28px rgba(0,0,0,0.6)',\n      }\n    },\n      // Red Breaking Badge\n      React.createElement('div', {\n        style: {\n          background: accent,\n          display: 'flex',\n          alignItems: 'center',\n          justifyContent: 'center',\n          padding: '0 36px',\n          color: '#ffffff',\n          fontWeight: 900,\n          fontSize: 26,\n          letterSpacing: rtl(badge) ? 0 : '1px',\n          unicodeBidi: 'plaintext',\n          transform: 'scale(' + pulse + ')',\n          transformOrigin: 'center',\n          boxShadow: '0 0 20px ' + accent + '88',\n        }\n      }, badge),\n\n      // Scrolling or Static Headline\n      React.createElement('div', {\n        style: {\n          flex: 1,\n          display: 'flex',\n          alignItems: 'center',\n          padding: '0 32px',\n          color: '#ffffff',\n          fontWeight: 700,\n          fontSize: 24,\n          overflow: 'hidden',\n          whiteSpace: 'nowrap',\n          textOverflow: 'ellipsis',\n          unicodeBidi: 'plaintext',\n        }\n      }, headline)\n    )\n  );\n};"
+  },
+  {
+    "id": "mg-rating-card",
+    "name": "بطاقة التقييم والآراء — 5-Star Review Card",
+    "description": "عرض جذاب لتقييم 5 نجوم مع نص رأي العميل، مثالي لفيديوهات الإعلانات والترويج للمنتجات",
+    "category": "quote-cards",
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationInFrames": 210,
+    "thumb": null,
+    "props": {
+      "quote": "هذا البرنامج اختصر علي ساعات عمل في المونتاج اليومي!",
+      "author": "محمد علي — يوتيوبر تقني",
+      "starsCount": 5,
+      "starColor": "#f59e0b"
+    },
+    "propSchema": [
+      {
+        "key": "quote",
+        "type": "text",
+        "defaultValue": "هذا البرنامج اختصر علي ساعات عمل في المونتاج اليومي!",
+        "label": "نص الرأي"
+      },
+      {
+        "key": "author",
+        "type": "text",
+        "defaultValue": "محمد علي — يوتيوبر تقني",
+        "label": "صاحب الرأي"
+      },
+      {
+        "key": "starsCount",
+        "type": "number",
+        "defaultValue": 5,
+        "label": "عدد النجوم",
+        "min": 1,
+        "max": 5
+      },
+      {
+        "key": "starColor",
+        "type": "color",
+        "defaultValue": "#f59e0b",
+        "label": "لون النجوم"
+      }
+    ],
+    "code": "const MgRatingCard = ({ item }) => {\n  const frame = useCurrentFrame();\n  const { fps } = useVideoConfig();\n  const p = item.props || {};\n  const quote = String(p.quote || 'هذا البرنامج اختصر علي ساعات عمل في المونتاج اليومي!');\n  const author = String(p.author || 'محمد علي — يوتيوبر تقني');\n  const count = Math.min(5, Math.max(1, Number(p.starsCount) || 5));\n  const starColor = p.starColor || '#f59e0b';\n  const rtl = (s) => /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/.test(String(s));\n  const bidi = (s) => ({ direction: rtl(s) ? 'rtl' : 'ltr', unicodeBidi: 'plaintext' });\n\n  const cardPop = spring({\n    frame,\n    fps,\n    config: { damping: 13, mass: 0.6, stiffness: 140 },\n  });\n  const scale = interpolate(cardPop, [0, 1], [0.85, 1]);\n  const opacity = interpolate(cardPop, [0, 1], [0, 1]);\n\n  return React.createElement(AbsoluteFill, {\n    style: {\n      display: 'flex',\n      alignItems: 'center',\n      justifyContent: 'center',\n      fontFamily: 'Cairo, Segoe UI, Arial, sans-serif',\n      boxSizing: 'border-box',\n      pointerEvents: 'none',\n      padding: '0 60px',\n    }\n  },\n    React.createElement('div', {\n      style: {\n        transform: 'scale(' + scale + ')',\n        opacity: opacity,\n        maxWidth: 780,\n        background: 'rgba(15, 23, 42, 0.9)',\n        backdropFilter: 'blur(20px)',\n        border: '1.5px solid rgba(255, 255, 255, 0.15)',\n        borderRadius: 24,\n        padding: '36px 44px',\n        boxShadow: '0 20px 48px rgba(0,0,0,0.5)',\n        textAlign: 'center',\n      }\n    },\n      // Stars row\n      React.createElement('div', {\n        style: {\n          display: 'flex',\n          justifyContent: 'center',\n          gap: 10,\n          fontSize: 36,\n          color: starColor,\n          marginBottom: 20,\n        }\n      },\n        Array.from({ length: 5 }).map((_, i) => {\n          const starSpring = spring({\n            frame: frame - (i * 4),\n            fps,\n            config: { damping: 10, stiffness: 200 },\n          });\n          const starScale = i < count ? interpolate(starSpring, [0, 1], [0, 1]) : 1;\n          const starOpacity = i < count ? interpolate(starSpring, [0, 1], [0, 1]) : 0.2;\n          return React.createElement('span', {\n            key: i,\n            style: {\n              transform: 'scale(' + Math.max(0, starScale) + ')',\n              opacity: starOpacity,\n              display: 'inline-block',\n            }\n          }, '★');\n        })\n      ),\n\n      // Quote Text\n      React.createElement('div', {\n        style: Object.assign({\n          fontSize: 28,\n          fontWeight: 700,\n          color: '#ffffff',\n          lineHeight: 1.4,\n          marginBottom: 16,\n        }, bidi(quote), { textAlign: 'center' })\n      }, '« ' + quote + ' »'),\n\n      // Author\n      React.createElement('div', {\n        style: Object.assign({\n          fontSize: 18,\n          fontWeight: 600,\n          color: starColor,\n        }, bidi(author), { textAlign: 'center' })\n      }, author)\n    )\n  );\n};"
+  }
+]

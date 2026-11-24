@@ -33,6 +33,8 @@ export interface AsrChunk {
 export interface AsrResult {
   text: string;
   chunks: AsrChunk[];
+  /** Language the engine decoded with; the detected one when the request asked for `auto`. */
+  language?: string;
 }
 
 export type LocalAsrWorkerRequest =

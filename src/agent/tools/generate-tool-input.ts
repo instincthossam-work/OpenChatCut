@@ -39,6 +39,8 @@ export function buildSubmitImageArgs(args: GenerateArgs): SubmitImageArgs {
     return { ...shared, width, height, seed: num(args.seed), promptOptimizer: bool(args.promptOptimizer) };
   }
   if (model === 'nano-banana') return { ...shared, imageSize: args.imageSize as SubmitImageArgs['imageSize'] };
+  // agy: prompt/aspectRatio/references/count only; width/height/imageSize pass through so the server rejects them clearly.
+  if (model === 'agy') return { ...shared, imageSize: args.imageSize as SubmitImageArgs['imageSize'], width, height };
   if (model === 'wavespeed' || model === 'byteplus') return { ...shared, imageSize: args.imageSize as SubmitImageArgs['imageSize'], width, height };
   const outputFormat = args.outputFormat as SubmitImageArgs['outputFormat'];
   return {
@@ -119,6 +121,9 @@ function genericVoice(args: GenerateArgs, provider: GenericVoiceProvider): Submi
   return shared;
 }
 
+// Edge TTS: text, optional voiceId (server default ar-EG-SalmaNeural), and speed only.
+const edgeVoice = (args: GenerateArgs): SubmitVoiceArgs => ({ ...voiceBase(args, 'edge'), speed: num(args.speed) });
+
 const VOICE_STRATEGIES = {
   elevenlabs: elevenVoice,
   doubao: doubaoVoice,
@@ -130,6 +135,7 @@ const VOICE_STRATEGIES = {
   gemini: (args) => genericVoice(args, 'gemini'),
   mistral: (args) => genericVoice(args, 'mistral'),
   cartesia: (args) => genericVoice(args, 'cartesia'),
+  edge: edgeVoice,
 } satisfies Record<VoiceProvider, (args: GenerateArgs) => SubmitVoiceArgs>;
 
 export function buildSubmitVoiceArgs(args: GenerateArgs): SubmitVoiceArgs {

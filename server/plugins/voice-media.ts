@@ -83,6 +83,25 @@ export async function saveVoiceAudio(bytes: Buffer, codec: string, sampleRate: n
   return { path: `/media/uploads/${basename(file)}`, durationSeconds: await probeDuration(file) };
 }
 
+/** Word timings (ms, TranscriptWord shape) beside a saved voice file: `<stem>.words.json`. */
+export async function saveVoiceWords(audioPath: string, words: ReadonlyArray<{ text: string; start: number; end: number }>): Promise<string> {
+  const stem = basename(audioPath).replace(/\.[^.]+$/, '');
+  if (!/^[\w-]+$/.test(stem)) throw new Error('invalid voice audio path for word timings');
+  const dir = uploadDir();
+  await mkdir(dir, { recursive: true });
+  const filename = `${stem}.words.json`;
+  const file = join(dir, filename);
+  const partial = `${file}.part`;
+  try {
+    await writeFile(partial, `${JSON.stringify(words, null, 2)}\n`, { flag: 'wx' });
+    await rename(partial, file);
+    return `/media/uploads/${filename}`;
+  } catch (error) {
+    await unlink(partial).catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function saveVoiceSubtitle(url: string): Promise<string> {
   const response = await fetchGeneratedResult(url, 'subtitle');
   const bytes = Buffer.from(await response.arrayBuffer());

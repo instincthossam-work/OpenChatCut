@@ -9,6 +9,8 @@ import {
   probeEncoderQualityMode,
   resolveH264Encoder,
   resolveHwDecodeArgs,
+  type H264Encoder,
+  type H264QualityMode,
 } from './media-acceleration.ts';
 import { ffmpegBin, ffprobeBin } from './media-binaries.ts';
 import {
@@ -336,7 +338,7 @@ export function normalizeReason(
   return null;
 }
 
-interface TranscodeVideoOptions {
+export interface TranscodeVideoOptions {
   readonly targetW: number;
   readonly targetH: number;
   readonly targetBitrate: number;
@@ -344,28 +346,54 @@ interface TranscodeVideoOptions {
   readonly convertToCfr: boolean;
 }
 
-async function encodeTranscodedVideo(
+/** Seams for the encoder attempt loop; production uses the real probes and ffmpeg. */
+export interface TranscodeVideoDeps {
+  readonly resolveEncoder: (ffmpeg: string) => Promise<H264Encoder>;
+  readonly resolveDecodeArgs: (ffmpeg: string, encoder: H264Encoder) => Promise<string[]>;
+  readonly probeQualityMode: (ffmpeg: string, encoder: H264Encoder) => Promise<H264QualityMode | false>;
+  readonly run: (cmd: string, args: string[], signal?: AbortSignal) => Promise<unknown>;
+}
+
+const defaultTranscodeDeps: TranscodeVideoDeps = {
+  resolveEncoder: (ffmpeg) => resolveH264Encoder(ffmpeg),
+  resolveDecodeArgs: resolveHwDecodeArgs,
+  probeQualityMode: probeEncoderQualityMode,
+  run: (cmd, args, signal) => run(cmd, args, FFMPEG_TIMEOUT_MS, signal),
+};
+
+const FFMPEG_LEADING_ARGS = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-y'];
+
+/**
+ * `inputArgs` starts at `-i`. Decode args are resolved per attempt: a hardware
+ * decoder picked for the preferred encoder can hand the filter graph GPU frames
+ * (bare `-hwaccel qsv` yields QSV surfaces), so the libx264 retry must decode
+ * into system memory again or it fails exactly like the hardware attempt.
+ */
+export async function encodeTranscodedVideo(
   ffmpeg: string,
-  commonArgs: string[],
+  inputArgs: string[],
   audioArgs: string[],
   outputArgs: string[],
   options: TranscodeVideoOptions,
   outputPath: string,
   signal?: AbortSignal,
+  deps: TranscodeVideoDeps = defaultTranscodeDeps,
 ): Promise<void> {
   const filters = [`scale=${options.targetW}:${options.targetH}:flags=lanczos`];
   if (options.convertToCfr) {
     const fps = String(Math.round(options.targetFps * 1000) / 1000);
     filters.push(`fps=fps=${fps}:start_time=0:round=near`);
   }
-  const preferred = await resolveH264Encoder(ffmpeg);
+  const preferred = await deps.resolveEncoder(ffmpeg);
   throwIfNormalizationAborted(signal);
-  const proxyQuality = await probeEncoderQualityMode(ffmpeg, preferred);
+  const proxyQuality = await deps.probeQualityMode(ffmpeg, preferred);
   throwIfNormalizationAborted(signal);
   let lastError: unknown;
   for (const encoder of h264EncoderAttempts(preferred)) {
+    const decodeArgs = await deps.resolveDecodeArgs(ffmpeg, encoder);
+    throwIfNormalizationAborted(signal);
     const args = [
-      ...commonArgs, '-vf', filters.join(','),
+      ...FFMPEG_LEADING_ARGS, ...decodeArgs, ...inputArgs, '-vf', filters.join(','),
       ...h264EncodingArgs({
         encoder,
         targetBitrate: options.targetBitrate,
@@ -379,7 +407,7 @@ async function encodeTranscodedVideo(
       ...audioArgs, ...outputArgs,
     ];
     try {
-      await run(ffmpeg, args, FFMPEG_TIMEOUT_MS, signal);
+      await deps.run(ffmpeg, args, signal);
       return;
     } catch (error) {
       throwIfNormalizationAborted(signal);
@@ -405,29 +433,30 @@ export async function encodeNormalized(
   signal?: AbortSignal,
 ): Promise<void> {
   const ffmpeg = ffmpegBin();
-  // Resolve the encoder before building decode args: NVIDIA NVENC requires
-  // `-hwaccel cuda`, not the platform-default d3d11va, or encode fails with
-  // "CreateInputBuffer failed" once the 64x64 probe bug is fixed.
-  const preferred = await resolveH264Encoder(ffmpeg);
-  throwIfNormalizationAborted(signal);
-  const commonArgs = [
-    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    ...(await resolveHwDecodeArgs(ffmpeg, preferred)),
+  const inputArgs = [
     '-i', inputPath, '-map', '0:v:0',
     ...(meta.hasAudio ? ['-map', '0:a:0?'] : ['-an']),
   ];
-  throwIfNormalizationAborted(signal);
   const audioArgs = !meta.hasAudio ? [] : streamPlan.transcodeAudio
     ? ['-c:a', 'aac', '-b:a', VIDEO_AUDIO_BITRATE]
     : ['-c:a', 'copy'];
   const outputArgs = ['-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', outputPath];
   if (!streamPlan.transcodeVideo) {
-    await run(ffmpeg, [...commonArgs, '-c:v', 'copy', ...audioArgs, ...outputArgs], FFMPEG_TIMEOUT_MS, signal);
+    // Resolve the encoder before building decode args: NVIDIA NVENC requires
+    // `-hwaccel cuda`, not the platform-default d3d11va, or encode fails with
+    // "CreateInputBuffer failed" once the 64x64 probe bug is fixed.
+    const preferred = await resolveH264Encoder(ffmpeg);
+    throwIfNormalizationAborted(signal);
+    const decodeArgs = await resolveHwDecodeArgs(ffmpeg, preferred);
+    throwIfNormalizationAborted(signal);
+    await run(ffmpeg, [
+      ...FFMPEG_LEADING_ARGS, ...decodeArgs, ...inputArgs, '-c:v', 'copy', ...audioArgs, ...outputArgs,
+    ], FFMPEG_TIMEOUT_MS, signal);
     return;
   }
   await encodeTranscodedVideo(
     ffmpeg,
-    commonArgs,
+    inputArgs,
     audioArgs,
     outputArgs,
     { targetW, targetH, targetBitrate, targetFps, convertToCfr },

@@ -10,11 +10,11 @@ import { handlePreviewProxy, handlePreviewProxyFile } from '../preview-proxy.ts'
 import { capturePreviewGenerationEpoch, invalidatePreviewGenerations, isPreviewGenerationCurrent } from '../preview-cache-epoch.ts';
 import { editorCredentialAuthorized } from '../editor-auth.ts';
 import { PEAKS_PER_SECOND, probe, computePeaks, buildFilmstrip, buildFrame } from './media-preview-transforms.ts';
+import { activePreviewPaths, protectPreviewPath } from './preview-active-paths.ts';
 
 const PREVIEW_TRANSFORM_VERSION = 'preview-v3';
 const DEFAULT_PREVIEW_MAX_BYTES = 512 * 1024 * 1024;
 const PREVIEW_GC_INTERVAL_MS = 5 * 60_000;
-const activePreviewPaths = new Set<string>();
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
@@ -97,7 +97,7 @@ async function previewEntries(): Promise<PreviewCacheEntry[]> {
 }
 
 async function prunePreviewCache(protectedPaths: ReadonlySet<string> = new Set()): Promise<void> {
-  const protectedAll = new Set([...protectedPaths, ...activePreviewPaths]);
+  const protectedAll = new Set([...protectedPaths, ...activePreviewPaths()]);
   const victims = selectPreviewEvictions(await previewEntries(), previewMaxBytes(), protectedAll);
   await Promise.all(victims.map((path) => unlink(path).catch(() => {})));
 }
@@ -165,11 +165,11 @@ async function runDerivative<T>(
   protectedPath = key,
 ): Promise<T> {
   const lease = derivativeQueue.acquire(key, async (signal) => {
-    activePreviewPaths.add(protectedPath);
+    const unprotect = protectPreviewPath(protectedPath);
     try {
       return await work(signal);
     } finally {
-      activePreviewPaths.delete(protectedPath);
+      unprotect();
       void prunePreviewCache();
     }
   });
@@ -198,12 +198,12 @@ function handleDerivativeError(
 async function serveCachedFile(req: IncomingMessage, res: ServerResponse, cache: string): Promise<void> {
   const now = new Date();
   await utimes(cache, now, now).catch(() => {});
-  activePreviewPaths.add(cache);
+  const unprotect = protectPreviewPath(cache);
   try {
     await prunePreviewCache();
     await serveDiskFile(req, res, cache);
   } finally {
-    activePreviewPaths.delete(cache);
+    unprotect();
     void prunePreviewCache();
   }
 }

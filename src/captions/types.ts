@@ -28,7 +28,8 @@ export interface CaptionLayout {
 // edited (words deleted / silence compressed) the caption words are re-projected
 // onto the edited timeline (see retimeWords) — captions follow edits. If no item
 // is referenced, `words` + `offsetFrames` provide a standalone (sample) source.
-export type CaptionTemplate = 'plain' | 'black-bar' | 'persona' | 'off-the-wall' | 'the-french-dispatch' | 'dogme' | 'boyz-n-the-hood' | 'bubble-pop' | 'submagic' | 'story' | 'bili' | 'luxe' | 'noir' | 'atelier' | 'product' | 'signal' | 'studio' | 'white-card' | 'bold-outline' | 'deyi-card' | 'tiktok' | 'netflix';
+export type CaptionTemplate = 'plain' | 'black-bar' | 'persona' | 'off-the-wall' | 'the-french-dispatch' | 'dogme' | 'boyz-n-the-hood' | 'bubble-pop' | 'submagic' | 'story' | 'bili' | 'luxe' | 'noir' | 'atelier' | 'product' | 'signal' | 'studio' | 'white-card' | 'bold-outline' | 'deyi-card' | 'tiktok' | 'netflix'
+  | 'ar-bold-stroke' | 'ar-keyword-box' | 'ar-karaoke' | 'ar-subtitle-bar' | 'ar-reels-pop';
 export type CaptionPacing = 'word' | 'phrase';
 
 /** Deterministic burn-in animation shared by Player preview and Remotion export. */

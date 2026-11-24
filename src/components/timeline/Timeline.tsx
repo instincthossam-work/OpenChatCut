@@ -10,6 +10,7 @@ import { captionSelectionsInFrameRange } from '../../captions/captionSelection';
 import { removeManualCue } from '../../captions/manualCaptions';
 import { TrackHead } from './TrackHead';
 import { TrackLane } from './TrackLane';
+import { NewTrackDropIndicator } from './NewTrackDropIndicator';
 import { TimelineToolbar } from './TimelineToolbar';
 import { TimelineRuler } from './TimelineRuler';
 import { MarkerEditor } from './MarkerEditor';
@@ -33,7 +34,7 @@ export function Timeline(props: TimelineProps) {
   const {
     state, commands, playerRef, onRecordVoiceover, onReviewItem, onDropExternalFiles,
     selectedCaptions, onSelectCaption, onMarqueeCaptionSelect,
-    t, locale, total, empty, trackIds, indexes, innerRef, scrollRef,
+    t, locale, total, trackIds, indexes, innerRef, scrollRef,
     relinkInputRef, trackInsertInputRef, seekGestureRef,
     hoverPreviewFrame, captionSelectionMovePreview, setCaptionSelectionMovePreview,
     commitTimelineSelectionMove, zoom, setZoom, px, metaOf,
@@ -49,7 +50,7 @@ export function Timeline(props: TimelineProps) {
     majorFrames, minorFrames, minorTicksPerMajor, rulerSpanFrames,
     frameFromClientX, trackFromClientY, copyCaptionSelections, pasteCaptionClipboard,
     pointer, drag, marquee, pickDrag, startPick, onPointerMove, onPointerUp, onPointerCancel,
-    activeSelectionMovePreview, libDropTarget, setLibDropTarget,
+    activeSelectionMovePreview, libDropTarget, setLibDropTarget, newTrackDrop,
     applyLibraryToClip, applyLibraryToTrack, seekTo,
     clearHoverPreview, updateHoverPreview, startSeekGesture, updateSeekGesture, finishSeekGesture,
     markers, zoneIn, zoneOut, editing, editMarker, setEditMarker, pinnedItemIds,
@@ -112,12 +113,13 @@ export function Timeline(props: TimelineProps) {
         }}
         onPointerLeave={clearHoverPreview}
         onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+        onDragOver={newTrackDrop.onDragOver} onDragLeave={newTrackDrop.onDragLeave} onDrop={newTrackDrop.onDrop}
         title={t('Ctrl/⌘+滚轮 缩放时间轴 · Alt+滚轮 缩放轨道高度')}>
         <div ref={innerRef} style={{ position: 'relative', width: innerW }}>
           {/* ruler (click to seek, hold to scrub; selection mode: click = timepoint, drag = timerange).
 The playhead line/triangle is pointerEvents:none, click it to click the ruler - scrub the same path to take effect.*/}
           <TimelineRuler
-            state={state} empty={empty} px={px}
+            state={state} px={px}
             majorFrames={majorFrames} minorFrames={minorFrames} minorTicksPerMajor={minorTicksPerMajor}
             rulerEndFrame={rulerSpanFrames} visibleWindow={visibleWindow}
             pickMode={pickMode} startPick={startPick} seekTo={seekTo}
@@ -244,6 +246,7 @@ The playhead line/triangle is pointerEvents:none, click it to click the ruler - 
             );
           })}
 
+          <NewTrackDropIndicator state={state} drag={drag} libraryHint={newTrackDrop.libraryHint} rowHeightOf={rowHeightOf} />
           {/* snap guide — appears while a drag edge is locked onto a target */}
           {drag && drag.snapAt !== null && (
             <div className="cc-snap-guide" style={{ position: 'absolute', top: 0, left: HEADER_W + drag.snapAt * px, height: RULER_H + tracksHeight }} />

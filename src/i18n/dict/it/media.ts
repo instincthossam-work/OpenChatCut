@@ -38,4 +38,13 @@ export default {
   '停止监听文件夹「{dir}」': 'Interrompi il monitoraggio della cartella “{dir}”',
   '正在选择监听文件夹…': 'Selezione della cartella da monitorare...',
   '监听文件夹（自动导入新素材）…': 'Monitora cartella (importa automaticamente i nuovi media)...',
+  // Media-pool "Generate image" dialog (other strings fall back to English).
+  '生成图片': 'Genera immagine',
+  '正在生成图片…': 'Generazione immagine…',
+  '生成图片（AI）…': 'Genera immagine (IA)…',
+  '画面描述': 'Descrizione',
+  '画幅': 'Proporzioni',
+  '数量': 'Quantità',
+  '生成': 'Genera',
+  '取消生成': 'Annulla generazione',
 } as Record<string, string>;

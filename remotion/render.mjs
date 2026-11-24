@@ -16,6 +16,7 @@ import {
   SOFTWARE_H264_PROFILE,
 } from './performance.mjs';
 import { compensateAacEncoderDelay, remotionFfRunner, rendersRemotionAacTrack } from './aac-encoder-delay.mjs';
+import { resolveOffthreadVideoCacheBytes, withCompositorFrameRetry } from './compositor-frame-retry.mjs';
 import { renderDirectHardware } from './direct-hardware.mjs';
 import { assertMaterializedRenderSnapshot, normalizeH264Profile } from './render-contract.mjs';
 import { resolveRenderTimeout } from './render-timeout.mjs';
@@ -171,6 +172,7 @@ async function renderMediaOptimized(options) {
     ...renderOptions,
     concurrency: currentRenderConcurrency(),
     offthreadVideoThreads: offthreadVideoThreads(),
+    offthreadVideoCacheSizeInBytes: resolveOffthreadVideoCacheBytes(),
     hardwareAcceleration,
     ...(customOverride ? { ffmpegOverride: customOverride } : {}),
     // The packaged app cannot chmod or spawn the compositor inside app.asar, so every
@@ -179,7 +181,18 @@ async function renderMediaOptimized(options) {
     binariesDirectory: binariesDirectory(),
     ...(automaticBitrate ? { videoBitrate: automaticBitrate } : {}),
   };
-  const render = directHardwareRenderer(directBinaries, abortSignal);
+  // A collapsed <OffthreadVideo> frame cache ("No frame found at position N")
+  // lives in one compositor process; each attempt gets one fresh one.
+  const render = withCompositorFrameRetry(directHardwareRenderer(directBinaries, abortSignal), {
+    signal: abortSignal,
+    cleanup: async () => {
+      if (renderOptions.outputLocation) await rm(renderOptions.outputLocation, { force: true }).catch(() => {});
+    },
+    onRetry: (error) => {
+      const reason = String(error?.message ?? error).split('\n', 1)[0].slice(0, 200);
+      console.warn(`[render] <OffthreadVideo> frame cache ran dry (${reason}); retrying with a fresh compositor at concurrency 1`);
+    },
+  });
   if (!profile) return { result: await render(hardwareOptions), encoder: undefined };
   if (oversizeFallbackReason) {
     return {

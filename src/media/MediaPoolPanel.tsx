@@ -353,7 +353,7 @@ export function MediaPoolPanel({
       <input ref={relinkInputRef} type="file" hidden onChange={(event) => void pickRelinkFile(event.target.files)} />
       <MediaPoolToolbar
         scopeId={semanticScopeId}
-        assets={assets}
+        assets={assets} selectedAssets={selectedAssets} onImportGenerated={onImportMobile}
         query={query}
         sort={sort}
         type={type}

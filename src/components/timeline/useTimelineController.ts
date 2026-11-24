@@ -47,6 +47,8 @@ import { getLocale, useT } from '../../i18n/locale';
 import type { TimelineProps } from './timelineTypes';
 import { useTimelineTrackMenus } from './useTimelineTrackMenus';
 import { useTimelineMediaActions } from './useTimelineMediaActions';
+import { useNewTrackDrop } from './useNewTrackDrop';
+import { newTrackZoneAt, type ClipLaneKind } from './newTrackDrop';
 
 export function useTimelineController({
   state, commands, playerRef, projectId, onRecordVoiceover, shortcutApiRef,
@@ -285,9 +287,13 @@ export function useTimelineController({
     return true;
   };
 
+  const newTrackZoneFromClientY = (clientY: number, kind: ClipLaneKind) => {
+    const r = innerRef.current?.getBoundingClientRect();
+    return r ? newTrackZoneAt(state, rowHeightOf, clientY - r.top - RULER_H, kind) : null;
+  };
   // Pointer state machine: fragment drag/crop, blank frame selection, pen point drag, reference picking (useTimelinePointer)
   const pointer = useTimelinePointer({
-    state, commands, editMode, snapping, pickMode, px,
+    state, commands, editMode, snapping, pickMode, px, newTrackZoneFromClientY,
     playheadRef, scrollRef, frameFromClientX, trackFromClientY, selectionInMarquee,
     selectedCaptions, onMarqueeCaptionSelect,
     isOverChatComposer: (clientX, clientY) => {
@@ -332,6 +338,7 @@ export function useTimelineController({
   } = useTimelineMediaActions({
     state, commands, liveStateRef, onDropExternalFiles, placeMode, t,
   });
+  const newTrackDrop = useNewTrackDrop({ state, commands, zoneFromClientY: newTrackZoneFromClientY, frameFromClientX, applyLibraryToTrack });
 
   const seekPointerFrame = (frame: number) => {
     const clamped = Math.max(0, Math.min(frame, total - 1));
@@ -475,7 +482,7 @@ export function useTimelineController({
     majorFrames, minorFrames, minorTicksPerMajor, rulerSpanFrames,
     frameFromClientX, trackFromClientY, copyCaptionSelections, pasteCaptionClipboard,
     pointer, drag, marquee, pickDrag, startPick, onPointerMove, onPointerUp, onPointerCancel,
-    activeSelectionMovePreview, libDropTarget, setLibDropTarget,
+    activeSelectionMovePreview, libDropTarget, setLibDropTarget, newTrackDrop,
     applyLibraryToClip, applyLibraryToTrack, seekTo,
     clearHoverPreview, updateHoverPreview, startSeekGesture, updateSeekGesture, finishSeekGesture,
     markers, zoneIn, zoneOut, editing, editMarker, setEditMarker, pinnedItemIds,
