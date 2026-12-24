@@ -166,7 +166,7 @@ export function MediaPoolToolbar(props: MediaPoolToolbarProps) {
       {generateOpen && <GenerateImageDialog generation={generation} selectedAssets={props.selectedAssets ?? []} onClose={closeGenerate} />}
       {props.onImportGenerated && <button className="cc-media-icon cc-tip" aria-label={t('الاستوديو')} data-tip={t('الاستوديو')} onClick={() => setStudioOpen((v) => !v)}><Icon name="sparkles" size={18} /></button>}
       {studioOpen && props.onImportGenerated && (
-        <div role="dialog" aria-label={t('الاستوديو')} style={{ position: 'absolute', zIndex: 40, background: 'var(--cc-panel-alt)', border: '0.5px solid var(--cc-border)', borderRadius: 6, width: 'min(460px, calc(100vw - 32px))' }}>
+        <div role="dialog" aria-label={t('الاستوديو')} style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 'auto', zIndex: 40, background: 'var(--cc-panel-alt)', border: '0.5px solid var(--cc-border)', borderRadius: 6, width: 'min(420px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 140px)', overflowY: 'auto' }}>
           <StudioPanel state={props.studioState} onAssets={props.onStudioAssets} onImportGenerated={props.onImportGenerated} />
         </div>
       )}
