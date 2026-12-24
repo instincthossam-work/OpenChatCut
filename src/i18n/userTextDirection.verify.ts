@@ -168,4 +168,19 @@ const transcript = readFileSync(new URL('../media/TranscriptViewerDialog.tsx', i
 assert.ok(/<p[^>]*dir="auto"[^>]*className="cc-transcript-viewer-paragraph"/.test(transcript), 'transcript paragraph follows its own script');
 assert.ok(/<span dir="ltr" className="cc-transcript-viewer-time"/.test(transcript), 'transcript timecode is LTR');
 
+
+// A <code> element is machine text by construction: operation ids, digests,
+// tool names, slugs, .env.local, the mobile upload URL. Each one reordered in
+// the Arabic UI. Mixed-content lines wrap only the value instead.
+const bareCode = (() => {
+  try {
+    return execFileSync('rg', ['-n', '<code', 'src', '-g', '*.tsx'], { encoding: 'utf8' });
+  } catch (error) {
+    return (error as { stdout?: string }).stdout ?? '';
+  }
+})()
+  .split('\n')
+  .filter((line) => line && !line.includes('.verify.') && !line.includes('dir='));
+assert.equal(bareCode.join('\n'), '', `code elements without a direction:\n${bareCode.join('\n')}`);
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

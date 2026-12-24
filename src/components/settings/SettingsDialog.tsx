@@ -381,7 +381,7 @@ function CapabilityTree({
         ))}
       </div>
       <p style={sidebarNote}>
-        {t('密钥仅存本机')} <code style={code}>.env.local</code>{t('（已 gitignore），经服务端注入，')}<b>{t('不进浏览器。')}</b>
+        {t('密钥仅存本机')} <code dir="ltr" style={code}>.env.local</code>{t('（已 gitignore），经服务端注入，')}<b>{t('不进浏览器。')}</b>
       </p>
     </nav>
   );

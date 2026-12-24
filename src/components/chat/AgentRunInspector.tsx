@@ -218,8 +218,8 @@ function CheckpointSection({ checkpoint, t }: { checkpoint?: AgentCheckpointReco
   return <Section title={t('上下文检查点')} hint={t('长对话被压缩后的摘要检查点，用于追溯上下文如何被裁剪')}>
     <div style={detailLine}>{checkpoint.summary || t('无摘要')}</div>
     <div style={subtle}>{t('源消息 {count} 条', { count: numberText(checkpoint.sourceMessageCount) ?? '—' })}</div>
-    <code title={checkpoint.sourceDigest} style={digest}>{checkpoint.sourceDigest}</code>
-    {checkpoint.summaryDigest && <code title={checkpoint.summaryDigest} style={digest}>{checkpoint.summaryDigest}</code>}
+    <code dir="ltr" title={checkpoint.sourceDigest} style={digest}>{checkpoint.sourceDigest}</code>
+    {checkpoint.summaryDigest && <code dir="ltr" title={checkpoint.summaryDigest} style={digest}>{checkpoint.summaryDigest}</code>}
   </Section>;
 }
 
@@ -247,7 +247,7 @@ function ToolOutcomeSection({ events, t }: { events: unknown; t: Translate }) {
       return <div key={event.eventId} style={row}>
         <span style={{ ...statusDot, background: statusColor(event.outcome?.kind === 'success' ? 'completed' : 'failed') }} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={rowTitle}><code style={mono}>{textValue(event.toolName) ?? t('未知工具')}</code><span>{outcomeLabel(event, t)}</span></div>
+          <div style={rowTitle}><code dir="ltr" style={mono}>{textValue(event.toolName) ?? t('未知工具')}</code><span>{outcomeLabel(event, t)}</span></div>
           {detail && <div style={subtle}>{detail}</div>}
         </div>
       </div>;
@@ -271,9 +271,9 @@ function ApprovalSection({ approvals, t }: { approvals: readonly AgentApprovalRe
       return <div key={approval.approvalId} style={row}>
         <span style={{ ...statusDot, background: statusColor(approval.status === 'allowed' ? 'completed' : approval.status === 'pending' ? 'waiting_approval' : 'failed') }} />
         <div style={{ minWidth: 0, flex: 1 }}>
-          <div style={rowTitle}><code style={mono}>{textValue(approval.toolName) ?? t('未知工具')}</code><span>{approvalLabel(approval.status, t)}</span></div>
+          <div style={rowTitle}><code dir="ltr" style={mono}>{textValue(approval.toolName) ?? t('未知工具')}</code><span>{approvalLabel(approval.status, t)}</span></div>
           {detail && <div style={subtle}>{detail}</div>}
-          <code title={approval.argsDigest} style={digest}>{t('参数摘要')} {approval.argsDigest}</code>
+          <code title={approval.argsDigest} style={digest}>{t('参数摘要')} <span dir="ltr">{approval.argsDigest}</span></code>
         </div>
       </div>;
     })}
@@ -288,9 +288,9 @@ function ArtifactSection({ artifacts, t }: { artifacts: readonly AgentArtifactIn
   return <Section title={t('归档结果')} hint={t('本次运行归档的产物记录（只列前 6 条）')}>
     {artifacts.slice(0, 6).map((artifact) => (
       <div key={artifact.artifactId} style={artifactRow}>
-        <div style={rowTitle}><code title={artifact.artifactId} style={mono}>{artifact.artifactId}</code><span>{textValue(artifact.toolName) ?? artifact.kind}</span></div>
+        <div style={rowTitle}><code dir="ltr" title={artifact.artifactId} style={mono}>{artifact.artifactId}</code><span>{textValue(artifact.toolName) ?? artifact.kind}</span></div>
         <div style={subtle}>{numberText(artifact.originalChars) ?? '—'} {t('字符')} · {numberText(artifact.originalBytes) ?? '—'} {t('字节')}{artifact.redacted ? ` · ${t('已脱敏')}` : ''}{artifact.binaryOmitted ? ` · ${t('已省略二进制')}` : ''}</div>
-        <code title={artifact.bodySha256} style={digest}>SHA-256 {artifact.bodySha256}</code>
+        <code dir="ltr" title={artifact.bodySha256} style={digest}>SHA-256 {artifact.bodySha256}</code>
       </div>
     ))}
   </Section>;

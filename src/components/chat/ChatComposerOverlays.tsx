@@ -127,7 +127,7 @@ function SlashSkillRow({ skill, index, activeIndex, selected, onActivate, onHove
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
           <strong style={{ fontSize: 12.5 }}>{name}</strong>
-          <code style={{ fontSize: 10, color: theme.textDim }}>/{skill.slug}</code>
+          <code dir="ltr" style={{ fontSize: 10, color: theme.textDim }}>/{skill.slug}</code>
         </span>
         <span style={{ display: 'block', fontSize: 10.5, color: theme.textDim, lineHeight: 1.4, marginTop: 1 }}>
           {t(skill.summary)}
