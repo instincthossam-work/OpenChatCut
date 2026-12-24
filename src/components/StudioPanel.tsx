@@ -11,9 +11,11 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
 import {
-  MOTION_SCENE_LIMIT, addScene, distributeScript as spreadScript, duplicateScene,
-  fitScenesToAudio, motionDraftTotal, moveScene, removeScene, updateScene,
-  type MotionSceneDraft,
+  MOTION_SCENE_LIMIT, addScene, createMotionBulkUndo,
+  distributeScript as spreadScript, duplicateScene,
+  fitScenesToAudio, motionDraftTotal, moveScene, redoMotionBulk, removeScene,
+  undoMotionBulk, updateScene,
+  type MotionBulkKind, type MotionBulkUndo, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
@@ -164,19 +166,49 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       fitDurations: srtFitDurations, result: applied,
     });
   };
-  // Undo/redo for an applied SRT import: the pre-import scenes are
-  // kept until the scenes change any other way (identity check, same
-  // as the preview), so undo can never clobber a later edit.
-  const [srtUndo, setSrtUndo] = useState<{
-    before: MotionSceneDraft[]; after: MotionSceneDraft[];
-  } | null>(null);
+  // Undo/redo for bulk scene rewrites (SRT import, script spread,
+  // audio-duration fit): the pre-rewrite scenes are kept until the
+  // scenes change any other way (identity check, same as the SRT
+  // preview), so undo can never clobber a later manual edit.
+  const [bulkUndo, setBulkUndo] = useState<MotionBulkUndo | null>(null);
+  const BULK_LABELS: Record<MotionBulkKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    srt: {
+      undo: '撤销 SRT 导入', redo: '重做 SRT 导入',
+      undone: '已撤销 SRT 导入，场景字幕与时长已恢复', redone: '已重做 SRT 导入',
+    },
+    script: {
+      undo: '撤销脚本分配', redo: '重做脚本分配',
+      undone: '已撤销脚本分配，场景字幕已恢复', redone: '已重做脚本分配',
+    },
+    'audio-fit': {
+      undo: '撤销按音频调整时长', redo: '重做按音频调整时长',
+      undone: '已撤销按音频调整时长，场景时长已恢复', redone: '已重做按音频调整时长',
+    },
+  };
+  const applyBulk = (kind: MotionBulkKind, after: MotionSceneDraft[]) => {
+    setBulkUndo(createMotionBulkUndo(kind, motionScenes, after));
+    setMotionScenes(after);
+  };
+  const undoBulk = () => {
+    const restored = undoMotionBulk(motionScenes, bulkUndo);
+    if (!restored || !bulkUndo) return;
+    setMotionScenes(restored);
+    setMessage(t(BULK_LABELS[bulkUndo.kind].undone));
+  };
+  const redoBulk = () => {
+    const reapplied = redoMotionBulk(motionScenes, bulkUndo);
+    if (!reapplied || !bulkUndo) return;
+    setMotionScenes(reapplied);
+    setMessage(t(BULK_LABELS[bulkUndo.kind].redone));
+  };
   const applySrtPreview = () => {
     if (!srtPreview || srtPreview.base !== motionScenes) return;
     const applied = srtPreview.result;
     const fitDurations = srtPreview.fitDurations;
-    setSrtUndo({ before: srtPreview.base, after: applied.scenes });
     setSrtPreview(null);
-    setMotionScenes(applied.scenes);
+    applyBulk('srt', applied.scenes);
     if (fitDurations) {
       setMessage(applied.durationsFitted
         ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
@@ -188,16 +220,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
         { n: applied.appliedCues, m: applied.skippedCues })
       : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
-  };
-  const undoSrtImport = () => {
-    if (!srtUndo || motionScenes !== srtUndo.after) return;
-    setMotionScenes(srtUndo.before);
-    setMessage(t('已撤销 SRT 导入，场景字幕与时长已恢复'));
-  };
-  const redoSrtImport = () => {
-    if (!srtUndo || motionScenes !== srtUndo.before) return;
-    setMotionScenes(srtUndo.after);
-    setMessage(t('已重做 SRT 导入'));
   };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
@@ -247,7 +269,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // ends with the audio instead of trimming or padding it.
   const fitToAudio = () => {
     const fitted = fitScenesToAudio(motionScenes, audioSeconds);
-    if (fitted) { setMotionScenes(fitted); setMessage(''); }
+    if (fitted) { applyBulk('audio-fit', fitted); setMessage(''); }
     else setMessage(t('音频太短或太长，无法分配到这些场景'));
   };
 
@@ -511,7 +533,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
                 placeholder={t('在此粘贴脚本，每行一个场景')}
                 aria-label={t('在此粘贴脚本，每行一个场景')} style={{ fontSize: 12 }} />
-              <button type="button" disabled={!motionScript.trim()} onClick={() => setMotionScenes((cur) => spreadScript(cur, motionScript))}
+              <button type="button" disabled={!motionScript.trim()}
+                onClick={() => applyBulk('script', spreadScript(motionScenes, motionScript))}
                 style={{ fontSize: 12, alignSelf: 'flex-start' }}>
                 {t('将脚本分配到场景')}
               </button>
@@ -568,16 +591,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   </div>
                 </div>
               )}
-              {srtUndo && motionScenes === srtUndo.after && (
-                <button type="button" onClick={undoSrtImport}
+              {bulkUndo && motionScenes === bulkUndo.after && (
+                <button type="button" onClick={undoBulk}
                   style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-                  {t('撤销 SRT 导入')}
+                  {t(BULK_LABELS[bulkUndo.kind].undo)}
                 </button>
               )}
-              {srtUndo && motionScenes === srtUndo.before && (
-                <button type="button" onClick={redoSrtImport}
+              {bulkUndo && motionScenes === bulkUndo.before && (
+                <button type="button" onClick={redoBulk}
                   style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-                  {t('重做 SRT 导入')}
+                  {t(BULK_LABELS[bulkUndo.kind].redo)}
                 </button>
               )}
             </div>
@@ -595,6 +618,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 style={{ fontSize: 12 }}>
                 {t('按音频时长分配场景')}
               </button>
+              {bulkUndo?.kind === 'audio-fit' && motionScenes === bulkUndo.after && (
+                <button type="button" onClick={undoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS['audio-fit'].undo)}
+                </button>
+              )}
+              {bulkUndo?.kind === 'audio-fit' && motionScenes === bulkUndo.before && (
+                <button type="button" onClick={redoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS['audio-fit'].redo)}
+                </button>
+              )}
             </div>
           )}
           <select value={motionMusic} onChange={(e) => setMotionMusic(e.target.value)}
