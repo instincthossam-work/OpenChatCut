@@ -433,7 +433,7 @@ button, input, select { font: inherit; }
 /* Compact 3-col grid — thumbs smaller than earlier 16/10 full-bleed cards */
 .cc-resource-grid { position:relative; width:100%; min-height:0; }
 .cc-resource-virtual-row {
-  position:absolute; left:0; width:100%; display:grid; column-gap:8px; justify-content:space-evenly;
+  position:absolute; inset-inline-start:0; width:100%; display:grid; column-gap:8px; justify-content:space-evenly;
 }
 .cc-resource-list-item:hover { border-color:var(--cc-accent) !important; }
 .cc-resource-card {
