@@ -26,10 +26,18 @@ function rulesFor(locale: Locale): Intl.PluralRules {
 }
 
 /** The form for `count` in `locale` (defaults to the active UI locale). */
+/** The declared form for a category, falling back to `other`. */
+export function formFor(forms: PluralForms, category: string): string {
+  if (category === 'zero') return forms.zero ?? forms.other;
+  if (category === 'one') return forms.one;
+  if (category === 'two') return forms.two ?? forms.other;
+  if (category === 'few') return forms.few ?? forms.other;
+  if (category === 'many') return forms.many ?? forms.other;
+  return forms.other;
+}
+
 export function plural(count: number, forms: PluralForms, locale: Locale = getLocale()): string {
-  const category = rulesFor(locale).select(count);
-  const table = forms as Record<string, string | undefined>;
-  return table[category] ?? table.other;
+  return formFor(forms, rulesFor(locale).select(count));
 }
 
 /** The form for `count` with the number itself in front: "3 مقاطع". */

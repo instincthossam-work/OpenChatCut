@@ -6,7 +6,7 @@
 // call tCount(key, count) instead of t(key, { n: count }); Arabic takes the form
 // for the count's category, and every other locale keeps the dictionary string.
 import { getLocale, t } from './locale';
-import { pluralCategory, type PluralForms } from './plural';
+import { formFor, pluralCategory, type PluralForms } from './plural';
 
 /**
  * Arabic forms for the counted keys, keyed by the Chinese source key. A form may
@@ -75,8 +75,7 @@ function fill(form: string, count: number, category: string): string {
 /** The counted phrase for `count` in `locale`. */
 export function countPhrase(count: number, forms: PluralForms, locale = getLocale()): string {
   const category = pluralCategory(count, locale);
-  const form = (forms as Record<string, string | undefined>)[category] ?? forms.other;
-  return fill(form, count, category);
+  return fill(formFor(forms, category), count, category);
 }
 
 /** Keys that have Arabic counted forms. */
