@@ -29,7 +29,7 @@ const entry = (e: Omit<StudioEntry, 'enabledByDefault'>): StudioEntry => ({
 export const STUDIO_CATALOG: readonly StudioEntry[] = [
   // Subscription / free first — the default surface.
   entry({ id: 'agy-image', label: 'Antigravity Image (Google AI Pro)', kind: 'image', provider: 'Antigravity', source: 'subscription', costNote: 'subscription', route: 'agy' }),
-  entry({ id: 'motion-local', label: 'فيديو حركي محلي (صورة + حركة كاميرا)', kind: 'video', provider: 'Local ffmpeg', source: 'free', costNote: 'free', route: 'motion-local' }),
+  entry({ id: 'motion-local', label: 'فيديو حركي محلي (صور + حركة كاميرا + صوت)', kind: 'video', provider: 'Local ffmpeg', source: 'free', costNote: 'free', route: 'motion-local' }),
   entry({ id: 'edge-tts', label: 'Edge TTS Voice', kind: 'voice', provider: 'Microsoft Edge TTS', source: 'free', costNote: 'free', route: 'edge' }),
   // Paid API routes already integrated; off by default.
   entry({ id: 'gpt-image-2-direct', label: 'GPT Image 2', kind: 'image', provider: 'OpenAI', source: 'paid', costNote: 'paid API', route: 'gpt-image-2' }),
