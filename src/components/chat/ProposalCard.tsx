@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Proposal } from '../../agent/proposal';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
 import { Icon } from '../icons';
 
 export function ProposalCard({ proposal, onApply, onReject, onPreview, stale, onForceApply, onRePropose }: {
@@ -86,7 +87,7 @@ export function ProposalCard({ proposal, onApply, onReject, onPreview, stale, on
                 <span className="cc-proposal-op-body">
                   <span className="cc-proposal-op-main">
                     <span className="cc-proposal-op-action">
-                      {op.action}{(op.callCount ?? 1) > 1 ? ` ×${op.callCount}` : ''}
+                      {op.action}{(op.callCount ?? 1) > 1 ? ` ${isolateLtr(`×${op.callCount}`)}` : ''}
                     </span>
                     <span className="cc-proposal-op-target" title={op.target}>{op.target}</span>
                   </span>
