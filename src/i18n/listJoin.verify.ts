@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clauseSeparator, joinList, listSeparator } from './listJoin';
+import { clauseSeparator, joinList } from './listJoin';
 
 assert.equal(joinList(['أ', 'ب', 'ج'], 'ar'), 'أ، ب، ج', 'Arabic joins a list with the Arabic comma and a space');
 assert.equal(joinList(['a', 'b'], 'en'), 'a, b', 'English joins with a comma and a space');

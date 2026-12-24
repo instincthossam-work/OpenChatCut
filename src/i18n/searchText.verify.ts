@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { foldArabic, matchesSearch, searchFold, collationLocale } from './searchText';
+import { matchesSearch, searchFold, collationLocale } from './searchText';
 
 // The same word, spelled the four ways a keyboard produces it.
 for (const spelling of ['أحمد', 'احمد', 'آحمد', 'إحمد', 'ٱحمد']) {
