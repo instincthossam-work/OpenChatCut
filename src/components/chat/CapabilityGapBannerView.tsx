@@ -1,13 +1,13 @@
-import { useId, useState } from 'react';
+import * as React from 'react';
 import { getLocale } from '../../i18n/locale';
 import type { ChatPanelController } from './chatPanelController';
 import { CAPABILITY_LABELS, formatCapabilityNames, missingCreativeCaps } from './capabilityBanner';
 
 export function CapabilityBanner({ controller }: { controller: ChatPanelController }) {
   const { props, t } = controller;
-  const [dismissed, setDismissed] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const detailsId = useId();
+  const [dismissed, setDismissed] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false);
+  const detailsId = React.useId();
   const missing = missingCreativeCaps();
   if (dismissed || !props.onOpenSettings || missing.length === 0) return null;
   const names = formatCapabilityNames(
