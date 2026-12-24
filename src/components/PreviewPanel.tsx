@@ -37,6 +37,8 @@ import { SlipTwoUpPreview } from './SlipTwoUpPreview';
 import { PREVIEW_SHARED_AUDIO_TAGS } from './previewAudioPool';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
 import { PreviewTransformOverlay } from './preview/PreviewTransformOverlay';
+import { PreviewEmptyStart } from './preview/PreviewEmptyStart';
+import './preview/preview-empty-start.css';
 import { fitPreviewCanvasSize, previewPaddedClientSize, previewStageContentSize, type PreviewCanvasSize } from './preview/previewCanvasGeometry';
 
 const MEDIA_LOADING_NOTICE_DELAY_MS = 160;
@@ -338,10 +340,7 @@ export const PreviewPanel = memo(function PreviewPanel({
         {state.items.length === 0 ? (
           <>
             <input ref={inputRef} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={(event) => { if (event.target.files) void importFiles(event.target.files); event.target.value = ''; }} />
-            <button className="cc-preview-empty" disabled={busy} onClick={() => inputRef.current?.click()}>
-              <Icon name="upload" size={24} />
-              <span>{busy ? t('正在导入媒体…') : t('拖拽媒体到这里')}</span>
-            </button>
+            <PreviewEmptyStart busy={busy} onChoose={() => inputRef.current?.click()} />
           </>
         ) : (
           // Wrapper carries the sizing so the safe-zone overlay lines up exactly
