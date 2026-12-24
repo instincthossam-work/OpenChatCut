@@ -69,8 +69,12 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement } });
 const { t, setLocale, ensureLocaleDict } = await import('./locale');
-await ensureLocaleDict('ar');
 setLocale('ar');
+// Before the dictionary is in memory every lookup falls back to the Chinese
+// original, and a counted string must do the same instead of jumping to the
+// plural table's language on its own.
+assert.equal(t('已选 {n} 个场景', { n: 2 }), '已选 2 个场景', 'Chinese key until the dictionary loads, no plural form');
+await ensureLocaleDict('ar');
 assert.equal(t('已选 {n} 个场景', { n: 1 }), 'مشهد واحد مختار');
 assert.equal(t('已选 {n} 个场景', { n: 2 }), 'مشهدان مختاران');
 assert.equal(t('已选 {n} 个场景', { n: 5 }), '5 مشاهد مختارة');

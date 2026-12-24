@@ -126,7 +126,11 @@ export function t(zh: string, params?: Record<string, string | number>): string 
   // numeric `n` selects one; without it the plain dictionary value is used, so
   // every existing call site keeps working.
   const count = params?.n;
-  const forms = typeof count === 'number' ? pluralFormsFor(zh, current) : undefined;
+  // Only once the locale's dictionary is in memory: until then every lookup
+  // falls back to the Chinese original, and a counted string must not jump to
+  // another language on its own (tests and the first paint before the fetch
+  // lands both see the Chinese key).
+  const forms = typeof count === 'number' && localeDictReady(current) ? pluralFormsFor(zh, current) : undefined;
   const raw = forms ? pickPluralForm(forms, current, count) : (ui[zh] ?? uiFallback[zh] ?? zh);
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (match, key: string) => (key in params ? String(params[key]) : match));
