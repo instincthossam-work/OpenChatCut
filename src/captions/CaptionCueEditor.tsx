@@ -4,6 +4,7 @@ import type { TimelineItem } from '../editor/types';
 import { useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
 import { buildCues, cueTextPatch, fmtCueMs } from './captionCues';
+import { isComposingKey } from './captionKeyboard';
 
 // Sentence-by-sentence caption editing: List the pagination results of the same pipeline in the rendering layer (resolve→overrides→paginate) as
 // A list of sentences that can be clicked/changed. Changes written back to wordOverrides (with agent edit_captions
@@ -72,6 +73,7 @@ export function CaptionCueEditor({ captions, items, fps, onUpdate, onSeekMs }: C
                       rows={2}
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => {
+                        if (isComposingKey(e)) return;
                         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(k, draft); }
                         if (e.key === 'Escape') setEditIdx(null);
                       }}

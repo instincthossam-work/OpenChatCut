@@ -4,6 +4,7 @@ import type { PlayerRef } from '@remotion/player';
 import type { TimelineState, TrackId } from '../editor/types';
 import type { CaptionsData } from './types';
 import { captionSelectionKey, captionSelectionRef, type CaptionSelectionRef } from './captionSelection';
+import { isComposingKey } from './captionKeyboard';
 import { CAPTION_STYLES } from './styles';
 import { captionPreviewDirection, captionPreviewTextColor, captionPreviewTextColorPatch, captionFlowStyle, captionTextStyle, containerStyle } from './renderStyles';
 import { captionDirectionStyle } from './captionDirection';
@@ -266,6 +267,7 @@ export function CaptionPreviewEditor({ trackId, state, captions, playerRef, onUp
               rows={2}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
+                if (isComposingKey(e)) return;
                 if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveText(draft); }
                 if (e.key === 'Escape') { e.stopPropagation(); setEditing(false); }
               }}
