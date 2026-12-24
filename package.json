@@ -95,7 +95,7 @@
     "verify:core-path-e2e": "tsx server/core-path-e2e.verify.ts",
     "verify:windows-run": "tsx desktop/windows-run.verify.ts",
     "verify:accounts-hub": "tsx shared/accounts-hub.verify.ts",
-    "verify:studio": "tsx shared/studio-catalog.verify.ts && tsx src/generate/motion-scenes.verify.ts && tsx src/generate/motion-draft.verify.ts",
+    "verify:studio": "tsx shared/studio-catalog.verify.ts && tsx src/generate/motion-scenes.verify.ts && tsx src/generate/motion-draft.verify.ts && tsx src/generate/motion-srt.verify.ts",
     "verify:rtl": "tsx src/i18n/locale.verify.ts",
     "verify:motion-video": "tsx server/plugins/motion-video.verify.ts"
   },
