@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CINEMA_PRESETS, MARKETING_PRESETS, applyCinemaPresets, applyMarketingPresets,
   badgeFor, defaultStudioEntry, studioEntries, type StudioEntry, type StudioKind,
@@ -15,6 +15,9 @@ import {
   fitScenesToAudio, motionDraftTotal, moveScene, removeScene, updateScene,
   type MotionSceneDraft,
 } from '../generate/motion-scenes';
+import {
+  clearMotionDraft, emptyMotionDraft, loadMotionDraft, saveMotionDraft,
+} from '../generate/motion-draft';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -40,16 +43,37 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [selectedId, setSelectedId] = useState<string | undefined>(() => defaultStudioEntry('image')?.id);
   const [prompt, setPrompt] = useState('');
   const [presets, setPresets] = useState<string[]>([]);
-  const [motionScenes, setMotionScenes] = useState<MotionSceneDraft[]>([]);
-  const [motionAudio, setMotionAudio] = useState('');
-  const [motionMusic, setMotionMusic] = useState('');
-  const [motionMusicVolume, setMotionMusicVolume] = useState(15);
-  const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
-  const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
-  const [motionSeconds, setMotionSeconds] = useState(5);
-  const [motionScript, setMotionScript] = useState('');
+  // Motion sequence autosaves to this device and restores on reopen, so
+  // closing the panel/app never loses a half-built shorts draft.
+  const [initialDraft] = useState(loadMotionDraft);
+  const [motionScenes, setMotionScenes] = useState<MotionSceneDraft[]>(initialDraft.scenes);
+  const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
+  const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
+  const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
+  const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
+  const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
+  const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
+  const [motionScript, setMotionScript] = useState(initialDraft.script);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    saveMotionDraft({
+      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      seconds: motionSeconds, script: motionScript,
+    });
+  }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
+    motionKind, motionRatio, motionSeconds, motionScript]);
+
+  const clearDraft = () => {
+    const empty = emptyMotionDraft();
+    clearMotionDraft();
+    setMotionScenes(empty.scenes); setMotionAudio(empty.audioSrc);
+    setMotionMusic(empty.musicSrc); setMotionMusicVolume(empty.musicVolume);
+    setMotionKind(empty.motion); setMotionRatio(empty.ratio);
+    setMotionSeconds(empty.seconds); setMotionScript(empty.script);
+  };
 
   const entries = useMemo(() => studioEntries({ kind, paidEnabled }), [kind, paidEnabled]);
   const selected: StudioEntry | undefined =
@@ -195,6 +219,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       {isMotion && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <small>{t('选择一张或多张图片（按顺序），将在本地用相机运动和柔和转场制成视频，完全免费')}</small>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <small>{t('草稿会自动保存在本机')}</small>
+            {(motionScenes.length > 0 || motionScript) && (
+              <button type="button" onClick={clearDraft} style={{ fontSize: 12, marginInlineStart: 'auto' }}>
+                {t('清空草稿')}
+              </button>
+            )}
+          </div>
           <div role="group" aria-label={t('场景图片（按顺序）')}
             style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
             {poolImages.map((a) => {
