@@ -62,4 +62,24 @@ import { clientErrorMessage, scrubInternalPaths } from './error-scrub.ts';
   );
 }
 
+{
+  // file:// URLs carry the same layout as a bare path: ESM import failures and
+  // stack traces report them, so the scheme is not a reason to leak the tree.
+  const scrubbed = scrubInternalPaths("Cannot find module 'file:///Users/alice/proj/src/x.ts'");
+  assert.ok(!scrubbed.includes('alice'), 'a file:// URL is scrubbed like a path');
+  assert.ok(scrubbed.includes('x.ts'), 'the file name survives');
+  assert.ok(scrubbed.startsWith('Cannot find module'), 'the sentence is preserved');
+
+  const windowsUrl = scrubInternalPaths('failed to load file:///C:/Users/alice/proj/x.js');
+  assert.ok(!windowsUrl.includes('alice'), 'a Windows file:// URL is scrubbed too');
+  assert.ok(windowsUrl.includes('x.js'));
+
+  // A real web URL keeps its path: it leaks nothing about this machine.
+  assert.equal(
+    scrubInternalPaths('see https://example.com/a/b for details'),
+    'see https://example.com/a/b for details',
+    'an https URL is left alone',
+  );
+}
+
 console.log('error-scrub.verify: ok');
