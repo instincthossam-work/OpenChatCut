@@ -54,4 +54,6 @@ export default {
   '无背景音乐': 'No background music',
   '音乐音量 {n}%': 'Music volume {n}%',
   '音乐将循环并淡入淡出，位于人声之下': 'Music loops with fade in/out under the voice',
+  '草稿会自动保存在本机': 'Draft autosaves on this device',
+  '清空草稿': 'Clear draft',
 };
