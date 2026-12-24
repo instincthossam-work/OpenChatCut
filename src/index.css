@@ -2165,3 +2165,9 @@ button, input, select { font: inherit; }
    vertical and stays as drawn. */
 [dir="rtl"] svg[data-icon="prev"],
 [dir="rtl"] svg[data-icon="next"] { transform: scaleX(-1); }
+
+/* Markdown inside chat: the list indent and the quote bar sit on the leading
+   edge, so Arabic puts them on the right. */
+[dir="rtl"] .cc-md ul,
+[dir="rtl"] .cc-md ol { padding-left:0; padding-right:22px; }
+[dir="rtl"] .cc-md blockquote { padding-left:0; padding-right:12px; border-left:0; border-right:2px solid var(--cc-border); }

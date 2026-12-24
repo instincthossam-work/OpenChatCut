@@ -30,7 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CSS_PATH = path.join(ROOT, 'src', 'index.css');
 
 /** Unmirrored physical declarations we accept today. Lower it, never raise it. */
-const BASELINE = 75;
+const BASELINE = 72;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
 const INLINE_BASELINE = 0;
