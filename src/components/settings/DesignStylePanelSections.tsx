@@ -143,8 +143,8 @@ function MetadataSection({ model }: { model: Model }) {
   return <section>
     <div style={sectionTitle}>{t('风格资料')}</div>
     <div style={{ display: 'grid', gap: 7 }}>
-      <input value={metadata.name} onChange={(event) => metadata.setName(event.target.value)} placeholder={t('风格名称')} style={textInput} />
-      <input value={metadata.scenarios} onChange={(event) => metadata.setScenarios(event.target.value)} placeholder={t('适用场景，用逗号分隔')} style={textInput} />
+      <input value={metadata.name} dir="auto" onChange={(event) => metadata.setName(event.target.value)} placeholder={t('风格名称')} style={textInput} />
+      <input value={metadata.scenarios} dir="auto" onChange={(event) => metadata.setScenarios(event.target.value)} placeholder={t('适用场景，用逗号分隔')} style={textInput} />
       <input value={metadata.thumbnail} onChange={(event) => metadata.setThumbnail(event.target.value)} placeholder={t('缩略图 URL（仅用于风格选择器）')} style={textInput} />
       <div style={{ display: 'flex', gap: 6 }}>
         <button onClick={() => { void metadata.save(); }} style={primaryBtn}>{t('保存资料')}</button>
@@ -293,7 +293,7 @@ export function DesignStylePanelFooter({ model, onApply, onClose }: {
   const imported = (entry: OwnedStyle) => { model.selectOwned(entry); void library.refreshOwned(); };
   return <div style={footer}>
     {model.savingName !== null && <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-      <input autoFocus value={model.savingName} placeholder={t('风格名称')}
+      <input autoFocus dir="auto" value={model.savingName} placeholder={t('风格名称')}
         onChange={(event) => model.setSavingName(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') void model.saveOwned(); if (event.key === 'Escape') model.setSavingName(null); }}
         style={{ ...textInput, flex: 1 }} />

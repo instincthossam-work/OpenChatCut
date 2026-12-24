@@ -134,7 +134,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
             <>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input value={packId} onChange={(e) => setPackId(e.target.value)} placeholder={t('包 id(my-pack)')} style={{ ...inputStyle, flex: 1 }} />
-                <input value={packName} onChange={(e) => setPackName(e.target.value)} placeholder={t('包名(可中文)')} style={{ ...inputStyle, flex: 1 }} />
+                <input value={packName} dir="auto" onChange={(e) => setPackName(e.target.value)} placeholder={t('包名(可中文)')} style={{ ...inputStyle, flex: 1 }} />
                 <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t('作者(可选)')} style={{ ...inputStyle, width: 90 }} />
               </div>
               <Group title={t('自定义特效 · {n}', { n: groups.fx.length })} list={groups.fx} checked={checked} toggle={toggle} />

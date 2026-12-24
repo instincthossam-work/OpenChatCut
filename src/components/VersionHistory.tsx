@@ -88,7 +88,7 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 16px', borderTop: `0.5px solid ${theme.border}` }}>
           {savingName !== null ? (
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <input autoFocus value={savingName} placeholder={t('版本名称')}
+              <input autoFocus dir="auto" value={savingName} placeholder={t('版本名称')}
                 onChange={(e) => setSavingName(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') setSavingName(null); }}
                 style={textInput} />

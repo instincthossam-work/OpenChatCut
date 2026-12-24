@@ -111,7 +111,7 @@ function ManualCueRow({ captions, lane, cue, index, onUpdate, onSeekMs }: Omit<P
     <div className="cc-cap-manual-row">
       <input className="cc-cap-input" aria-label={t('开始秒数')} type="number" min="0" step="0.1" value={start} onChange={(event) => setStart(event.target.value)} onClick={() => onSeekMs?.(cue.start)} />
       <input className="cc-cap-input" aria-label={t('结束秒数')} type="number" min="0.1" step="0.1" value={end} onChange={(event) => setEnd(event.target.value)} />
-      <input className="cc-cap-input cc-cap-manual-text" aria-label={t('字幕文字')} value={text} onChange={(event) => setText(event.target.value)} />
+      <input className="cc-cap-input cc-cap-manual-text" dir="auto" aria-label={t('字幕文字')} value={text} onChange={(event) => setText(event.target.value)} />
       <div className="cc-cap-manual-actions">
         <button type="button" className="cc-cap-btn sm" onClick={save}>{t('保存')}</button>
         <button type="button" className="cc-cap-btn sm ghost" onClick={() => onUpdate(removeManualCue(captions, lane.id, index))}>{t('删除')}</button>

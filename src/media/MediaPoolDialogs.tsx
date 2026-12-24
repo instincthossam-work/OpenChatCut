@@ -46,7 +46,7 @@ function PromptDialog(props: Pick<MediaPoolDialogsProps,
   return <div className="cc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t(props.prompt.title)}>
     <form className="cc-modal" onSubmit={submit}>
       <strong>{t(props.prompt.title)}</strong>
-      <input autoFocus aria-label={t(props.prompt.title)} value={props.promptValue} onChange={(event) => props.onPromptValue(event.target.value)} />
+      <input autoFocus dir="auto" aria-label={t(props.prompt.title)} value={props.promptValue} onChange={(event) => props.onPromptValue(event.target.value)} />
       <div><button type="button" onClick={props.onClosePrompt}>{t('取消')}</button><button type="submit" className="primary">{t('确定')}</button></div>
     </form>
   </div>;
