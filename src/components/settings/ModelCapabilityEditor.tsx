@@ -65,7 +65,7 @@ function NumericOverride({ label, value, resolved, minimum, onCommit }: {
   return (
     <label style={fieldStyle}>
       <span>{t(label)}</span>
-      <input key={`${label}:${value ?? `resolved-${resolved.value}`}`} type="number" min={minimum} max={4_000_000}
+      <input key={`${label}:${value ?? `resolved-${resolved.value}`}`} type="number" dir="ltr" min={minimum} max={4_000_000}
         defaultValue={value ?? resolved.value}
         onBlur={(event) => {
           const raw = event.target.value.trim();

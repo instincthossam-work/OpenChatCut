@@ -15,4 +15,15 @@ assert.match(pane, /<input type="text" dir="ltr" autoComplete="off"/, 'the direc
 const guide = read('McpGuide.tsx');
 assert.match(guide, /\(result\.paths \?\? \[\]\)\.map\(isolateLtr\)\.join\(', '\)/, 'each written path keeps its order');
 
+// The design-style fields: a thumbnail URL and a hex colour are values, a font
+// family name is content.
+const design = read('DesignStylePanelSections.tsx');
+assert.match(design, /value=\{metadata\.thumbnail\} dir="ltr"/, 'a thumbnail URL reads left to right');
+assert.match(design, /value=\{value\} dir="ltr" placeholder="#—"/, 'a hex colour reads left to right');
+assert.match(design, /dir="auto" placeholder=\{t\('如 Inter \/ 得意黑'\)\}/, 'a font name follows its own text');
+
+// A capability number is a value too, even in an Arabic field.
+const capabilities = read('ModelCapabilityEditor.tsx');
+assert.match(capabilities, /type="number" dir="ltr"/, 'a token count reads left to right');
+
 console.log('settingsFieldDirection.verify: settings values keep their order in Arabic');

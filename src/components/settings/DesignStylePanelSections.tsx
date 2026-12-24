@@ -145,7 +145,7 @@ function MetadataSection({ model }: { model: Model }) {
     <div style={{ display: 'grid', gap: 7 }}>
       <input value={metadata.name} dir="auto" onChange={(event) => metadata.setName(event.target.value)} placeholder={t('风格名称')} style={textInput} />
       <input value={metadata.scenarios} dir="auto" onChange={(event) => metadata.setScenarios(event.target.value)} placeholder={t('适用场景，用逗号分隔')} style={textInput} />
-      <input value={metadata.thumbnail} onChange={(event) => metadata.setThumbnail(event.target.value)} placeholder={t('缩略图 URL（仅用于风格选择器）')} style={textInput} />
+      <input value={metadata.thumbnail} dir="ltr" onChange={(event) => metadata.setThumbnail(event.target.value)} placeholder={t('缩略图 URL（仅用于风格选择器）')} style={textInput} />
       <div style={{ display: 'flex', gap: 6 }}>
         <button onClick={() => { void metadata.save(); }} style={primaryBtn}>{t('保存资料')}</button>
         {metadata.thumbnail && <button onClick={() => { void metadata.clearThumbnail(); }} style={ghostBtn}>{t('清除缩略图')}</button>}
@@ -164,7 +164,7 @@ function ColorsSection({ model, locale }: { model: Model; locale: Locale }) {
         <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#000000'}
           onChange={(event) => model.setColor(role, event.target.value)} style={colorInput(value)} />
         <span title={role} style={colorLabel}>{COLOR_LABEL[role] ? t(COLOR_LABEL[role]) : localizeDesignRole(role, locale)}</span>
-        <input value={value} placeholder="#—" onChange={(event) => model.setColor(role, event.target.value)} style={hexInput} />
+        <input value={value} dir="ltr" placeholder="#—" onChange={(event) => model.setColor(role, event.target.value)} style={hexInput} />
       </label>;
     })}</div>
   </section>;
@@ -221,7 +221,7 @@ function FontField({ label, role, value, onChange }: {
   return <div ref={boxRef} style={fontField}>
     <span title={role} style={fontLabel}>{t(label)}</span>
     <div style={{ position: 'relative' }}>
-      <input value={value} placeholder={t('如 Inter / 得意黑')} onFocus={() => setOpen(true)}
+      <input value={value} dir="auto" placeholder={t('如 Inter / 得意黑')} onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)} onChange={(event) => { onChange(event.target.value); setOpen(true); }}
         onKeyDown={(event) => { if (event.key === 'Escape') close(); }} style={{ ...textInput, paddingInlineEnd: 26 }} />
       <button type="button" aria-label={t('从清单选择字体')}
