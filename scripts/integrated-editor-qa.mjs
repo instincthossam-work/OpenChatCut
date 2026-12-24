@@ -429,7 +429,7 @@ try {
   await showCaptionInPreview('ar-caption-reload');
   await assertVisibleCanvas('ar-reload-canvas');
   report('PASS combined candidate Arabic caption preview and geometry survive live locale and page reload');
-  await verifyStudioDownloads({evaluate,eventually,clickPoint,send,report,screenshot,profile,downloadDir,resetChooser:()=>{chooser=null;},getChooser:()=>chooser});
+  await verifyStudioDownloads({evaluate,eventually,clickPoint,send,report,screenshot,profile,downloadDir,viewport,resetChooser:()=>{chooser=null;},getChooser:()=>chooser});
   assert.equal(providerAttempts.size,0,'no known AI/provider invocation attempted');
   report('PASS actual editor import → reversible cut → manual mixed caption → MP4 export → reopen retained video and caption');
   report('Known provider attempts: '+providerAttempts.size+'; blocked external browser origins: '+blocked.size);

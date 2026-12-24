@@ -3,7 +3,7 @@ import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export async function verifyStudioDownloads(ctx) {
-  const { evaluate, eventually, clickPoint, send, report, screenshot, profile, downloadDir, resetChooser, getChooser } = ctx;
+  const { evaluate, eventually, clickPoint, send, report, screenshot, profile, downloadDir, resetChooser, getChooser, viewport } = ctx;
   const findPoint = async (selector, text) => evaluate(`(() => {
     const nodes = [...document.querySelectorAll(${JSON.stringify(selector)})];
     const el = nodes.find(n => (!${JSON.stringify(text ?? '')} || n.textContent.trim() === ${JSON.stringify(text ?? '')}) && !n.disabled && n.getClientRects().length);
@@ -20,6 +20,15 @@ export async function verifyStudioDownloads(ctx) {
   await press('.cc-main-tabs button:nth-child(1)', undefined, 'Media tab');
   await press('button[aria-label="الاستوديو"]', undefined, 'Studio actual toolbar button');
   const studio='section[aria-label="الاستوديو"]';
+  const assertPopup=async(width)=>{
+    await viewport(width,800);
+    const box=await eventually(()=>evaluate(`(() => {const n=document.querySelector('.cc-studio-popover');if(!n)return null;const r=n.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+20;const hit=document.elementFromPoint(x,y);return {width:innerWidth,x:r.x,y:r.y,right:r.right,bottom:r.bottom,portal:n.parentElement===document.body,position:getComputedStyle(n).position,hittable:!!hit&&n.contains(hit)};})()`),'portal geometry');
+    assert.ok(box.portal && box.position==='fixed' && box.hittable && box.x>=0 && box.y>=0 && box.right<=box.width && box.bottom<=800,JSON.stringify(box));
+    report('Studio popup actual geometry '+JSON.stringify(box));
+  };
+  await assertPopup(1280);
+  await assertPopup(950);
+  await assertPopup(1280);
   await press(studio+' header button:nth-of-type(2)', undefined, 'Studio video category');
   const option = await eventually(() => evaluate(`(() => {
     const el=[...document.querySelectorAll(${JSON.stringify(studio+' [role="option"]')})].find(n=>n.textContent.includes('Local ffmpeg'));
@@ -64,5 +73,8 @@ export async function verifyStudioDownloads(ctx) {
   assert.equal(new TextDecoder().decode(raw),
     '1\n00:00:00,000 --> 00:00:01,750\nالأولى 2026 AI\n\n2\n00:00:01,750 --> 00:00:05,500\nالثانية\n');
   await screenshot('studio-ar-srt-receipt.png');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+  await eventually(()=>evaluate(`!document.querySelector('.cc-studio-popover') && document.activeElement===document.querySelector('button[aria-label="الاستوديو"]')`),'Studio Escape closed and restored toolbar focus');
   report('PASS actual Studio JSON import → named draft + whole library + Arabic SRT downloads. UTF-8 BOM retained, 1.750s handoff, 5.500s end; no generated assets.');
 }
