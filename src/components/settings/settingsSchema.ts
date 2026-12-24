@@ -89,6 +89,16 @@ const falPage = (cap: 'image' | 'video'): SettingsVendorPage => ({
 
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   {
+    key: 'accounts', title: '我的账号', icon: 'plug',
+    groups: [
+      { key: 'accounts', title: '订阅账号',
+        hint: '用你自己的订阅登录，无需 API Key。',
+        vendors: [
+          { key: 'accounts/hub', vendor: 'anthropic', title: '我的账号', kind: 'accounts', fields: [] },
+        ] },
+    ],
+  },
+  {
     key: 'agent', title: 'Agent 模型', icon: 'sparkles',
     groups: [
       { key: 'llm', title: 'Agent 大脑',
@@ -363,6 +373,13 @@ export function vendorConfigured(
   claudeCodeStatus?: ClaudeCodeAgentStatus | null,
   antigravityStatus?: AntigravityAgentStatus | null,
 ): boolean {
+  if (page.kind === 'accounts') {
+    return Boolean(
+      (claudeCodeStatus?.installed && claudeCodeStatus.account?.loggedIn)
+      || (status?.models?.ANTIGRAVITY_RISK_ACK === '1' && antigravityStatus?.authenticated)
+      || (status?.models?.CODEX_RISK_ACK === '1' && codexStatus?.account?.type === 'chatgpt'),
+    );
+  }
   if (page.connection === 'codex') {
     return Boolean(status?.models?.CODEX_RISK_ACK === '1' && codexStatus?.installed && codexStatus.account?.type === 'chatgpt');
   }
@@ -398,7 +415,7 @@ export function groupConfigured(
   claudeCodeStatus?: ClaudeCodeAgentStatus | null,
   antigravityStatus?: AntigravityAgentStatus | null,
 ): boolean {
-  if (group.key === 'llm' || group.key === 'proxy') {
+  if (group.key === 'llm' || group.key === 'proxy' || group.key === 'accounts') {
     return group.vendors.some((page) =>
       vendorConfigured(status, page, codexStatus, copilotStatus, claudeCodeStatus, antigravityStatus));
   }
