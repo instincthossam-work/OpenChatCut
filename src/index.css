@@ -2159,3 +2159,9 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-insp-number { text-align: left; }
 [dir="rtl"] .cc-md th,
 [dir="rtl"] .cc-md td { text-align: right; }
+
+/* Directional glyphs. `prev` and `next` are horizontal chevrons, so Arabic has
+   to mirror them or they point the wrong way; every other icon is symmetric or
+   vertical and stays as drawn. */
+[dir="rtl"] svg[data-icon="prev"],
+[dir="rtl"] svg[data-icon="next"] { transform: scaleX(-1); }

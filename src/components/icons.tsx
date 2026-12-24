@@ -125,6 +125,7 @@ export function Icon({ name, size = 16, color = 'currentColor', strokeWidth = 1.
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? color : 'none'}
       stroke={fill ? 'none' : color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      data-icon={name}
       style={{ display: 'block', flexShrink: 0 }} aria-hidden>
       <path d={P[name]} />
     </svg>
