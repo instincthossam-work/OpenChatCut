@@ -89,6 +89,9 @@ export class ToolFailureTracker {
     if (locale === 'ru') {
       return `Запрос не выполнен из-за сбоя инструмента (${details}). Успешное выполнение этой операции не зафиксировано.`;
     }
+    if (locale === 'ar') {
+      return `تعذّر إكمال العملية المطلوبة بسبب فشل أداة (${details}). لم يُسجَّل أي نجاح لهذه العملية.`;
+    }
     return `I couldn't complete the requested operation because a tool failed (${details}). No success was recorded for the failed operation.`;
   }
 }
