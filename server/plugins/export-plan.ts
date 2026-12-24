@@ -150,6 +150,11 @@ export function planExport(body: ExportRequest | null): ExportPlan {
   }
   const fps = state.fps;
   if (!Number.isFinite(fps) || fps <= 0) throw new ExportRequestError('state.fps must be a positive number');
+  // An empty timeline would otherwise render a silent 1s black video
+  // (timelineDuration floors at fps); refuse with an actionable message.
+  if (state.items.length === 0) {
+    throw new ExportRequestError('timeline is empty — add at least one clip before exporting');
+  }
   if (body?.format !== undefined && body.format !== 'video' && body.format !== 'audio') {
     throw new ExportRequestError('format must be video or audio');
   }

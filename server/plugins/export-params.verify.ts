@@ -99,4 +99,11 @@ for (const fps of [24, 30, 60]) {
   assert.equal(plan.durationSeconds, 4, `30 to ${fps} fps must retain the 4s duration`);
 }
 
+// Empty timeline must refuse clearly instead of rendering 1s of black video.
+assert.throws(
+  () => planExport({ state: { fps: 30, width: 1920, height: 1080, selectedId: null, items: [] } }),
+  /timeline is empty — add at least one clip before exporting/,
+  'empty timeline export is refused with an actionable error',
+);
+
 console.log('export params verification passed');
