@@ -69,4 +69,6 @@ export default {
   '已导入草稿': 'Imported draft',
   '草稿文件无效，未导入任何内容': 'That draft file is not valid; nothing was imported',
   '草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件': 'The file holds only the paths of images/audio, not the files themselves — the other device needs the same files',
+  '导出全部草稿': 'Export all drafts',
+  '已导入 {n} 个草稿到草稿库': 'Imported {n} drafts into the library',
 };
