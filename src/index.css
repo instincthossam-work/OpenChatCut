@@ -2123,3 +2123,12 @@ button, input, select { font: inherit; }
 [dir="rtl"] input[type="number"],
 [dir="rtl"] code,
 [dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
+
+/* Shell mirroring for Arabic. `dir="rtl"` flips flex order and text runs, but a
+   physical edge does not move with it, so every shell surface that borders or
+   anchors one side needs its counterpart here. Timeline chrome is deliberately
+   absent: it stays LTR (see the rule above), so its sticky left edges are right
+   as they are. */
+[dir="rtl"] .cc-library-panel { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-export-sidebar { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-transcript-viewer-panel { right:auto; left:20px; }
