@@ -14,6 +14,7 @@ import { captionsForTrack } from './captionTrack';
 import { newManualCaptions } from './manualCaptions';
 import { captionTemplatePatch } from './captionTemplatePatch';
 import { MenuDrillHeader } from '../components/timeline/MenuDrillHeader';
+import { documentLocaleTag } from '../i18n/documentLocaleTag';
 
 // Arabic belongs in this list: the UI ships an Arabic locale and Cairo caption
 // presets, so an Arabic-speaking editor must be able to translate into it.
@@ -175,7 +176,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
           className="cc-caption-style-save"
           disabled={!current}
           title={current ? t('把当前模板/覆盖样式保存为用户预设') : t('请先启用字幕')}
-          onClick={() => setNameDraft(`我的样式 ${new Date().toLocaleDateString()}`)}
+          onClick={() => setNameDraft(`${t('我的样式')} ${new Date().toLocaleDateString(documentLocaleTag())}`)}
         >
           {t('＋ 保存当前样式...')}
         </button>
