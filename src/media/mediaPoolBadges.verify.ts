@@ -12,7 +12,8 @@ const LRI = '\u2066';
 const PDI = '\u2069';
 
 assert.equal(mediaRatioLabel(1920, 1080), '16:9');
-assert.equal(durationLabel(30 * 12, 30), '00:12');
+assert.equal(durationLabel(30 * 12, 30), '0:12');
+assert.equal(durationLabel(30 * 72, 30), '1:12');
 
 const card = readFileSync(new URL('./MediaPoolCard.tsx', import.meta.url), 'utf8');
 assert.match(card, /\{isolateLtr\(aspectLabel\)\}/, 'the aspect badge is isolated');
