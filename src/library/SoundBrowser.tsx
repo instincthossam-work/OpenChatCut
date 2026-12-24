@@ -12,6 +12,7 @@ import {
 } from '../audio/soundLibrary';
 import { Icon } from '../components/icons';
 import { tData, useT } from '../i18n/locale';
+import { searchFold } from '../i18n/searchText';
 import { setLibraryDrag } from './drag';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
 
@@ -31,14 +32,9 @@ interface SoundBrowserProps {
 
 function matchesQuery(s: SoundEffect, q: string): boolean {
   if (!q) return true;
-  const tokens = q
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{Letter}\p{Number}]+/u)
-    .filter(Boolean);
+  const tokens = q.split(/\s+/).map(searchFold).filter(Boolean);
   if (!tokens.length) return true;
-  const hay = [
+  const hay = searchFold([
     s.name,
     tData(s.name),
     s.desc,
@@ -46,12 +42,8 @@ function matchesQuery(s: SoundEffect, q: string): boolean {
     ...s.keywords,
     SOUND_GROUPS.find((g) => g.id === s.group)?.name ?? '',
     SOUND_GROUPS.find((g) => g.id === s.group)?.nameEn ?? '',
-  ]
-    .join(' ')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-  return tokens.every((t) => hay.includes(t));
+  ].join(' '));
+  return tokens.every((token) => hay.includes(token));
 }
 
 function toAsset(s: SoundEffect, fps: number): AudioAsset {

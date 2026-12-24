@@ -1,5 +1,6 @@
 import type { MediaAsset } from '../editor/types';
 import { sourceRevisionOf } from '../editor/mediaSourceRevision';
+import { searchFold } from '../i18n/searchText';
 import type { SemanticMatch } from './semantic-search/types';
 import { hasOperationalTranscript, type TranscriptWord } from '../transcript/types';
 
@@ -37,9 +38,8 @@ type SearchableAsset = MediaAsset & {
   transcriptSourceRevision?: string;
 };
 
-const normalizeText = (value: string): string => (
-  value.toLowerCase().replace(/[^a-z0-9\u3400-\u9fff]+/g, '')
-);
+/** Folding, not lowercasing: an Arabic query and an Arabic transcript meet on the same skeleton. */
+const normalizeText = searchFold;
 const clampScore = (score: number): number => (
   Number.isFinite(score) ? Math.max(0, Math.min(1, score)) : 0
 );
