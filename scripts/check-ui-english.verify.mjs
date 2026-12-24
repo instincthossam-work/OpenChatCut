@@ -3,10 +3,7 @@
 // quiet on the shapes it must not touch. Each case is a tiny file written to a
 // temp directory and scanned with the same walker.
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { execFileSync } from 'node:child_process';
+import { scanSource } from './ui-english-scan.mjs';
 
 const CASES = [
   {
@@ -41,25 +38,21 @@ const CASES = [
   },
 ];
 
-const script = new URL('./check-ui-english.mjs', import.meta.url).pathname;
 let failures = 0;
 for (const testCase of CASES) {
-  const dir = mkdtempSync(join(tmpdir(), 'ui-english-'));
-  mkdirSync(join(dir, 'src'), { recursive: true });
-  writeFileSync(join(dir, 'src', 'Probe.tsx'), testCase.source);
-  writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
-  let found = 0;
+  let found;
   try {
-    execFileSync('node', [script, dir], { encoding: 'utf8', stdio: 'pipe' });
+    found = scanSource(testCase.source, 'Probe.tsx');
   } catch (error) {
-    const output = String(error.stdout ?? '') + String(error.stderr ?? '');
-    found = (output.match(/\[(?:expression|text|aria-label|title|placeholder|alt|label|data-tip)\]/g) ?? []).length;
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-  if (found !== testCase.expect) {
     failures += 1;
-    console.error(`  ✗ ${testCase.name}: expected ${testCase.expect} finding(s), got ${found}`);
+    console.error(`  ✗ ${testCase.name}: the scan threw: ${error.message}`);
+    continue;
+  }
+  // The count is what matters, and the where-tag says the right rule fired.
+  const byWhere = found.map((v) => `${v.where}:${v.value}`);
+  if (found.length !== testCase.expect) {
+    failures += 1;
+    console.error(`  ✗ ${testCase.name}: expected ${testCase.expect} finding(s), got ${found.length} ${JSON.stringify(byWhere)}`);
   }
 }
 
