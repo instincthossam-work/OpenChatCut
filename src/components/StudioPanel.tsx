@@ -26,6 +26,7 @@ import {
 } from '../generate/motion-draft';
 import {
   MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, hasMotionCaptions,
+  type MotionSrtImport,
 } from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
 
@@ -139,6 +140,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // replacing current captions; durations stay as they are.
   const srtInputRef = useRef<HTMLInputElement>(null);
   const [srtFitDurations, setSrtFitDurations] = useState(false);
+  // Import is previewed first: choosing a file only computes the
+  // result against the current scenes; nothing changes until the
+  // user applies it. Editing scenes meanwhile invalidates the
+  // preview (base identity check) instead of clobbering the edit.
+  const [srtPreview, setSrtPreview] = useState<{
+    base: MotionSceneDraft[]; fileName: string;
+    fitDurations: boolean; result: MotionSrtImport;
+  } | null>(null);
   const importSrtFile = async (file: File | undefined) => {
     if (!file) return;
     const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
@@ -146,11 +155,22 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const applied = applyMotionSrt(motionScenes, motionSeconds, raw,
       { fitDurations: srtFitDurations });
     if (!applied) {
+      setSrtPreview(null);
       setMessage(t('SRT 文件无效，未导入任何内容'));
       return;
     }
+    setSrtPreview({
+      base: motionScenes, fileName: file.name,
+      fitDurations: srtFitDurations, result: applied,
+    });
+  };
+  const applySrtPreview = () => {
+    if (!srtPreview || srtPreview.base !== motionScenes) return;
+    const applied = srtPreview.result;
+    const fitDurations = srtPreview.fitDurations;
+    setSrtPreview(null);
     setMotionScenes(applied.scenes);
-    if (srtFitDurations) {
+    if (fitDurations) {
       setMessage(applied.durationsFitted
         ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
         : t('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
@@ -498,6 +518,39 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   {t('按 SRT 时间调整场景时长')}
                 </label>
               </div>
+              {srtPreview && srtPreview.base === motionScenes && (
+                <div style={{
+                  display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12,
+                  border: '1px solid currentColor', borderRadius: 6, padding: 8,
+                }}>
+                  <strong>{t('SRT 导入预览：{name}', { name: srtPreview.fileName })}</strong>
+                  <small>
+                    {t('将导入 {n} 条字幕', { n: srtPreview.result.appliedCues })}
+                    {srtPreview.result.skippedCues > 0
+                      && ` — ${t('{m} 条超出视频时长将被跳过', { m: srtPreview.result.skippedCues })}`}
+                    {srtPreview.fitDurations && !srtPreview.result.durationsFitted
+                      && ` — ${t('无法按其时间调整时长，时长将保持不变')}`}
+                  </small>
+                  {srtPreview.result.scenes.map((scene, i) => (
+                    <small key={scene.id} style={{ whiteSpace: 'pre-line' }}>
+                      {i + 1}. {scene.caption || t('（无字幕）')}
+                      {srtPreview.result.durationsFitted
+                        && ` — ${t('{a} 秒 → {b} 秒', {
+                          a: motionScenes[i].seconds || motionSeconds,
+                          b: scene.seconds,
+                        })}`}
+                    </small>
+                  ))}
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" onClick={applySrtPreview} style={{ fontSize: 12 }}>
+                      {t('应用导入')}
+                    </button>
+                    <button type="button" onClick={() => setSrtPreview(null)} style={{ fontSize: 12 }}>
+                      {t('取消')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
