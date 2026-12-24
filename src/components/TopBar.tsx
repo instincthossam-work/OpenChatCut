@@ -5,7 +5,7 @@ import { ExportHistory } from './ExportHistory';
 import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
-import { ALL_LOCALES, getLocale, setLocale, useT } from '../i18n/locale';
+import { ALL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
 import { LANGUAGE_MARKS, NATIVE_LANGUAGE_NAMES } from '../i18n/nativeLanguageNames';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
@@ -16,6 +16,28 @@ import { TopBarIconButton } from './TopBarIconButton';
 // loadMcpGuideDialog ineffective, dashboard included — both top bars have to go
 // through the thunk for either to be split.
 const McpGuideDialog = lazy(() => loadMcpGuideDialog().then((m) => ({ default: m.McpGuideDialog })));
+
+/** The open language menu. Exported so a render test can read what it offers. */
+export function LanguageMenuView({ locale, translate, onPick }: {
+  locale: Locale;
+  translate: (key: string) => string;
+  onPick: (locale: Locale) => void;
+}) {
+  return (
+    <div role="menu" aria-label={translate('切换界面语言')}
+      style={{ position: 'absolute', top: 26, insetInlineEnd: 0, zIndex: 130, minWidth: 132, padding: 4, background: theme.panel, border: `0.5px solid ${theme.border}`, borderRadius: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
+      {ALL_LOCALES.map((option) => (
+        <button key={option} role="menuitemradio" aria-checked={option === locale} type="button"
+          dir="auto"
+          onClick={() => onPick(option)}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', background: option === locale ? theme.panelAlt : 'none', border: 'none', borderRadius: 4, cursor: 'pointer', color: option === locale ? theme.text : theme.textDim, fontSize: 12, textAlign: 'start' }}>
+          <span style={{ minWidth: 12, color: theme.accent }}>{option === locale ? '✓' : ''}</span>
+          <span>{NATIVE_LANGUAGE_NAMES[option]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // Language switching: the pill shows the current language and opens a menu that
 // lists every supported language in its own script. It used to cycle to the next
@@ -54,20 +76,7 @@ export function LocaleToggle() {
         onMouseLeave={(e) => { e.currentTarget.style.color = theme.textDim; e.currentTarget.style.background = 'none'; }}>
         {LANGUAGE_MARKS[locale]}
       </button>
-      {open && (
-        <div role="menu" aria-label={t('切换界面语言')}
-          style={{ position: 'absolute', top: 26, insetInlineEnd: 0, zIndex: 130, minWidth: 132, padding: 4, background: theme.panel, border: `0.5px solid ${theme.border}`, borderRadius: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
-          {ALL_LOCALES.map((option) => (
-            <button key={option} role="menuitemradio" aria-checked={option === locale} type="button"
-              dir="auto"
-              onClick={() => { setLocale(option); setOpen(false); }}
-              style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', background: option === locale ? theme.panelAlt : 'none', border: 'none', borderRadius: 4, cursor: 'pointer', color: option === locale ? theme.text : theme.textDim, fontSize: 12, textAlign: 'start' }}>
-              <span style={{ minWidth: 12, color: theme.accent }}>{option === locale ? '✓' : ''}</span>
-              <span>{NATIVE_LANGUAGE_NAMES[option]}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {open && <LanguageMenuView locale={locale} translate={t} onPick={(option) => { setLocale(option); setOpen(false); }} />}
     </div>
   );
 }
