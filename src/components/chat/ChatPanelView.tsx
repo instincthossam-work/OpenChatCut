@@ -37,7 +37,7 @@ function CollapsedPanel({ controller }: { controller: ChatPanelController }) {
   return <>
     <ChangeLogPortal controller={controller} />
     <aside className="cc-chat-panel collapsed" data-cc-shortcut-surface="agent-chat" tabIndex={-1}
-      style={{ gridColumn: 1, gridRow: '2 / 5', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '10px 0', borderRight: `0.5px solid ${theme.border}`, background: theme.panel }}>
+      style={{ gridColumn: 1, gridRow: '2 / 5', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, padding: '10px 0', borderInlineEnd: `0.5px solid ${theme.border}`, background: theme.panel }}>
       <button type="button" onClick={props.onToggleCollapse} title={t('展开 OpenChatCut Agent')}
         style={{ background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 14 }}>
         <span style={{ transform: 'rotate(-90deg)', display: 'inline-flex' }}><Icon name="chevronDown" size={14} /></span>
@@ -258,7 +258,7 @@ function ExpandedPanel({ controller }: { controller: ChatPanelController }) {
           event.currentTarget.focus({ preventScroll: true });
         }
       }}
-      style={{ gridColumn: 1, gridRow: '2 / 5', display: 'flex', flexDirection: 'column', borderRight: `0.5px solid ${theme.border}`, background: theme.panel, minHeight: 0, minWidth: 0 }}>
+      style={{ gridColumn: 1, gridRow: '2 / 5', display: 'flex', flexDirection: 'column', borderInlineEnd: `0.5px solid ${theme.border}`, background: theme.panel, minHeight: 0, minWidth: 0 }}>
       <ChatHeader controller={controller} />
       <CapabilityBanner controller={controller} />
       <MessageWorkspace controller={controller} />

@@ -29,7 +29,7 @@ export function ToolGroupRow({ name, items, onOpenSettings }: { name: string; it
         <span style={{ fontSize: 9, opacity: 0.7 }}>{open ? '▾' : '▸'}</span>
       </button>
       {open && (
-        <div style={{ marginLeft: 3, paddingLeft: 9, borderLeft: `0.5px solid ${theme.border}` }}>
+        <div style={{ marginInlineStart: 3, paddingInlineStart: 9, borderInlineStart: `0.5px solid ${theme.border}` }}>
           {items.map(({ msg, index }) => (
             <ChatMessage key={index} msg={msg} onOpenSettings={onOpenSettings} />
           ))}

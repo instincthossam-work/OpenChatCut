@@ -1,3 +1,7 @@
+// Direction of text and inline edges across components: user text follows its
+// own script, machine text stays LTR, and one-sided edges use logical sides.
+// (The timeline is exempt — it is a machine surface that stays LTR by design.)
+//
 // Text the user types is user text, not UI text. A caption, a chat message, a
 // review comment or a marker note written in Arabic has to read right-to-left
 // even when the interface is English, and the reverse. dir="auto" on the input
@@ -92,5 +96,21 @@ const offenders = (() => {
   }
 })().trim();
 assert.equal(offenders, '', `physical auto margins left in components:\n${offenders}`);
+
+
+// A one-sided border separates two panels along an inline edge. Physical
+// borderLeft/borderRight put the separator on the outer edge in the Arabic UI.
+// The timeline is exempt: it is a machine surface that stays LTR by design.
+const physicalBorders = (() => {
+  try {
+    return execFileSync('rg', ['-n', 'border(Left|Right)', 'src', '-g', '*.tsx'], { encoding: 'utf8' });
+  } catch (error) {
+    return (error as { stdout?: string }).stdout ?? '';
+  }
+})()
+  .split('\n')
+  .filter((line) => line && !line.startsWith('src/components/timeline/'))
+  .filter((line) => !line.includes('.verify.'));
+assert.equal(physicalBorders.join('\n'), '', `physical borders left outside the timeline:\n${physicalBorders.join('\n')}`);
 
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

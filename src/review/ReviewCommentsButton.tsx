@@ -312,7 +312,7 @@ const anchorButton: CSSProperties = {
   fontSize: 10, cursor: 'pointer',
 };
 const replyRow: CSSProperties = {
-  marginTop: 5, padding: '6px 7px', borderLeft: `2px solid ${theme.border}`,
+  marginTop: 5, padding: '6px 7px', borderInlineStart: `2px solid ${theme.border}`,
   color: theme.textDim, background: themeAlpha.ink(0.025), whiteSpace: 'pre-wrap',
 };
 const replyInput: CSSProperties = {
