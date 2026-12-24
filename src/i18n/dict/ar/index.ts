@@ -12,10 +12,12 @@ import editor from './editor';
 import exportPanel from './exportPanel';
 import media from './media';
 import review from './review';
+import scriptToVideo from './scriptToVideo';
+import transcript from './transcript';
 import timeline from './timeline';
 import topbar from './topbar';
 
 export const AR: Record<string, string> = Object.assign(
   {},
-  audio, backgroundRemoval, captions, edgeTts, editor, exportPanel, generate, library, media, review, timeline, topbar,
+  audio, backgroundRemoval, captions, edgeTts, editor, exportPanel, generate, library, media, review, scriptToVideo, timeline, topbar, transcript,
 );
