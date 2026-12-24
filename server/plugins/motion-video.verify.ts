@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
 import {
-  MOTION_FPS, motionFilter, motionSequenceFilter, motionTotalSeconds,
-  parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
+  MOTION_FPS, buildMotionAss, escapeAssText, motionFilter, motionSequenceFilter,
+  motionTotalSeconds, parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
 } from './motion-video.ts';
 
 // Validation: defaults + rejections (traversal, non-image, bad enums/range).
@@ -34,6 +34,34 @@ assert.equal(seq.scenes[0].motion, 'zoom-out');
 assert.equal(seq.scenes[1].motion, 'pan-left');
 assert.equal(seq.totalSeconds, 11); // 3*4 - 2*0.5 crossfades
 assert.equal(motionTotalSeconds(1, 7), 7);
+
+// Captions: parsed per scene (trimmed, empty dropped), shorthand caption,
+// overlong rejected.
+const cap = parseMotionVideoRequest({
+  scenes: [
+    { src: '/media/uploads/a.png', caption: '  ده أول مشهد  ' },
+    { src: '/media/uploads/b.png', caption: '   ' },
+  ],
+});
+assert.equal(cap.scenes[0].caption, 'ده أول مشهد');
+assert.equal(cap.scenes[1].caption, undefined);
+assert.equal(
+  parseMotionVideoRequest({ src: '/media/uploads/a.png', caption: 'سطر واحد' }).scenes[0].caption,
+  'سطر واحد');
+assert.throws(() => parseMotionVideoRequest({
+  src: '/media/uploads/a.png', caption: 'x'.repeat(281),
+}));
+
+// ASS track: crossfade-midpoint timing, override-tag escaping, null when empty.
+const ass = buildMotionAss({
+  captions: ['ده أول مشهد', undefined, '{\\pos(0,0)}سطر\nتاني'],
+  ratio: '9:16', perSceneSeconds: 2,
+});
+assert.ok(ass && ass.includes('PlayResX: 720') && ass.includes('PlayResY: 1280'));
+assert.ok(ass.includes('Dialogue: 0,0:00:00.00,0:00:01.75,Caption,,0,0,0,,ده أول مشهد'), ass);
+assert.ok(ass.includes('Dialogue: 0,0:00:03.25,0:00:05.00,Caption,,0,0,0,,pos(0,0)سطر\\Nتاني'), ass);
+assert.equal(buildMotionAss({ captions: [undefined, '  '], ratio: '9:16', perSceneSeconds: 2 }), null);
+assert.equal(escapeAssText('a{b}\\c'), 'abc');
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
   { src: 'https://example.com/x.png' },
@@ -124,8 +152,27 @@ try {
   assert.ok(a && a.codec_name === 'aac', JSON.stringify(a));
   const seqDur = Number(seqProbe.format.duration);
   assert.ok(seqDur > 4.8 && seqDur < 5.2, `sequence duration ${seqDur}`);
+
+  // Real captioned render: Arabic caption per scene burned in. Proof is
+  // pixel-level: near-white pixels in the bottom caption band of a frame
+  // from scene 1 (solid red still, so white can only be caption text).
+  const capOut = join(dir, 'cap.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: stills[0], motion: 'zoom-in', caption: 'ده أول مشهد في الفيديو' },
+      { inputPath: stills[2], motion: 'zoom-out', caption: 'والمشهد التاني هنا' },
+    ],
+    outputPath: capOut, durationSeconds: 2, ratio: '9:16',
+  });
+  const band = execFileSync(ffmpegBin(), [
+    '-v', 'error', '-ss', '1', '-i', capOut, '-frames:v', '1',
+    '-vf', 'crop=720:320:0:960,format=gray', '-f', 'rawvideo', '-',
+  ], { maxBuffer: 4 * 1024 * 1024 });
+  let bright = 0;
+  for (const px of band) if (px > 200) bright++;
+  assert.ok(bright > 500, `caption band bright pixels ${bright}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('motion-video.verify: ok (validation, filters, real single + 3-scene crossfade render with padded aac audio)');
+console.log('motion-video.verify: ok (validation, filters, ASS captions, real single + 3-scene crossfade render with padded aac audio + burned Arabic captions)');

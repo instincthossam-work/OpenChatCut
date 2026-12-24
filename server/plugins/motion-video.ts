@@ -1,14 +1,16 @@
 // POST /generate/motion-video — free local "motion video" route: turn one
 // or more still images from the media pool into a camera-move clip
 // (Ken Burns zoom / pan per scene, crossfades between scenes, optional
-// voice/music track muxed in) rendered on this machine with ffmpeg. No
+// voice/music track muxed in, optional per-scene caption burned in via
+// libass) rendered on this machine with ffmpeg. No
 // provider, no API key, no spend — this is the subscription/free video
 // path: generate the stills with a subscription image model (e.g.
 // Antigravity/Google AI Pro), voice with Edge TTS, then assemble locally.
 // Output lands in the uploads dir like every generated asset.
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { mkdir, rename, stat, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { isSafeUploadName, resolveUploadFile, uploadDir } from '../media-dir.ts';
 import { ffmpegBin } from '../media-binaries.ts';
@@ -30,6 +32,7 @@ export const MOTION_MAX_SCENES = 12;
 export const MOTION_MAX_TOTAL_SECONDS = 120;
 export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
+export const MOTION_MAX_CAPTION_CHARS = 280;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
 const MAX_JSON = 32 * 1024;
@@ -38,6 +41,8 @@ const RENDER_TIMEOUT_MS = 5 * 60_000;
 export interface MotionSceneRequest {
   src: string;
   motion: MotionKind;
+  /** Optional caption burned onto this scene (Arabic shapes via libass). */
+  caption?: string;
 }
 
 export interface MotionVideoRequest {
@@ -61,6 +66,74 @@ export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number):
   return sceneCount * perSceneSeconds - (sceneCount - 1) * MOTION_CROSSFADE_SECONDS;
 }
 
+function assTime(seconds: number): string {
+  const cs = Math.max(0, Math.round(seconds * 100));
+  const h = Math.floor(cs / 360000);
+  const m = Math.floor((cs % 360000) / 6000);
+  const sec = Math.floor((cs % 6000) / 100);
+  const c = cs % 100;
+  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+}
+
+/** Escape user text for an ASS Dialogue line: no override tags, \N breaks. */
+export function escapeAssText(text: string): string {
+  return text
+    .replace(/[\\{}]/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\\N');
+}
+
+/**
+ * ASS subtitle track burning one caption per scene. libass does Arabic
+ * shaping/bidi and line wrapping; Cairo is named first (bundled in the app)
+ * with system Arabic font fallback. Caption i runs from its scene start to
+ * the crossfade midpoint so two captions never overlap. Null when no scene
+ * carries a caption.
+ */
+export function buildMotionAss(args: {
+  captions: (string | undefined)[];
+  ratio: MotionRatio;
+  perSceneSeconds: number;
+}): string | null {
+  const { width, height } = MOTION_RATIOS[args.ratio];
+  const total = motionTotalSeconds(args.captions.length, args.perSceneSeconds);
+  const events: string[] = [];
+  args.captions.forEach((caption, i) => {
+    const text = caption ? escapeAssText(caption) : '';
+    if (!text) return;
+    const start = i * (args.perSceneSeconds - MOTION_CROSSFADE_SECONDS)
+      + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
+    const end = i === args.captions.length - 1
+      ? total
+      : (i + 1) * (args.perSceneSeconds - MOTION_CROSSFADE_SECONDS)
+        + MOTION_CROSSFADE_SECONDS / 2;
+    events.push(
+      `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
+  });
+  if (events.length === 0) return null;
+  const fontSize = Math.round(width * 0.07);
+  const marginV = Math.round(height * 0.09);
+  const marginH = Math.round(width * 0.06);
+  return [
+    '[Script Info]',
+    'ScriptType: v4.00+',
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    'WrapStyle: 0',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(fontSize / 12))},0,2,${marginH},${marginH},${marginV},1`,
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ...events,
+    '',
+  ].join('\n');
+}
+
 function parseMotion(value: unknown, fallback: MotionKind): MotionKind {
   const motion = String(value ?? fallback) as MotionKind;
   if (!MOTION_KINDS.includes(motion)) throw new Error(`motion must be one of ${MOTION_KINDS.join(', ')}`);
@@ -77,6 +150,16 @@ function parseSceneSrc(value: unknown): string {
   return src;
 }
 
+function parseCaption(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const caption = String(value).trim();
+  if (!caption) return undefined;
+  if (caption.length > MOTION_MAX_CAPTION_CHARS) {
+    throw new Error(`caption must be at most ${MOTION_MAX_CAPTION_CHARS} characters`);
+  }
+  return caption;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -89,10 +172,15 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     }
     scenes = b.scenes.map((raw) => {
       const s = (raw ?? {}) as Record<string, unknown>;
-      return { src: parseSceneSrc(s.src), motion: parseMotion(s.motion, motion) };
+      const caption = parseCaption(s.caption);
+      return {
+        src: parseSceneSrc(s.src), motion: parseMotion(s.motion, motion),
+        ...(caption ? { caption } : {}),
+      };
     });
   } else {
-    scenes = [{ src: parseSceneSrc(b.src), motion }];
+    const caption = parseCaption(b.caption);
+    scenes = [{ src: parseSceneSrc(b.src), motion, ...(caption ? { caption } : {}) }];
   }
   let audioSrc: string | undefined;
   if (b.audioSrc !== undefined && String(b.audioSrc).trim() !== '') {
@@ -164,6 +252,8 @@ export function motionSequenceFilter(args: {
   ratio: MotionRatio;
   perSceneSeconds: number;
   hasAudio: boolean;
+  /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
+  captionsFile?: string;
 }): string {
   const frames = Math.max(1, Math.round(args.perSceneSeconds * MOTION_FPS));
   const parts = args.motions.map((motion, i) =>
@@ -177,6 +267,7 @@ export function motionSequenceFilter(args: {
     current = out;
   }
   if (args.motions.length === 1) parts.push('[v0]null[vout]');
+  if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
   if (args.hasAudio) {
     const total = motionTotalSeconds(args.motions.length, args.perSceneSeconds);
     parts.push(`[${args.motions.length}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
@@ -184,9 +275,9 @@ export function motionSequenceFilter(args: {
   return parts.join(';');
 }
 
-function runFfmpeg(ffmpegArgs: string[]): Promise<void> {
+function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
     child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-4000); });
     const timer = setTimeout(() => {
@@ -202,8 +293,8 @@ function runFfmpeg(ffmpegArgs: string[]): Promise<void> {
   });
 }
 
-export function renderMotionSequence(args: {
-  scenes: { inputPath: string; motion: MotionKind }[];
+export async function renderMotionSequence(args: {
+  scenes: { inputPath: string; motion: MotionKind; caption?: string }[];
   audioPath?: string;
   outputPath: string;
   /** Seconds per scene. */
@@ -211,6 +302,15 @@ export function renderMotionSequence(args: {
   ratio: MotionRatio;
 }): Promise<void> {
   const total = motionTotalSeconds(args.scenes.length, args.durationSeconds);
+  const ass = buildMotionAss({
+    captions: args.scenes.map((s) => s.caption),
+    ratio: args.ratio, perSceneSeconds: args.durationSeconds,
+  });
+  // The ASS file lives in its own temp dir and ffmpeg runs there, so the
+  // filter references a bare filename — no path escaping on any platform.
+  const assDir = ass ? await mkdtemp(join(tmpdir(), 'occ-motion-ass-')) : undefined;
+  try {
+  if (ass && assDir) await writeFile(join(assDir, 'captions.ass'), ass, 'utf8');
   const ffmpegArgs = ['-y', ...ffmpegThreadArgs()];
   for (const scene of args.scenes) ffmpegArgs.push('-loop', '1', '-i', scene.inputPath);
   if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
@@ -220,15 +320,19 @@ export function renderMotionSequence(args: {
       ratio: args.ratio,
       perSceneSeconds: args.durationSeconds,
       hasAudio: Boolean(args.audioPath),
+      captionsFile: ass ? 'captions.ass' : undefined,
     }),
-    '-map', '[vout]',
+    '-map', ass ? '[vcap]' : '[vout]',
     ...(args.audioPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-t', total.toFixed(3),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
     '-movflags', '+faststart', '-f', 'mp4',
     args.outputPath,
   );
-  return runFfmpeg(ffmpegArgs);
+  await runFfmpeg(ffmpegArgs, assDir);
+  } finally {
+    if (assDir) await rm(assDir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 export function renderMotionVideo(args: {
@@ -285,7 +389,7 @@ export function motionVideoPlugin(): Plugin {
           sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
           return;
         }
-        const scenes: { inputPath: string; motion: MotionKind }[] = [];
+        const scenes: { inputPath: string; motion: MotionKind; caption?: string }[] = [];
         for (const scene of request.scenes) {
           const name = uploadNameFromSrc(scene.src) as string;
           const inputPath = resolveUploadFile(name);
@@ -293,7 +397,7 @@ export function motionVideoPlugin(): Plugin {
             sendJson(res, 404, { error: `media not found: ${name}` });
             return;
           }
-          scenes.push({ inputPath, motion: scene.motion });
+          scenes.push({ inputPath, motion: scene.motion, caption: scene.caption });
         }
         let audioPath: string | undefined;
         if (request.audioSrc) {
@@ -324,6 +428,7 @@ export function motionVideoPlugin(): Plugin {
             durationSeconds: request.totalSeconds,
             scenes: request.scenes.length,
             hasAudio: Boolean(audioPath),
+            hasCaptions: request.scenes.some((s) => s.caption),
             motion: request.motion,
             ratio: request.ratio,
           });
