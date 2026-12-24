@@ -186,11 +186,18 @@ try {
   const ar = await heroState('ar', 'ابدأ مشروع فيديو');
   assert.deepEqual(ar.bounds.map((b) => b.text), ['مشروع جديد', 'افتح مشروعًا محفوظًا (.ccproj)']);
   await screenshot('dashboard-ar.png');
+  // Page.reload resolves before the previous document is necessarily gone.
+  // A harmless new-document marker prevents observing stale old cards while
+  // the actual Arabic application is still booting.
+  const marker = await send('Page.addScriptToEvaluateOnNewDocument', { source: "window.__occIntegratedQAReload = true" });
   await send('Page.reload', { ignoreCache: true });
   const afterReloadNames = await eventually(async () => {
+    const ready = await evaluate("window.__occIntegratedQAReload === true && document.documentElement.lang === 'ar' && document.documentElement.dir === 'rtl' && document.readyState === 'complete'");
+    if (!ready) return null;
     const names = await projectNames();
     return names.length > 0 ? names : null;
-  }, 'persisted projects visible after Arabic reload');
+  }, 'new Arabic document and persisted projects visible after reload');
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier:marker.identifier });
   await delay(1000);
   const settledNames = await projectNames();
   await screenshot('dashboard-ar-after-reload.png');
