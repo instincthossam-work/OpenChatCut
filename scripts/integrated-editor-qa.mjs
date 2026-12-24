@@ -199,7 +199,7 @@ try {
     return state;
   }
 
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('cc.locale', 'en'); } catch {}" });
+  const initialLocaleScript = await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('cc.locale', 'en'); } catch {}" });
   await viewport(1280, 800);
   await send('Page.navigate', { url: origin + '/' });
   await eventually(() => evaluate(`(() => {
@@ -212,6 +212,7 @@ try {
   await eventually(() => evaluate("location.hash.startsWith('#/editor/') && !!document.querySelector('.cc-topbar')"), 'Create project enters editor');
   await screenshot('dashboard-created-editor.png');
   report('Actual new project control opened editor on current main');
+  await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:initialLocaleScript.identifier});
 
   // Exercise the real first-edit action through the editor's empty preview
   // file picker. The only uploaded fixture is a tiny synthetic silent clip,
@@ -382,8 +383,17 @@ try {
   // Stronger combined-candidate check: actual Arabic locale switch and
   // saved caption preview. Keep geometry and reading direction separate.
   const assertVisibleCanvas = async (label) => {
-    const visible = await eventually(()=>evaluate('(() => {const c=document.querySelector(".cc-preview-canvas canvas"), w=document.querySelector(".cc-preview-canvas"), stage=document.querySelector(".cc-preview-stage"), i=document.querySelector(".cc-inspector");if(!c||!w||!stage)return null;const a=c.getBoundingClientRect(),b=w.getBoundingClientRect(),g=stage.getBoundingClientRect(),h=i?.getBoundingClientRect();if(a.width<24||a.height<24)return null; const containment=a.left>=b.left-2&&a.right<=b.right+2&&a.top>=b.top-2&&a.bottom<=b.bottom+2&&a.left>=g.left-2&&a.right<=g.right+2&&a.top>=g.top-2&&a.bottom<=g.bottom+2; const overlap=h&&Math.min(a.right,h.right)-Math.max(a.left,h.left)>2&&Math.min(a.bottom,h.bottom)-Math.max(a.top,h.top)>2; const center=document.elementFromPoint(a.left+a.width/2,a.top+a.height/2);if(!containment||overlap||center?.closest(".cc-inspector"))return null;return {x:a.x,y:a.y,w:a.width,h:a.height,inspector:!!h,dir:getComputedStyle(w).direction};})()'),label+' decoded canvas geometry',20000);
+    const visible = await eventually(()=>evaluate('(() => {const c=document.querySelector(".cc-preview-canvas canvas"), w=document.querySelector(".cc-preview-canvas"), stage=document.querySelector(".cc-preview-stage"), i=document.querySelector(".cc-inspector");if(!c||!w||!stage)return null;const a=c.getBoundingClientRect(),b=w.getBoundingClientRect(),g=stage.getBoundingClientRect(),h=i?.getBoundingClientRect();if(a.width<24||a.height<24)return null; const containment=a.left>=b.left-2&&a.right<=b.right+2&&a.top>=b.top-2&&a.bottom<=b.bottom+2&&a.left>=g.left-2&&a.right<=g.right+2&&a.top>=g.top-2&&a.bottom<=g.bottom+2; const overlap=h&&Math.min(a.right,h.right)-Math.max(a.left,h.left)>2&&Math.min(a.bottom,h.bottom)-Math.max(a.top,h.top)>2; const center=document.elementFromPoint(a.left+a.width/2,a.top+a.height/2);if(!containment||overlap||center?.closest(".cc-inspector"))return null;return {x:a.x,y:a.y,w:a.width,h:a.height,inspector:!!h,inspectorRight:h?.right??null,inspectorLeft:h?.left??null,uiDir:document.documentElement.dir,dir:getComputedStyle(w).direction};})()'),label+' decoded canvas geometry',20000);
     assert.equal(visible.dir,'ltr','physical canvas direction is LTR independent of UI');
+    assert.equal(visible.uiDir,label.startsWith('ar')?'rtl':'ltr','current document language direction');
+    if(visible.inspector) {
+      if(label.startsWith('ar')) assert.ok(visible.inspectorRight<=visible.x+2,'AR: inspector docked left of canvas');
+      else assert.ok(visible.inspectorLeft>=visible.x+visible.w-2,'EN: inspector docked right of canvas');
+    }
+    const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false,fromSurface:true});
+    const rgb=execFileSync(ffmpegPath,['-hide_banner','-loglevel','error','-i','pipe:0','-vf','crop=8:8:'+Math.floor(visible.x+visible.w/2-4)+':'+Math.floor(visible.y+visible.h/2-4)+',scale=1:1,format=rgb24','-frames:v','1','-f','rawvideo','pipe:1'],{input:Buffer.from(shot.data,'base64'),timeout:10000});
+    report(label+' visible center RGB '+Array.from(rgb).join(','));
+    assert.ok(rgb[0]<100&&rgb[1]>130&&rgb[2]>100&&rgb[1]>rgb[2],label+' visible canvas teal');
     report(label+' decoded canvas geometry '+JSON.stringify(visible));
   };
   const showCaptionInPreview=async(label)=>{
@@ -403,8 +413,10 @@ try {
   await assertVisibleCanvas('ar-dock-after-edit');
   await click('.cc-main-tabs button:nth-child(5)');
   await showCaptionInPreview('ar-caption-live');
+  const beforeReload = await evaluate('performance.timeOrigin');
+  assert.equal(await evaluate("localStorage.getItem('cc.locale')"),'ar','locale persisted before reload');
   await send('Page.reload',{ignoreCache:false});
-  await eventually(()=>evaluate('location.hash==='+JSON.stringify(projectRoute)+' && document.documentElement.dir==="rtl" && !!document.querySelector(".cc-topbar")'),'same persisted Arabic project after page reload',30000);
+  await eventually(()=>evaluate('performance.timeOrigin!=='+JSON.stringify(beforeReload)+' && location.hash==='+JSON.stringify(projectRoute)+' && localStorage.getItem("cc.locale")==="ar" && document.documentElement.dir==="rtl" && document.documentElement.lang==="ar" && [...document.querySelectorAll("header select")].some(n=>n.value==="ar") && !!document.querySelector(".cc-topbar")'),'same persisted Arabic project after page reload',30000);
   await eventually(async()=>{const a=await timelineClips();return a.length===1&&a[0].frames===retainedFrames},'same retained clip after reload',30000);
   await click('.cc-main-tabs button:nth-child(5)');
   await showCaptionInPreview('ar-caption-reload');
@@ -429,7 +441,7 @@ try {
   // Stop the entire process group, not just dev-profile's wrapper process.
   for (const child of children) {
     if (child.pid) {
-      try { process.kill(-child.pid, 'SIGTERM'); } catch { /* exited */ }
+      try { if(process.platform==='win32') execFileSync('taskkill',['/PID',String(child.pid),'/T','/F'],{stdio:'ignore',timeout:15000}); else process.kill(-child.pid, 'SIGTERM'); } catch { /* exited */ }
     }
     child.stdout?.destroy();
     child.stderr?.destroy();
