@@ -3,6 +3,7 @@ import type { AgentChangeSession } from '../../agent/changeLog';
 import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
+import { documentLocaleTag } from '../i18n/documentLocaleTag';
 
 interface AgentChangeLogMenuProps {
   changeLog: readonly AgentChangeSession[];
@@ -61,7 +62,7 @@ export function AgentChangeLogMenu({
                   <div key={session.id} style={row}>
                     <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{session.summary}</div>
                     <div style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>
-                      {new Date(session.createdAt).toLocaleString()} · {session.operations.length} {t('项操作')}
+                      {new Date(session.createdAt).toLocaleString(documentLocaleTag())} · {session.operations.length} {t('项操作')}
                     </div>
                     {session.operations.map((operation, index) => (
                       <div key={`${session.id}:${index}`} style={{ color: theme.textDim, fontSize: 11.5, marginTop: 4 }}>

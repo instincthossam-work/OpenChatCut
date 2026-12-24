@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n/locale';
+import { documentLocaleTag } from '../../i18n/documentLocaleTag';
 import {
   loadAgentRuntimeSidecar,
   subscribeAgentRuntime,
@@ -113,7 +114,7 @@ function percentText(value: unknown): string | undefined {
 
 function validTime(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? new Date(value).toLocaleString()
+    ? new Date(value).toLocaleString(documentLocaleTag())
     : '—';
 }
 
