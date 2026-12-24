@@ -142,7 +142,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     if (libraryFile) {
       const merged = mergeMotionDraftLibrary(libraryFile);
       setDraftLibrary(merged.library);
-      setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
+      setMessage(tCount('已导入 {n} 个草稿到草稿库', merged.importedCount));
       return;
     }
     const imported = parseMotionDraftFile(raw);

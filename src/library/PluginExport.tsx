@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { theme } from '../theme';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import type { TimelineItem, TransitionItem } from '../editor/types';
 import type { SerializableFxDef } from '../gl/fx/uniforms';
 import { CUSTOM_FX } from '../gl/fx/effects';
@@ -106,7 +107,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
     try {
       const installed = await installFromText(res.json);
       if (!installed.ok) { setErrors(installed.errors.slice(0, 4)); return; }
-      setDone(t('已保存到资源库({n} 条内容)，可在对应分类直接使用', { n: res.pack.items.length }));
+      setDone(tCount('已保存到资源库({n} 条内容)，可在对应分类直接使用', res.pack.items.length));
     } catch (error) {
       setErrors([t('保存失败：{message}', { message: error instanceof Error ? error.message : String(error) })]);
     } finally {

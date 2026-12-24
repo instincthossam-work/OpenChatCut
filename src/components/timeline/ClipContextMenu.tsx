@@ -82,7 +82,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
   // If only one selected but right-clicked a media clip, still require multi-select
   const multicamReady = multicamIds.length >= 2;
   const multicamHint = multicamReady
-    ? t('对 {n} 个片段按时间码、采集时钟或音频依次对齐', { n: multicamIds.length })
+    ? tCount('对 {n} 个片段按时间码、采集时钟或音频依次对齐', multicamIds.length)
     : batchN < 2 && selectedIds.length < 2
       ? t('先框选 2 个及以上视频/音频片段')
       : t('多机位同步只支持带媒体的视频/音频片段');

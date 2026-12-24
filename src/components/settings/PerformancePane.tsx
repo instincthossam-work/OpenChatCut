@@ -5,6 +5,7 @@
 import type { ChangeEvent } from 'react';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import type { DeviceTier } from '../../device/deviceTier';
 import {
   MAX_BACKGROUND_CONCURRENCY,
@@ -75,7 +76,7 @@ export function PerformancePane({ page, hint }: { page: SettingsVendorPage; hint
   const { detected, tier, recommended, overrides } = snapshot;
   const facts = [
     detected?.gpuName,
-    detected?.logicalCores ? t('{n} 线程', { n: detected.logicalCores }) : '',
+    detected?.logicalCores ? tCount('{n} 线程', detected.logicalCores) : '',
     detected?.memoryGb ? t('{n} GB 内存', { n: detected.memoryGb }) : '',
     detected ? (detected.source === 'desktop' ? t('来自桌面版硬件检测') : t('来自浏览器检测')) : t('检测中…'),
   ].filter(Boolean).join(' · ');

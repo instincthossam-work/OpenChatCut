@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { theme } from '../../theme';
 import { Icon } from '../icons';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import type { AgentRetry, DisplayMessage } from '../../agent/agent-session';
 import { parseWidgets } from './widget-parse';
 import { WidgetCard } from './WidgetCard';
@@ -145,7 +146,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
         display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0', padding: '9px 12px',
         border: `0.5px solid ${theme.border}`, borderRadius: 4, background: theme.panelAlt, fontSize: 12.5, color: theme.textDim,
       }}>
-        <span style={{ flex: 1 }}>{t('已连续执行 {n} 轮工具，先停一下确认方向。', { n: msg.text })}</span>
+        <span style={{ flex: 1 }}>{tCount('已连续执行 {n} 轮工具，先停一下确认方向。', Number(msg.text))}</span>
         {onContinue && (
           <button type="button" onClick={onContinue}
             style={{ border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '4px 14px', fontSize: 12.5, cursor: 'pointer', flexShrink: 0 }}>

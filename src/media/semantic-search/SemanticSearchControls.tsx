@@ -275,7 +275,7 @@ function describeTextHit(ref: string): string {
 function TextResults({ state, t }: ViewProps & { names: Map<string, string> }) {
   if (state.textHits.length === 0) return null;
   return <div className="cc-semantic-results">
-    <strong>{t('相关文本 {n} 处', { n: state.textHits.length })}</strong>
+    <strong>{tCount('相关文本 {n} 处', state.textHits.length)}</strong>
     {state.textHits.slice(0, 5).map((hit) => <span key={`${hit.kind}:${hit.ref}`}>
       <b>{describeTextHit(hit.ref)}</b>
       <em>{hit.kind}</em>
