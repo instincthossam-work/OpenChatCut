@@ -2132,3 +2132,30 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-library-panel { border-right:0; border-left:0.5px solid var(--cc-border); }
 [dir="rtl"] .cc-export-sidebar { border-right:0; border-left:0.5px solid var(--cc-border); }
 [dir="rtl"] .cc-transcript-viewer-panel { right:auto; left:20px; }
+
+/* Text runs follow the reading direction. Menus, cards, lists and inspector
+   values are left-aligned in the LTR shell, so Arabic flips the alignment; the
+   numeric read-outs flip the other way to keep hugging the panel edge. */
+[dir="rtl"] :is(.cc-composer-more-item, .cc-chat-starter-list button, .cc-creative-mode-row,
+  .cc-sequence-row, .cc-template-add, .cc-resource-card, .cc-audiofx-card,
+  .cc-media-popover button, .cc-media-popover select, .cc-media-blank-menu > button,
+  .cc-media-blank-menu > label, .cc-folder-card, .cc-add-solid-canvas-card,
+  .cc-asset-name, .cc-asset-menu-portal button, .cc-tip::after,
+  .cc-track-create-menu button, .cc-caption-cue-menu button, .cc-menu-drill-header,
+  .cc-caption-style-list button, .cc-caption-style-save, .cc-export-tab,
+  .cc-widget-visual, .cc-cap-head-btn, .cc-cap-style, .cc-cap-cue-time,
+  .cc-cap-cue-text, .cc-insp-header, .cc-md th, .cc-md td) { text-align: right; }
+
+[dir="rtl"] :is(.cc-sound-dur, .cc-slip-two-up-limit, .cc-tx-section-head > .cc-tx-muted,
+  .cc-insp-val, .cc-insp-scalar, .cc-insp-number) { text-align: left; }
+
+[dir="rtl"] .cc-composer-more-item { text-align: right; }
+[dir="rtl"] .cc-sound-dur { text-align: left; }
+[dir="rtl"] .cc-caption-style-list button,
+[dir="rtl"] .cc-caption-style-save,
+[dir="rtl"] .cc-caption-translate,
+[dir="rtl"] .cc-caption-language-menu button { text-align: right; }
+[dir="rtl"] .cc-insp-scalar,
+[dir="rtl"] .cc-insp-number { text-align: left; }
+[dir="rtl"] .cc-md th,
+[dir="rtl"] .cc-md td { text-align: right; }
