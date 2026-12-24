@@ -35,7 +35,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [selectedId, setSelectedId] = useState<string | undefined>(() => defaultStudioEntry('image')?.id);
   const [prompt, setPrompt] = useState('');
   const [presets, setPresets] = useState<string[]>([]);
-  const [motionImage, setMotionImage] = useState('');
+  const [motionImages, setMotionImages] = useState<string[]>([]);
+  const [motionAudio, setMotionAudio] = useState('');
   const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
   const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
   const [motionSeconds, setMotionSeconds] = useState(5);
@@ -53,10 +54,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
   const isMotion = selected?.route === 'motion-local';
   const poolImages = (state?.assets ?? []).filter((a) => a.kind === 'image');
+  const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
+  const toggleMotionImage = (src: string) => setMotionImages((cur) =>
+    cur.includes(src) ? cur.filter((s) => s !== src) : [...cur, src].slice(0, 12));
 
   const generate = async () => {
     if (!selected || busy) return;
-    if (isMotion ? !motionImage : !prompt.trim()) return;
+    if (isMotion ? motionImages.length === 0 : !prompt.trim()) return;
     setBusy(true); setMessage('');
     const finalPrompt = applyMarketingPresets(applyCinemaPresets(prompt, presets), presets);
     try {
@@ -82,7 +86,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         setMessage(t('افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت'));
       } else if (isMotion) {
         const asset = await submitMotionVideo({
-          src: motionImage, name: prompt.trim().slice(0, 60) || undefined,
+          scenes: motionImages.map((src) => ({ src })),
+          audioSrc: motionAudio || undefined,
+          name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
         }, state);
         onAssets?.([asset]); setMessage(t('تمت الإضافة إلى مجموعة الوسائط'));
@@ -163,13 +169,28 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       {isMotion && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <small>{t('اختر صورة من مجموعة الوسائط وسيُصنع منها فيديو بحركة كاميرا محليًا، من غير أي تكلفة')}</small>
-          <select value={motionImage} onChange={(e) => setMotionImage(e.target.value)}
-            aria-label={t('الصورة المصدر')}>
-            <option value="">{t('الصورة المصدر')}</option>
-            {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
-          </select>
+          <small>{t('اختر صورة أو أكثر بالترتيب، وسيُصنع منها فيديو بحركة كاميرا وانتقالات ناعمة محليًا، من غير أي تكلفة')}</small>
+          <div role="group" aria-label={t('صور المشاهد (بالترتيب)')}
+            style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 140, overflowY: 'auto' }}>
+            {poolImages.map((a) => {
+              const order = motionImages.indexOf(a.src);
+              return (
+                <label key={a.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <input type="checkbox" checked={order >= 0} onChange={() => toggleMotionImage(a.src)} />
+                  <span>{a.name}</span>
+                  {order >= 0 && <b>{order + 1}</b>}
+                </label>
+              );
+            })}
+          </div>
           {poolImages.length === 0 && <small>{t('لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة')}</small>}
+          {motionImages.length > 0 && <small>{t('{n} مشهد مختار', { n: motionImages.length })}</small>}
+          <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
+            aria-label={t('الصوت المصاحب (اختياري)')}>
+            <option value="">{t('بدون صوت')}</option>
+            {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+          </select>
+          {motionAudio && <small>{t('سيُضبط الصوت على طول الفيديو (يُقص أو يُكمَّل بصمت)')}</small>}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <select value={motionKind} onChange={(e) => setMotionKind(e.target.value as MotionKind)}
               aria-label={t('حركة الكاميرا')}>
@@ -185,7 +206,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="1:1">1:1</option>
             </select>
             <label style={{ fontSize: 12 }}>
-              {t('المدة بالثواني')}
+              {t(motionImages.length > 1 ? 'مدة كل صورة بالثواني' : 'المدة بالثواني')}
               <input type="number" min={1} max={30} value={motionSeconds}
                 onChange={(e) => setMotionSeconds(Math.min(30, Math.max(1, Number(e.target.value) || 5)))}
                 style={{ width: 56, marginInlineStart: 4 }} />
@@ -198,7 +219,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('صِف ما تريد توليده')} aria-label={t('الوصف')} />
-      <button type="button" disabled={busy || !selected || (isMotion ? !motionImage : !prompt.trim())} onClick={() => void generate()}>
+      <button type="button" disabled={busy || !selected || (isMotion ? motionImages.length === 0 : !prompt.trim())} onClick={() => void generate()}>
         {busy ? t('جارٍ التوليد…') : t('توليد')}
       </button>
       {message && <small role="status">{message}</small>}
