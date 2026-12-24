@@ -13,5 +13,7 @@ export function panelResizeDelta(
   direction: 'ltr' | 'rtl',
 ): number {
   if (orientation === 'horizontal') return physicalDelta;
-  return direction === 'rtl' ? -physicalDelta : physicalDelta;
+  // `0 - delta` rather than `-delta`: negating zero yields -0, which a strict
+  // comparison reports as a different value from 0.
+  return direction === 'rtl' ? 0 - physicalDelta : physicalDelta;
 }
