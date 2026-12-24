@@ -22,4 +22,18 @@ assert.match(markdown, /<code className=\{className\} dir="ltr">/, 'a fenced blo
 assert.match(markdown, /<code dir="ltr" style=\{\{ unicodeBidi: 'isolate' \}\}>/, 'inline code stays left to right');
 assert.doesNotMatch(markdown, /className="cc-md" dir="(ltr|rtl)"/, 'the reply is never pinned to one direction');
 
-console.log('chatTextDirection.verify: bubbles and code blocks each keep their own direction');
+// The composer is where an Arabic user types: the field follows what is being
+// written, so an Arabic message is not typed into a left-aligned box in an
+// English interface (or the reverse).
+const composer = source('./ChatComposer.tsx');
+assert.match(composer, /data-cc-chat-composer\s*\n\s*dir="auto"/, 'the composer follows the language being typed');
+
+// A proposal is model-written text: its title, summary, impact and each
+// operation follow their own direction too.
+const proposal = source('./ProposalCard.tsx');
+assert.match(proposal, /className="cc-proposal-title" dir="auto"/, 'the proposal title follows its text');
+assert.match(proposal, /className="cc-proposal-summary" dir="auto"/, 'the summary follows its text');
+assert.match(proposal, /className="cc-proposal-impact" dir="auto"/, 'the impact follows its text');
+assert.match(proposal, /className="cc-proposal-op-body" dir="auto"/, 'each operation follows its text');
+
+console.log('chatTextDirection.verify: bubbles, composer, proposals and code blocks each keep their own direction');

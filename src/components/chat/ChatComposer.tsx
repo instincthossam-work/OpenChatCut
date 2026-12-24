@@ -343,6 +343,7 @@ export function ChatComposer(props: ChatComposerProps) {
       <textarea
         ref={taRef}
         data-cc-chat-composer
+        dir="auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(event) => {
