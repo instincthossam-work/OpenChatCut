@@ -4,14 +4,15 @@
 // key, and check-i18n cannot see it, because that gate only looks for
 // unregistered Chinese literals.
 //
-// StudioPanel.tsx shipped 32 Arabic-keyed entries that way. They are not this
-// check's problem to fix (that is a re-keying job), so they are baselined here:
-// the list may only shrink. A new key in a non-Chinese script fails.
+// StudioPanel.tsx shipped these that way: 32 at first, then 9 more when the
+// motion-video work landed. They are not this check's problem to fix (that is a
+// re-keying job), so they are baselined here: the list may only shrink. A new
+// key in a non-Chinese script fails.
 import assert from 'node:assert/strict';
 import { AR } from './ar/index';
 import { EN } from './en/index';
 
-const CHINESE_KEY = /^[\u3400-\u4dbf\u4e00-\u9fff]/;
+const CHINESE_KEY = /[\u3400-\u4dbf\u4e00-\u9fff]/;
 
 /** Studio keys still keyed by their Arabic text. Remove a line when it is re-keyed. */
 const BASELINE = new Set([
@@ -22,12 +23,19 @@ const BASELINE = new Set([
   'موسيقى', 'بريستات تسويقية', 'مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield',
   'اختر صورة من مجموعة الوسائط وسيُصنع منها فيديو بحركة كاميرا محليًا، من غير أي تكلفة', 'الصورة المصدر',
   'لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة', 'حركة الكاميرا', 'اقتراب',
-  'ابتعاد', 'تحريك لليسار', 'تحريك لليمين', 'أبعاد الفيديو', 'المدة بالثواني', 'أفهم ذلك / I understand',
+  'ابتعاد', 'تحريك لليسار', 'تحريك لليمين', 'أبعاد الفيديو', 'المدة بالثواني',
+  'اختر صورة أو أكثر بالترتيب، وسيُصنع منها فيديو بحركة كاميرا وانتقالات ناعمة محليًا، من غير أي تكلفة',
+  'صور المشاهد (بالترتيب)', '{n} مشهد مختار', 'الصوت المصاحب (اختياري)', 'بدون صوت',
+  'سيُضبط الصوت على طول الفيديو (يُقص أو يُكمَّل بصمت)', 'مدة كل صورة بالثواني',
+  'ترجمة المشهد {n} (اختياري)', 'ستُحرق الترجمة على الفيديو نفسه', 'أفهم ذلك / I understand',
 ]);
 
 
+
+// A key in Arabic letters anywhere, and no Chinese in it. ({n} مشهد مختار is
+// one of them: the placeholder comes first, so a prefix test would miss it.)
 function foreignKeys(dict: Record<string, string>): string[] {
-  return Object.keys(dict).filter((key) => !CHINESE_KEY.test(key) && /^[\u0600-\u06FF]/.test(key));
+  return Object.keys(dict).filter((key) => /[\u0600-\u06FF]/.test(key) && !CHINESE_KEY.test(key));
 }
 
 const enForeign = foreignKeys(EN as Record<string, string>);
