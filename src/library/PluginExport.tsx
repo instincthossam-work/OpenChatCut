@@ -138,11 +138,11 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
                 <input value={packName} dir="auto" onChange={(e) => setPackName(e.target.value)} placeholder={t('包名(可中文)')} style={{ ...inputStyle, flex: 1 }} />
                 <input value={author} onChange={(e) => setAuthor(e.target.value)} placeholder={t('作者(可选)')} style={{ ...inputStyle, width: 90 }} />
               </div>
-              <Group title={t('自定义特效 · {n}', { n: groups.fx.length })} list={groups.fx} checked={checked} toggle={toggle} />
-              <Group title={t('自定义 LUT · {n}', { n: groups.lut.length })} list={groups.lut} checked={checked} toggle={toggle} />
-              <Group title={t('自定义转场 · {n}', { n: groups.tr.length })} list={groups.tr} checked={checked} toggle={toggle} />
-              <Group title={t('时间线缩放 · {n}', { n: groups.zoom.length })} list={groups.zoom} checked={checked} toggle={toggle} />
-              <Group title={t('时间线 MG · {n}', { n: groups.mg.length })} list={groups.mg} checked={checked} toggle={toggle} />
+              <Group title={tCount('自定义特效 · {n}', groups.fx.length)} list={groups.fx} checked={checked} toggle={toggle} />
+              <Group title={tCount('自定义 LUT · {n}', groups.lut.length)} list={groups.lut} checked={checked} toggle={toggle} />
+              <Group title={tCount('自定义转场 · {n}', groups.tr.length)} list={groups.tr} checked={checked} toggle={toggle} />
+              <Group title={tCount('时间线缩放 · {n}', groups.zoom.length)} list={groups.zoom} checked={checked} toggle={toggle} />
+              <Group title={tCount('时间线 MG · {n}', groups.mg.length)} list={groups.mg} checked={checked} toggle={toggle} />
               <div style={{ display: 'flex', gap: 8 }}>
                 <button onClick={() => { void doSave(); }} disabled={saving}
                   style={{ background: theme.accent, color: theme.onAccent, border: 'none', borderRadius: 6, padding: '5px 14px', fontSize: 12, fontWeight: 600, cursor: saving ? 'wait' : 'pointer', opacity: saving ? 0.65 : 1 }}>

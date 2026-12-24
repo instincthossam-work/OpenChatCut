@@ -180,15 +180,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionScenes(applied.scenes);
     if (fitDurations) {
       setMessage(applied.durationsFitted
-        ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
-        : t('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
-          { n: applied.appliedCues }));
+        ? tCount('已导入 {n} 条字幕并按其时间调整场景时长', applied.appliedCues)
+        : tCount('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
+          applied.appliedCues));
       return;
     }
     setMessage(applied.skippedCues > 0
       ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
         { n: applied.appliedCues, m: applied.skippedCues })
-      : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
+      : tCount('已导入 {n} 条字幕到场景', applied.appliedCues));
   };
   const undoSrtImport = () => {
     if (!srtUndo || motionScenes !== srtUndo.after) return;
@@ -506,7 +506,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             </ol>
           )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
-          {motionScenes.length > 0 && <small>{tCount('已选 {n} 个场景', motionScenes.length)} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
+          {motionScenes.length > 0 && <small>{tCount('已选 {n} 个场景', motionScenes.length)} — {t('字幕将烧录到视频本身')} — {tCount('总时长约 {n} 秒', motionTotal)}</small>}
           {motionScenes.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
@@ -543,7 +543,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 }}>
                   <strong>{t('SRT 导入预览：{name}', { name: srtPreview.fileName })}</strong>
                   <small>
-                    {t('将导入 {n} 条字幕', { n: srtPreview.result.appliedCues })}
+                    {tCount('将导入 {n} 条字幕', srtPreview.result.appliedCues)}
                     {srtPreview.result.skippedCues > 0
                       && ` — ${t('{m} 条超出视频时长将被跳过', { m: srtPreview.result.skippedCues })}`}
                     {srtPreview.fitDurations && !srtPreview.result.durationsFitted
@@ -591,7 +591,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           {motionAudio && <small>{t('音频将适配视频长度（裁剪或静音补齐）')}</small>}
           {motionAudio && audioSeconds > 0 && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <small>{t('音频时长约 {n} 秒', { n: Math.round(audioSeconds * 10) / 10 })}</small>
+              <small>{tCount('音频时长约 {n} 秒', Math.round(audioSeconds * 10) / 10)}</small>
               <button type="button" disabled={motionScenes.length === 0} onClick={fitToAudio}
                 style={{ fontSize: 12 }}>
                 {t('按音频时长分配场景')}
