@@ -96,7 +96,7 @@ const trigger: CSSProperties = {
   cursor: 'pointer', lineHeight: 0,
 };
 const badge: CSSProperties = {
-  position: 'absolute', top: 1, right: 0, minWidth: 12, height: 12, padding: '0 2px',
+  position: 'absolute', top: 1, insetInlineEnd: 0, minWidth: 12, height: 12, padding: '0 2px',
   display: 'grid', placeItems: 'center', borderRadius: 8, background: theme.accent,
   color: theme.onAccent, fontSize: 8, lineHeight: '12px', fontWeight: 700,
 };

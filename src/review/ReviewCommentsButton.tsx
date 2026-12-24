@@ -278,7 +278,7 @@ const countBadge: CSSProperties = {
   borderRadius: 7, background: theme.accent, color: theme.onAccent, fontSize: 9, fontWeight: 700,
 };
 const popover: CSSProperties = {
-  position: 'absolute', zIndex: 40, top: 27, right: 0, width: 'min(360px, calc(100vw - 32px))',
+  position: 'absolute', zIndex: 40, top: 27, insetInlineEnd: 0, width: 'min(360px, calc(100vw - 32px))',
   border: `0.5px solid ${theme.border}`, borderRadius: 8, background: theme.panel,
   color: theme.text, boxShadow: '0 16px 42px rgba(0,0,0,0.42)', overflow: 'hidden',
 };

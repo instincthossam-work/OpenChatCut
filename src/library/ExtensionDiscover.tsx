@@ -71,7 +71,7 @@ function DiscoverToolbar({ query, category, onQuery, onCategory }: Pick<Discover
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
       <div style={{ flex: 1, position: 'relative' }}>
-        <span style={{ position: 'absolute', left: 8, top: 7, color: theme.textDim }}><Icon name="search" size={12} /></span>
+        <span style={{ position: 'absolute', insetInlineStart: 8, top: 7, color: theme.textDim }}><Icon name="search" size={12} /></span>
         <input
           value={query}
           onChange={(event) => onQuery(event.target.value)}

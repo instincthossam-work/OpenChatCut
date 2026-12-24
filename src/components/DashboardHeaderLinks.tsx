@@ -83,7 +83,7 @@ const iconButton: CSSProperties = {
 };
 const githubLink: CSSProperties = { ...iconButton, textDecoration: 'none' };
 const contactPopover: CSSProperties = {
-  position: 'absolute', top: 34, right: 0, zIndex: 20, width: 220, maxWidth: 'calc(100vw - 32px)',
+  position: 'absolute', top: 34, insetInlineEnd: 0, zIndex: 20, width: 220, maxWidth: 'calc(100vw - 32px)',
   display: 'flex', flexDirection: 'column', gap: 5, padding: '10px 12px',
   border: `0.5px solid ${theme.border}`, borderRadius: 6, background: theme.panelAlt,
   boxShadow: '0 6px 18px rgba(var(--cc-shadow-rgb), 0.24)',

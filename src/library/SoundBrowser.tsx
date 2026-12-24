@@ -210,7 +210,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
                 style={{
                   position: 'absolute',
                   top: row.top,
-                  left: 0,
+                  insetInlineStart: 0,
                   width: '100%',
                   height: virtualList.rowHeight,
                 }}

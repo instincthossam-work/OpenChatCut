@@ -59,7 +59,7 @@ export function SkillsTabPanel({
             color: theme.text, fontSize: 12, outline: 'none',
           }}
         />
-        <span style={{ position: 'absolute', left: 8, top: 7, color: theme.textDim, fontSize: 11, pointerEvents: 'none' }}>🔍</span>
+        <span style={{ position: 'absolute', insetInlineStart: 8, top: 7, color: theme.textDim, fontSize: 11, pointerEvents: 'none' }}>🔍</span>
       </div>
       {active && (
         <button

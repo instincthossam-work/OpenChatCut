@@ -400,7 +400,7 @@ export const PreviewPanel = memo(function PreviewPanel({
             {slipPreview && <SlipTwoUpPreview preview={slipPreview} />}
             {offlineNames.length > 0 && (
               <div role="status" style={{
-                position: 'absolute', top: 8, left: 8, right: 8, zIndex: 12,
+                position: 'absolute', top: 8, insetInlineStart: 8, insetInlineEnd: 8, zIndex: 12,
                 padding: '6px 10px', borderRadius: 6, background: themeAlpha.shadow(0.88),
                 border: `1px solid ${theme.accent}`, color: theme.text, fontSize: 11,
               }}>
@@ -409,7 +409,7 @@ export const PreviewPanel = memo(function PreviewPanel({
             )}
             {(pendingProxies > 0 || failedProxies.length > 0) && (
               <div role="status" style={{
-                position: 'absolute', bottom: 8, left: 8, zIndex: 12,
+                position: 'absolute', bottom: 8, insetInlineStart: 8, zIndex: 12,
                 maxWidth: 'calc(100% - 16px)', padding: '5px 8px', borderRadius: 5,
                 background: themeAlpha.shadow(0.84), color: failedProxies.length ? theme.accent : theme.textMuted,
                 fontSize: 10,
@@ -421,7 +421,7 @@ export const PreviewPanel = memo(function PreviewPanel({
             )}
             {visibleShaderFallback && (
               <div role="status" aria-live="polite" style={{
-                position: 'absolute', bottom: 8, right: 8, zIndex: 12,
+                position: 'absolute', bottom: 8, insetInlineEnd: 8, zIndex: 12,
                 maxWidth: 'calc(100% - 16px)', padding: '5px 8px', borderRadius: 4,
                 border: `0.5px solid ${theme.accent}`, background: themeAlpha.shadow(0.88),
                 color: theme.text, fontSize: 10,

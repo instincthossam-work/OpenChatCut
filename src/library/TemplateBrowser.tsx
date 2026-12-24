@@ -280,7 +280,7 @@ export const TemplateBrowser = memo(function TemplateBrowser({ templates, onAdd,
               style={{
                 position: 'absolute',
                 top: row.top,
-                left: 0,
+                insetInlineStart: 0,
                 width: '100%',
                 height: virtualGrid.rowHeight,
                 display: 'grid',

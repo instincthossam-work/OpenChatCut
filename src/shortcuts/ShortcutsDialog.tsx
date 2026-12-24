@@ -124,7 +124,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
                           {capturing ? t('按下按键… (Esc)') : showKeys(a.keys)}
                         </button>
                         {conflicting && pending && (
-      <div style={{ position: 'absolute', right: 24, marginTop: 40, zIndex: 1, background: theme.panel, border: `0.5px solid ${theme.accent}`, borderRadius: 4, padding: 10, boxShadow: `0 8px 24px ${themeAlpha.shadow(0.67)}`, maxWidth: 300 }}>
+      <div style={{ position: 'absolute', insetInlineEnd: 24, marginTop: 40, zIndex: 1, background: theme.panel, border: `0.5px solid ${theme.accent}`, borderRadius: 4, padding: 10, boxShadow: `0 8px 24px ${themeAlpha.shadow(0.67)}`, maxWidth: 300 }}>
                             <div style={{ fontSize: 11.5, marginBottom: 6 }}>
                               <b>{showKeys(pending.keys)}</b> {t('已被占用：')}{pending.conflicts.map(actionLabel).join(zh ? '、' : ', ')}
                             </div>

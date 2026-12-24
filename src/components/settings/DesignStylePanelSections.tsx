@@ -80,7 +80,7 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
       {selected && <span style={dot} />}
     </button>
     {onDelete && <button onClick={onDelete} title={t('删除此风格')}
-      style={{ ...iconBtn, position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
+      style={{ ...iconBtn, position: 'absolute', insetInlineEnd: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
       <Icon name="x" size={11} />
     </button>}
   </div>;
@@ -315,7 +315,7 @@ export function DesignStylePanelFooter({ model, onApply, onClose }: {
 
 const backdrop: CSSProperties = { position: 'fixed', inset: 0, background: 'transparent', zIndex: 60 };
 const card: CSSProperties = {
-  position: 'fixed', left: 6, top: 92, width: 352, maxWidth: 'calc(100vw - 12px)',
+  position: 'fixed', insetInlineStart: 6, top: 92, width: 352, maxWidth: 'calc(100vw - 12px)',
   maxHeight: 'calc(100vh - 120px)', display: 'flex', flexDirection: 'column',
   background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.border}`, borderRadius: 4,
   boxShadow: `0 18px 48px ${themeAlpha.shadow(0.34)}, 0 1px 0 ${themeAlpha.ink(0.04)} inset`,
@@ -345,6 +345,6 @@ const primaryBtn: CSSProperties = { background: theme.accent, border: 'none', co
 const fontGrid: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 };
 const fontField: CSSProperties = { position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 };
 const fontLabel: CSSProperties = { fontSize: 11.5, color: theme.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const caretBtn: CSSProperties = { position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 11, padding: '2px 5px', lineHeight: 1 };
-const fontMenu: CSSProperties = { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, zIndex: 5, maxHeight: 224, overflowY: 'auto', background: theme.panelAlt, border: `0.5px solid ${theme.border}`, borderRadius: 4, boxShadow: `0 12px 32px ${themeAlpha.shadow(0.4)}`, padding: '2px 0 6px' };
+const caretBtn: CSSProperties = { position: 'absolute', insetInlineEnd: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 11, padding: '2px 5px', lineHeight: 1 };
+const fontMenu: CSSProperties = { position: 'absolute', top: '100%', insetInlineStart: 0, insetInlineEnd: 0, marginTop: 4, zIndex: 5, maxHeight: 224, overflowY: 'auto', background: theme.panelAlt, border: `0.5px solid ${theme.border}`, borderRadius: 4, boxShadow: `0 12px 32px ${themeAlpha.shadow(0.4)}`, padding: '2px 0 6px' };
 const fontOption: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%', background: 'none', border: 'none', color: theme.text, cursor: 'pointer', padding: '6px 10px', fontSize: 13, textAlign: 'left' };
