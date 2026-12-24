@@ -104,4 +104,45 @@ assert.equal(applyMotionSrt([], 5, buildMotionSrt([scene('أ')], 5)), null);
   assert.equal(out?.scenes[0].caption.length, 280);
 }
 
+// Fit durations from cue timing: our own export restores the original
+// per-scene durations even onto scenes that currently differ.
+{
+  const exported = buildMotionSrt([scene('الأولى', 2), scene('التانية', 4)], 5);
+  const back = applyMotionSrt([scene('', 9), scene('', 9)], 5, exported, { fitDurations: true });
+  assert.deepEqual(back?.scenes.map((x) => x.seconds), [2, 4]);
+  assert.deepEqual(back?.scenes.map((x) => x.caption), ['الأولى', 'التانية']);
+  assert.equal(back?.durationsFitted, true);
+  assert.equal(back?.skippedCues, 0);
+}
+
+// External SRT, more cues than scenes: cues split evenly by count and
+// scene boundaries align so burned captions start on their first cue.
+// Cues 0-2,2-4 | 4-7,7-9 over 2 scenes -> starts 0 / 3.75, end 9.
+{
+  const out = applyMotionSrt([scene('', 5), scene('', 5)], 5,
+    '1\n00:00:00,000 --> 00:00:02,000\nأ\n\n'
+    + '2\n00:00:02,000 --> 00:00:04,000\nب\n\n'
+    + '3\n00:00:04,000 --> 00:00:07,000\nج\n\n'
+    + '4\n00:00:07,000 --> 00:00:09,000\nد\n',
+    { fitDurations: true });
+  assert.deepEqual(out?.scenes.map((x) => x.caption), ['أ\nب', 'ج\nد']);
+  assert.deepEqual(out?.scenes.map((x) => x.seconds), [4.3, 5.2]); // drift-corrected: total stays 9s
+  assert.equal(out?.durationsFitted, true);
+}
+
+// Fewer cues than scenes, or a derived duration outside 1-30s: no fit,
+// timing-only import still applies and reports durationsFitted=false.
+{
+  const few = applyMotionSrt([scene('', 2), scene('', 2), scene('', 2)], 5,
+    '1\n00:00:00,000 --> 00:00:01,000\nأ\n', { fitDurations: true });
+  assert.equal(few?.durationsFitted, false);
+  assert.deepEqual(few?.scenes.map((x) => x.seconds), [2, 2, 2]);
+  const huge = applyMotionSrt([scene('', 5)], 5,
+    '1\n00:00:00,000 --> 00:00:45,000\nطويلة\n', { fitDurations: true });
+  assert.equal(huge?.durationsFitted, false);
+  assert.equal(huge?.scenes[0].seconds, 5);
+  assert.equal(huge?.scenes[0].caption, 'طويلة');
+}
+
+
 console.log('motion-srt.verify: ok');

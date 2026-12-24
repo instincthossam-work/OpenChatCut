@@ -139,16 +139,25 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // SRT import spreads an external subtitle file over the scenes,
   // replacing current captions; durations stay as they are.
   const srtInputRef = useRef<HTMLInputElement>(null);
+  const [srtFitDurations, setSrtFitDurations] = useState(false);
   const importSrtFile = async (file: File | undefined) => {
     if (!file) return;
     const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
       ? await file.text().catch(() => null) : null;
-    const applied = applyMotionSrt(motionScenes, motionSeconds, raw);
+    const applied = applyMotionSrt(motionScenes, motionSeconds, raw,
+      { fitDurations: srtFitDurations });
     if (!applied) {
       setMessage(t('SRT 文件无效，未导入任何内容'));
       return;
     }
     setMotionScenes(applied.scenes);
+    if (srtFitDurations) {
+      setMessage(applied.durationsFitted
+        ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
+        : t('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
+          { n: applied.appliedCues }));
+      return;
+    }
     setMessage(applied.skippedCues > 0
       ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
         { n: applied.appliedCues, m: applied.skippedCues })
@@ -484,6 +493,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   onChange={(e) => { void importSrtFile(e.target.files?.[0]); e.target.value = ''; }} />
                 <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
                 <small>{t('导入的 SRT 将替换当前场景字幕（时长不变）')}</small>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <input type="checkbox" checked={srtFitDurations}
+                    onChange={(e) => setSrtFitDurations(e.target.checked)} />
+                  {t('按 SRT 时间调整场景时长')}
+                </label>
               </div>
             </div>
           )}
