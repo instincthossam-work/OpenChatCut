@@ -70,4 +70,12 @@ for (const [rel, pattern, label] of [
   assert.ok(pattern.test(src), `${label} carries dir="auto"`);
 }
 
+
+// Approval values are the highest-stakes machine text in the app: the user
+// approves an action by reading the command or path. They must not reorder.
+const approval = readFileSync(new URL('../components/chat/ApprovalDetails.tsx', import.meta.url), 'utf8');
+assert.ok(/<code dir="ltr"/.test(approval), 'approval detail values are LTR');
+assert.ok(/<span dir="ltr">\{operationId\}/.test(approval), 'operation id is LTR');
+assert.ok(/<span dir="ltr">\{argsDigest\}/.test(approval), 'args digest is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
