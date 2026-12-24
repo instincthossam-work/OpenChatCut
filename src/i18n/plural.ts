@@ -505,6 +505,118 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Selected 1 · {size}', other: '{n} selected · {size}' },
   },
+  // Draft library, multicam, transcription and preview counts, folder-import
+  // limits, sync-with-skips, the agent's tool-turn pause and audio length.
+  '已导入 {n} 个草稿到草稿库': {
+    ar: {
+      zero: 'لم تُستورد أي مسودة في المكتبة',
+      one: 'استُوردت مسودة واحدة في المكتبة',
+      two: 'استُوردت مسودتان في المكتبة',
+      few: 'استُوردت {n} مسودات في المكتبة',
+      many: 'استُوردت {n} مسودة في المكتبة',
+      other: 'استُوردت {n} مسودة في المكتبة',
+    },
+    en: { one: 'Imported 1 draft into the library', other: 'Imported {n} drafts into the library' },
+  },
+  '多机位组 · {n} 机位 · {method}': {
+    ar: {
+      zero: 'مجموعة كاميرات متعددة · بلا كاميرات · {method}',
+      one: 'مجموعة كاميرات متعددة · كاميرا واحدة · {method}',
+      two: 'مجموعة كاميرات متعددة · كاميرتان · {method}',
+      few: 'مجموعة كاميرات متعددة · {n} كاميرات · {method}',
+      many: 'مجموعة كاميرات متعددة · {n} كاميرا · {method}',
+      other: 'مجموعة كاميرات متعددة · {n} كاميرا · {method}',
+    },
+    en: { one: 'Multicam group · 1 camera · {method}', other: 'Multicam group · {n} cameras · {method}' },
+  },
+  '转写 {alias}（{n} 段）': {
+    ar: {
+      zero: 'تفريغ {alias} (لا مقاطع)',
+      one: 'تفريغ {alias} (مقطع واحد)',
+      two: 'تفريغ {alias} (مقطعان)',
+      few: 'تفريغ {alias} ({n} مقاطع)',
+      many: 'تفريغ {alias} ({n} مقطعًا)',
+      other: 'تفريغ {alias} ({n} من المقاطع)',
+    },
+    en: { one: 'Transcribe {alias} (1 clip)', other: 'Transcribe {alias} ({n} clips)' },
+  },
+  '试听成功 · {voice} · {n} 个词时间戳': {
+    ar: {
+      zero: 'نجحت المعاينة · {voice} · بلا توقيتات كلمات',
+      one: 'نجحت المعاينة · {voice} · توقيت كلمة واحد',
+      two: 'نجحت المعاينة · {voice} · توقيتا كلمتين',
+      few: 'نجحت المعاينة · {voice} · {n} توقيتات كلمات',
+      many: 'نجحت المعاينة · {voice} · {n} توقيت كلمة',
+      other: 'نجحت المعاينة · {voice} · {n} توقيت كلمة',
+    },
+    en: { one: 'Preview OK · {voice} · 1 word timing', other: 'Preview OK · {voice} · {n} word timings' },
+  },
+  '单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效': {
+    ar: {
+      zero: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · بلا مؤثرات صوتية',
+      one: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · صوت واحد إجمالًا',
+      two: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · صوتان إجمالًا',
+      few: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · {n} أصوات إجمالًا',
+      many: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · {n} صوتًا إجمالًا',
+      other: 'انقر للمعاينة · انقر نقرًا مزدوجًا / + / اسحب إلى مسار صوتي · {n} صوت إجمالًا',
+    },
+    en: { one: 'Click to preview · Double-click / + / drag onto an audio track · 1 sound total', other: 'Click to preview · Double-click / + / drag onto an audio track · {n} sounds total' },
+  },
+  '文件夹导入不完整：仅检查前 {n} 个文件。': {
+    ar: {
+      zero: 'استيراد المجلد جزئي: لم يُفحص أي ملف.',
+      one: 'استيراد المجلد جزئي: فُحص ملف واحد فقط.',
+      two: 'استيراد المجلد جزئي: فُحص ملفان فقط.',
+      few: 'استيراد المجلد جزئي: فُحصت أول {n} ملفات فقط.',
+      many: 'استيراد المجلد جزئي: فُحص أول {n} ملفًا فقط.',
+      other: 'استيراد المجلد جزئي: فُحصت أول {n} من الملفات فقط.',
+    },
+    en: { one: 'Folder import is partial: only the first file was checked.', other: 'Folder import is partial: only the first {n} files were checked.' },
+  },
+  '文件夹导入不完整：已跳过超出 {n} 层的内容。': {
+    ar: {
+      zero: 'استيراد المجلد جزئي: تُخطّي كل المحتوى المتداخل.',
+      one: 'استيراد المجلد جزئي: تُخطّي المحتوى الأعمق من مستوى واحد.',
+      two: 'استيراد المجلد جزئي: تُخطّي المحتوى الأعمق من مستويين.',
+      few: 'استيراد المجلد جزئي: تُخطّي المحتوى الأعمق من {n} مستويات.',
+      many: 'استيراد المجلد جزئي: تُخطّي المحتوى الأعمق من {n} مستوى.',
+      other: 'استيراد المجلد جزئي: تُخطّي المحتوى الأعمق من {n} مستوى.',
+    },
+    en: { one: 'Folder import is partial: content deeper than 1 level was skipped.', other: 'Folder import is partial: content deeper than {n} levels was skipped.' },
+  },
+  '已同步 {n} 个片段，跳过 {m} 个': {
+    ar: {
+      zero: 'لم يُزامَن أي مقطع، وتُخطّي {m}',
+      one: 'زُومن مقطع واحد، وتُخطّي {m}',
+      two: 'زُومن مقطعان، وتُخطّي {m}',
+      few: 'زُومنت {n} مقاطع، وتُخطّي {m}',
+      many: 'زُومن {n} مقطعًا، وتُخطّي {m}',
+      other: 'زُومن {n} مقطع، وتُخطّي {m}',
+    },
+    en: { one: 'Synced 1 clip, skipped {m}', other: 'Synced {n} clips, skipped {m}' },
+  },
+  '已连续执行 {n} 轮工具，先停一下确认方向。': {
+    ar: {
+      zero: 'لم تُشغَّل أي دورة أدوات — توقف مؤقت لتأكيد الاتجاه.',
+      one: 'شُغّلت دورة أدوات واحدة متتالية — توقف مؤقت لتأكيد الاتجاه.',
+      two: 'شُغّلت دورتا أدوات متتاليتان — توقف مؤقت لتأكيد الاتجاه.',
+      few: 'شُغّلت {n} دورات أدوات متتالية — توقف مؤقت لتأكيد الاتجاه.',
+      many: 'شُغّلت {n} دورة أدوات متتالية — توقف مؤقت لتأكيد الاتجاه.',
+      other: 'شُغّلت {n} دورة أدوات متتالية — توقف مؤقت لتأكيد الاتجاه.',
+    },
+    en: { one: 'Ran 1 consecutive tool turn — pausing to confirm direction.', other: 'Ran {n} consecutive tool turns — pausing to confirm direction.' },
+  },
+  '音频时长约 {n} 秒': {
+    ar: {
+      zero: 'مدة الصوت تقريبًا صفر ثانية',
+      one: 'مدة الصوت تقريبًا ثانية واحدة',
+      two: 'مدة الصوت تقريبًا ثانيتان',
+      few: 'مدة الصوت تقريبًا {n} ثوانٍ',
+      many: 'مدة الصوت تقريبًا {n} ثانية',
+      other: 'مدة الصوت تقريبًا {n} ثانية',
+    },
+    en: { one: 'Audio length about 1 second', other: 'Audio length about {n} seconds' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
