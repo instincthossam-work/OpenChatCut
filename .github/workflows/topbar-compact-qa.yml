@@ -1,0 +1,51 @@
+# Temporary QA ONLY: validate Khairy's exact 7f8740c product tree, never merge.
+name: Compact TopBar QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/topbar-compact-qa.yml'
+      - 'scripts/topbar-compact-qa.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: compact-topbar-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/topbar-compact-qa-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check exact QA product parent
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git diff --name-only 7f8740caf2f4c72ac9170e3c38b449761170750d HEAD | sort | tr '\n' ' ')" = ".github/workflows/topbar-compact-qa.yml scripts/topbar-compact-qa.mjs "
+        shell: bash
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Actual isolated Chrome compact TopBar QA
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/topbar-qa-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" TOPBAR_QA_CHROME="$chrome" TOPBAR_QA_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/topbar-compact-qa.mjs
+      - name: Upload synthetic project screenshots and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compact-topbar-qa
+          path: ${{ runner.temp }}/topbar-qa-artifacts
+          if-no-files-found: warn
+          retention-days: 7
