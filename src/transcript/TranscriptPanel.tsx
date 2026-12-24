@@ -11,6 +11,7 @@ import { ScriptView } from './TranscriptViews';
 import { theme } from '../theme';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { clipLabel, isLikelyNonSpeech, mediaOnTrack, pickDefaultTrack, trackTitle, type TranscriptTrackOption } from './trackOptions';
 
 export type { TranscriptTrackOption } from './trackOptions';
@@ -268,7 +269,7 @@ export function TranscriptPanel({
             {skippedMusic > 0 && (
               <label className="cc-tx-check music">
                 <input type="checkbox" checked={includeMusic} onChange={(e) => setIncludeMusic(e.target.checked)} />
-                {t('包含疑似背景音乐（已跳过 {n} 段）', { n: skippedMusic })}
+                {tCount('包含疑似背景音乐（已跳过 {n} 段）', skippedMusic)}
               </label>
             )}
             <ul className="cc-tx-cliplist">
@@ -415,7 +416,7 @@ export function TranscriptPanel({
                       </span>
                       <span className="cc-tx-muted">
                         {(c.durationInFrames / fps).toFixed(1)}s
-                        {cWords.length ? t(' · {n} 词', { n: cWords.length }) : t(' · 未转写')}
+                        {cWords.length ? tCount(' · {n} 词', cWords.length) : t(' · 未转写')}
                         {c.transcriptStale ? t(' · 转写已失效，仅供查看') : c.transcriptPlayOrder?.length ? t(' · 已重排语段') : ''}
                       </span>
                     </header>

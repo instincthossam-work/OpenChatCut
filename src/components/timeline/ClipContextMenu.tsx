@@ -8,6 +8,7 @@ import { TRANSITION_LABELS, ZOOM_SHAPE_LABELS, type TimelineItem, type TimelineS
 import { ALL_FX, LUT_EFFECTS } from '../../gl/fx/effects';
 import { Icon, type IconName } from '../icons';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { contextReferenceItems } from './clipContextSelection';
 import { startBackgroundRemoval } from '../../background-removal/runBackgroundRemoval';
 import { getBackgroundRemovalHost } from '../../background-removal/removalHost';
@@ -256,7 +257,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       <Item label={t('复制')} icon="copy" shortcut="⌘C" onClick={run(() => commands.duplicateItem(item.id))} />
       <Item label={t('切分')} icon="scissors" shortcut="C" disabled={!inside} onClick={run(() => commands.splitItem(item.id, playhead))} />
       <Sep />
-      <Item label={applied.length ? t('已应用效果（{n}）', { n: applied.length }) : t('已应用效果')} icon="filter" chevron disabled={applied.length === 0}
+      <Item label={applied.length ? tCount('已应用效果（{n}）', applied.length) : t('已应用效果')} icon="filter" chevron disabled={applied.length === 0}
         onClick={applied.length ? () => setShowApplied((v) => !v) : undefined} />
       {showApplied && applied.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 6px 6px 35px' }}>
@@ -291,7 +292,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       )}
       <Sep />
       <Item
-        label={batchN > 1 ? t('添加到 AI 对话框（{n}）', { n: batchN }) : t('添加到 AI 对话框')}
+        label={batchN > 1 ? tCount('添加到 AI 对话框（{n}）', batchN) : t('添加到 AI 对话框')}
         icon="sparkles"
         onClick={run(() => onAddToChat(referenceItems))}
       />
@@ -303,7 +304,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       <Item label={t('去除背景并替换片段')} icon="swap" disabled={!canRemoveBg || !canRelink} onClick={run(() => removeBackground(true))} />
       <Sep />
       <Item
-        label={batchN > 1 ? t('删除（{n}）', { n: batchN }) : t('删除')}
+        label={batchN > 1 ? tCount('删除（{n}）', batchN) : t('删除')}
         icon="trash"
         danger
         shortcut="⌫"
@@ -313,7 +314,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
         })}
       />
       <Item
-        label={batchN > 1 ? t('波纹删除（{n}）', { n: batchN }) : t('波纹删除（合缝）')}
+        label={batchN > 1 ? tCount('波纹删除（{n}）', batchN) : t('波纹删除（合缝）')}
         icon="trash"
         danger
         shortcut="⇧⌫"

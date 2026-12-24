@@ -57,4 +57,23 @@ for (const [key, expected] of batch) {
     assert.equal(tCount(key, Number(count)), phrase, `${key} at ${count}`);
   }
 }
-console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (${batch.length} added this pass)`);
+
+// Third batch: timeline, transcript and media notices. Same rule - the count
+// picks the Arabic form, and the dual is never a number in front of a plural.
+const third: Array<[string, Record<number, string>]> = [
+  ['删除（{n}）', { 1: 'حذف المقطع', 2: 'حذف المقطعين', 3: 'حذف 3 مقاطع', 11: 'حذف 11 مقطعًا' }],
+  ['波纹删除（{n}）', { 1: 'حذف مموّج لمقطع واحد', 2: 'حذف مموّج لمقطعين', 3: 'حذف مموّج لـ 3 مقاطع' }],
+  ['添加到 AI 对话框（{n}）', { 1: 'إضافة أصل واحد إلى محادثة الذكاء الاصطناعي', 2: 'إضافة أصلين إلى محادثة الذكاء الاصطناعي', 3: 'إضافة 3 أصول إلى محادثة الذكاء الاصطناعي' }],
+  ['已应用效果（{n}）', { 1: 'طُبّق تأثير واحد', 2: 'طُبّق تأثيران', 3: 'طُبّقت 3 تأثيرات' }],
+  ['特效×{n}', { 1: 'مؤثر واحد', 2: 'مؤثران', 3: '3 مؤثرات' }],
+  [' · {n} 词', { 1: ' · كلمة واحدة', 2: ' · كلمتان', 3: ' · 3 كلمات' }],
+  ['包含疑似背景音乐（已跳过 {n} 段）', { 1: 'يتضمن موسيقى خلفية محتملة (تُخطّيت فقرة واحدة)', 3: 'يتضمن موسيقى خلفية محتملة (تُخطّيت 3 فقرات)' }],
+  ['文件夹导入不完整：仅检查前 {n} 个文件。', { 1: 'استيراد المجلد غير مكتمل: فُحص ملف واحد فقط.', 2: 'استيراد المجلد غير مكتمل: فُحص ملفان فقط.', 3: 'استيراد المجلد غير مكتمل: فُحصت أول 3 ملفات فقط.' }],
+  ['有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', { 1: 'أصل واحد مفقود أو تعذّر تحميله. اختر مجلدًا للبحث، أو أعد الربط من الصف.', 2: 'أصلان مفقودان أو تعذّر تحميلهما. اختر مجلدًا للبحث، أو أعد الربط من الصف.', 3: '3 أصول مفقودة أو تعذّر تحميلها. اختر مجلدًا للبحث، أو أعد الربط من الصف.' }],
+];
+for (const [key, expected] of third) {
+  for (const [count, phrase] of Object.entries(expected)) {
+    assert.equal(tCount(key, Number(count)), phrase, `${key} at ${count}`);
+  }
+}
+console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (${batch.length + third.length} asserted by form)`);

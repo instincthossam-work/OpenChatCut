@@ -19,6 +19,7 @@ import { hasLibraryDrag, parseLibraryDrag, type LibraryDragPayload } from '../..
 import { ALL_FX, FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import { ZOOM_SHAPE_LABELS } from '../../editor/types';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { hasOperationalTranscript } from '../../transcript/types';
 import {
   CLIP_COLOR, fmt, intersectFrameRange, visibleTimelineItems, waveformPath,
@@ -59,7 +60,7 @@ function ClipEffectBadges({
     const n = fxNames.length + otherFx.length;
     chips.push({
       key: 'fx',
-      label: n > 1 ? t('特效×{n}', { n }) : (fxNames[0] ?? t(ALL_FX[otherFx[0]?.assetId]?.name ?? '特效')),
+      label: n > 1 ? tCount('特效×{n}', n) : (fxNames[0] ?? t(ALL_FX[otherFx[0]?.assetId]?.name ?? '特效')),
       title: [...fxNames, ...otherFx.map((e) => t(ALL_FX[e.assetId]?.name ?? e.assetId))].join(' · '),
       className: 'fx',
     });

@@ -7,6 +7,7 @@ import { theme } from '../theme';
 import { AssetExportButton } from './AssetExportButton';
 import { folderPath } from './mediaPoolFormat';
 import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import { AssetMenuDestinations } from './AssetMenuDestinations';
 import { RemoveBackgroundMenuButton } from './RemoveBackgroundMenuButton';
 import type { MediaSortKey, MediaTypeFilter } from './mediaPoolFilter';
@@ -228,7 +229,7 @@ export function MissingMediaBanner({ count, onOpen, onRemoveAll }: MissingMediaB
       borderInlineStart: `2px solid ${theme.accent}`, fontSize: 12, color: theme.textMuted,
     }}>
       <span style={{ flex: 1, minWidth: 140 }}>
-        {t('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', { n: count })}
+        {tCount('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', count)}
       </span>
       <button type="button" onClick={onOpen} style={bannerButton}>{t('重新链接离线素材')}</button>
       {onRemoveAll && (
