@@ -1,0 +1,47 @@
+# Temporary baseline-only proof before editing product accessibility.
+name: Export modal focus baseline QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/export-focus-baseline-qa.yml'
+      - 'scripts/export-focus-qa.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: export-focus-baseline-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/export-focus-baseline-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git diff --name-only e521013eb9648bd5c7552d1824cee3282d114e61 HEAD | sort | tr '\n' ' ')" = ".github/workflows/export-focus-baseline-qa.yml scripts/export-focus-qa.mjs "
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Actual Export modal keyboard baseline
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$chrome"
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/export-focus-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" EXPORT_FOCUS_CHROME="$chrome" EXPORT_FOCUS_ARTIFACT_DIR="$artifact" EXPORT_FOCUS_EXPECT=baseline VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/export-focus-qa.mjs
+      - name: Upload screenshots and trusted key trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-focus-baseline
+          path: ${{ runner.temp }}/export-focus-artifacts
+          if-no-files-found: error
+          retention-days: 7
