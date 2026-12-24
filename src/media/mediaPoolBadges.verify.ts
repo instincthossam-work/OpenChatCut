@@ -25,4 +25,10 @@ assert.match(toolbar, /<input dir="auto" aria-label=\{t\('搜索素材'\)\}/, 't
 assert.equal(isolateLtr('16:9'), `${LRI}16:9${PDI}`);
 assert.equal(isolateLtr('00:12'), `${LRI}00:12${PDI}`);
 
+
+// A file size is a number and a Latin unit: "12.4 MB" paints as "MB 12.4" in RTL.
+const cleanup = readFileSync(new URL('./MediaCleanupDialog.tsx', import.meta.url), 'utf8');
+assert.match(cleanup, /\{isolateLtr\(fmtBytes\(f\.bytes\)\)\}/, 'the size cell keeps its order');
+assert.match(cleanup, /size: isolateLtr\(fmtBytes\(pickedBytes\)\)/, 'the selected-size line keeps its order');
+
 console.log('mediaPoolBadges.verify: media card values keep their order in Arabic');

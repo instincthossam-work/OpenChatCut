@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import { Icon } from '../components/icons';
 import { scanUnreferenced, deleteUploadFile, type UploadFileInfo } from '../persist/mediaCleanup';
@@ -89,7 +90,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
             <label key={f.name} style={row}>
               <input type="checkbox" checked={picked.has(f.name)} onChange={() => toggle(f.name)} style={{ accentColor: theme.accent }} />
               <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5 }}>{f.name}</span>
-              <span style={cell}>{fmtBytes(f.bytes)}</span>
+              <span style={cell}>{isolateLtr(fmtBytes(f.bytes))}</span>
               <span style={{ ...cell, width: 76 }}>{fmtDate(f.mtimeMs)}</span>
             </label>
           ))}
@@ -98,7 +99,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderTop: `0.5px solid ${theme.border}` }}>
           {note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span>}
           <span style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 12, flexShrink: 0 }}>
-            {t('已选 {n} 个 · {size}', { n: picked.size, size: fmtBytes(pickedBytes) })}
+            {t('已选 {n} 个 · {size}', { n: picked.size, size: isolateLtr(fmtBytes(pickedBytes)) })}
           </span>
           <button onClick={() => void removePicked()} disabled={busy || picked.size === 0} style={dangerBtn}>
             {busy ? t('删除中…') : t('删除所选')}
