@@ -137,3 +137,45 @@ export function fitScenesToAudio(
   if (drift !== 0) return null;
   return scenes.map((s, i) => ({ ...s, seconds: rounded[i] }));
 }
+
+/**
+ * Undo/redo snapshot for a bulk scene rewrite (script distribution,
+ * audio-duration fit, SRT import). Identity-checked: undo only applies
+ * while the scenes are exactly the rewrite's result, and redo only
+ * while they are exactly the restored original — any manual edit in
+ * between makes both no-ops, so undo never clobbers later work.
+ */
+export type MotionBulkKind = 'script' | 'audio-fit' | 'srt';
+export interface MotionBulkUndo {
+  kind: MotionBulkKind;
+  before: MotionSceneDraft[];
+  after: MotionSceneDraft[];
+}
+
+function sameScenes(a: MotionSceneDraft[], b: MotionSceneDraft[]): boolean {
+  return a.length === b.length && a.every((s, i) => {
+    const o = b[i];
+    return s.id === o.id && s.src === o.src && s.name === o.name
+      && s.caption === o.caption && s.motion === o.motion && s.seconds === o.seconds;
+  });
+}
+
+/** Null when the rewrite changed nothing (no undo button to offer). */
+export function createMotionBulkUndo(
+  kind: MotionBulkKind, before: MotionSceneDraft[], after: MotionSceneDraft[],
+): MotionBulkUndo | null {
+  if (before === after || sameScenes(before, after)) return null;
+  return { kind, before, after };
+}
+
+export function undoMotionBulk(
+  current: MotionSceneDraft[], undo: MotionBulkUndo | null,
+): MotionSceneDraft[] | null {
+  return undo && current === undo.after ? undo.before : null;
+}
+
+export function redoMotionBulk(
+  current: MotionSceneDraft[], undo: MotionBulkUndo | null,
+): MotionSceneDraft[] | null {
+  return undo && current === undo.before ? undo.after : null;
+}
