@@ -266,11 +266,27 @@ try {
   await click('.cc-preview-empty--first-edit');
   await assertEditorChooser('Pointer first-video CTA');
   chooser = null;
-  // Focus the verified native tabbable button, then send an actual browser key.
-  assert.equal(await evaluate("document.querySelector('.cc-preview-empty--first-edit').focus(); document.activeElement.matches('.cc-preview-empty--first-edit')"), true);
-  await send('Input.dispatchKeyEvent', { type:'keyDown', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, nativeVirtualKeyCode:13 });
-  await send('Input.dispatchKeyEvent', { type:'keyUp', key:'Enter', code:'Enter', windowsVirtualKeyCode:13, nativeVirtualKeyCode:13 });
-  await assertEditorChooser('Keyboard Enter first-video CTA');
+  // Focus the verified native tabbable button, then send standard browser
+  // Space down/up events (with text on keyDown). Observe trust, target and
+  // preventDefault after dispatch to distinguish shortcut interception.
+  assert.equal(await evaluate(`(() => {
+    window.__occQAKeyEvents=[];
+    for (const type of ['keydown','keyup','click']) window.addEventListener(type, event => {
+      if (event.target instanceof Element && event.target.closest('.cc-preview-empty--first-edit')) {
+        setTimeout(() => window.__occQAKeyEvents.push({type,key:event.key??null, trusted:event.isTrusted, prevented:event.defaultPrevented}),0);
+      }
+    }, true);
+    const button=document.querySelector('.cc-preview-empty--first-edit');
+    button.focus();
+    return document.activeElement === button;
+  })()`), true);
+  await send('Input.dispatchKeyEvent', { type:'keyDown', key:' ', code:'Space', text:' ', unmodifiedText:' ', windowsVirtualKeyCode:32, nativeVirtualKeyCode:32 });
+  await send('Input.dispatchKeyEvent', { type:'keyUp', key:' ', code:'Space', windowsVirtualKeyCode:32, nativeVirtualKeyCode:32 });
+  try {
+    await assertEditorChooser('Keyboard Space first-video CTA');
+  } finally {
+    report(`Keyboard event observation: ${JSON.stringify(await evaluate('window.__occQAKeyEvents'))}`);
+  }
   assert.equal(await evaluate("document.querySelectorAll('[data-timeline-clip]').length"), 0, 'no media imported during picker checks');
   report(`Blocked external browser origins: ${blocked.size}`);
   report('PASS integrated dashboard + duplicate reload + first-video chooser QA ONLY (no media import/play)');
