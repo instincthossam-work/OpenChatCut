@@ -1,4 +1,4 @@
-# Temporary QA ONLY: validate Khairy's exact b104561 product tree, never merge.
+# Temporary QA ONLY: validate Khairy's exact 36f63ad product tree, never merge.
 name: Compact TopBar QA ONLY
 on:
   pull_request:
@@ -24,7 +24,7 @@ jobs:
       - name: Check exact QA product parent
         run: |
           test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
-          test "$(git diff --name-only b104561638bdda96de1da36b3c46346d8becf656 HEAD | sort | tr '\n' ' ')" = ".github/workflows/topbar-compact-qa.yml scripts/topbar-compact-qa.mjs "
+          test "$(git diff --name-only 36f63adc87a7c3cf5bc50c941d66c254492495c4 HEAD | sort | tr '\n' ' ')" = ".github/workflows/topbar-compact-qa.yml scripts/topbar-compact-qa.mjs "
         shell: bash
       - uses: actions/setup-node@v7
         with:
@@ -40,7 +40,7 @@ jobs:
           home="$(mktemp -d)"
           artifact="$RUNNER_TEMP/topbar-qa-artifacts"
           mkdir -p "$artifact"
-          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" TOPBAR_QA_CHROME="$chrome" TOPBAR_QA_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/topbar-compact-qa.mjs
+          env -i PATH="$PATH" HOME="$home" LANG=C.UTF-8 LC_ALL=C.UTF-8 CC_BROWSER_EXECUTABLE="$chrome" TOPBAR_QA_CHROME="$chrome" TOPBAR_QA_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/topbar-compact-qa.mjs
       - name: Upload synthetic project screenshots and summary
         if: always()
         uses: actions/upload-artifact@v4

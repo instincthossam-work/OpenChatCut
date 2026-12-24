@@ -286,3 +286,58 @@ export function motionDraftFileName(name: string): string {
     .replace(/^[\s.]+|[\s.]+$/g, '');
   return `${clean || 'openchatcut-draft'}.json`;
 }
+
+/**
+ * Whole-library file: back up / move every named draft at once instead of
+ * exporting one by one. Same paths-only caveat and sanitization as the
+ * single-draft file. Import merges into this device's library: an imported
+ * draft replaces a same-named local one, local drafts the file does not
+ * mention are kept, and the library limit still applies (imported first).
+ */
+export const MOTION_DRAFT_LIBRARY_FILE_KIND = 'openchatcut.motion-draft-library';
+export const MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES = 2 * 1024 * 1024;
+
+export function exportMotionDraftLibraryFile(
+  library: NamedMotionDraft[], now: number = Date.now(),
+): string {
+  return JSON.stringify({
+    kind: MOTION_DRAFT_LIBRARY_FILE_KIND,
+    version: 1,
+    exportedAt: now,
+    drafts: library.slice(0, MOTION_DRAFT_LIBRARY_LIMIT)
+      .map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+  }, null, 2);
+}
+
+/** Parse a library file; not-a-library / corrupt / empty yields null. */
+export function parseMotionDraftLibraryFile(raw: string | null): NamedMotionDraft[] | null {
+  if (!raw || raw.length > MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const file = parsed as Record<string, unknown>;
+  if (file.kind !== MOTION_DRAFT_LIBRARY_FILE_KIND || file.version !== 1) return null;
+  const library = parseMotionDraftLibrary(raw);
+  return library.length > 0 ? library : null;
+}
+
+/**
+ * Merge imported drafts into this device's library (imported wins on a
+ * name clash). Returns the updated library and how many imported drafts
+ * survived the library limit.
+ */
+export function mergeMotionDraftLibrary(
+  imported: NamedMotionDraft[],
+  storage: DraftStorage | undefined = defaultStorage(),
+): { library: NamedMotionDraft[]; importedCount: number } {
+  const names = new Set(imported.map((e) => e.name));
+  const library = [
+    ...imported,
+    ...loadMotionDraftLibrary(storage).filter((e) => !names.has(e.name)),
+  ].slice(0, MOTION_DRAFT_LIBRARY_LIMIT);
+  persistLibrary(library, storage);
+  return {
+    library,
+    importedCount: library.filter((e) => names.has(e.name)).length,
+  };
+}

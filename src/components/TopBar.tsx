@@ -5,7 +5,7 @@ import { ExportHistory } from './ExportHistory';
 import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
-import { ALL_LOCALES, RTL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
+import { ALL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
 import { LANGUAGE_MARKS, NATIVE_LANGUAGE_NAMES } from '../i18n/nativeLanguageNames';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
@@ -95,7 +95,6 @@ interface TopBarProps {
 
 export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, exportJobCount = 0, onHome, onRename, onResumeGeneration }: TopBarProps) {
   const t = useT();
-  const rtl = RTL_LOCALES.has(getLocale());
   const isMacDesktop = window.openChatCutDesktop?.platform === 'darwin';
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(projectName);
@@ -123,7 +122,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
           action cluster once the Arabic labels widen it (seen at 950px). As a
           flex item with min-width:0 it shrinks and ellipsizes instead of
           overlapping, in both directions. */}
-      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
+      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 auto', minWidth: 0, maxWidth: 'none', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
         {editing ? (
           <input autoFocus dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
@@ -133,11 +132,11 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
         )}
       </div>
 
-      {/* Pinned to the logical end: the class sets a physical margin-left:auto,
-          which in RTL pushes the cluster towards the start and leaves a gap at
-          the end. Setting both physical margins inline per direction keeps it
-          on the end edge in either language. */}
-      <div className="cc-topbar-actions" style={rtl ? { marginLeft: 0, marginRight: 'auto' } : { marginLeft: 'auto', marginRight: 0 }}>
+      {/* No auto margin here on purpose: the shared class carries a physical
+          margin-left:auto, which pushes towards the start in RTL and leaves a
+          gap at the end. The title above absorbs the free space instead, so the
+          cluster sits on the end edge in either direction. */}
+      <div className="cc-topbar-actions">
 
       {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />

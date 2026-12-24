@@ -16,12 +16,15 @@ import {
   type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
-  MOTION_DRAFT_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
-  emptyMotionDraft, exportMotionDraftFile, loadMotionDraft,
-  loadMotionDraftLibrary, motionDraftFileName, parseMotionDraftFile,
+  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  loadMotionDraft,
+  loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
+  parseMotionDraftFile, parseMotionDraftLibraryFile,
   saveMotionDraft, saveNamedMotionDraft,
   type MotionDraft, type NamedMotionDraft,
 } from '../generate/motion-draft';
+import { buildMotionSrt, hasMotionCaptions } from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -107,22 +110,41 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
   });
-  const downloadDraftFile = (name: string, draft: MotionDraft) => {
-    const blob = new Blob([exportMotionDraftFile(name, draft)], { type: 'application/json' });
+  const downloadText = (fileName: string, text: string, type: string) => {
+    const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = motionDraftFileName(name);
+    link.download = fileName;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
   };
+  const downloadDraftFile = (name: string, draft: MotionDraft) =>
+    downloadText(motionDraftFileName(name), exportMotionDraftFile(name, draft), 'application/json');
+  const downloadDraftLibraryFile = () =>
+    downloadText('openchatcut-drafts.json', exportMotionDraftLibraryFile(draftLibrary), 'application/json');
+  // Sidecar SRT with the exact burned-caption timing, for upload as a
+  // real subtitle track. BOM helps Windows players read Arabic UTF-8.
+  const downloadSrtFile = () => {
+    const srt = buildMotionSrt(motionScenes, motionSeconds);
+    if (!srt) return;
+    const base = motionDraftFileName(draftName).replace(/\.json$/, '');
+    downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
+  };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
-    const imported = file.size <= MOTION_DRAFT_FILE_MAX_BYTES
-      ? parseMotionDraftFile(await file.text().catch(() => null))
-      : null;
+    const raw = file.size <= MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES
+      ? await file.text().catch(() => null) : null;
+    const libraryFile = parseMotionDraftLibraryFile(raw);
+    if (libraryFile) {
+      const merged = mergeMotionDraftLibrary(libraryFile);
+      setDraftLibrary(merged.library);
+      setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
+      return;
+    }
+    const imported = parseMotionDraftFile(raw);
     if (!imported) {
       setMessage(t('草稿文件无效，未导入任何内容'));
       return;
@@ -307,6 +329,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             <button type="button" onClick={() => importInputRef.current?.click()} style={{ fontSize: 12 }}>
               {t('导入草稿文件')}
             </button>
+            <button type="button" disabled={draftLibrary.length === 0}
+              onClick={downloadDraftLibraryFile} style={{ fontSize: 12 }}>
+              {t('导出全部草稿')}
+            </button>
             <input ref={importInputRef} type="file" accept=".json,application/json" hidden
               aria-label={t('导入草稿文件')}
               onChange={(e) => { void importDraftFile(e.target.files?.[0]); e.target.value = ''; }} />
@@ -423,6 +449,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 style={{ fontSize: 12, alignSelf: 'flex-start' }}>
                 {t('将脚本分配到场景')}
               </button>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={downloadSrtFile}
+                  style={{ fontSize: 12 }}>
+                  {t('导出字幕 SRT')}
+                </button>
+                <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
+              </div>
             </div>
           )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
