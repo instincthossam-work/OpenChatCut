@@ -1,4 +1,4 @@
-import { DashboardQuickStart } from './dashboard/DashboardQuickStart';
+import { DashboardQuickStart, shouldShowDashboardQuickStart } from './dashboard/DashboardQuickStart';
 import './dashboard/dashboard-ux.css';
 import { theme } from '../theme';
 import { UpstreamUpdateNotice } from '../ui/UpstreamUpdateNotice';
@@ -20,7 +20,7 @@ export function Dashboard(props: DashboardProps) {
         <DesktopWindowControls />
         <DashboardTitlebarContent model={model} />
       </header>
-      {props.projects.length === 0 && <DashboardQuickStart
+      {shouldShowDashboardQuickStart(props.projects.length) && <DashboardQuickStart
         onNew={props.onNew}
         onImport={() => model.transfer.fileRef.current?.click()}
         busy={model.transfer.busy}

@@ -1,0 +1,51 @@
+# Optional visual evidence for the isolated dashboard UX PR; no deployment.
+name: Dashboard UX browser smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dashboard-ux-smoke.yml'
+      - 'scripts/dashboard-ux-smoke.mjs'
+      - 'src/components/Dashboard.tsx'
+      - 'src/components/dashboard/**'
+      - 'src/i18n/dict/ar/dashboard.ts'
+      - 'src/i18n/dict/en/dashboard.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-ux-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/ux-first-pass-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Run fresh isolated dashboard smoke with runner Chrome
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/dashboard-ux-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none node scripts/dashboard-ux-smoke.mjs
+      - name: Upload synthetic dashboard screenshots and smoke summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-ux-smoke
+          path: ${{ runner.temp }}/dashboard-ux-artifacts
+          if-no-files-found: warn
+          retention-days: 7

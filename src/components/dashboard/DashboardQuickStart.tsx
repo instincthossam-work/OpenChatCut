@@ -1,6 +1,13 @@
 import { useT } from '../../i18n/locale';
 import { Icon } from '../icons';
 
+// A pristine writable workspace includes a seeded example project. Keep the
+// quick-start useful for either an empty or a small workspace without guessing
+// whether the sole project's translated name identifies the example.
+export function shouldShowDashboardQuickStart(projectCount: number): boolean {
+  return projectCount <= 1;
+}
+
 export function DashboardQuickStart({ onNew, onImport, busy }: {
   onNew: () => void;
   onImport: () => void;
@@ -12,7 +19,7 @@ export function DashboardQuickStart({ onNew, onImport, busy }: {
       <div className="cc-dashboard-quickstart-inner">
         <div className="cc-dashboard-quickstart-copy">
           <div className="cc-dashboard-quickstart-kicker"><Icon name="film" size={18} /> OpenChatCut</div>
-          <h2 id="cc-dashboard-quickstart-title">{t('开始制作你的第一个视频')}</h2>
+          <h2 id="cc-dashboard-quickstart-title">{t('开始制作视频工程')}</h2>
           <p>{t('新建工程即可手动剪辑。需要对话式剪辑时，再配置 AI 模型。')}</p>
           <div className="cc-dashboard-quickstart-actions">
             <button type="button" className="cc-dashboard-primary" onClick={onNew}>
