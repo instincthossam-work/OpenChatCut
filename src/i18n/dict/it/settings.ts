@@ -475,6 +475,27 @@ const overrides: Record<string, string> = {
   '需确认提示': 'Conferma richiesta',
   '已就绪': 'Pronto',
   '套餐': 'Piano',
+
+  // ── Accounts hub ──
+  '我的账号': 'I miei account',
+  '订阅账号': 'Account in abbonamento',
+  '用你自己的订阅登录，无需 API Key。': 'Accedi con i tuoi abbonamenti — nessuna chiave API.',
+  '已连接 {n}/{total}': '{n}/{total} collegati',
+  '用你自己的订阅登录，无需 API Key。登录由各厂商官方流程完成，OpenChatCut 不读取或保存你的凭据。': 'Accedi con i tuoi abbonamenti — nessuna chiave API. L\'accesso avviene tramite il flusso ufficiale di ogni provider; OpenChatCut non legge né salva mai le tue credenziali.',
+  '已登录 · 待确认风险提示': 'Accesso effettuato · avviso di rischio in attesa',
+  '未连接': 'Non collegato',
+  '未检测到官方 CLI': 'CLI ufficiale non rilevata',
+  'CLI 版本不受支持': 'Versione CLI non supportata',
+  '暂时不可用': 'Temporaneamente non disponibile',
+  '编辑 Agent': 'Agente di editing',
+  '生成文案': 'Copywriting',
+  '配音': 'Voce fuori campo',
+  '在终端运行': 'Esegui nel terminale:',
+  '完成登录': 'per accedere',
+  '连接账号': 'Collega account',
+  '去确认': 'Verifica e conferma',
+  '管理': 'Gestisci',
+  '重新检测全部': 'Ricontrolla tutto',
 };
 
 export default overrides;
