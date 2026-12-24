@@ -12,6 +12,7 @@ import {
 } from '../audio/soundLibrary';
 import { Icon } from '../components/icons';
 import { tData, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { searchFold } from '../i18n/searchText';
 import { setLibraryDrag } from './drag';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
@@ -223,7 +224,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
         </div>
       )}
 
-      <div className="cc-sound-hint">{t('单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效', { n: list.length })}</div>
+      <div className="cc-sound-hint">{tCount('单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效', list.length)}</div>
     </div>
   );
 });

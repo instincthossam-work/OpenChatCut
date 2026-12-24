@@ -94,4 +94,18 @@ for (const [key, expected] of fourth) {
     assert.equal(tCount(key, Number(count)), phrase, `${key} at ${count}`);
   }
 }
-console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (${batch.length + third.length + fourth.length} asserted by form)`);
+
+// Fifth batch: the transcript panel's notices and the sound browser's hint.
+const fifth: Array<[string, Record<number, string>]> = [
+  [' · {n}词', { 1: ' · كلمة واحدة', 2: ' · كلمتان', 3: ' · 3 كلمات' }],
+  [' · 去填充词 {n}', { 1: ' · حُذفت كلمة حشو واحدة', 2: ' · حُذفت كلمتا حشو', 3: ' · حُذفت 3 كلمات حشو' }],
+  ['列出全部 {n} 段正文（默认只看当前段，避免列表过长）', { 1: 'عرض النص الكامل لفقرة واحدة (افتراضيًا تُعرض الفقرة الحالية فقط لتجنّب قائمة طويلة)', 2: 'عرض النص الكامل لفقرتين (افتراضيًا تُعرض الفقرة الحالية فقط لتجنّب قائمة طويلة)' }],
+  ['字幕显示（画面有 {n} 个文字素材，无字幕轨数据；关闭会一并隐藏）', { 1: 'عرض الترجمة (يوجد عنصر نصي واحد على الشاشة بلا بيانات مسار ترجمة؛ الإيقاف يخفيه أيضًا)', 2: 'عرض الترجمة (يوجد عنصران نصيان على الشاشة بلا بيانات مسار ترجمة؛ الإيقاف يخفيهما أيضًا)', 3: 'عرض الترجمة (توجد 3 عناصر نصية على الشاشة بلا بيانات مسار ترجمة؛ الإيقاف يخفيها أيضًا)' }],
+  ['单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效', { 1: 'انقر للاستماع · انقر نقرًا مزدوجًا أو زر + أو اسحب إلى مسار الصوت · مؤثر صوتي واحد', 3: 'انقر للاستماع · انقر نقرًا مزدوجًا أو زر + أو اسحب إلى مسار الصوت · 3 مؤثرات صوتية' }],
+];
+for (const [key, expected] of fifth) {
+  for (const [count, phrase] of Object.entries(expected)) {
+    assert.equal(tCount(key, Number(count)), phrase, `${key} at ${count}`);
+  }
+}
+console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (${batch.length + third.length + fourth.length + fifth.length} asserted by form)`);

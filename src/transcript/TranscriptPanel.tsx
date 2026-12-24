@@ -142,7 +142,7 @@ export function TranscriptPanel({
     onCleanScript(focusItem.id, { silenceFrames: Math.round(compressSec * fps), removeFillers });
     setPauseResult(
       t('已压缩 {count} 处长停顿到 {sec}s（约省 {saved}s）', { count, sec: compressSec, saved: (savedMs / 1000).toFixed(1) })
-      + (removeFillers ? t(' · 去填充词 {n}', { n: fillers }) : ''),
+      + (removeFillers ? tCount(' · 去填充词 {n}', fillers) : ''),
     );
   };
 
@@ -263,8 +263,8 @@ export function TranscriptPanel({
             <div className="cc-tx-empty-title">{t('转写词级文字稿')}</div>
             <p className="cc-tx-muted">
               {localProvider
-                ? t('多语言词级转写 · 本地模型 · 该轨共 {n} 段会逐段转写（免费、离线、素材不出本机）。转写后可点词删减（删词=剪音频）。', { n: clips.length })
-                : t('多语言词级转写 · 说话人分离 · 该轨共 {n} 段会逐段上传。转写后可点词删减（删词=剪音频）。', { n: clips.length })}
+                ? tCount('多语言词级转写 · 本地模型 · 该轨共 {n} 段会逐段转写（免费、离线、素材不出本机）。转写后可点词删减（删词=剪音频）。', clips.length)
+                : tCount('多语言词级转写 · 说话人分离 · 该轨共 {n} 段会逐段上传。转写后可点词删减（删词=剪音频）。', clips.length)}
             </p>
             {skippedMusic > 0 && (
               <label className="cc-tx-check music">
@@ -308,7 +308,7 @@ export function TranscriptPanel({
                       const n = c.transcript?.length ?? 0;
                       return (
                         <option key={c.id} value={c.id}>
-                          {i + 1}/{clips.length} · {clipLabel(c, 40)}{n ? t(' · {n}词', { n }) : t(' · 未转写')}{c.transcriptStale ? t(' · 已失效') : ''}
+                          {i + 1}/{clips.length} · {clipLabel(c, 40)}{n ? tCount(' · {n}词', n) : t(' · 未转写')}{c.transcriptStale ? t(' · 已失效') : ''}
                         </option>
                       );
                     })}
@@ -347,7 +347,7 @@ export function TranscriptPanel({
                       checked={showAllSections}
                       onChange={(e) => setShowAllSections(e.target.checked)}
                     />
-                    {t('列出全部 {n} 段正文（默认只看当前段，避免列表过长）', { n: clips.length })}
+                    {tCount('列出全部 {n} 段正文（默认只看当前段，避免列表过长）', clips.length)}
                   </label>
                 )}
               </div>

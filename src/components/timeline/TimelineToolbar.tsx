@@ -7,6 +7,7 @@ import { Icon, type IconName } from '../icons';
 import { ASPECT_PRESETS, captionTrackEntries, type TimelineState } from '../../editor/types';
 import type { EditorCommands } from '../../editor/store';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { useFocusReturn } from '../../hooks/useFocusReturn';
 import { invokeAction } from '../../shortcuts/actionRegistry';
 import { MIN_TIME_ZOOM, fmt, type EditMode } from './timelineUtil';
@@ -230,7 +231,7 @@ export function TimelineToolbar({
       <button className={`cc-caption-toggle cc-tip cc-tip-r${captionsVisible ? ' active' : ''}`} data-tip={hasCaptions
         ? captionTracks.length
           ? t('字幕显示')
-          : t('字幕显示（画面有 {n} 个文字素材，无字幕轨数据；关闭会一并隐藏）', { n: textClipCount })
+          : tCount('字幕显示（画面有 {n} 个文字素材，无字幕轨数据；关闭会一并隐藏）', textClipCount)
         : t('字幕显示（暂无字幕或文字素材，先转写或让 Agent 生成）')} aria-label={t('字幕显示')} disabled={!hasCaptions} onClick={() => commands.setCaptionsHidden(captionsVisible)}><Icon name="captions" size={17} /><span>{captionsVisible ? t('开启') : t('未开启')}</span><Icon name="chevronDown" size={13} /></button>
       <TB icon="fullscreen" title={t('全屏预览')} tipRight onClick={() => invokeAction('fullscreen', undefined, 'toolbar')} />
       </div>
