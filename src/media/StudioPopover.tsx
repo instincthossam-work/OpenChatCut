@@ -17,6 +17,7 @@ export function StudioPopover({ id, label, anchorRef, onClose, children }: Studi
   const closeRef = useRef<HTMLButtonElement>(null);
   const [bounds, setBounds] = useState<CSSProperties>({ visibility: 'hidden' });
   useLayoutEffect(() => {
+    let frame = 0;
     const update = () => {
       const anchor = anchorRef.current?.getBoundingClientRect();
       if (!anchor) return;
@@ -26,14 +27,25 @@ export function StudioPopover({ id, label, anchorRef, onClose, children }: Studi
         visibility: 'visible',
       });
     };
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(update);
+    };
     update();
+    const observer = new ResizeObserver(schedule);
+    if (anchorRef.current) {
+      observer.observe(anchorRef.current);
+      if (anchorRef.current.parentElement) observer.observe(anchorRef.current.parentElement);
+    }
     const initialFocus = window.requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
+    window.addEventListener('resize', schedule);
+    window.addEventListener('scroll', schedule, true);
     return () => {
       window.cancelAnimationFrame(initialFocus);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', schedule, true);
     };
   }, [anchorRef]);
 
