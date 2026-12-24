@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import {
-  MOTION_DRAFT_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
-  emptyMotionDraft, exportMotionDraftFile, loadMotionDraft,
-  loadMotionDraftLibrary, motionDraftFileName, normalizeDraftName,
+  MOTION_DRAFT_FILE_MAX_BYTES, MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES,
+  clearMotionDraft, deleteNamedMotionDraft,
+  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  loadMotionDraft,
+  loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
+  normalizeDraftName,
   parseMotionDraft, parseMotionDraftFile, parseMotionDraftLibrary,
+  parseMotionDraftLibraryFile,
   saveMotionDraft, saveNamedMotionDraft, serializeMotionDraft,
   type MotionDraft,
 } from './motion-draft';
@@ -196,5 +200,44 @@ assert.equal(motionDraftFileName('../../etc/passwd'), 'etc passwd.json');
 assert.equal(motionDraftFileName('a/b\\c:d'), 'a b c d.json');
 assert.equal(motionDraftFileName('   '), 'openchatcut-draft.json');
 assert.equal(motionDraftFileName('...'), 'openchatcut-draft.json');
+
+
+// Whole-library file: round-trip, rejection, and merge semantics.
+const libFile = exportMotionDraftLibraryFile([
+  { name: 'شورتس المنتج', savedAt: 111, draft },
+  { name: 'شورتس تاني', savedAt: 222, draft: withBlob },
+], 999);
+const libImported = parseMotionDraftLibraryFile(libFile);
+assert.equal(libImported?.length, 2);
+assert.equal(libImported?.[0].name, 'شورتس المنتج');
+assert.deepEqual(libImported?.[0].draft, draft);
+assert.equal(libImported?.[1].draft.scenes.length, 2, 'blob scene not exported');
+assert.equal(parseMotionDraftLibraryFile(null), null);
+assert.equal(parseMotionDraftLibraryFile('{nope'), null);
+assert.equal(parseMotionDraftLibraryFile(exportMotionDraftFile('x', draft, 1)), null,
+  'single-draft file is not a library file');
+assert.equal(parseMotionDraftLibraryFile(JSON.stringify({
+  kind: 'openchatcut.motion-draft-library', version: 2, drafts: [],
+})), null, 'future version rejected');
+assert.equal(parseMotionDraftLibraryFile(JSON.stringify({
+  kind: 'openchatcut.motion-draft-library', version: 1, drafts: [],
+})), null, 'empty library rejected');
+assert.equal(parseMotionDraftLibraryFile(
+  ' '.repeat(MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES + 1)), null, 'oversized rejected');
+// Merge: imported replaces same-named local, other local drafts kept.
+const mergeMem = new Map<string, string>();
+const mergeStorage = {
+  getItem: (k: string) => mergeMem.get(k) ?? null,
+  setItem: (k: string, v: string) => { mergeMem.set(k, v); },
+  removeItem: (k: string) => { mergeMem.delete(k); },
+};
+saveNamedMotionDraft('شورتس المنتج', { ...draft, script: 'قديم' }, mergeStorage, 1);
+saveNamedMotionDraft('محلية بس', draft, mergeStorage, 2);
+const merged = mergeMotionDraftLibrary(libImported ?? [], mergeStorage);
+assert.equal(merged.importedCount, 2);
+assert.deepEqual(merged.library.map((e) => e.name),
+  ['شورتس المنتج', 'شورتس تاني', 'محلية بس']);
+assert.equal(merged.library[0].draft.script, draft.script, 'imported wins clash');
+assert.deepEqual(loadMotionDraftLibrary(mergeStorage), merged.library, 'merge persisted');
 
 console.log('motion-draft.verify: ok');
