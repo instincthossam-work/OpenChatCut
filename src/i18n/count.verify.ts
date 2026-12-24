@@ -108,4 +108,8 @@ for (const [key, expected] of fifth) {
     assert.equal(tCount(key, Number(count)), phrase, `${key} at ${count}`);
   }
 }
-console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (${batch.length + third.length + fourth.length + fifth.length} asserted by form)`);
+
+assert.equal(tCount('项操作', 1), 'عملية واحدة');
+assert.equal(tCount('项操作', 2), 'عمليتان');
+assert.equal(tCount('项操作', 5), '5 عمليات');
+console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok`);

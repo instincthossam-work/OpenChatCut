@@ -308,6 +308,13 @@ const AR_COUNTED: Record<string, PluralForms> = {
     many: 'انقر للاستماع · انقر نقرًا مزدوجًا أو زر + أو اسحب إلى مسار الصوت · {n} مؤثرًا صوتيًا',
     other: 'انقر للاستماع · انقر نقرًا مزدوجًا أو زر + أو اسحب إلى مسار الصوت · {n} مؤثر صوتي',
   },
+  '项操作': {
+    one: 'عملية واحدة',
+    two: 'عمليتان',
+    few: '{n} عمليات',
+    many: '{n} عملية',
+    other: '{n} عملية',
+  },
 };
 
 /** Categories whose Arabic wording reads with the number in front of the noun. */
