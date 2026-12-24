@@ -40,6 +40,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
   const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
   const [motionSeconds, setMotionSeconds] = useState(5);
+  const [motionCaptions, setMotionCaptions] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -86,7 +87,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         setMessage(t('افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت'));
       } else if (isMotion) {
         const asset = await submitMotionVideo({
-          scenes: motionImages.map((src) => ({ src })),
+          scenes: motionImages.map((src) => ({
+            src, caption: motionCaptions[src]?.trim() || undefined,
+          })),
           audioSrc: motionAudio || undefined,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
@@ -175,16 +178,25 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             {poolImages.map((a) => {
               const order = motionImages.indexOf(a.src);
               return (
-                <label key={a.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input type="checkbox" checked={order >= 0} onChange={() => toggleMotionImage(a.src)} />
-                  <span>{a.name}</span>
-                  {order >= 0 && <b>{order + 1}</b>}
-                </label>
+                <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                    <input type="checkbox" checked={order >= 0} onChange={() => toggleMotionImage(a.src)} />
+                    <span>{a.name}</span>
+                    {order >= 0 && <b>{order + 1}</b>}
+                  </label>
+                  {order >= 0 && (
+                    <input type="text" maxLength={280} value={motionCaptions[a.src] ?? ''}
+                      onChange={(e) => setMotionCaptions((cur) => ({ ...cur, [a.src]: e.target.value }))}
+                      placeholder={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
+                      aria-label={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
+                      style={{ fontSize: 12, marginInlineStart: 22 }} />
+                  )}
+                </div>
               );
             })}
           </div>
           {poolImages.length === 0 && <small>{t('لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة')}</small>}
-          {motionImages.length > 0 && <small>{t('{n} مشهد مختار', { n: motionImages.length })}</small>}
+          {motionImages.length > 0 && <small>{t('{n} مشهد مختار', { n: motionImages.length })} — {t('ستُحرق الترجمة على الفيديو نفسه')}</small>}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
             aria-label={t('الصوت المصاحب (اختياري)')}>
             <option value="">{t('بدون صوت')}</option>
