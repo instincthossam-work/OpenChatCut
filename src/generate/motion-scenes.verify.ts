@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
-  addScene, distributeScript, duplicateScene, fitScenesToAudio, motionDraftTotal,
-  moveScene, removeScene, updateScene, type MotionSceneDraft,
+  addScene, createMotionBulkUndo, distributeScript, duplicateScene,
+  fitScenesToAudio, motionDraftTotal, moveScene, redoMotionBulk, removeScene,
+  undoMotionBulk, updateScene, type MotionSceneDraft,
 } from './motion-scenes';
 
 let seq = 0;
@@ -91,5 +92,29 @@ assert.equal(fitScenesToAudio(voiced, 1), null, 'shorter than scene minimums');
 assert.equal(fitScenesToAudio(voiced, 61), null, 'longer than 2 scenes can hold');
 assert.equal(fitScenesToAudio([], 10), null);
 assert.equal(fitScenesToAudio(many, 121), null, 'past whole-clip limit');
+
+
+// Bulk undo/redo: script distribution and audio fit are reversible,
+// but only until the scenes change any other way.
+const bulkBefore = distributeScript(voiced, 'قديمة واحد\nقديمة اتنين');
+const bulkAfter = distributeScript(bulkBefore, 'جديدة واحد\nجديدة اتنين');
+const bulkUndo = createMotionBulkUndo('script', bulkBefore, bulkAfter);
+assert.ok(bulkUndo);
+assert.equal(undoMotionBulk(bulkAfter, bulkUndo), bulkBefore);
+assert.equal(redoMotionBulk(bulkBefore, bulkUndo), bulkAfter);
+// A manual edit after the rewrite disables both directions.
+const edited = updateScene(bulkAfter, bulkAfter[0].id, { caption: 'تعديل يدوي' });
+assert.equal(undoMotionBulk(edited, bulkUndo), null);
+assert.equal(redoMotionBulk(edited, bulkUndo), null);
+assert.equal(undoMotionBulk(bulkAfter, null), null);
+// A rewrite that changes nothing offers no undo.
+assert.equal(createMotionBulkUndo('script', bulkBefore, bulkBefore), null);
+assert.equal(
+  createMotionBulkUndo('script', bulkBefore, distributeScript(bulkBefore, 'قديمة واحد\nقديمة اتنين')),
+  null, 'identical captions = no-op rewrite',
+);
+const fitUndo = createMotionBulkUndo('audio-fit', voiced, fitted);
+assert.ok(fitUndo);
+assert.equal(undoMotionBulk(fitted, fitUndo), voiced);
 
 console.log('motion-scenes.verify: ok');
