@@ -122,7 +122,7 @@ const hint: React.CSSProperties = { padding: '28px 12px', textAlign: 'center', c
 const row: React.CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', borderRadius: 6, cursor: 'pointer',
 };
-const cell: React.CSSProperties = { color: theme.textDim, fontSize: 11.5, fontVariantNumeric: 'tabular-nums', flexShrink: 0, width: 64, textAlign: 'right' };
+const cell: React.CSSProperties = { color: theme.textDim, fontSize: 11.5, fontVariantNumeric: 'tabular-nums', flexShrink: 0, width: 64, textAlign: 'end' };
 const miniBtn: React.CSSProperties = { background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 13, padding: '2px 6px', borderRadius: 5 };
 const dangerBtn: React.CSSProperties = {
   background: theme.accent, border: 'none', color: theme.onAccent, cursor: 'pointer',

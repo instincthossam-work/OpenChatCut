@@ -122,7 +122,7 @@ function SlashSkillRow({ skill, index, activeIndex, selected, onActivate, onHove
   return (
     <button type="button" onClick={() => onActivate(skill)} onMouseEnter={() => onHover(index)}
       onMouseLeave={() => { if (activeIndex === index) onHover(-1); }}
-      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', background: index === activeIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'start', background: index === activeIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}>
       <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name="wand" size={15} /></span>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>

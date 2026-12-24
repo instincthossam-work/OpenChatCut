@@ -385,7 +385,7 @@ export const TemplateBrowser = memo(function TemplateBrowser({ templates, onAdd,
   );
 });
 const menuItem: React.CSSProperties = {
-  display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none',
+  display: 'block', width: '100%', textAlign: 'start', background: 'none', border: 'none',
   color: theme.text, cursor: 'pointer', fontSize: 12, padding: '7px 8px', borderRadius: 5,
   boxSizing: 'border-box',
 };

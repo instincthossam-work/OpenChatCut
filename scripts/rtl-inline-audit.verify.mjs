@@ -68,6 +68,21 @@ for (const file of walk(SRC)) {
   });
 }
 
+// Text alignment must use start/end, never left/right: `start` follows the
+// document direction, so Arabic menus and list rows align to the right edge.
+const textAlign = [];
+for (const file of walk(SRC)) {
+  const relative = path.relative(ROOT, file).split(path.sep).join('/');
+  if (/\.verify\.(tsx?|mjs)$/.test(relative)) continue;
+  if (!/\.(tsx|css)$/.test(relative)) continue;
+  fs.readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
+    const inline = line.match(/textAlign:\s*'(left|right)'/);
+    const stylesheet = line.match(/text-align:\s*(left|right)/);
+    const match = inline ?? stylesheet;
+    if (match) textAlign.push({ file: relative, line: index + 1, side: match[1] });
+  });
+}
+
 const real = hits.filter((hit) => !hit.computed);
 const computed = hits.filter((hit) => hit.computed);
 
@@ -81,6 +96,13 @@ if (process.argv.includes('--json')) {
     for (const hit of list) console.log(`  L${hit.line}  ${hit.anchor}`);
   }
   console.log(`\nrtl-inline-audit: ${real.length} physical anchors in ${byFile.size} files, ${computed.length} computed coordinates ignored (baseline ${BASELINE})`);
+  console.log(`rtl-inline-audit: ${textAlign.length} physical text-align declarations (must be 0)`);
+}
+
+if (textAlign.length > 0) {
+  for (const hit of textAlign) console.error(`  ${hit.file}:${hit.line} uses text-align ${hit.side}; use start/end instead`);
+  console.error(`rtl-inline-audit: ${textAlign.length} physical text-align declarations remain.`);
+  process.exit(1);
 }
 
 if (real.length > BASELINE) {

@@ -21,7 +21,7 @@ export function ToolGroupRow({ name, items, onOpenSettings }: { name: string; it
       <button
         onClick={() => setOpen((o) => !o)}
         title={open ? t('收起') : t('展开全部')}
-        style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', cursor: 'pointer', color: theme.textDim, fontSize: 12.5, padding: 0, textAlign: 'left' }}
+        style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'none', border: 'none', cursor: 'pointer', color: theme.textDim, fontSize: 12.5, padding: 0, textAlign: 'start' }}
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: anyError ? theme.danger : GREEN, flexShrink: 0 }} />
         <span style={{ fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 0.2 }}>{name}</span>
