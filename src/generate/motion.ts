@@ -7,6 +7,8 @@ export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
   src: string;
   motion?: MotionKind;
+  /** Optional caption burned onto this scene. */
+  caption?: string;
 }
 
 export interface SubmitMotionVideoArgs {
@@ -27,7 +29,8 @@ const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.ran
 
 /**
  * Free local motion video: the server renders a camera-move clip from one
- * or more still images (plus an optional voice/music track) with ffmpeg
+ * or more still images (plus an optional voice/music track and per-scene
+ * burned captions) with ffmpeg
  * (POST /generate/motion-video). No provider call, no spend. Returns a
  * media-pool-ready video asset.
  */
