@@ -141,3 +141,96 @@ export function deriveAccountSummaries(input: AccountStatusInput): readonly Acco
 export function connectedAccountCount(summaries: readonly AccountSummary[]): number {
   return summaries.filter((s) => s.state === 'connected').length;
 }
+
+// ── Expanded service catalog ────────────────────────────────────────────────
+// Beyond the three subscription CLIs above, the hub lists every service a
+// user may connect, grouped. Detection is honest: a card is "connected" only
+// when its existing keystore entries are configured (boolean presence, never
+// values) or its official CLI reports authenticated. Services with no
+// integration yet are explicit manual placeholders — never faked as connected.
+export type ServiceGroup = 'ai' | 'media' | 'publishing' | 'storage' | 'dev';
+export type CostBadge = 'subscription' | 'free' | 'paid' | 'paid-off' | 'manual';
+export type ServicePower = AccountPower | 'video' | 'music' | 'publish' | 'storage' | 'dev' | 'research';
+export type ServiceState = 'connected' | 'not-connected' | 'manual' | 'disabled';
+
+export interface ServiceDefinition {
+  readonly id: string;
+  readonly title: string;
+  readonly group: ServiceGroup;
+  readonly vendor: string;
+  readonly cost: CostBadge;
+  readonly powers: readonly ServicePower[];
+  /** Existing settings page key, or null for manual placeholders. */
+  readonly settingsRoute: string | null;
+  /** Keystore names whose configured-presence means connected. */
+  readonly detectKeys?: readonly string[];
+  /** Chinese original; i18n key. */
+  readonly note: string;
+}
+
+const SUB_NOTE = '订阅登录或在对应页面配置；凭据不由 OpenChatCut 读取。';
+const KEY_NOTE = '在对应页面配置你自己的 Key 后自动显示已连接；费用由该服务账单决定。';
+const MANUAL_NOTE = '尚未接入：此卡片仅作占位，不会假装已连接。';
+const PUBLISH_NOTE = '通过 Upload-Post 发布：先在那里连接账号并配置 Profile。';
+
+export const SERVICE_DEFINITIONS: readonly ServiceDefinition[] = [
+  // AI subscriptions / models
+  { id: 'muse', title: 'Muse', group: 'ai', vendor: 'llm', cost: 'manual', powers: ['agent', 'text'], settingsRoute: null, note: 'Muse 暂无官方 CLI 接入 OpenChatCut：此卡片仅作占位，不会假装已连接。' },
+  { id: 'grok', title: 'Grok / xAI', group: 'ai', vendor: 'xai', cost: 'subscription', powers: ['agent', 'image', 'video'], settingsRoute: 'llm/xai-oauth', detectKeys: ['LLM_XAI_OAUTH_API_KEY'], note: SUB_NOTE },
+  { id: 'copilot', title: 'GitHub Copilot', group: 'ai', vendor: 'copilot', cost: 'subscription', powers: ['agent'], settingsRoute: 'llm/copilot', note: SUB_NOTE },
+  { id: 'perplexity', title: 'Perplexity', group: 'ai', vendor: 'llm', cost: 'manual', powers: ['research'], settingsRoute: null, note: MANUAL_NOTE },
+  { id: 'deepseek', title: 'DeepSeek', group: 'ai', vendor: 'deepseek', cost: 'paid', powers: ['agent', 'text'], settingsRoute: 'llm/deepseek', detectKeys: ['LLM_DEEPSEEK_API_KEY'], note: KEY_NOTE },
+  { id: 'qwen', title: 'Qwen', group: 'ai', vendor: 'qwen', cost: 'paid', powers: ['agent', 'text'], settingsRoute: 'llm/qwen', detectKeys: ['LLM_QWEN_API_KEY'], note: KEY_NOTE },
+  { id: 'kimi', title: 'Kimi', group: 'ai', vendor: 'kimi', cost: 'paid', powers: ['agent', 'text'], settingsRoute: 'llm/kimi', detectKeys: ['LLM_KIMI_API_KEY'], note: KEY_NOTE },
+  { id: 'mistral', title: 'Mistral', group: 'ai', vendor: 'mistral', cost: 'paid', powers: ['agent', 'text', 'voice'], settingsRoute: 'llm/mistral', detectKeys: ['LLM_MISTRAL_API_KEY'], note: KEY_NOTE },
+  { id: 'glm', title: 'GLM / Zhipu', group: 'ai', vendor: 'glm', cost: 'paid', powers: ['agent', 'text'], settingsRoute: 'llm/glm', detectKeys: ['LLM_GLM_API_KEY'], note: KEY_NOTE },
+  { id: 'openrouter', title: 'OpenRouter', group: 'ai', vendor: 'openrouter', cost: 'paid', powers: ['agent', 'text'], settingsRoute: 'llm/openrouter', detectKeys: ['LLM_OPENROUTER_API_KEY'], note: KEY_NOTE },
+  { id: 'ollama', title: 'Ollama (Local)', group: 'ai', vendor: 'ollama', cost: 'free', powers: ['agent', 'text'], settingsRoute: 'llm/ollama', note: '本地运行，免费；状态以对应页面测试连接为准。' },
+  // Media generation
+  { id: 'fal', title: 'Fal.ai', group: 'media', vendor: 'fal', cost: 'paid', powers: ['image', 'video'], settingsRoute: 'image/fal', detectKeys: ['FAL_KEY'], note: KEY_NOTE },
+  { id: 'ofox', title: 'OFox', group: 'media', vendor: 'ofox', cost: 'paid', powers: ['video', 'agent'], settingsRoute: 'video/ofox', detectKeys: ['LLM_OFOX_API_KEY'], note: KEY_NOTE },
+  { id: 'minimax', title: 'MiniMax / Hailuo', group: 'media', vendor: 'minimax', cost: 'paid', powers: ['image', 'video', 'voice', 'music'], settingsRoute: 'image/minimax', detectKeys: ['MINIMAX_API_KEY'], note: KEY_NOTE },
+  { id: 'seedance', title: 'Seedance', group: 'media', vendor: 'seedance', cost: 'paid', powers: ['video'], settingsRoute: 'video/seedance', detectKeys: ['SEEDANCE_API_KEY'], note: KEY_NOTE },
+  { id: 'kling', title: 'Kling', group: 'media', vendor: 'kling', cost: 'paid', powers: ['video'], settingsRoute: 'video/kling', detectKeys: ['KLING_API_KEY'], note: KEY_NOTE },
+  { id: 'elevenlabs', title: 'ElevenLabs', group: 'media', vendor: 'elevenlabs', cost: 'paid', powers: ['voice'], settingsRoute: 'voice/elevenlabs', detectKeys: ['ELEVENLABS_API_KEY'], note: KEY_NOTE },
+  { id: 'edge-tts', title: 'Edge TTS', group: 'media', vendor: 'edgetts', cost: 'free', powers: ['voice'], settingsRoute: 'voice/edge', detectKeys: ['EDGE_TTS_RISK_ACK'], note: '免费非官方接口；确认风险提示后启用。' },
+  { id: 'mureka', title: 'Mureka', group: 'media', vendor: 'mureka', cost: 'paid', powers: ['music'], settingsRoute: 'music/mureka', detectKeys: ['MUREKA_API_KEY'], note: KEY_NOTE },
+  { id: 'sonilo', title: 'Sonilo', group: 'media', vendor: 'sonilo', cost: 'paid', powers: ['music'], settingsRoute: 'music/sonilo', detectKeys: ['SONILO_API_KEY'], note: KEY_NOTE },
+  { id: 'higgsfield', title: 'Higgsfield', group: 'media', vendor: 'llm', cost: 'paid-off', powers: ['image', 'video'], settingsRoute: null, note: '付费 API 默认关闭，未接入；不会产生任何费用。' },
+  { id: 'suno', title: 'Suno', group: 'media', vendor: 'llm', cost: 'manual', powers: ['music'], settingsRoute: null, note: MANUAL_NOTE },
+  { id: 'udio', title: 'Udio', group: 'media', vendor: 'llm', cost: 'manual', powers: ['music'], settingsRoute: null, note: MANUAL_NOTE },
+  // Publishing (all via existing Upload-Post integration)
+  { id: 'youtube', title: 'YouTube', group: 'publishing', vendor: 'uploadpost', cost: 'free', powers: ['publish'], settingsRoute: 'publish/upload-post', detectKeys: ['UPLOAD_POST_API_KEY'], note: PUBLISH_NOTE },
+  { id: 'tiktok', title: 'TikTok', group: 'publishing', vendor: 'uploadpost', cost: 'free', powers: ['publish'], settingsRoute: 'publish/upload-post', detectKeys: ['UPLOAD_POST_API_KEY'], note: PUBLISH_NOTE },
+  { id: 'instagram', title: 'Instagram', group: 'publishing', vendor: 'uploadpost', cost: 'free', powers: ['publish'], settingsRoute: 'publish/upload-post', detectKeys: ['UPLOAD_POST_API_KEY'], note: PUBLISH_NOTE },
+  { id: 'facebook', title: 'Facebook', group: 'publishing', vendor: 'uploadpost', cost: 'free', powers: ['publish'], settingsRoute: 'publish/upload-post', detectKeys: ['UPLOAD_POST_API_KEY'], note: PUBLISH_NOTE },
+  { id: 'x', title: 'X', group: 'publishing', vendor: 'uploadpost', cost: 'free', powers: ['publish'], settingsRoute: 'publish/upload-post', detectKeys: ['UPLOAD_POST_API_KEY'], note: PUBLISH_NOTE },
+  // Storage
+  { id: 'local-disk', title: 'Local Disk', group: 'storage', vendor: 'localdisk', cost: 'free', powers: ['storage'], settingsRoute: 'storage/projects', note: '工程默认保存在本机。' },
+  { id: 'r2', title: 'Cloudflare R2 / S3', group: 'storage', vendor: 'r2', cost: 'paid', powers: ['storage'], settingsRoute: 'storage/r2', detectKeys: ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET'], note: KEY_NOTE },
+  { id: 'google-drive', title: 'Google Drive', group: 'storage', vendor: 'gemini', cost: 'manual', powers: ['storage'], settingsRoute: null, note: MANUAL_NOTE },
+  // Dev
+  { id: 'github', title: 'GitHub', group: 'dev', vendor: 'copilot', cost: 'subscription', powers: ['dev', 'agent'], settingsRoute: 'llm/copilot', note: SUB_NOTE },
+];
+
+export interface ServiceSummary {
+  readonly id: string;
+  readonly group: ServiceGroup;
+  readonly state: ServiceState;
+}
+
+/** configured: boolean presence per keystore name (never values). */
+export function deriveServiceSummaries(
+  configured: Readonly<Record<string, boolean>>,
+  copilotAuthenticated?: boolean,
+): readonly ServiceSummary[] {
+  return SERVICE_DEFINITIONS.map((def) => {
+    let state: ServiceState;
+    if (def.cost === 'paid-off') state = 'disabled';
+    else if (!def.settingsRoute) state = 'manual';
+    else if (def.id === 'copilot' || def.id === 'github') state = copilotAuthenticated ? 'connected' : 'not-connected';
+    else if (def.detectKeys?.length) state = def.detectKeys.every((k) => configured[k]) ? 'connected' : 'not-connected';
+    else state = 'not-connected';
+    return { id: def.id, group: def.group, state };
+  });
+}

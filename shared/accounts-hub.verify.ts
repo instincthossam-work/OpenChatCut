@@ -48,3 +48,25 @@ for (const def of ACCOUNT_DEFINITIONS) {
 assert.equal(ACCOUNT_DEFINITIONS.find((d) => d.id === 'google')?.powers.includes('image'), true);
 
 console.log('accounts-hub.verify: states, risk-ack gate, api-key exclusion, definitions OK');
+
+// Expanded catalog: honest states, grouping, paid-off/manual never connected.
+import { SERVICE_DEFINITIONS, deriveServiceSummaries } from './accounts-hub.ts';
+assert.ok(SERVICE_DEFINITIONS.length >= 30, 'catalog size');
+assert.deepEqual([...new Set(SERVICE_DEFINITIONS.map((d) => d.group))].sort(),
+  ['ai', 'dev', 'media', 'publishing', 'storage']);
+let svc = deriveServiceSummaries({});
+assert.equal(svc.find((s) => s.id === 'higgsfield')?.state, 'disabled');
+assert.equal(svc.find((s) => s.id === 'muse')?.state, 'manual');
+assert.equal(svc.find((s) => s.id === 'suno')?.state, 'manual');
+assert.equal(svc.find((s) => s.id === 'fal')?.state, 'not-connected');
+svc = deriveServiceSummaries({ FAL_KEY: true, UPLOAD_POST_API_KEY: true, R2_ACCOUNT_ID: true }, true);
+assert.equal(svc.find((s) => s.id === 'fal')?.state, 'connected');
+assert.equal(svc.find((s) => s.id === 'youtube')?.state, 'connected');
+assert.equal(svc.find((s) => s.id === 'r2')?.state, 'not-connected'); // needs all four
+assert.equal(svc.find((s) => s.id === 'copilot')?.state, 'connected');
+assert.equal(svc.find((s) => s.id === 'github')?.state, 'connected');
+for (const def of SERVICE_DEFINITIONS) {
+  assert.ok(def.powers.length > 0, def.id);
+  if (!def.settingsRoute) assert.ok(['manual', 'paid-off'].includes(def.cost), def.id);
+}
+console.log('accounts-hub.verify: expanded catalog OK');
