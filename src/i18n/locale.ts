@@ -12,7 +12,10 @@ export { ensureLocaleDict } from './dictRegistry';
 
 export type Locale = 'zh' | 'en' | 'it' | 'ru' | 'ar';
 
-export const ALL_LOCALES: readonly Locale[] = ['ar', 'zh', 'en', 'it', 'ru'];
+// Order matters: the language pill in the top bar cycles through this list one
+// click at a time. Arabic sits next to English so an Arabic user reaches English
+// in a single click, and Chinese is never the first stop after Arabic.
+export const ALL_LOCALES: readonly Locale[] = ['ar', 'en', 'zh', 'it', 'ru'];
 
 /** Right-to-left locales: the whole UI mirrors via document.dir. */
 export const RTL_LOCALES: ReadonlySet<Locale> = new Set(['ar']);
