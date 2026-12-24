@@ -134,6 +134,8 @@ try {
       void send(allowed ? 'Fetch.continueRequest' : 'Fetch.failRequest', {
         requestId: event.params.requestId, ...(allowed ? {} : { errorReason: 'BlockedByClient' }),
       }).catch(() => undefined);
+    } else if (event.method === 'Browser.downloadWillBegin' || event.method === 'Page.downloadWillBegin') {
+      report('Browser download suggestion: '+JSON.stringify({name:event.params.suggestedFilename,urlScheme:String(event.params.url).split(':')[0]}));
     } else if (event.method === 'Page.fileChooserOpened') {
       chooser = event.params;
     }
@@ -142,7 +144,7 @@ try {
   await send('DOM.enable');
   await send('Runtime.enable');
   await send('Network.enable');
-  await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
+  await send('Fetch.enable', { patterns: [{urlPattern:'http://*',requestStage:'Request'},{urlPattern:'https://*',requestStage:'Request'}] });
   await send('Page.setInterceptFileChooserDialog', { enabled: true });
 
   async function evaluate(expression) {

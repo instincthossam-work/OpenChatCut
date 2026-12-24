@@ -58,18 +58,23 @@ export async function verifyStudioDownloads(ctx) {
   assert.equal(displayedName,name,'typed draft name in real UI');
   report('Studio draft name entered: '+displayedName);
 
+  await evaluate(`window.__qaStudioDownloadNames=[];document.addEventListener('click',e=>{const a=e.target.closest?.('a[download]');if(a&&a.href.startsWith('blob:'))window.__qaStudioDownloadNames.push(a.download);},true);`);
+  const assertDownloadName=async(expected)=>{const names=await eventually(()=>evaluate('window.__qaStudioDownloadNames'), 'download anchor name');report('Studio download anchor names: '+JSON.stringify(names));assert.equal(names.at(-1),expected);};
   const jsonPath=join(downloadDir,name+'.json'), libPath=join(downloadDir,'openchatcut-drafts.json');
   const srtPath=join(downloadDir,name+'.srt');
   const readWhenReady=async(file)=>{try{return await eventually(async()=>{const data=await readFile(file);return data.length?data:null;},'actual browser download '+file,30000);}catch(e){report('Download directory entries: '+JSON.stringify(await readdir(downloadDir)));throw e;}};
   await press(studio+' button','صدّر ملف مسودة','single JSON actual export');
+  await assertDownloadName(name+'.json');
   const single=JSON.parse((await readWhenReady(jsonPath)).toString('utf8'));
   assert.equal(single.kind,'openchatcut.motion-draft');assert.equal(single.name,name);
   assert.deepEqual(single.draft.scenes.map(s=>[s.caption,s.seconds]),[['الأولى 2026 AI',2],['الثانية',4]]);
   await press(studio+' button','صدّر كل المسودات','whole library actual export');
+  await assertDownloadName('openchatcut-drafts.json');
   const library=JSON.parse((await readWhenReady(libPath)).toString('utf8'));
   assert.equal(library.kind,'openchatcut.motion-draft-library');
   assert.ok(library.drafts.some(e=>e.name===name && e.draft.scenes.length===2));
   await press(studio+' button','صدّر ملف ترجمة SRT','SRT actual export');
+  await assertDownloadName(name+'.srt');
   const raw=await readWhenReady(srtPath);
   assert.deepEqual([...raw.subarray(0,3)],[0xef,0xbb,0xbf]);
   assert.equal(new TextDecoder().decode(raw),
