@@ -3,7 +3,7 @@ import type { AgentChangeSession } from '../../agent/changeLog';
 import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
-import { documentLocaleTag } from '../i18n/documentLocaleTag';
+import { documentLocaleTag } from '../../i18n/documentLocaleTag';
 
 interface AgentChangeLogMenuProps {
   changeLog: readonly AgentChangeSession[];

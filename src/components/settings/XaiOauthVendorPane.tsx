@@ -10,7 +10,7 @@ import { modelValue, type SettingsField, type SettingsVendorPage } from './setti
 import { ModelCapabilityEditor } from './ModelCapabilityEditor';
 import { MODEL_CAPABILITY_OVERRIDES_KEY } from '../../../shared/model-capabilities';
 import { normalizeLlmProvider } from '../../../shared/llm-providers';
-import { documentLocaleTag } from '../i18n/documentLocaleTag';
+import { documentLocaleTag } from '../../i18n/documentLocaleTag';
 
 interface XaiOauthStatus {
   found: boolean;
