@@ -111,7 +111,9 @@ function ProjectName({ project, model }: { project: ProjectMeta; model: Dashboar
       style={nameInput}
     />;
   }
-  return <div onDoubleClick={() => model.rename.start(project)} title={t('双击重命名')} style={{ fontSize: 13, fontWeight: 550, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{project.name}</div>;
+  // dir="auto": a project named in Arabic reads right-to-left inside an English UI,
+  // and a Latin name stays LTR inside an Arabic one.
+  return <div dir="auto" onDoubleClick={() => model.rename.start(project)} title={t('双击重命名')} style={{ fontSize: 13, fontWeight: 550, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{project.name}</div>;
 }
 
 function ProjectActions({ project, props, model }: { project: ProjectMeta; props: DashboardProps; model: DashboardModel }) {
