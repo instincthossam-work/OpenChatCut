@@ -31,9 +31,9 @@ const AR_COUNTED: Record<string, PluralForms> = {
 };
 
 /** Categories whose Arabic wording reads with the number in front of the noun. */
-const PREFIXED = new Set<Intl.LDMLPluralRule>(['few', 'many', 'other']);
+const PREFIXED = new Set<string>(['few', 'many', 'other']);
 
-function fill(form: string, count: number, category: Intl.LDMLPluralRule): string {
+function fill(form: string, count: number, category: string): string {
   if (form.includes('{n}')) return form.split('{n}').join(String(count));
   return PREFIXED.has(category) ? `${count} ${form}` : form;
 }
