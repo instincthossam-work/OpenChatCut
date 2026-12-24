@@ -9,12 +9,13 @@ import mcpGuide from './mcpGuide';
 import media from './media';
 import scriptToVideo from './scriptToVideo';
 import settings from './settings';
+import settingsExtra from './settingsExtra';
 import topbar from './topbar';
 import transcript from './transcript';
 
 export const IT: Record<string, string> = Object.assign(
   {},
   scriptToVideo,
-  captions, components, localModels, media, settings, mcpGuide, topbar, transcript, edgeTts,
+  captions, components, localModels, media, settings, settingsExtra, mcpGuide, topbar, transcript, edgeTts,
   backgroundRemoval,
 );
