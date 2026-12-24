@@ -178,6 +178,86 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     ar: { zero: 'اليوم', one: 'قبل يوم', two: 'قبل يومين', few: 'قبل {n} أيام', many: 'قبل {n} يومًا', other: 'قبل {n} يوم' },
     en: { one: '1 d ago', other: '{n} d ago' },
   },
+  // Batch operations report how many clips they touched.
+  '已将自动校色应用到 {n} 个片段': {
+    ar: {
+      zero: 'لم يُطبَّق تصحيح الألوان التلقائي على أي مقطع',
+      one: 'طُبّق تصحيح الألوان التلقائي على مقطع واحد',
+      two: 'طُبّق تصحيح الألوان التلقائي على مقطعين',
+      few: 'طُبّق تصحيح الألوان التلقائي على {n} مقاطع',
+      many: 'طُبّق تصحيح الألوان التلقائي على {n} مقطعًا',
+      other: 'طُبّق تصحيح الألوان التلقائي على {n} مقطع',
+    },
+    en: { one: 'Applied auto color to 1 clip', other: 'Applied auto color to {n} clips' },
+  },
+  '已将背景填充应用到 {n} 个片段': {
+    ar: {
+      zero: 'لم يُطبَّق ملء الخلفية على أي مقطع',
+      one: 'طُبّق ملء الخلفية على مقطع واحد',
+      two: 'طُبّق ملء الخلفية على مقطعين',
+      few: 'طُبّق ملء الخلفية على {n} مقاطع',
+      many: 'طُبّق ملء الخلفية على {n} مقطعًا',
+      other: 'طُبّق ملء الخلفية على {n} مقطع',
+    },
+    en: { one: 'Applied background fill to 1 clip', other: 'Applied background fill to {n} clips' },
+  },
+  // Export history and tool-call counters.
+  '{n} 个导出': {
+    ar: {
+      zero: 'لا عمليات تصدير',
+      one: 'تصدير واحد',
+      two: 'تصديران',
+      few: '{n} عمليات تصدير',
+      many: '{n} تصديرًا',
+      other: '{n} تصدير',
+    },
+    en: { one: '1 export', other: '{n} exports' },
+  },
+  '{n} 次': {
+    ar: {
+      zero: 'لا استدعاءات',
+      one: 'استدعاء واحد',
+      two: 'استدعاءان',
+      few: '{n} استدعاءات',
+      many: '{n} استدعاءً',
+      other: '{n} استدعاء',
+    },
+    en: { one: '1 call', other: '{n} calls' },
+  },
+  // Images added to the pool, and how many assets a bundle carries.
+  '已将 {n} 张图片加入媒体池（用时 {s} 秒）': {
+    ar: {
+      zero: 'لم تُضَف أي صورة إلى مجموعة الوسائط ({s} ثانية)',
+      one: 'أُضيفت صورة واحدة إلى مجموعة الوسائط ({s} ثانية)',
+      two: 'أُضيفت صورتان إلى مجموعة الوسائط ({s} ثانية)',
+      few: 'أُضيفت {n} صور إلى مجموعة الوسائط ({s} ثانية)',
+      many: 'أُضيفت {n} صورة إلى مجموعة الوسائط ({s} ثانية)',
+      other: 'أُضيفت {n} صورة إلى مجموعة الوسائط ({s} ثانية)',
+    },
+    en: { one: 'Added 1 image to the media pool ({s} s)', other: 'Added {n} images to the media pool ({s} s)' },
+  },
+  '已导出「{name}」(含 {n} 个素材)': {
+    ar: {
+      zero: 'صُدّر «{name}» (دون مواد)',
+      one: 'صُدّر «{name}» (يتضمن مادة واحدة)',
+      two: 'صُدّر «{name}» (يتضمن مادتين)',
+      few: 'صُدّر «{name}» (يتضمن {n} مواد)',
+      many: 'صُدّر «{name}» (يتضمن {n} مادة)',
+      other: 'صُدّر «{name}» (يتضمن {n} مادة)',
+    },
+    en: { one: 'Exported "{name}" (1 asset included)', other: 'Exported "{name}" ({n} assets included)' },
+  },
+  '已导入「{name}」;缺 {n} 个素材({list})': {
+    ar: {
+      zero: 'استُورد «{name}»؛ لا مواد مفقودة ({list})',
+      one: 'استُورد «{name}»؛ مادة واحدة مفقودة ({list})',
+      two: 'استُورد «{name}»؛ مادتان مفقودتان ({list})',
+      few: 'استُورد «{name}»؛ {n} مواد مفقودة ({list})',
+      many: 'استُورد «{name}»؛ {n} مادة مفقودة ({list})',
+      other: 'استُورد «{name}»؛ {n} مادة مفقودة ({list})',
+    },
+    en: { one: 'Imported "{name}"; 1 asset missing ({list})', other: 'Imported "{name}"; {n} assets missing ({list})' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
