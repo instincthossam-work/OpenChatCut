@@ -1,0 +1,55 @@
+/* Keep the editor chrome quiet; the empty stage has one obvious action. */
+.cc-preview-stage > .cc-preview-empty--first-edit {
+  box-sizing: border-box;
+  inline-size: min(100%, 340px);
+  block-size: auto;
+  min-block-size: 132px;
+  padding: 17px 16px;
+  gap: 9px;
+  color: var(--cc-text-muted);
+  background: var(--cc-panel);
+  border: 1px dashed var(--cc-border-light);
+  border-radius: 10px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cc-preview-empty--first-edit .cc-preview-empty-symbol {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  background: var(--cc-accent);
+  color: var(--cc-on-accent);
+}
+.cc-preview-empty--first-edit strong {
+  color: var(--cc-text-strong);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 650;
+}
+.cc-preview-empty--first-edit .cc-preview-empty-hint {
+  color: var(--cc-text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.cc-preview-stage > .cc-preview-empty--first-edit:hover:not(:disabled) {
+  border-color: var(--cc-accent);
+}
+.cc-preview-stage > .cc-preview-empty--first-edit:focus-visible {
+  outline: 2px solid var(--cc-accent);
+  outline-offset: 3px;
+}
+@container preview-workspace (max-width:360px) {
+  .cc-preview-stage > .cc-preview-empty--first-edit {
+    padding: 10px 8px;
+    gap: 5px;
+    min-block-size: 110px;
+  }
+  .cc-preview-empty--first-edit .cc-preview-empty-symbol {
+    inline-size: 32px;
+    block-size: 32px;
+  }
+}
