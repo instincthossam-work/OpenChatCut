@@ -2127,6 +2127,12 @@ button, input, select { font: inherit; }
 [dir="rtl"] input[type="number"],
 [dir="rtl"] code,
 [dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
+/* Machine-readable tokens keep their own direction inside Arabic copy: a time
+   value like 00:12 must not reorder next to Arabic words, and an input holding
+   seconds must not flip its caret. */
+[dir="rtl"] .cc-cap-cue-time,
+[dir="rtl"] .cc-cap-time-field,
+[dir="rtl"] .cc-asset-duration { direction: ltr; unicode-bidi: isolate; }
 
 /* Arabic-first RTL: corner-anchored chrome mirrors with the document. Only
    surfaces outside the timeline are listed — the timeline, ruler and timecodes
