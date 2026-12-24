@@ -2,6 +2,8 @@ import type { RefObject } from 'react';
 import { activeEditorState, type ProjectDoc } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
 import { keyboardPreviewNudgePlan, type PreviewNudgeDirection } from '../components/preview/previewTransform';
+import { t } from '../i18n/locale';
+import { formatUiDate } from '../i18n/numberFormat';
 import { saveVersion } from '../persist/versionStore';
 import type { TimelineShortcutApi } from './timelineApi';
 import type { ActionBindings } from './useActionBindings';
@@ -150,9 +152,9 @@ export function useEditorActions(deps: EditorActionDeps): void {
     ...navigationActions(deps),
     ...viewActions(deps),
     'save-version': () => {
-      const name = `版本 ${new Date().toLocaleString('zh-CN', {
-        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-      })}`;
+      const name = t('版本 {time}', {
+        time: formatUiDate(Date.now(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+      });
       void saveVersion(deps.projectId, name, deps.docRef.current).then(deps.openHistory);
     },
   };

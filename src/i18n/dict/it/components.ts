@@ -69,4 +69,5 @@ export default {
   '{n} 分钟前': '{n} min fa',
   '{n} 小时前': '{n} ore fa',
   '{n} 天前': '{n} giorni fa',
+  '版本 {time}': 'Versione {time}',
 } as Record<string, string>;
