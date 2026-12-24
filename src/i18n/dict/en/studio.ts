@@ -92,4 +92,12 @@ export default {
   '重做 SRT 导入': 'Redo SRT import',
   '已撤销 SRT 导入，场景字幕与时长已恢复': 'SRT import undone; scene captions and durations restored',
   '已重做 SRT 导入': 'SRT import redone',
+  '撤销脚本分配': 'Undo script distribution',
+  '重做脚本分配': 'Redo script distribution',
+  '已撤销脚本分配，场景字幕已恢复': 'Script distribution undone; scene captions restored',
+  '已重做脚本分配': 'Script distribution redone',
+  '撤销按音频调整时长': 'Undo audio duration fit',
+  '重做按音频调整时长': 'Redo audio duration fit',
+  '已撤销按音频调整时长，场景时长已恢复': 'Audio duration fit undone; scene durations restored',
+  '已重做按音频调整时长': 'Audio duration fit redone',
 };
