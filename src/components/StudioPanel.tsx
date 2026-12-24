@@ -24,6 +24,7 @@ import {
   saveMotionDraft, saveNamedMotionDraft,
   type MotionDraft, type NamedMotionDraft,
 } from '../generate/motion-draft';
+import { buildMotionSrt, hasMotionCaptions } from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -109,8 +110,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
   });
-  const downloadJson = (fileName: string, text: string) => {
-    const blob = new Blob([text], { type: 'application/json' });
+  const downloadText = (fileName: string, text: string, type: string) => {
+    const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -121,9 +122,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     URL.revokeObjectURL(url);
   };
   const downloadDraftFile = (name: string, draft: MotionDraft) =>
-    downloadJson(motionDraftFileName(name), exportMotionDraftFile(name, draft));
+    downloadText(motionDraftFileName(name), exportMotionDraftFile(name, draft), 'application/json');
   const downloadDraftLibraryFile = () =>
-    downloadJson('openchatcut-drafts.json', exportMotionDraftLibraryFile(draftLibrary));
+    downloadText('openchatcut-drafts.json', exportMotionDraftLibraryFile(draftLibrary), 'application/json');
+  // Sidecar SRT with the exact burned-caption timing, for upload as a
+  // real subtitle track. BOM helps Windows players read Arabic UTF-8.
+  const downloadSrtFile = () => {
+    const srt = buildMotionSrt(motionScenes, motionSeconds);
+    if (!srt) return;
+    const base = motionDraftFileName(draftName).replace(/\.json$/, '');
+    downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
+  };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
     const raw = file.size <= MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES
@@ -440,6 +449,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 style={{ fontSize: 12, alignSelf: 'flex-start' }}>
                 {t('将脚本分配到场景')}
               </button>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={downloadSrtFile}
+                  style={{ fontSize: 12 }}>
+                  {t('导出字幕 SRT')}
+                </button>
+                <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
+              </div>
             </div>
           )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
