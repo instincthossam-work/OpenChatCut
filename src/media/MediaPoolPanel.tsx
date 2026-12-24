@@ -12,12 +12,7 @@ import { filterMediaAssets, type MediaSortKey, type MediaTypeFilter } from './me
 import { MobileUploadDialog } from './MobileUploadDialog';
 import type { MobileUploadRecord } from './mobileUploadApi';
 import { MissingMediaBanner, MusicModelsNotice, RelinkAllDialog } from './MediaPoolOverlays';
-import {
-  MediaPoolDialogs,
-  type MediaAssetDeleteState,
-  type MediaFolderDeleteState,
-  type MediaPromptState,
-} from './MediaPoolDialogs';
+import { MediaPoolDialogs, type MediaAssetDeleteState, type MediaFolderDeleteState, type MediaPromptState } from './MediaPoolDialogs';
 import { MediaPoolGrid, type MediaGridEntry } from './MediaPoolGrid';
 import { useAssetMenu, type AssetMenuPosition } from './useAssetMenu';
 import { assetMenuSelectionIds, batchAssetRename } from './assetMenuSelection';
