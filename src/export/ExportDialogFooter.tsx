@@ -1,5 +1,6 @@
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { EXPORT_ACTION_LABELS, type ExportWorkflowModel } from './useExportDialogModel';
 import type { ExportPhase, ExportProgress, ExportTab } from './useExportWorkflow';
 
@@ -56,7 +57,7 @@ function ExportProgressView({ progress, clock }: { progress: ExportProgress; clo
         {etaMs !== null && etaMs < 24 * 60 * 60_000 && (
           <span>{t('预计剩余 {time}', { time: formatDuration(etaMs) })}</span>
         )}
-        {progress.outputSize !== undefined && <span>{t('文件大小 {size}', { size: formatBytes(progress.outputSize) })}</span>}
+        {progress.outputSize !== undefined && <span>{t('文件大小 {size}', { size: isolateLtr(formatBytes(progress.outputSize)) })}</span>}
       </div>
     </div>
   );

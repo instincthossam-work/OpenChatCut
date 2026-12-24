@@ -269,7 +269,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       <InfoCard icon="video" title={t('生成剪映草稿')}
         text={t('把时间线上的视频、音轨与字幕写入本地草稿库，用剪映或 CapCut 打开即可继续剪辑。')} />
       <Row label={t('草稿名称')}>
-        <input className="cc-export-select" value={draftName}
+        <input className="cc-export-select" dir="auto" value={draftName}
           onChange={(event) => setDraftName(event.target.value)} disabled={busy} />
       </Row>
       <Row label={t('目标草稿库')}>
@@ -286,7 +286,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       {store === 'jianying' && <p className="cc-export-footnote">{jianyingStoreHint(windowsHost)}</p>}
       {store === 'custom' && (
         <Row label={t('草稿库路径')}>
-          <input className="cc-export-select" placeholder="~/Movies/.../com.lveditor.draft"
+          <input className="cc-export-select" dir="ltr" placeholder="~/Movies/.../com.lveditor.draft"
             value={customDir}
             onChange={(event) => {
               setCustomDir(event.target.value);
