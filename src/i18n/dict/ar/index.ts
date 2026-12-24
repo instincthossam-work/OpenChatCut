@@ -2,6 +2,7 @@
 // English table for keys that have no Arabic entry yet (see dictRegistry.ts),
 // so a partial update is always safe to land: add a module here once it is
 // translated.
+import captions from './captions';
 import editor from './editor';
 import exportPanel from './exportPanel';
 import media from './media';
@@ -10,5 +11,5 @@ import topbar from './topbar';
 
 export const AR: Record<string, string> = Object.assign(
   {},
-  editor, exportPanel, media, timeline, topbar,
+  captions, editor, exportPanel, media, timeline, topbar,
 );
