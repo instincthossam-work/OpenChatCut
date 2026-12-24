@@ -39,6 +39,9 @@ export const STUDIO_CATALOG: readonly StudioEntry[] = [
   entry({ id: 'hailuo', label: 'Hailuo (MiniMax)', kind: 'video', provider: 'MiniMax', source: 'paid', costNote: 'paid API', route: 'hailuo' }),
   entry({ id: 'grok-imagine-video', label: 'Grok Imagine Video', kind: 'video', provider: 'xAI Grok', source: 'paid', costNote: 'paid API', route: 'grok-imagine-video' }),
   entry({ id: 'ofox-video', label: 'OFox Video', kind: 'video', provider: 'OFox', source: 'paid', costNote: 'paid API', route: 'ofox' }),
+  entry({ id: 'mureka-music', label: 'Mureka Music', kind: 'music', provider: 'Mureka', source: 'paid', costNote: 'paid API', route: 'mureka' }),
+  entry({ id: 'minimax-music', label: 'MiniMax Music', kind: 'music', provider: 'MiniMax', source: 'paid', costNote: 'paid API', route: 'minimax' }),
+  entry({ id: 'sonilo-music', label: 'Sonilo Soundtrack', kind: 'music', provider: 'Sonilo', source: 'paid', costNote: 'paid API', route: 'sonilo' }),
   entry({ id: 'elevenlabs-voice', label: 'ElevenLabs Voice', kind: 'voice', provider: 'ElevenLabs', source: 'paid', costNote: 'paid API', route: 'elevenlabs' }),
   // Every curated Fal model, unified into the same catalog.
   ...FAL_MODELS.map((m) => entry({
@@ -95,8 +98,50 @@ export const CINEMA_PRESETS: readonly CinemaPreset[] = [
   { id: 'move-static', labelAr: 'ثابت', labelEn: 'Static', group: 'movement', promptSuffix: 'locked-off static shot' },
 ];
 
-export function applyCinemaPresets(prompt: string, presetIds: readonly string[]): string {
-  const suffixes = CINEMA_PRESETS.filter((p) => presetIds.includes(p.id)).map((p) => p.promptSuffix);
+export function applyPresets(
+  prompt: string,
+  presets: readonly { id: string; promptSuffix: string }[],
+  presetIds: readonly string[],
+): string {
+  const suffixes = presets.filter((p) => presetIds.includes(p.id)).map((p) => p.promptSuffix);
   const base = prompt.trim().replace(/[.\s]+$/, '');
   return suffixes.length ? `${base}. ${suffixes.join(', ')}.` : base;
 }
+
+export function applyCinemaPresets(prompt: string, presetIds: readonly string[]): string {
+  return applyPresets(prompt, CINEMA_PRESETS, presetIds);
+}
+
+// Arabic marketing presets: social/ad formats Egyptian creators actually ship.
+// Same contract as cinema presets — Arabic labels, English prompt suffixes.
+export interface MarketingPreset {
+  id: string;
+  labelAr: string;
+  labelEn: string;
+  group: 'hook' | 'format' | 'cta';
+  promptSuffix: string;
+}
+
+export const MARKETING_PRESETS: readonly MarketingPreset[] = [
+  { id: 'mkt-hook-shock', labelAr: 'هوك صادم', labelEn: 'Shock hook', group: 'hook', promptSuffix: 'scroll-stopping first frame, bold subject close-up, high contrast, curiosity gap' },
+  { id: 'mkt-hook-question', labelAr: 'هوك سؤال', labelEn: 'Question hook', group: 'hook', promptSuffix: 'presenter looking at camera asking a question, expressive gesture, clean background for Arabic caption' },
+  { id: 'mkt-ugc', labelAr: 'UGC طبيعي', labelEn: 'Natural UGC', group: 'format', promptSuffix: 'authentic user-generated style, phone selfie angle, natural home lighting, unscripted feel' },
+  { id: 'mkt-product-hero', labelAr: 'منتج بطل', labelEn: 'Product hero', group: 'format', promptSuffix: 'product hero shot on clean backdrop, dramatic rim light, premium commercial look, copy space above' },
+  { id: 'mkt-before-after', labelAr: 'قبل / بعد', labelEn: 'Before / after', group: 'format', promptSuffix: 'split-screen before and after comparison, same angle and lighting, clear transformation' },
+  { id: 'mkt-testimonial', labelAr: 'شهادة عميل', labelEn: 'Testimonial', group: 'format', promptSuffix: 'happy customer testimonial framing, medium close-up, trustworthy warm light, lower-third space' },
+  { id: 'mkt-tutorial', labelAr: 'شرح خطوة بخطوة', labelEn: 'Step tutorial', group: 'format', promptSuffix: 'clear tutorial framing, hands demonstrating step by step, bright even light, space for step captions' },
+  { id: 'mkt-unboxing', labelAr: 'فتح علبة', labelEn: 'Unboxing', group: 'format', promptSuffix: 'unboxing top-down shot, hands opening premium packaging, anticipation, crisp detail' },
+  { id: 'mkt-vertical', labelAr: 'عمودي 9:16', labelEn: 'Vertical 9:16', group: 'format', promptSuffix: 'vertical 9:16 composition, subject centered, safe zones top and bottom for captions' },
+  { id: 'mkt-cta-follow', labelAr: 'دعوة متابعة', labelEn: 'Follow CTA', group: 'cta', promptSuffix: 'presenter pointing down toward follow button area, friendly smile, end-card composition' },
+  { id: 'mkt-cta-offer', labelAr: 'عرض وسعر', labelEn: 'Offer / price', group: 'cta', promptSuffix: 'bold offer composition with empty price-badge area, urgent sale energy, clean typography space' },
+  { id: 'mkt-cta-whatsapp', labelAr: 'تواصل واتساب', labelEn: 'WhatsApp CTA', group: 'cta', promptSuffix: 'friendly presenter holding phone, chat-order mood, clear space for contact caption' },
+];
+
+export function applyMarketingPresets(prompt: string, presetIds: readonly string[]): string {
+  return applyPresets(prompt, MARKETING_PRESETS, presetIds);
+}
+
+// Lip-sync has NO provider wired in this repo and Higgsfield stays off by
+// policy (no paid spend). The panel states this honestly instead of faking
+// a button; when Hossam links a subscription route, add it here as an entry.
+export const LIP_SYNC_STATUS = 'no-provider' as const;
