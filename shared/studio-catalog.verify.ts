@@ -19,7 +19,7 @@ assert.ok(studioEntries({ paidEnabled: true }).length > studioEntries().length);
 // Defaults prefer subscription, then free, never paid while disabled.
 assert.equal(defaultStudioEntry('image')?.id, 'agy-image');
 assert.equal(defaultStudioEntry('voice')?.id, 'edge-tts');
-assert.equal(defaultStudioEntry('video'), undefined, 'no free video route yet');
+assert.equal(defaultStudioEntry('video')?.id, 'motion-local', 'free local motion video is the default video route');
 assert.ok(defaultStudioEntry('video', true));
 
 // Badges.
