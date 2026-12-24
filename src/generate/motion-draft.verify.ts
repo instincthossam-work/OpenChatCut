@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
-  clearMotionDraft, emptyMotionDraft, loadMotionDraft, parseMotionDraft,
-  saveMotionDraft, serializeMotionDraft, type MotionDraft,
+  clearMotionDraft, deleteNamedMotionDraft, emptyMotionDraft, loadMotionDraft,
+  loadMotionDraftLibrary, normalizeDraftName, parseMotionDraft,
+  parseMotionDraftLibrary, saveMotionDraft, saveNamedMotionDraft,
+  serializeMotionDraft, type MotionDraft,
 } from './motion-draft';
 
 const draft: MotionDraft = {
@@ -85,5 +87,58 @@ assert.deepEqual(loadMotionDraft(storage), draft);
 clearMotionDraft(storage);
 assert.deepEqual(loadMotionDraft(storage), emptyMotionDraft());
 assert.deepEqual(loadMotionDraft(undefined), emptyMotionDraft());
+
+// Named drafts: save several, reopen any, same name replaces and leads.
+assert.deepEqual(loadMotionDraftLibrary(storage), []);
+assert.equal(saveNamedMotionDraft('   ', draft, storage), null, 'blank name rejected');
+assert.equal(normalizeDraftName('  شورتس   المنتج  '), 'شورتس المنتج');
+let library = saveNamedMotionDraft('شورتس المنتج', draft, storage, 1000);
+assert.equal(library?.length, 1);
+assert.deepEqual(loadMotionDraftLibrary(storage)[0].draft, draft);
+const other: MotionDraft = { ...draft, script: 'سكريبت تاني', scenes: [draft.scenes[0]] };
+library = saveNamedMotionDraft('إعلان تاني', other, storage, 2000);
+assert.deepEqual(library?.map((e) => e.name), ['إعلان تاني', 'شورتس المنتج'], 'newest first');
+library = saveNamedMotionDraft('شورتس المنتج', other, storage, 3000);
+assert.equal(library?.length, 2, 'same name replaces, no duplicate');
+assert.equal(library?.[0].name, 'شورتس المنتج', 'replaced draft moves to front');
+assert.equal(library?.[0].savedAt, 3000);
+assert.deepEqual(library?.[0].draft, other);
+
+// Blob srcs are stripped from named drafts too, exactly like the autosave.
+library = saveNamedMotionDraft('مؤقت', withBlob, storage, 4000);
+assert.equal(library?.[0].draft.scenes.length, 2);
+assert.equal(library?.[0].draft.audioSrc, '');
+
+// Delete removes only that draft; deleting a missing name is a no-op.
+library = deleteNamedMotionDraft('إعلان تاني', storage);
+assert.deepEqual(library.map((e) => e.name), ['مؤقت', 'شورتس المنتج']);
+assert.equal(deleteNamedMotionDraft('مش موجود', storage).length, 2);
+
+// Library cap: the 21st save drops the oldest draft.
+for (let i = 0; i < 25; i += 1) saveNamedMotionDraft(`مسودة ${i}`, draft, storage, 5000 + i);
+library = loadMotionDraftLibrary(storage);
+assert.equal(library.length, 20, 'library cap');
+assert.equal(library[0].name, 'مسودة 24');
+assert.ok(!library.some((e) => e.name === 'مؤقت'), 'oldest dropped');
+
+// Corrupt library data degrades to empty / drops bad entries only.
+assert.deepEqual(parseMotionDraftLibrary(null), []);
+assert.deepEqual(parseMotionDraftLibrary('{nope'), []);
+assert.deepEqual(parseMotionDraftLibrary('[]'), []);
+assert.deepEqual(parseMotionDraftLibrary('{"drafts":"x"}'), []);
+const mixed = parseMotionDraftLibrary(JSON.stringify({
+  version: 1,
+  drafts: [
+    { name: 'سليمة', savedAt: 5, draft: JSON.parse(serializeMotionDraft(draft)) },
+    { name: '', savedAt: 5, draft: JSON.parse(serializeMotionDraft(draft)) },
+    { name: 'سليمة', savedAt: 6, draft: JSON.parse(serializeMotionDraft(other)) },
+    { name: 'بايظة', savedAt: 'امبارح', draft: { version: 9 } },
+    'مش كائن',
+  ],
+}));
+assert.equal(mixed.length, 1, 'bad/duplicate entries dropped');
+assert.equal(mixed[0].name, 'سليمة');
+assert.deepEqual(mixed[0].draft, draft, 'first occurrence wins');
+assert.deepEqual(loadMotionDraftLibrary(undefined), []);
 
 console.log('motion-draft.verify: ok');
