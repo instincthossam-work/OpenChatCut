@@ -154,4 +154,11 @@ assert.equal(physicalAlign.join('\n'), '', `physical text-align left in componen
 const destinationBar = readFileSync(new URL('../export/ExportDestinationBar.tsx', import.meta.url), 'utf8');
 assert.ok(/<strong dir=\{downloads \? undefined : 'ltr'\}/.test(destinationBar), 'export destination path is LTR');
 
+
+// A model id is an identifier, not prose: claude-sonnet-4-5 must read as one token.
+const picker = readFileSync(new URL('../components/chat/ComposerModelPicker.tsx', import.meta.url), 'utf8');
+assert.ok(/<small dir="ltr"[^>]*>\{choice\.model\}/.test(picker), 'model id in the picker is LTR');
+const toolbar = readFileSync(new URL('../components/chat/ComposerToolbar.tsx', import.meta.url), 'utf8');
+assert.ok(/<span dir="ltr"[^>]*>\{activeModel\?\.model/.test(toolbar), 'active model id is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
