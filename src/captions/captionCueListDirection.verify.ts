@@ -21,4 +21,8 @@ assert.match(
 // 64px column clipped them and an Arabic label is wider still.
 assert.match(css, /\.cc-cap-manual-row \{ display:grid; grid-template-columns:max-content max-content/, 'time columns size to their content');
 
+// A preset name is a flex child and needs min-width to ellipsize; without it a
+// long Arabic name grew the row instead of clipping.
+assert.match(css, /\.cc-caption-style-name \{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; \}/, 'preset names truncate instead of growing the row');
+
 console.log('captionCueListDirection.verify: cue list reads correctly in Arabic');

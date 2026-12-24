@@ -980,6 +980,9 @@ button, input, select { font: inherit; }
 .cc-caption-style-list button,.cc-caption-style-save,.cc-caption-translate,.cc-caption-language-menu button { width:100%; min-height:28px; display:flex; align-items:center; gap:8px; padding:3px 6px; border:0; border-radius:4px; background:transparent; color:var(--cc-text-muted); font-size:11.5px; line-height:1.2; text-align:left; cursor:pointer; }
 .cc-caption-style-list button:hover,.cc-caption-style-save:hover,.cc-caption-translate:hover,.cc-caption-language-menu button:hover { background:var(--cc-hover); color:var(--cc-text); }
 .cc-caption-style-list button.active { background:color-mix(in srgb, var(--cc-accent) 8%, var(--cc-panel)); color:var(--cc-text-strong); box-shadow:inset 2px 0 0 var(--cc-accent); }
+/* The preset name is a flex child: without min-width it cannot ellipsize, so a
+   long Arabic name grew the row instead of clipping. */
+.cc-caption-style-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cc-caption-style-swatch { width:22px; height:18px; flex:0 0 22px; display:grid; place-items:center; overflow:hidden; border:0.5px solid var(--cc-border-light); border-radius:3px; font-size:10px; font-weight:700; line-height:1; }
 .cc-caption-style-save,.cc-caption-translate { flex:0 0 auto; min-height:32px; border-top:0.5px solid var(--cc-border); border-radius:0; padding:5px 10px; font-size:11.5px; }
 .cc-caption-style-save:disabled,.cc-caption-translate:disabled { color:var(--cc-text-dim); cursor:default; }
