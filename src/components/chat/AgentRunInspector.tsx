@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n/locale';
+import { formatUiDate, formatUiNumber } from '../../i18n/numberFormat';
 import {
   loadAgentRuntimeSidecar,
   subscribeAgentRuntime,
@@ -34,7 +35,7 @@ import { Icon } from '../icons';
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type PopoverBox = { left: number; top: number; width: number; maxHeight: number };
 
-const compactNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+const compactNumber = (value: number) => formatUiNumber(value, { maximumFractionDigits: 0 });
 const mono: CSSProperties = { fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace' };
 
 function useRuntimeSidecar(projectId: string, refreshKey: boolean) {
@@ -102,7 +103,7 @@ function statusColor(status: string): string {
 }
 
 function numberText(value: unknown): string | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? compactNumber.format(value) : undefined;
+  return typeof value === 'number' && Number.isFinite(value) ? compactNumber(value) : undefined;
 }
 function percentText(value: unknown): string | undefined {
   return typeof value === 'number' && Number.isFinite(value)
@@ -113,7 +114,7 @@ function percentText(value: unknown): string | undefined {
 
 function validTime(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? new Date(value).toLocaleString()
+    ? formatUiDate(value)
     : '—';
 }
 

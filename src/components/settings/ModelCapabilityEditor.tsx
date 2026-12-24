@@ -11,6 +11,7 @@ import {
   type ModelCapabilityOverride,
 } from '../../../shared/model-capabilities';
 import { useT } from '../../i18n/locale';
+import { formatUiNumber } from '../../i18n/numberFormat';
 import { theme } from '../../theme';
 
 interface ModelCapabilityEditorProps {
@@ -27,7 +28,7 @@ type CapabilityBoolean = 'supportsTools' | 'supportsImages' | 'supportsReasoning
 function resolvedSummary(capabilities: ModelCapabilities): string {
   const context = capabilities.contextWindowTokens;
   const output = capabilities.maxOutputTokens;
-  return `Context ${context.value.toLocaleString()} · Output ${output.value.toLocaleString()}`;
+  return `Context ${formatUiNumber(context.value)} · Output ${formatUiNumber(output.value)}`;
 }
 
 function parseRecords(raw: string): readonly ModelCapabilityOverride[] {
@@ -113,8 +114,8 @@ export function ModelCapabilityEditor({
           {(resolved.contextWindowTokens.estimated || resolved.maxOutputTokens.estimated) && (
             <div style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 4, color: theme.textDim, maxWidth: 420 }}>
               {t('该模型不在内置目录，以上数值为估算（上下文 {context} / 输出 {output}）。若与实际不符，点「展开」手动修改。', {
-                context: resolved.contextWindowTokens.value.toLocaleString(),
-                output: resolved.maxOutputTokens.value.toLocaleString(),
+                context: formatUiNumber(resolved.contextWindowTokens.value),
+                output: formatUiNumber(resolved.maxOutputTokens.value),
               })}
             </div>
           )}
