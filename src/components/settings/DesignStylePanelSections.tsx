@@ -68,7 +68,7 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
 }) {
   const t = useT();
   return <div style={{ position: 'relative' }}>
-    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingRight: onDelete ? 28 : 12 }}
+    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingInlineEnd: onDelete ? 28 : 12 }}
       onMouseEnter={(event) => { if (!selected) event.currentTarget.style.background = themeAlpha.ink(0.035); }}
       onMouseLeave={(event) => { if (!selected) event.currentTarget.style.background = selected ? themeAlpha.ink(0.06) : 'transparent'; }}>
       <div style={thumbnailUrl || colors?.length ? thumb : noneThumb}>
@@ -223,7 +223,7 @@ function FontField({ label, role, value, onChange }: {
     <div style={{ position: 'relative' }}>
       <input value={value} placeholder={t('如 Inter / 得意黑')} onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)} onChange={(event) => { onChange(event.target.value); setOpen(true); }}
-        onKeyDown={(event) => { if (event.key === 'Escape') close(); }} style={{ ...textInput, paddingRight: 26 }} />
+        onKeyDown={(event) => { if (event.key === 'Escape') close(); }} style={{ ...textInput, paddingInlineEnd: 26 }} />
       <button type="button" aria-label={t('从清单选择字体')}
         onMouseDown={(event) => { event.preventDefault(); setOpen((current) => !current); }} style={caretBtn}>▾</button>
     </div>
@@ -323,7 +323,7 @@ const card: CSSProperties = {
 const header: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: `0.5px solid ${theme.border}` };
 const body: CSSProperties = { padding: '12px 12px 14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 };
 const footer: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderTop: `0.5px solid ${theme.border}` };
-const sectionTitle: CSSProperties = { fontSize: 11, fontWeight: 500, color: theme.textDim, paddingLeft: 8, marginBottom: 6, letterSpacing: 0.2 };
+const sectionTitle: CSSProperties = { fontSize: 11, fontWeight: 500, color: theme.textDim, paddingInlineStart: 8, marginBottom: 6, letterSpacing: 0.2 };
 const styleList: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2 };
 const styleRowBtn: CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', color: theme.text,

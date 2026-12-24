@@ -113,4 +113,21 @@ const physicalBorders = (() => {
   .filter((line) => !line.includes('.verify.'));
 assert.equal(physicalBorders.join('\n'), '', `physical borders left outside the timeline:\n${physicalBorders.join('\n')}`);
 
+
+// Padding that makes room for a control on one side is an inline edge too.
+// PreviewPanel reads computed paddingLeft/Right for layout math — that is a
+// measurement, not a declaration, so it stays.
+const physicalPadding = (() => {
+  try {
+    return execFileSync('rg', ['-n', 'padding(Left|Right):', 'src', '-g', '*.tsx'], { encoding: 'utf8' });
+  } catch (error) {
+    return (error as { stdout?: string }).stdout ?? '';
+  }
+})()
+  .split('\n')
+  .filter((line) => line && !line.includes('.verify.'))
+  .filter((line) => !line.startsWith('src/components/timeline/'))
+  .filter((line) => !line.startsWith('src/components/PreviewPanel.tsx'));
+assert.equal(physicalPadding.join('\n'), '', `physical padding left in components:\n${physicalPadding.join('\n')}`);
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

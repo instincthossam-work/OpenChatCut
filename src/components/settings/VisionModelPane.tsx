@@ -119,7 +119,7 @@ export function VisionModelPane(): React.JSX.Element {
             {config.mode === 'custom' ? t('已指定') : config.mode === 'disabled' ? t('已禁用') : t('跟随主模型')}
           </span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>
           {t('基底模型不支持图片输入时（如 DeepSeek 系），图片由所选视觉模型理解后以文本注入。')}
         </div>
       </div>
