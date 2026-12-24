@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { draftDownload, libraryDownload, srtDownload } from './motion-draft-downloads';
 import {
   MOTION_DRAFT_FILE_MAX_BYTES, MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES,
   clearMotionDraft, deleteNamedMotionDraft,
@@ -239,5 +240,29 @@ assert.deepEqual(merged.library.map((e) => e.name),
   ['شورتس المنتج', 'شورتس تاني', 'محلية بس']);
 assert.equal(merged.library[0].draft.script, draft.script, 'imported wins clash');
 assert.deepEqual(loadMotionDraftLibrary(mergeStorage), merged.library, 'merge persisted');
+
+// UI download descriptors retain the actual bytes, format, and filenames.
+const singleDownload = draftDownload('شورتس المنتج', draft);
+assert.equal(singleDownload.name, 'شورتس المنتج.json');
+assert.equal(singleDownload.blob.type, 'application/json');
+assert.deepEqual(parseMotionDraftFile(await singleDownload.blob.text()), { name: 'شورتس المنتج', draft });
+
+const allDownload = libraryDownload(libImported ?? []);
+assert.equal(allDownload.name, 'openchatcut-drafts.json');
+assert.equal(allDownload.blob.type, 'application/json');
+assert.deepEqual(parseMotionDraftLibraryFile(await allDownload.blob.text()), libImported);
+
+const srt = srtDownload('شورتس المنتج', [
+  { ...draft.scenes[0], caption: 'الأولى 2026 AI', seconds: 2 },
+  { ...draft.scenes[1], caption: 'الثانية', seconds: 4 },
+], 5);
+assert.ok(srt);
+assert.equal(srt.name, 'شورتس المنتج.srt');
+assert.equal(srt.blob.type, 'text/plain;charset=utf-8');
+const srtBytes = new Uint8Array(await srt.blob.arrayBuffer());
+assert.deepEqual([...srtBytes.slice(0, 3)], [0xef, 0xbb, 0xbf]);
+assert.equal(new TextDecoder().decode(srtBytes),
+  '1\n00:00:00,000 --> 00:00:01,750\nالأولى 2026 AI\n\n2\n00:00:01,750 --> 00:00:05,500\nالثانية\n');
+assert.equal(srtDownload('', [], 5), null);
 
 console.log('motion-draft.verify: ok');

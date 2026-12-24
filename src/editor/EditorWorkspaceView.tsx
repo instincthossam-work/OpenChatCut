@@ -15,6 +15,7 @@ import {
   DesignStylePanel, ExportDialog, SettingsDialog, ShortcutsDialog, VersionHistory,
 } from './workspaceDialogs';
 import { useWorkspaceDialogPrefetch } from './workspaceDialogLoaders';
+import './preview-workspace-layout.css';
 
 export interface EditorWorkspaceViewProps {
   gridTemplateColumns: string;
@@ -49,8 +50,10 @@ function renderLibrary(props: EditorWorkspaceViewProps) {
 function renderPreview(props: EditorWorkspaceViewProps) {
   return (
     <div className="cc-preview-workspace" style={{ gridColumn: 5, gridRow: 2 }}>
-      <PreviewPanel {...props.previewPanel} />
-      {props.inspectorPanel && <InspectorPanel {...props.inspectorPanel} />}
+      <div className={`cc-preview-workspace-layout${props.inspectorPanel ? ' has-inspector' : ''}`}>
+        <PreviewPanel {...props.previewPanel} />
+        {props.inspectorPanel && <InspectorPanel {...props.inspectorPanel} />}
+      </div>
     </div>
   );
 }

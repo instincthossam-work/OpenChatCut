@@ -15,6 +15,13 @@ export default {
   '音': 'A',
   '字': 'C',
   // ── TimelineToolbar.tsx ──
+  '编辑工具': 'Editing tools',
+  '选择工具': 'Select',
+  '修剪工具': 'Ripple trim',
+  '滑移工具': 'Slip',
+  '比率拉伸工具': 'Rate stretch',
+  '刀片工具': 'Blade',
+  '钢笔工具': 'Pen',
   '新建序列': 'New sequence',
   '新建轨道': 'New track',
   '视频轨道': 'Video track',

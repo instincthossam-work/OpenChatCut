@@ -42,6 +42,40 @@ for (const mode of ['authorized remote', 'local/offline']) {
   assert.equal(creates, 1, `${mode} first-run creates exactly one demo`);
 }
 
+// StrictMode can start two effects before the first list/create finishes.
+// Both requests must share the result without creating two demo projects.
+const listGate = Promise.withResolvers<void>();
+let concurrentLists = 0;
+let concurrentCreates = 0;
+let storedProjects: ProjectMeta[] = [];
+const concurrentSource: ProjectStartupSource = {
+  list: async () => { concurrentLists += 1; await listGate.promise; return [...storedProjects]; },
+  hasHistory: async () => false,
+  canSeedDemo: () => true,
+  createDemo: async () => {
+    const created = { ...demo, id: `demo-${++concurrentCreates}` };
+    storedProjects.push(created);
+    return created;
+  },
+};
+const firstLoad = loadInitialProjects(concurrentSource);
+const secondLoad = loadInitialProjects(concurrentSource);
+listGate.resolve();
+const [firstProjects, secondProjects] = await Promise.all([firstLoad, secondLoad]);
+assert.equal(concurrentCreates, 1, 'concurrent startup creates only one demo');
+assert.equal(concurrentLists, 1, 'concurrent startup shares its list');
+assert.deepEqual(firstProjects, secondProjects, 'both callers receive the same project');
+storedProjects = [...storedProjects, { ...demo, id: 'later' }];
+assert.deepEqual(await loadInitialProjects(concurrentSource), storedProjects, 'a later startup re-reads the list');
+
+let attempts = 0;
+const retrySource: ProjectStartupSource = {
+  ...source({ canSeedDemo: true }),
+  createDemo: async () => { if (++attempts === 1) throw Error('simulated failure'); return demo; },
+};
+await assert.rejects(loadInitialProjects(retrySource), /simulated failure/);
+assert.deepEqual(await loadInitialProjects(retrySource), [demo], 'a failed startup does not poison the next retry');
+
 let historyCreates = 0;
 assert.deepEqual(
   await loadInitialProjects(source({

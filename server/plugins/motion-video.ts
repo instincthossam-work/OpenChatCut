@@ -8,13 +8,13 @@
 // Antigravity/Google AI Pro), voice with Edge TTS, then assemble locally.
 // Output lands in the uploads dir like every generated asset.
 import type { Plugin } from 'vite';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { mkdir, mkdtemp, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { isSafeUploadName, resolveUploadFile, uploadDir } from '../media-dir.ts';
 import { ffmpegBin } from '../media-binaries.ts';
 import { ffmpegThreadArgs, spawnMediaProcess } from '../media-process.ts';
+import { readJson, sendJson } from './motion-video-http.ts';
 
 export const MOTION_KINDS = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];
@@ -37,7 +37,6 @@ export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
-const MAX_JSON = 32 * 1024;
 const RENDER_TIMEOUT_MS = 5 * 60_000;
 
 export interface MotionSceneRequest {
@@ -298,7 +297,8 @@ export function motionSequenceFilter(args: {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
-      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
+      // FFmpeg 7 setpts may clear frame-rate metadata; xfade requires CFR.
+      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),fps=${MOTION_FPS},settb=AVTB[v${i}]`;
   });
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
   let current = 'v0';
@@ -409,29 +409,6 @@ export function renderMotionVideo(args: {
     outputPath: args.outputPath,
     durationSeconds: args.durationSeconds,
     ratio: args.ratio,
-  });
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(body));
-}
-
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on('data', (c: Buffer) => {
-      size += c.length;
-      if (size > MAX_JSON) { reject(new Error('body too large')); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); }
-      catch (err) { reject(err); }
-    });
-    req.on('error', reject);
   });
 }
 

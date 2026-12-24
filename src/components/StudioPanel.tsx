@@ -17,14 +17,15 @@ import {
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
-  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  emptyMotionDraft,
   loadMotionDraft,
-  loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
+  loadMotionDraftLibrary, mergeMotionDraftLibrary,
   parseMotionDraftFile, parseMotionDraftLibraryFile,
   saveMotionDraft, saveNamedMotionDraft,
   type MotionDraft, type NamedMotionDraft,
 } from '../generate/motion-draft';
-import { buildMotionSrt, hasMotionCaptions } from '../generate/motion-srt';
+import { hasMotionCaptions } from '../generate/motion-srt';
+import { downloadMotionFile, draftDownload, libraryDownload, srtDownload } from '../generate/motion-draft-downloads';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -90,19 +91,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [draftLibrary, setDraftLibrary] = useState<NamedMotionDraft[]>(loadMotionDraftLibrary);
   const [draftName, setDraftName] = useState('');
   const importInputRef = useRef<HTMLInputElement>(null);
-  const saveNamedDraft = () => {
-    const library = saveNamedMotionDraft(draftName, {
-      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
-      seconds: motionSeconds, script: motionScript,
-    });
-    if (library) {
-      setDraftLibrary(library);
-      setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
-      setDraftName('');
-    }
-  };
-
   // Draft file export/import moves a sequence between devices as JSON.
   // The file holds /media/ paths only, not the image/audio bytes.
   const currentDraft = (): MotionDraft => ({
@@ -110,29 +98,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
   });
-  const downloadText = (fileName: string, text: string, type: string) => {
-    const blob = new Blob([text], { type });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const saveNamedDraft = () => {
+    const library = saveNamedMotionDraft(draftName, currentDraft());
+    if (library) {
+      setDraftLibrary(library);
+      setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
+      setDraftName('');
+    }
   };
-  const downloadDraftFile = (name: string, draft: MotionDraft) =>
-    downloadText(motionDraftFileName(name), exportMotionDraftFile(name, draft), 'application/json');
-  const downloadDraftLibraryFile = () =>
-    downloadText('openchatcut-drafts.json', exportMotionDraftLibraryFile(draftLibrary), 'application/json');
-  // Sidecar SRT with the exact burned-caption timing, for upload as a
-  // real subtitle track. BOM helps Windows players read Arabic UTF-8.
-  const downloadSrtFile = () => {
-    const srt = buildMotionSrt(motionScenes, motionSeconds);
-    if (!srt) return;
-    const base = motionDraftFileName(draftName).replace(/\.json$/, '');
-    downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
-  };
+
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
     const raw = file.size <= MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES
@@ -323,14 +297,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           </div>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
             <button type="button" disabled={motionScenes.length === 0 && !motionScript}
-              onClick={() => downloadDraftFile(draftName, currentDraft())} style={{ fontSize: 12 }}>
+              onClick={() => downloadMotionFile(draftDownload(draftName, currentDraft()))} style={{ fontSize: 12 }}>
               {t('导出草稿文件')}
             </button>
             <button type="button" onClick={() => importInputRef.current?.click()} style={{ fontSize: 12 }}>
               {t('导入草稿文件')}
             </button>
             <button type="button" disabled={draftLibrary.length === 0}
-              onClick={downloadDraftLibraryFile} style={{ fontSize: 12 }}>
+              onClick={() => downloadMotionFile(libraryDownload(draftLibrary))} style={{ fontSize: 12 }}>
               {t('导出全部草稿')}
             </button>
             <input ref={importInputRef} type="file" accept=".json,application/json" hidden
@@ -353,7 +327,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
                       aria-label={t('导出草稿「{name}」', { name: entry.name })}
-                      onClick={() => downloadDraftFile(entry.name, entry.draft)}>
+                      onClick={() => downloadMotionFile(draftDownload(entry.name, entry.draft))}>
                       {t('导出草稿文件')}
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
@@ -450,7 +424,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 {t('将脚本分配到场景')}
               </button>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={downloadSrtFile}
+                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={() => downloadMotionFile(srtDownload(draftName, motionScenes, motionSeconds))}
                   style={{ fontSize: 12 }}>
                   {t('导出字幕 SRT')}
                 </button>
