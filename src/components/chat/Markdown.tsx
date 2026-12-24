@@ -23,7 +23,7 @@ export function Markdown({ text, style }: MarkdownProps) {
             <a href={href} target="_blank" rel="noreferrer">{children}</a>
           ),
           // A fenced block is code: it stays left to right inside an Arabic reply.
-          pre: ({ children }) => <pre dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'left' }}>{children}</pre>,
+          pre: ({ children }) => <pre dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}>{children}</pre>,
           code: ({ children, className }) => (
             className
               ? <code className={className} dir="ltr">{children}</code>

@@ -134,3 +134,45 @@ for (const [key, expected] of sixth) {
   }
 }
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok`);
+
+// Seventh batch: counted phrases that also carry a name, a list, a size or a
+// detail. The extra placeholders are filled after the count.
+setLocale('ar');
+assert.equal(
+  tCount('已导入「{name}」;缺 {n} 个素材({list})', 2, { name: 'مشروع أ', list: 'a.mp4' }),
+  'استُورد «مشروع أ»؛ أصلان مفقودان (a.mp4)',
+);
+assert.equal(
+  tCount('已导入「{name}」;缺 {n} 个素材({list})', 5, { name: 'مشروع أ', list: 'a.mp4' }),
+  'استُورد «مشروع أ»؛ 5 أصول مفقودة (a.mp4)',
+);
+assert.equal(
+  tCount('已导出「{name}」(含 {n} 个素材)', 1, { name: 'مشروع أ' }),
+  'صُدّر «مشروع أ» (بأصل واحد)',
+);
+assert.equal(
+  tCount('已导出「{name}」(含 {n} 个素材)', 3, { name: 'مشروع أ' }),
+  'صُدّر «مشروع أ» (3 أصول)',
+);
+assert.equal(
+  tCount('已预览 {n} 个片段，{failed} 个分析失败', 4, { failed: '2' }),
+  'عوينت 4 مقاطع، وفشل تحليل 2',
+);
+assert.equal(
+  tCount('已重链 {n} 个素材；未找到匹配的文件：{list}', 3, { list: 'x.mov' }),
+  'أُعيد ربط 3 أصول؛ لم تُعثر على ملفات مطابقة: x.mov',
+);
+assert.equal(
+  tCount('本轮有 {n} 个工具调用失败，模型已据此作答：{details}', 2, { details: 'boom' }),
+  'فشل استدعاءا أداة في هذه الجولة، وأجاب النموذج بناءً عليهما: boom',
+);
+assert.equal(tCount('已连接 {n}/{total}', 2, { total: '5' }), 'متصل: اثنان من 5');
+assert.equal(tCount('已选 {n} 个 · {size}', 1, { size: '2 MB' }), 'حُدّد أصل واحد · 2 MB');
+
+// Outside Arabic the dictionary string keeps its own wording; both the count
+// and the extra placeholders are filled into it, never left as braces.
+setLocale('en');
+const english = tCount('已导出「{name}」(含 {n} 个素材)', 3, { name: 'Demo' });
+assert.ok(!english.includes('{'), `placeholders left unfilled: ${english}`);
+assert.ok(english.includes('Demo') && english.includes('3'), english);
+console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);
