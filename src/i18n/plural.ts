@@ -73,6 +73,111 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Relinked 1 asset from the folder by filename', other: 'Relinked {n} assets from the folder by filename' },
   },
+  // Timeline: how many clips a selection or a preview covers.
+  '{n} 个片段': {
+    ar: {
+      zero: 'لا مقاطع',
+      one: 'مقطع واحد',
+      two: 'مقطعان',
+      few: '{n} مقاطع',
+      many: '{n} مقطعًا',
+      other: '{n} مقطع',
+    },
+    en: { one: '1 clip', other: '{n} clips' },
+  },
+  '已选择 {n} 个片段': {
+    ar: {
+      zero: 'لم يُحدَّد أي مقطع',
+      one: 'حُدّد مقطع واحد',
+      two: 'حُدّد مقطعان',
+      few: 'حُدّدت {n} مقاطع',
+      many: 'حُدّد {n} مقطعًا',
+      other: 'حُدّد {n} مقطع',
+    },
+    en: { one: '1 clip selected', other: '{n} clips selected' },
+  },
+  '预览中 · {n} 个片段': {
+    ar: {
+      zero: 'جارٍ المعاينة · لا مقاطع',
+      one: 'جارٍ المعاينة · مقطع واحد',
+      two: 'جارٍ المعاينة · مقطعان',
+      few: 'جارٍ المعاينة · {n} مقاطع',
+      many: 'جارٍ المعاينة · {n} مقطعًا',
+      other: 'جارٍ المعاينة · {n} مقطع',
+    },
+    en: { one: 'Previewing · 1 clip', other: 'Previewing · {n} clips' },
+  },
+  // Motion layers and the transparent MOV files they render to.
+  '{n} 个动态图层': {
+    ar: {
+      zero: 'لا طبقات حركة',
+      one: 'طبقة حركة واحدة',
+      two: 'طبقتا حركة',
+      few: '{n} طبقات حركة',
+      many: '{n} طبقة حركة',
+      other: '{n} طبقة حركة',
+    },
+    en: { one: '1 motion layer', other: '{n} motion layers' },
+  },
+  '{n} 个透明 MOV 文件': {
+    ar: {
+      zero: 'لا ملفات MOV شفافة',
+      one: 'ملف MOV شفاف واحد',
+      two: 'ملفا MOV شفافان',
+      few: '{n} ملفات MOV شفافة',
+      many: '{n} ملف MOV شفافًا',
+      other: '{n} ملف MOV شفاف',
+    },
+    en: { one: '1 transparent MOV file', other: '{n} transparent MOV files' },
+  },
+  // Caption lane and line counts, rendered inside parentheses.
+  '（{n} 车道）': {
+    ar: {
+      zero: ' (لا مسارات)',
+      one: ' (مسار واحد)',
+      two: ' (مساران)',
+      few: ' ({n} مسارات)',
+      many: ' ({n} مسارًا)',
+      other: ' ({n} مسار)',
+    },
+    en: { one: ' (1 lane)', other: ' ({n} lanes)' },
+  },
+  '（{n} 句）': {
+    ar: {
+      zero: ' (لا أسطر)',
+      one: ' (سطر واحد)',
+      two: ' (سطران)',
+      few: ' ({n} أسطر)',
+      many: ' ({n} سطرًا)',
+      other: ' ({n} سطر)',
+    },
+    en: { one: ' (1 line)', other: ' ({n} lines)' },
+  },
+  // Script-to-video result summary.
+  '已在新序列「{name}」中生成 {n} 个场景（{s} 秒）。': {
+    ar: {
+      zero: 'أُنشئ التسلسل الجديد «{name}» دون مشاهد ({s} ثانية).',
+      one: 'أُنشئ مشهد واحد ({s} ثانية) في التسلسل الجديد «{name}».',
+      two: 'أُنشئ مشهدان ({s} ثانية) في التسلسل الجديد «{name}».',
+      few: 'أُنشئت {n} مشاهد ({s} ثانية) في التسلسل الجديد «{name}».',
+      many: 'أُنشئ {n} مشهدًا ({s} ثانية) في التسلسل الجديد «{name}».',
+      other: 'أُنشئ {n} مشهد ({s} ثانية) في التسلسل الجديد «{name}».',
+    },
+    en: { one: 'Created 1 scene ({s} s) in the new sequence “{name}”.', other: 'Created {n} scenes ({s} s) in the new sequence “{name}”.' },
+  },
+  // Relative timestamps: Arabic has a dual and a separate 3-10 form.
+  '{n} 分钟前': {
+    ar: { zero: 'الآن', one: 'قبل دقيقة', two: 'قبل دقيقتين', few: 'قبل {n} دقائق', many: 'قبل {n} دقيقة', other: 'قبل {n} دقيقة' },
+    en: { one: '1 min ago', other: '{n} min ago' },
+  },
+  '{n} 小时前': {
+    ar: { zero: 'الآن', one: 'قبل ساعة', two: 'قبل ساعتين', few: 'قبل {n} ساعات', many: 'قبل {n} ساعة', other: 'قبل {n} ساعة' },
+    en: { one: '1 hr ago', other: '{n} hr ago' },
+  },
+  '{n} 天前': {
+    ar: { zero: 'اليوم', one: 'قبل يوم', two: 'قبل يومين', few: 'قبل {n} أيام', many: 'قبل {n} يومًا', other: 'قبل {n} يوم' },
+    en: { one: '1 d ago', other: '{n} d ago' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
