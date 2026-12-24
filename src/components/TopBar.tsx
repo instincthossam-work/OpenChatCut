@@ -16,24 +16,33 @@ import { TopBarIconButton } from './TopBarIconButton';
 // through the thunk for either to be split.
 const McpGuideDialog = lazy(() => loadMcpGuideDialog().then((m) => ({ default: m.McpGuideDialog })));
 
-// Language switching: The text pill displays the current language; clicking
-// cycles through the supported locales. First run defaults to the
-// system language (or English) — see i18n/locale.ts.
+// Language switching: a direct selector (never cycles — an Arabic user must
+// not land on Chinese by pressing once). Each option is named in its own
+// language so it stays findable whatever the current UI language is.
+// First run defaults to the system language (or English) — see i18n/locale.ts.
+const LOCALE_NAMES: Record<string, string> = {
+  ar: 'العربية',
+  zh: '中文',
+  en: 'English',
+  it: 'Italiano',
+  ru: 'Русский',
+};
+
 export function LocaleToggle() {
   const t = useT();
   const locale = getLocale();
-  const next = ALL_LOCALES[(ALL_LOCALES.indexOf(locale) + 1) % ALL_LOCALES.length]!;
   return (
-    <button
+    <select
       className="cc-tip cc-tip-r"
       data-tip={t('切换界面语言')}
       aria-label={t('切换界面语言')}
-      onClick={() => setLocale(next)}
-      style={{ minWidth: 30, height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 5px', fontSize: 11, fontWeight: 600, letterSpacing: 0.3, color: theme.textDim, display: 'grid', placeItems: 'center' }}
-      onMouseEnter={(e) => { e.currentTarget.style.color = theme.text; e.currentTarget.style.background = theme.panelAlt; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = theme.textDim; e.currentTarget.style.background = 'none'; }}>
-      {locale === 'zh' ? '中' : locale === 'ar' ? 'ع' : locale.toUpperCase()}
-    </button>
+      value={locale}
+      onChange={(e) => setLocale(e.target.value as typeof locale)}
+      style={{ height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 3px', fontSize: 11, fontWeight: 600, color: theme.textDim }}>
+      {ALL_LOCALES.map((l) => (
+        <option key={l} value={l}>{LOCALE_NAMES[l]}</option>
+      ))}
+    </select>
   );
 }
 
@@ -80,7 +89,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
             style={{ font: 'inherit', fontSize: 14, textAlign: 'center', background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.accent}`, borderRadius: 5, padding: '2px 8px', minWidth: 200 }} />
         ) : (
-          <span dir="auto" onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} style={{ cursor: onRename ? 'text' : 'default' }}>{projectName}</span>
+          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext' }}><bdi>{projectName}</bdi></span>
         )}
       </div>
 
