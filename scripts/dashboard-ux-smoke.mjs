@@ -55,6 +55,9 @@ try {
 
   const chrome = start(chromePath, [
     '--headless=new', '--disable-dev-shm-usage', '--no-sandbox',
+    // This runner has no physical GPU; explicitly request Chrome's standard
+    // software ANGLE renderer rather than relying on implicit fallback.
+    '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--disable-background-networking', '--disable-sync', '--no-first-run',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
@@ -75,6 +78,9 @@ try {
   const blocked = new Set();
   const providerAttempts = new Set();
   const localMediaRequests = new Set();
+  const mediaRequestUrls = new Map();
+  const mediaResponses = new Set();
+  const decodeMessages = new Set();
   let chooser;
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
@@ -93,6 +99,18 @@ try {
       clearTimeout(callback.timer);
       if (event.error) callback.reject(new Error(event.error.message));
       else callback.resolve(event.result);
+    } else if (event.method === 'Network.requestWillBeSent') {
+      const url = event.params.request.url;
+      if (url.startsWith(origin + '/media/')) mediaRequestUrls.set(event.params.requestId, new URL(url).pathname);
+    } else if (event.method === 'Network.responseReceived') {
+      const path = mediaRequestUrls.get(event.params.requestId);
+      if (path) mediaResponses.add(`${event.params.response.status} ${path}`);
+    } else if (event.method === 'Network.loadingFailed') {
+      const path = mediaRequestUrls.get(event.params.requestId);
+      if (path) mediaResponses.add(`FAILED ${event.params.errorText} ${path}`);
+    } else if (event.method === 'Runtime.consoleAPICalled' && ['warning','error'].includes(event.params.type)) {
+      const message = event.params.args.map(arg => arg.value ?? arg.description ?? '').join(' ').slice(0, 280);
+      if (/decode|webcodecs|webgl|gpu|media|video/i.test(message)) decodeMessages.add(message);
     } else if (event.method === 'Fetch.requestPaused') {
       const url = event.params.request.url;
       const local = url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:');
@@ -121,6 +139,7 @@ try {
   await send('Page.enable');
   await send('DOM.enable');
   await send('Runtime.enable');
+  await send('Network.enable');
   await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
   await send('Page.setInterceptFileChooserDialog', { enabled: true });
 
@@ -137,7 +156,15 @@ try {
     await writeFile(join(artifact, name), Buffer.from(shot.data, 'base64'));
   }
   captureFailure = () => screenshot('dashboard-failure.png');
-  observeFailure = () => evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState}))()`);
+  observeFailure = async () => ({
+    page: await evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState,
+       preview: [...document.querySelectorAll('.cc-preview-canvas canvas, .cc-preview-canvas video')].map(node => ({
+         tag: node.tagName, width: node.width, height: node.height,
+         ...(node instanceof HTMLVideoElement ? {readyState:node.readyState, error:node.error?.code, videoWidth:node.videoWidth, currentTime:node.currentTime} : {}),
+       }))}))()`),
+    mediaResponses:[...mediaResponses].slice(-12), decodeMessages:[...decodeMessages].slice(-8),
+    localMediaRequests:[...localMediaRequests], providerAttempts:[...providerAttempts],
+  });
   async function click(selector) {
     const point = await evaluate(`(() => {const node = document.querySelector(${JSON.stringify(selector)}); if (!node || node.disabled) throw Error('button unavailable'); const r = node.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
@@ -262,6 +289,20 @@ try {
     return {name, frames, audio};
   })()`), 'imported video timeline clip and preview', 90000);
   report(`Timeline: ${clip.name}; ${clip.frames} frames; audio clips=${clip.audio}`);
+  await screenshot('dashboard-imported-timeline.png');
+  assert.ok(localMediaRequests.has('POST:/upload'), 'local upload proxy actually received the synthetic media');
+  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted');
+  report(`Observed loopback media routes: ${[...localMediaRequests].sort().join(', ')}`);
+  report('Known AI/provider invocation attempts: 0');
+  report(`Browser decode capability: ${JSON.stringify(await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    const supported = typeof VideoDecoder !== 'undefined' ? await VideoDecoder.isConfigSupported({codec:'avc1.64000d',codedWidth:320,codedHeight:180}).catch(() => ({supported:null})) : {supported:false};
+    return {webgl2: Boolean(gl),renderer,h264WebCodecs:supported.supported};
+  })()`))}`);
 
   // Confirm real visible decoded pixels, not just a mounted canvas or
   // placeholder clip. The expected teal is distinctive from the dark UI.
@@ -269,8 +310,12 @@ try {
   const rendered = await eventually(async () => {
     const point = await evaluate(`(() => {
       const rect = document.querySelector('.cc-preview-canvas')?.getBoundingClientRect();
-      if (!rect || rect.width < 24 || rect.height < 24) return null;
-      return {x:Math.floor(rect.x+rect.width/2)-6,y:Math.floor(rect.y+rect.height/2)-6};
+      const stage = document.querySelector('.cc-preview-stage')?.getBoundingClientRect();
+      if (!rect || !stage) return null;
+      const left=Math.max(0,rect.left,stage.left), right=Math.min(innerWidth,rect.right,stage.right);
+      const top=Math.max(0,rect.top,stage.top), bottom=Math.min(innerHeight,rect.bottom,stage.bottom);
+      if (right-left < 24 || bottom-top < 24) return null;
+      return {x:Math.floor((left+right)/2)-6,y:Math.floor((top+bottom)/2)-6};
     })()`);
     if (!point) return null;
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
@@ -286,10 +331,8 @@ try {
   }, 'visible teal pixels in decoded editor preview', 60000);
   await writeFile(join(artifact, 'dashboard-first-edit.png'), rendered.png);
   report(`Preview decoded the synthetic video: center RGB ${rendered.rgb.join(',')}`);
-  assert.ok(localMediaRequests.has('POST:/upload'), 'local upload proxy actually received the synthetic media');
-  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted');
-  report(`Observed loopback media routes: ${[...localMediaRequests].sort().join(', ')}`);
-  report('Known AI/provider invocation attempts: 0');
+  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted while rendering');
+  report(`Local media response status: ${[...mediaResponses].slice(-8).join(', ')}`);
   report('PASS actual silent video import through the editor preview picker');
   report(`Blocked external browser origins: ${blocked.size}`);
   report('PASS dashboard browser smoke');
