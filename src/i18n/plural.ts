@@ -418,6 +418,93 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     ar: { zero: 'صفر ثانية', one: 'ثانية واحدة', two: 'ثانيتان', few: '{n} ثوانٍ', many: '{n} ثانية', other: '{n} ثانية' },
     en: { one: '1s', other: '{n}s' },
   },
+  // Missing/relinked media, library saves and exports, transcript listing,
+  // thread count, applied-effect badge and the selection chip.
+  '有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。': {
+    ar: {
+      zero: 'لا مواد مفقودة أو فاشلة التحميل.',
+      one: 'مادة واحدة مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.',
+      two: 'مادتان مفقودتان أو فشل تحميلهما. اختر مجلدًا للبحث، أو أعد الربط من كل صف.',
+      few: '{n} مواد مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.',
+      many: '{n} مادة مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.',
+      other: '{n} من المواد مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.',
+    },
+    en: { one: '1 asset is missing or failed to load. Pick a folder to search, or relink from each row.', other: '{n} assets are missing or failed to load. Pick a folder to search, or relink from each row.' },
+  },
+  '已重链 {n} 个素材；未找到匹配的文件：{list}': {
+    ar: {
+      zero: 'لم تُعَد ربط أي مادة؛ ولم توجد ملفات مطابقة: {list}',
+      one: 'أُعيد ربط مادة واحدة؛ ولم توجد ملفات مطابقة: {list}',
+      two: 'أُعيد ربط مادتين؛ ولم توجد ملفات مطابقة: {list}',
+      few: 'أُعيد ربط {n} مواد؛ ولم توجد ملفات مطابقة: {list}',
+      many: 'أُعيد ربط {n} مادة؛ ولم توجد ملفات مطابقة: {list}',
+      other: 'أُعيد ربط {n} من المواد؛ ولم توجد ملفات مطابقة: {list}',
+    },
+    en: { one: 'Relinked 1 asset; no matching files found: {list}', other: 'Relinked {n} assets; no matching files found: {list}' },
+  },
+  '已保存到资源库({n} 条内容)，可在对应分类直接使用': {
+    ar: {
+      zero: 'لم يُحفظ أي عنصر في مكتبة الموارد.',
+      one: 'حُفظ في مكتبة الموارد (عنصر واحد). أصبح متاحًا الآن في فئته.',
+      two: 'حُفظ في مكتبة الموارد (عنصران). أصبحا متاحين الآن في فئاتهما.',
+      few: 'حُفظ في مكتبة الموارد ({n} عناصر). أصبحت متاحة الآن في فئاتها.',
+      many: 'حُفظ في مكتبة الموارد ({n} عنصرًا). أصبحت متاحة الآن في فئاتها.',
+      other: 'حُفظ في مكتبة الموارد ({n} عنصر). أصبحت متاحة الآن في فئاتها.',
+    },
+    en: { one: 'Saved to the resource library (1 item). It is now available in its category.', other: 'Saved to the resource library ({n} items). They are now available in their categories.' },
+  },
+  '已导出 {file}({n} 条内容)——可直接上传资源网站': {
+    ar: {
+      zero: 'صُدّر {file} (بلا عناصر) — لا شيء للرفع',
+      one: 'صُدّر {file} (عنصر واحد) — جاهز للرفع إلى موقع الموارد',
+      two: 'صُدّر {file} (عنصران) — جاهز للرفع إلى موقع الموارد',
+      few: 'صُدّر {file} ({n} عناصر) — جاهز للرفع إلى موقع الموارد',
+      many: 'صُدّر {file} ({n} عنصرًا) — جاهز للرفع إلى موقع الموارد',
+      other: 'صُدّر {file} ({n} عنصر) — جاهز للرفع إلى موقع الموارد',
+    },
+    en: { one: 'Exported {file} (1 item) — ready to upload to the resource website', other: 'Exported {file} ({n} items) — ready to upload to the resource website' },
+  },
+  '已导出 {file}({n} 条内容)——分享该文件即可让他人安装': {
+    ar: {
+      zero: 'صُدّر {file} (بلا عناصر) — لا شيء لمشاركته',
+      one: 'صُدّر {file} (عنصر واحد) — شارك هذا الملف ليتمكن الآخرون من تثبيته',
+      two: 'صُدّر {file} (عنصران) — شارك هذا الملف ليتمكن الآخرون من تثبيتهما',
+      few: 'صُدّر {file} ({n} عناصر) — شارك هذا الملف ليتمكن الآخرون من تثبيتها',
+      many: 'صُدّر {file} ({n} عنصرًا) — شارك هذا الملف ليتمكن الآخرون من تثبيتها',
+      other: 'صُدّر {file} ({n} عنصر) — شارك هذا الملف ليتمكن الآخرون من تثبيتها',
+    },
+    en: { one: 'Exported {file} (1 item) — share this file and others can install it', other: 'Exported {file} ({n} items) — share this file and others can install them' },
+  },
+  '列出全部 {n} 段正文（默认只看当前段，避免列表过长）': {
+    ar: {
+      zero: 'لا مقاطع لإظهارها',
+      one: 'إظهار المقطع الوحيد كاملًا (الافتراضي يعرض المقطع الحالي فقط لإبقاء القائمة قصيرة)',
+      two: 'إظهار المقطعين كاملين (الافتراضي يعرض المقطع الحالي فقط لإبقاء القائمة قصيرة)',
+      few: 'إظهار كل المقاطع البالغة {n} كاملة (الافتراضي يعرض المقطع الحالي فقط لإبقاء القائمة قصيرة)',
+      many: 'إظهار كل المقاطع البالغة {n} كاملة (الافتراضي يعرض المقطع الحالي فقط لإبقاء القائمة قصيرة)',
+      other: 'إظهار كل المقاطع البالغة {n} كاملة (الافتراضي يعرض المقطع الحالي فقط لإبقاء القائمة قصيرة)',
+    },
+    en: { one: 'Show the single clip in full (default shows only the current clip to keep the list short)', other: 'Show all {n} clips in full (default shows only the current clip to keep the list short)' },
+  },
+  '{n} 线程': {
+    ar: { zero: 'بلا خيوط', one: 'خيط واحد', two: 'خيطان', few: '{n} خيوط', many: '{n} خيطًا', other: '{n} خيط' },
+    en: { one: '1 thread', other: '{n} threads' },
+  },
+  '已应用效果（{n}）': {
+    ar: { zero: 'لا مؤثرات مطبقة', one: 'مؤثر واحد مطبق', two: 'مؤثران مطبقان', few: 'المؤثرات المطبقة ({n})', many: 'المؤثرات المطبقة ({n})', other: 'المؤثرات المطبقة ({n})' },
+    en: { one: 'Applied effect (1)', other: 'Applied effects ({n})' },
+  },
+  '已选 {n} 个 · {size}': {
+    ar: {
+      zero: 'لم يُحدَّد شيء · {size}',
+      one: 'المحدد عنصر واحد · {size}',
+      two: 'المحدد عنصران · {size}',
+      few: 'المحدد {n} عناصر · {size}',
+      many: 'المحدد {n} عنصرًا · {size}',
+      other: 'المحدد {n} عنصر · {size}',
+    },
+    en: { one: 'Selected 1 · {size}', other: '{n} selected · {size}' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */

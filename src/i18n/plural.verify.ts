@@ -53,6 +53,14 @@ const seconds = pluralFormsFor('{n} 秒', 'ar')!;
 assert.equal(pickPluralForm(seconds, 'ar', 2), 'ثانيتان');
 assert.equal(pickPluralForm(seconds, 'ar', 5), '{n} ثوانٍ');
 
+const missing = pluralFormsFor('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', 'ar')!;
+assert.equal(pickPluralForm(missing, 'ar', 0), 'لا مواد مفقودة أو فاشلة التحميل.');
+assert.equal(pickPluralForm(missing, 'ar', 1), 'مادة واحدة مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.');
+assert.equal(pickPluralForm(missing, 'ar', 4), '{n} مواد مفقودة أو فشل تحميلها. اختر مجلدًا للبحث، أو أعد الربط من كل صف.');
+const threads = pluralFormsFor('{n} 线程', 'ar')!;
+assert.equal(pickPluralForm(threads, 'ar', 2), 'خيطان');
+assert.equal(pickPluralForm(threads, 'ar', 12), '{n} خيطًا');
+
 // A string that is not counted, or a locale with no forms, is not intercepted.
 assert.equal(pluralFormsFor('生成', 'ar'), undefined);
 assert.equal(pluralFormsFor('已选 {n} 个场景', 'zh'), undefined);
