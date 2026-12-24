@@ -40,4 +40,14 @@ for (const rel of USER_TEXT_FIELDS) {
   );
 }
 
+
+// The other half of the same rule: machine text keeps LTR. The shared settings
+// inputs render API keys, base URLs, model ids and absolute paths — in the
+// Arabic UI those segments would reorder and read as a different value.
+const vendorPane = readFileSync(new URL('../components/settings/settingsVendorPane.tsx', import.meta.url), 'utf8');
+const textInput = vendorPane.slice(vendorPane.indexOf('function TextInput'), vendorPane.indexOf('function DirectoryInput'));
+assert.ok(/<input[\s\S]{0,120}?dir="ltr"/.test(textInput), 'settings text input (keys/URLs/model ids) is LTR');
+const dirInput = vendorPane.slice(vendorPane.indexOf('function DirectoryInput'));
+assert.ok(/<input dir="ltr"/.test(dirInput), 'settings directory input (absolute path) is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

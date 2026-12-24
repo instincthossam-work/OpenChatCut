@@ -413,7 +413,10 @@ function TextInput({ field, shown, reveal, configured, stagedClear, onStage }: T
   const displayValue = stagedClear ? shown : shown || field.defaultValue || '';
   return (
     <>
+      {/* Machine text: an API key, base URL or model id keeps its own LTR order
+          inside the Arabic UI. Reversed segments read as a different value. */}
       <input
+        dir="ltr"
         type={field.kind === 'secret' && !reveal ? 'password' : 'text'}
         autoComplete="off" spellCheck={false} list={listId}
         value={displayValue}
@@ -453,7 +456,7 @@ function DirectoryInput({ field, shown, stagedClear, onStage }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 7 }}>
-        <input type="text" autoComplete="off" spellCheck={false} value={shown}
+        <input dir="ltr" type="text" autoComplete="off" spellCheck={false} value={shown}
           onChange={(e) => onStage(field, e.target.value)}
           placeholder={fieldPlaceholder(field, false, stagedClear)}
           style={{ ...(stagedClear ? { ...input, border: `0.5px solid ${WARN}` } : input), minWidth: 0 }} />
