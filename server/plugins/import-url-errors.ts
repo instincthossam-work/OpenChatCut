@@ -44,30 +44,35 @@ const DIRECT_REMEDY = {
   en: 'The host may be blocked on this network or need a proxy. Check the connection, set PROXY_URL under Settings → Agent model, or use a media URL that is reachable directly.',
   ru: 'Хост может быть заблокирован в этой сети или требовать прокси. Проверьте соединение, задайте PROXY_URL в Настройки → Модель агента или используйте адрес, доступный напрямую.',
   it: 'L\'host potrebbe essere bloccato su questa rete o richiedere un proxy. Controlla la connessione, imposta PROXY_URL in Impostazioni → Modello agente, oppure usa un URL raggiungibile direttamente.',
+  ar: 'قد يكون هذا المضيف محجوبًا على شبكتك أو يحتاج إلى وسيط. تحقق من الاتصال، أو اضبط PROXY_URL من الإعدادات ← نموذج الوكيل، أو استخدم رابط وسائط يمكن الوصول إليه مباشرة.',
 };
 const PROXIED_REMEDY = {
   zh: '当前已经通过代理访问，代理也连不上这个主机。请检查代理规则，或换一个能访问的素材地址。',
   en: 'The request already went through the proxy and the proxy could not reach this host either. Check the proxy rules, or use a media URL it can reach.',
   ru: 'Запрос уже шёл через прокси, но и прокси не смог достучаться до хоста. Проверьте правила прокси или используйте другой адрес.',
   it: 'La richiesta è già passata dal proxy e nemmeno il proxy raggiunge questo host. Controlla le regole del proxy o usa un URL raggiungibile.',
+  ar: 'الطلب مرّ بالفعل عبر الوسيط ولم يتمكن الوسيط من الوصول إلى هذا المضيف. تحقق من قواعد الوسيط، أو استخدم رابط وسائط يمكنه الوصول إليه.',
 };
 const CONNECT_TIMEOUT = {
   zh: (host: string, ms: number, address: string) => `连接 ${host} 超时（${ms}ms 内未建立连接，${address}）。`,
   en: (host: string, ms: number, address: string) => `Connecting to ${host} timed out (no connection within ${ms}ms, ${address}). `,
   ru: (host: string, ms: number, address: string) => `Тайм-аут подключения к ${host} (нет соединения за ${ms}мс, ${address}). `,
   it: (host: string, ms: number, address: string) => `Connessione a ${host} scaduta (nessuna connessione entro ${ms}ms, ${address}). `,
+  ar: (host: string, ms: number, address: string) => `انتهت مهلة الاتصال بـ${host} (لا اتصال خلال ${ms} م.ث، ${address}). `,
 };
 const RESPONSE_TIMEOUT = {
   zh: (host: string, ms: number, address: string) => `连接 ${host} 后 ${ms}ms 内没有收到响应（${address}）。`,
   en: (host: string, ms: number, address: string) => `${host} accepted the connection but sent no response within ${ms}ms (${address}). `,
   ru: (host: string, ms: number, address: string) => `${host} принял соединение, но не ответил за ${ms}мс (${address}). `,
   it: (host: string, ms: number, address: string) => `${host} ha accettato la connessione ma non ha risposto entro ${ms}ms (${address}). `,
+  ar: (host: string, ms: number, address: string) => `${host} قبل الاتصال لكنه لم يرسل ردًا خلال ${ms} م.ث (${address}). `,
 };
 const UNREACHABLE = {
   zh: (host: string, code: string) => `无法连接到 ${host}（${code}）。`,
   en: (host: string, code: string) => `Could not connect to ${host} (${code}). `,
   ru: (host: string, code: string) => `Не удалось подключиться к ${host} (${code}). `,
   it: (host: string, code: string) => `Impossibile connettersi a ${host} (${code}). `,
+  ar: (host: string, code: string) => `تعذّر الاتصال بـ${host} (${code}). `,
 };
 
 /** Which of the two things the user can change is the one that matters right now, in the interface language. */
