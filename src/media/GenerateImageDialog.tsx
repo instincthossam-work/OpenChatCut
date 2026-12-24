@@ -6,6 +6,7 @@ import type { MediaAsset } from '../editor/types';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { fetchAgyImageRoute, type AgyImageRouteStatus } from '../generate/image';
 import { useT } from '../i18n/locale';
+import { isolateRatios } from '../i18n/bidi';
 import type { ImageGeneration } from './useImageGeneration';
 import './generate-image.css';
 
@@ -170,7 +171,7 @@ export function GenerateImageDialog({ generation, selectedAssets, onClose }: Gen
         <div className="cc-genimg-row">
           <label className="cc-genimg-field">{t('画幅')}
             <select value={aspectRatio} disabled={running} onChange={(event) => setAspectRatio(event.target.value)}>
-              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{isolateRatios(t(label))}</option>)}
             </select>
           </label>
           <label className="cc-genimg-field">{t('数量')}

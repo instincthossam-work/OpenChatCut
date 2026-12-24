@@ -6,6 +6,7 @@ import { CAPTION_STYLE_BY_ID, ARABIC_CAPTION_TEMPLATES } from '../captions/style
 import type { CaptionTemplate } from '../captions/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { isolateRatios } from '../i18n/bidi';
 import { EDGE_ARABIC_VOICES, EDGE_DEFAULT_VOICE } from '../../shared/edge-tts-voices';
 import { loadScriptToVideoPreflight, type ScriptToVideoPreflight } from './browserDeps';
 import { RunOutcome, RunProgress, VoiceAckNotice } from './ScriptToVideoStatus';
@@ -101,7 +102,7 @@ export function ScriptToVideoDialog({ run, onClose, initialTopic, preflight: see
           </label>
           <label className="cc-genimg-field">{t('画幅')}
             <select value={aspect} disabled={running} onChange={(event) => setAspect(event.target.value as AspectPreset)}>
-              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{isolateRatios(t(label))}</option>)}
             </select>
           </label>
           <label className="cc-genimg-field">{t('配音音色')}
