@@ -120,11 +120,11 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
       {/* center: project title (no collaboration on local single machine, no collaborator users icon)*/}
       <div className="cc-topbar-title" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text }}>
         {editing ? (
-          <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+          <input autoFocus dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
             style={{ font: 'inherit', fontSize: 14, textAlign: 'center', background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.accent}`, borderRadius: 5, padding: '2px 8px', minWidth: 200 }} />
         ) : (
-          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} style={{ cursor: onRename ? 'text' : 'default' }}>{projectName}</span>
+          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext' }}><bdi>{projectName}</bdi></span>
         )}
       </div>
 
