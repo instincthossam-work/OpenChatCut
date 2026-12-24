@@ -2171,3 +2171,26 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-md ul,
 [dir="rtl"] .cc-md ol { padding-left:0; padding-right:22px; }
 [dir="rtl"] .cc-md blockquote { padding-left:0; padding-right:12px; border-left:0; border-right:2px solid var(--cc-border); }
+
+/* Arabic: inline gaps, list indents and panel dividers that sit on the leading
+   edge. Values are copied from the LTR rule each one mirrors. Absolutely
+   positioned chrome (menus, badges, window controls) is deliberately absent:
+   it needs a screenshot from the running editor, not a guess. */
+[dir="rtl"] .cc-topbar-actions { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-slip-two-up-head b { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-track-create-menu button small { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-caption-preset-del { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-close { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-local-badge { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-bitrate-custom span { padding-right:0; padding-left:8px; }
+[dir="rtl"] .cc-export-qa-card ul { padding-left:0; padding-right:17px; }
+[dir="rtl"] .cc-caption-translate span:last-child { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-proposal-op-impact { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-proposal-foot-right { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-widget-other-input { margin-left:0; margin-right:2px; }
+[dir="rtl"] .cc-widget-submit { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-tx-gap-del { border-left:0; border-right:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-cap-pill { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-cap-pill:last-child { border-right:0; border-left:0; }
+[dir="rtl"] .cc-inspector { border-left:0; border-right:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-capedit-custom { margin-left:0; margin-right:2px; }
