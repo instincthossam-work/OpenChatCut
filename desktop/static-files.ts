@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, normalize, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { mimeFor, resolveUploadFile, serveDiskFile } from '../server/media-dir.ts';
+import { decodeRequestPath, uploadNameFromPath } from './request-path.ts';
 import { editorCredentialAuthorized } from '../server/editor-auth.ts';
 import type { Middleware } from './mini-connect.ts';
 
@@ -54,8 +55,9 @@ export function uploadsMiddleware(): Middleware {
       res.end('local editor request required');
       return;
     }
-    const name = decodeURIComponent((req.url ?? '/').split('?')[0].replace(/^\/+/, ''));
-    const file = resolveUploadFile(name);
+    const pathname = decodeRequestPath(req.url);
+    if (pathname === null) { next(); return; }  // malformed escape: not a path, not an error
+    const file = resolveUploadFile(uploadNameFromPath(pathname));
     if (!file) { next(); return; }
     await serveDiskFile(req, res, file);
   };
@@ -66,7 +68,8 @@ export function distStaticMiddleware(distDir: string): Middleware {
   const root = normalize(distDir);
   return async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') { next(); return; }
-    const rawPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    const rawPath = decodeRequestPath(req.url);
+    if (rawPath === null) { next(); return; }  // malformed escape: not a path, not an error
     const rel = rawPath === '/' ? 'index.html' : rawPath.replace(/^\/+/, '');
     const file = normalize(join(root, rel));
     if (file !== root && !file.startsWith(root + sep)) { next(); return; }  // time travel
