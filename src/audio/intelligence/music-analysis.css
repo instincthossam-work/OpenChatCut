@@ -215,3 +215,6 @@
   .cc-music-analysis-trigger[data-state="running"] .cc-music-analysis-dot { animation: none; }
   .cc-music-analysis-switch::after { transition: none; }
 }
+
+/* Arabic: the score column is numeric and hugs the trailing edge in LTR. */
+[dir="rtl"] .cc-music-analysis-section-scores { text-align: left; }

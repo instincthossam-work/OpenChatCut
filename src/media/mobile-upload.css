@@ -27,3 +27,4 @@
 /* Arabic: the ordered-list indent and the link chip border sit on the leading edge. */
 [dir="rtl"] .cc-mobile-upload-instructions ol { padding-left:0; padding-right:20px; }
 [dir="rtl"] .cc-mobile-upload-link code { border-right:0.5px solid var(--cc-border); border-left:0; border-radius:0 5px 5px 0; }
+[dir="rtl"] .cc-mobile-upload-link button { border-radius:5px 0 0 5px; }
