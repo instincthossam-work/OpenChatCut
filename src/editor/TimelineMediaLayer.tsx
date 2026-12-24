@@ -44,7 +44,21 @@ function RuntimeVideo({ browserRenderer, style, ...props }: RuntimeVideoProps) {
       transparent={offthreadVideoTransparent(props.src)} />;
   }
   const { objectFit, ...browserStyle } = style ?? {};
-  return <BrowserVideo {...props} style={browserStyle} objectFit={objectFit as BrowserVideoProps['objectFit']} />;
+  // QA-ONLY temporary instrumentation; not a product patch. Source is the synthetic
+  // loopback fixture inside the isolated CI browser. Do not merge this branch.
+  const qaGlobal = globalThis as typeof globalThis & { __dotRenderQa?: { src: string; frames: number; errors: number; lastError?: string } };
+  if (!qaGlobal.__dotRenderQa || qaGlobal.__dotRenderQa.src !== props.src) {
+    qaGlobal.__dotRenderQa = { src: props.src, frames: 0, errors: 0 };
+  }
+  return <BrowserVideo {...props} style={browserStyle} objectFit={objectFit as BrowserVideoProps['objectFit']}
+    onVideoFrame={() => { if (qaGlobal.__dotRenderQa?.src === props.src) qaGlobal.__dotRenderQa.frames++; }}
+    onError={(error) => {
+      if (qaGlobal.__dotRenderQa?.src === props.src) {
+        qaGlobal.__dotRenderQa.errors++;
+        qaGlobal.__dotRenderQa.lastError = error.message.slice(0, 200);
+      }
+      return undefined;
+    }} />;
 }
 
 function MixedRuntimeAudio({ item, browserRenderer, volume, ...props }: Omit<BrowserAudioProps, 'src'> & {
