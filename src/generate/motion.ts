@@ -3,10 +3,21 @@ import type { MediaAsset, TimelineState } from '../editor/types';
 export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
 export type MotionRatio = '16:9' | '9:16' | '1:1';
 
-export interface SubmitMotionVideoArgs {
+export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
   src: string;
+  motion?: MotionKind;
+}
+
+export interface SubmitMotionVideoArgs {
+  /** Single still image (shorthand for a one-scene sequence). */
+  src?: string;
+  /** Ordered scenes; each gets a camera move, joined by crossfades. */
+  scenes?: MotionScene[];
+  /** Optional voice/music track from the pool, fitted to the clip length. */
+  audioSrc?: string;
   name?: string;
+  /** Seconds per scene. */
   durationSeconds?: number;
   motion?: MotionKind;
   ratio?: MotionRatio;
@@ -15,19 +26,23 @@ export interface SubmitMotionVideoArgs {
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
 /**
- * Free local motion video: the server renders a camera-move clip from a
- * still image with ffmpeg (POST /generate/motion-video). No provider call,
- * no spend. Returns a media-pool-ready video asset.
+ * Free local motion video: the server renders a camera-move clip from one
+ * or more still images (plus an optional voice/music track) with ffmpeg
+ * (POST /generate/motion-video). No provider call, no spend. Returns a
+ * media-pool-ready video asset.
  */
 export async function submitMotionVideo(
   args: SubmitMotionVideoArgs,
   state: TimelineState,
 ): Promise<MediaAsset> {
+  const scenes = args.scenes?.length ? args.scenes : args.src ? [{ src: args.src }] : [];
+  if (scenes.length === 0) throw new Error('motion video needs at least one image');
   const response = await fetch('/generate/motion-video', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      src: args.src,
+      scenes,
+      audioSrc: args.audioSrc || undefined,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
