@@ -258,6 +258,41 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Imported "{name}"; 1 asset missing ({list})', other: 'Imported "{name}"; {n} assets missing ({list})' },
   },
+  // Failure counters and the MG render summary.
+  ' · {n} 个失败': {
+    ar: {
+      zero: 'لا إخفاقات',
+      one: 'إخفاق واحد',
+      two: 'إخفاقان',
+      few: '{n} إخفاقات',
+      many: '{n} إخفاقًا',
+      other: '{n} إخفاق',
+    },
+    en: { one: '1 failed', other: '{n} failed' },
+  },
+  '{n} 个MG动画 · ProRes 4444': {
+    ar: {
+      zero: 'لا رسوم MG متحركة · ProRes 4444',
+      one: 'رسم MG متحرك واحد · ProRes 4444',
+      two: 'رسمان MG متحركان · ProRes 4444',
+      few: '{n} رسوم MG متحركة · ProRes 4444',
+      many: '{n} رسم MG متحركًا · ProRes 4444',
+      other: '{n} رسم MG متحرك · ProRes 4444',
+    },
+    en: { one: '1 MG animation · ProRes 4444', other: '{n} MG animations · ProRes 4444' },
+  },
+  // Reference images picked for an edit.
+  '使用所选的 {n} 张图片作为参考（编辑）': {
+    ar: {
+      zero: 'استخدام الصور المحددة كمرجع (تحرير)',
+      one: 'استخدام صورة واحدة محددة كمرجع (تحرير)',
+      two: 'استخدام صورتين محددتين كمرجع (تحرير)',
+      few: 'استخدام {n} صور محددة كمرجع (تحرير)',
+      many: 'استخدام {n} صورة محددة كمرجع (تحرير)',
+      other: 'استخدام {n} صورة محددة كمرجع (تحرير)',
+    },
+    en: { one: 'Use the 1 selected image as reference (edit)', other: 'Use the {n} selected images as reference (edit)' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
