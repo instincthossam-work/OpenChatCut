@@ -2141,3 +2141,15 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-asset-kind-mark { left:auto; right:4px; }
 [dir="rtl"] .cc-asset-favorite { left:auto; right:4px; }
 [dir="rtl"] .cc-asset-audio-mark { left:auto; right:5px; }
+[dir="rtl"] .cc-asset-preview-failed { left:auto; right:4px; }
+[dir="rtl"] .cc-asset-more { right:auto; left:4px; }
+[dir="rtl"] .cc-asset-transcribe { right:auto; left:30px; }
+[dir="rtl"] .cc-asset-used-dot { right:auto; left:6px; }
+[dir="rtl"] .cc-asset-card:has(.cc-asset-audio-mark) .cc-asset-favorite { left:auto; right:24px; }
+[dir="rtl"] .cc-media-grid.list .cc-asset-favorite { right:auto; left:30px; }
+[dir="rtl"] .cc-media-grid.list .cc-asset-more { right:auto; left:2px; }
+[dir="rtl"] .cc-media-grid.list .cc-asset-used-dot { right:auto; left:60px; }
+[dir="rtl"] .cc-transcript-viewer-panel { right:auto; left:20px; }
+[dir="rtl"] .cc-tx-popover { left:auto; right:12px; }
+[dir="rtl"] .cc-tip::after { left:auto; right:0; }
+[dir="rtl"] .cc-tip-r::after { right:auto; left:0; }

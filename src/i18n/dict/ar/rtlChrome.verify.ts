@@ -18,6 +18,13 @@ const mustMirror = [
   '.cc-asset-kind-mark',
   '.cc-asset-favorite',
   '.cc-asset-audio-mark',
+  '.cc-asset-preview-failed',
+  '.cc-asset-more',
+  '.cc-asset-transcribe',
+  '.cc-asset-used-dot',
+  '.cc-transcript-viewer-panel',
+  '.cc-tx-popover',
+  '.cc-tip',
 ];
 const missing = mustMirror.filter((selector) => !new RegExp(`\\[dir="rtl"\\][^{]*${selector.replace('.', '\\.')}`).test(css));
 assert.deepEqual(missing, [], `RTL mirror rules missing for: ${missing.join(', ')}`);
