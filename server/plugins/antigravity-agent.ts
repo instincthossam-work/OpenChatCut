@@ -57,7 +57,7 @@ function unavailableMessage(installation: AntigravityInstallation): string {
 /** `agy models` behind both routes is cached and rate-limited in server/antigravity/models-probe.ts. */
 interface ProbeRequest { readonly refresh: boolean }
 
-async function antigravityStatus({ refresh }: ProbeRequest): Promise<AntigravityAgentStatus> {
+export async function antigravityStatus({ refresh }: ProbeRequest): Promise<AntigravityAgentStatus> {
   const installation = await inspectAntigravityInstallation();
   if (!installation.installed) {
     return { installed: false, version: null, path: null, supported: false, authenticated: false, account: null };

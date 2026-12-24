@@ -78,6 +78,11 @@ try {
 
   const englishSession = await service.createSession('en');
   assert.match(await (await fetch(englishSession.urls[0]!)).text(), /Send media to OpenChatCut/);
+  const arabicSession = await service.createSession('ar');
+  const arabicPage = await (await fetch(arabicSession.urls[0]!)).text();
+  assert.match(arabicPage, /lang="ar" dir="rtl"/);
+  assert.match(arabicPage, /ابعت الوسائط إلى OpenChatCut/);
+  assert.match(arabicPage, /اختار الوسائط/);
   const italianSession = await service.createSession('it');
   assert.match(await (await fetch(italianSession.urls[0]!)).text(), /Send media to OpenChatCut/);
   const russianSession = await service.createSession('ru');

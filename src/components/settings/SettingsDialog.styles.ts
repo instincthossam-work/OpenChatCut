@@ -54,6 +54,8 @@ export const chevronBox: CSSProperties = {
 };
 export const navLabel: CSSProperties = {
   flex: 1, textAlign: 'start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+  // Latin vendor names must clip at their end in RTL, not lose their first letters.
+  unicodeBidi: 'plaintext',
 };
 export const sidebarNote: CSSProperties = {
   margin: 0, padding: '10px 12px', fontSize: 10.5, lineHeight: 1.6,

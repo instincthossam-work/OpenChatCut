@@ -142,7 +142,7 @@ async function readAuthStatus(claudePath: string): Promise<ClaudeCodeAccountSumm
   return promise;
 }
 
-async function claudeCodeStatus(): Promise<ClaudeCodeAgentStatus> {
+export async function claudeCodeStatus(): Promise<ClaudeCodeAgentStatus> {
   const installation = await inspectClaudeCodeInstallation();
   if (!installation.installed) return { installed: false, version: null, account: null };
   if (!installation.supported || !installation.path) {

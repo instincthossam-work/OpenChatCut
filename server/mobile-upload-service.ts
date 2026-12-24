@@ -167,10 +167,10 @@ function mobilePage(locale: MobilePageLocale): string {
       waiting: 'Ожидание загрузки', sent: 'Отправлено', failed: 'Ошибка загрузки', interrupted: 'Соединение прервано',
     },
     ar: {
-      pageTitle: 'الرفع من الهاتف', title: 'أرسل الوسائط إلى OpenChatCut',
-      hint: 'اختر فيديو أو صورًا أو صوتًا من هاتفك. أبقِ الجهازين على نفس الشبكة المحلية.',
-      choose: 'اختر الوسائط', multiple: 'يمكن اختيار عدة ملفات. أبقِ الصفحة مفتوحة حتى تنتهي كل عمليات الرفع.',
-      waiting: 'بانتظار الرفع', sent: 'تم الإرسال', failed: 'فشل الرفع', interrupted: 'انقطع الاتصال',
+      pageTitle: 'الرفع من الموبايل', title: 'ابعت الوسائط إلى OpenChatCut',
+      hint: 'اختار فيديو أو صور أو صوت من موبايلك. خلي الجهازين على نفس الشبكة المحلية.',
+      choose: 'اختار الوسائط', multiple: 'تقدر تختار أكتر من ملف. سيب الصفحة مفتوحة لحد ما الرفع يخلص كله.',
+      waiting: 'في انتظار الرفع', sent: 'تم الإرسال', failed: 'فشل الرفع', interrupted: 'انقطع الاتصال',
     },
     zh: {
       pageTitle: '手机传素材', title: '发送素材到 OpenChatCut',
@@ -181,7 +181,7 @@ function mobilePage(locale: MobilePageLocale): string {
   }[copyLocale];
   const scriptCopy = JSON.stringify({ waiting: copy.waiting, sent: copy.sent, failed: copy.failed, interrupted: copy.interrupted });
   return `<!doctype html>
-<html lang="${locale === 'zh' ? 'zh-CN' : locale}"${locale === 'ar' ? ' dir="rtl"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="${locale === 'zh' ? 'zh-CN' : locale}" dir="${locale === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OpenChatCut · ${copy.pageTitle}</title><style>
 :root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b0b0c;color:#f5f5f5}
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box}.card{width:min(460px,100%);background:#171719;border:1px solid #303034;border-radius:18px;padding:24px;box-sizing:border-box;box-shadow:0 24px 80px #0008}h1{font-size:23px;margin:0 0 8px}.hint{color:#aaa;margin:0 0 20px;line-height:1.5}.drop{display:grid;place-items:center;min-height:160px;border:1px dashed #555;border-radius:14px;background:#111;padding:18px;text-align:center}.pick{display:inline-block;background:#f26a2e;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-weight:700}input{display:none}.status{display:grid;gap:8px;margin-top:16px}.row{background:#202024;border-radius:9px;padding:10px 12px;overflow-wrap:anywhere}.ok{color:#65d6a3}.bad{color:#ff7b72}small{color:#888}</style></head>

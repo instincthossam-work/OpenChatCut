@@ -24,6 +24,7 @@ const { RU } = await import('./dict/ru');
 const { ZH_DATA } = await import('./dict/zh');
 const EN_DATA = (await import('./dict/en/templates-data')).default;
 const IT_DATA = (await import('./dict/it/templates-data')).default;
+const AR_DATA = (await import('./dict/ar/templates-data')).default;
 
 /** A key the reference dictionary translates and the compared one does not. */
 function onlyIn(has: Record<string, string>, lacks: Record<string, string>): string {
@@ -91,6 +92,18 @@ function onlyIn(has: Record<string, string>, lacks: Record<string, string>): str
   assert.equal(t(english), english, 'zh returns the key verbatim');
   const dataKey = Object.keys(ZH_DATA)[0]!;
   assert.equal(tData(dataKey), ZH_DATA[dataKey], 'zh data names read ZH_DATA');
+}
+
+// ── ar: Arabic UI + Arabic data names, English fallback (never Chinese) ─────
+{
+  setLocale('ar');
+  await ensureLocaleDict('ar');
+  assert.deepEqual(Object.keys(AR_DATA).sort(), Object.keys(EN_DATA).sort(),
+    'ar template data covers every EN data key');
+  const dataKey = Object.keys(AR_DATA)[0]!;
+  assert.equal(tData(dataKey), AR_DATA[dataKey], 'ar data names read AR_DATA');
+  assert.equal(localeDicts('ar').dataFallback, EN_DATA,
+    'ar is wired to fall back to EN_DATA for data names');
 }
 
 // ── placeholders survive the table swap ─────────────────────────────────────

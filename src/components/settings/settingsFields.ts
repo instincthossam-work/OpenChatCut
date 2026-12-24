@@ -24,7 +24,7 @@ export interface SettingsVendorPage {
   readonly note?: string;
   readonly icon?: IconName;
   readonly connection?: 'codex' | 'xai-oauth' | 'copilot' | 'claude-code' | 'antigravity';
-  readonly kind?: 'provider' | 'settings' | 'local-models';
+  readonly kind?: 'provider' | 'settings' | 'local-models' | 'accounts';
   readonly fields: readonly SettingsField[];
   /** Renders as a button under the note, dispatching a global action or opening
    *  another settings page (`route`, a vendor key as for initialVendor). The note

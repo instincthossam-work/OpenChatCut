@@ -288,7 +288,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
     }
   };
   const ctx = useFieldContext(status, values, setValues, reveal, refreshStatus,
-    page.connection === 'copilot', page.connection === 'antigravity', openPage);
+    page.connection === 'copilot', page.connection === 'antigravity' || page.kind === 'accounts', openPage);
   useEffect(() => {
     if (!status?.models) return;
     syncTranscriptionPreferences(status.models, status.keys.ASSEMBLYAI_API_KEY?.configured === true);
