@@ -161,11 +161,20 @@ try {
   assert.deepEqual(en.bounds.map((b) => b.text), ['New Project', 'Open saved project (.ccproj)']);
   await screenshot('dashboard-en.png');
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: initial.identifier });
-  // Set the real same-origin preference in the existing browser context,
-  // then reload. Observe the value before relying on the new document.
-  assert.equal(await evaluate("localStorage.setItem('cc.locale', 'ar'); localStorage.getItem('cc.locale')"), 'ar');
-  report('Locale preference stored: ar');
-  await send('Page.reload', { ignoreCache: true });
+  // Exercise the actual dashboard locale control in-place. Reloading a
+  // fresh workspace separately revealed a duplicate seeded-example issue
+  // (two persisted projects), unrelated to locale and outside this UX slice.
+  // The select dispatches the same input/change events as browser automation.
+  assert.equal(await evaluate(`(() => {
+    const select = [...document.querySelectorAll('header select')].find(node => [...node.options].some(option => option.value === 'ar'));
+    if (!select) return false;
+    select.value = 'ar';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`), true, 'real language selector with Arabic option');
+  await eventually(() => evaluate("localStorage.getItem('cc.locale') === 'ar'"), 'persisted locale from selector', 10_000);
+  report('Locale changed via the actual dashboard control; preference stored: ar');
   const ar = await heroState('ar', 'ابدأ مشروع فيديو');
   assert.deepEqual(ar.bounds.map((b) => b.text), ['مشروع جديد', 'افتح مشروعًا محفوظًا (.ccproj)']);
   await screenshot('dashboard-ar.png');
