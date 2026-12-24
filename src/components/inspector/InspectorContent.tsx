@@ -5,6 +5,7 @@ import { backgroundFillStrengthOf } from '../../editor/backgroundFill';
 import { KEYFRAME_PROPS, getKeyframePropertyDefinition } from '../../editor/keyframeRegistry';
 import { inspectorMixedValue } from '../../editor/inspectorBatch';
 import { documentDirection, useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { nextInspectorTab as nextTab, type InspectorTab } from './inspectorTabNav';
 import { hasFlexCrop, type FlexCropEdge } from '../../editor/flexCrop';
 import { PropSchemaField } from './PropSchemaField';
@@ -280,7 +281,7 @@ function InspectorHint({ item, count }: { item: TimelineItem; count: number }) {
   const sourceBacked = ['audio', 'video', 'image', 'gif', 'svg'].includes(item.kind);
   return (
     <div className="cc-insp-scope">
-      {count > 1 && <strong>{t('已选择 {n} 个片段', { n: count })}</strong>}
+      {count > 1 && <strong>{tCount('已选择 {n} 个片段', count)}</strong>}
       <span className="cc-insp-scope-kind">{t(labels[item.kind] ?? '片段')}</span>
       <span>{sourceBacked
         ? t('仅作用于当前时间线片段，不修改媒体池中的源文件。')

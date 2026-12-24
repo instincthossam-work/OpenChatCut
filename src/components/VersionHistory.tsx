@@ -4,6 +4,7 @@ import { Icon } from './icons';
 import type { ProjectDoc } from '../editor/types';
 import { listVersions, saveVersion, deleteVersion, type ProjectVersion } from '../persist/versionStore';
 import { t, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 
 interface VersionHistoryProps {
   projectId: string;
@@ -17,10 +18,10 @@ function relTime(ms: number): string {
   const diff = Math.max(0, Date.now() - ms);
   const min = Math.floor(diff / 60_000);
   if (min < 1) return t('刚刚');
-  if (min < 60) return t('{n} 分钟前', { n: min });
+  if (min < 60) return tCount('{n} 分钟前', min);
   const hr = Math.floor(min / 60);
-  if (hr < 24) return t('{n} 小时前', { n: hr });
-  return t('{n} 天前', { n: Math.floor(hr / 24) });
+  if (hr < 24) return tCount('{n} 小时前', hr);
+  return tCount('{n} 天前', Math.floor(hr / 24));
 }
 
 /** Version history - named project snapshot + one-click rollback to restore reused atomic applyDoc. */

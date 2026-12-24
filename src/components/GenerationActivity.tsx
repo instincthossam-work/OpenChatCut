@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isTerminal, normalizeStatus } from '../agent/progress/job-model';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import {
   listTrackedJobs,
   subscribeTrackedJobs,
@@ -39,11 +40,11 @@ function isResumable(job: TrackedJob): boolean {
 function relativeTime(timestamp: number, t: Translate): string {
   const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60_000);
   if (minutes < 1) return t('刚刚');
-  if (minutes < 60) return t('{n} 分钟前', { n: minutes });
+  if (minutes < 60) return tCount('{n} 分钟前', minutes);
   const hours = Math.floor(minutes / 60);
   return hours < 24
-    ? t('{n} 小时前', { n: hours })
-    : t('{n} 天前', { n: Math.floor(hours / 24) });
+    ? tCount('{n} 小时前', hours)
+    : tCount('{n} 天前', Math.floor(hours / 24));
 }
 
 function statusLabel(status: string, t: Translate): string {

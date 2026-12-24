@@ -6,6 +6,7 @@ import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
 import { ALL_LOCALES, getLocale, setLocale, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
 import { TopBarIconButton } from './TopBarIconButton';
@@ -105,7 +106,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
         data-tip={exporting ? t('查看后台导出任务') : t('导出 MP4')}
         aria-label={exporting ? t('查看后台导出任务') : t('导出 MP4')}
         style={{ minWidth: 58, height: 26, background: theme.accent, color: theme.onAccent, border: 'none', borderRadius: 2, padding: '0 8px', fontSize: 12, fontWeight: 600, cursor: 'pointer', marginInlineStart: 4 }}>
-        {exporting ? t('{n} 个导出', { n: Math.max(1, exportJobCount) }) : t('导出')}
+        {exporting ? tCount('{n} 个导出', Math.max(1, exportJobCount)) : t('导出')}
       </button>
       <div title={t('账户')} style={{ width: 20, height: 20, borderRadius: '50%', marginInlineStart: 2, background: 'conic-gradient(from 210deg, #6d6cff, #ff5f9e, #ffb35f, #6d6cff)', flexShrink: 0 }} />
       </div>

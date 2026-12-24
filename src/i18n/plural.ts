@@ -36,3 +36,8 @@ export function plural(count: number, forms: PluralForms, locale: Locale = getLo
 export function countOf(count: number, forms: PluralForms, locale: Locale = getLocale()): string {
   return `${count} ${plural(count, forms, locale)}`;
 }
+
+/** The CLDR category for `count` in `locale` (zero, one, two, few, many, other). */
+export function pluralCategory(count: number, locale: Locale = getLocale()): Intl.LDMLPluralRule {
+  return rulesFor(locale).select(count);
+}
