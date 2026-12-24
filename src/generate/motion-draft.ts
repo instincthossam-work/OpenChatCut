@@ -62,12 +62,9 @@ function sanitizeScene(raw: unknown): MotionSceneDraft | null {
   };
 }
 
-/** Validate anything read back from storage; corrupt data yields null. */
-export function parseMotionDraft(raw: string | null): MotionDraft | null {
-  if (!raw) return null;
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { return null; }
-  if (!parsed || typeof parsed !== 'object') return null;
+/** Validate a stored draft object; corrupt data yields null. */
+function parseStoredDraft(parsed: unknown): MotionDraft | null {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const d = parsed as Record<string, unknown>;
   if (d.version !== 1) return null;
   const base = emptyMotionDraft();
@@ -91,8 +88,16 @@ export function parseMotionDraft(raw: string | null): MotionDraft | null {
   };
 }
 
-export function serializeMotionDraft(draft: MotionDraft): string {
-  return JSON.stringify({
+/** Validate anything read back from storage; corrupt data yields null. */
+export function parseMotionDraft(raw: string | null): MotionDraft | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  return parseStoredDraft(parsed);
+}
+
+function storedDraft(draft: MotionDraft): Record<string, unknown> {
+  return {
     version: 1,
     scenes: draft.scenes.filter((s) => isDurableSrc(s.src)).slice(0, MOTION_SCENE_LIMIT),
     audioSrc: isDurableSrc(draft.audioSrc) ? draft.audioSrc : '',
@@ -102,7 +107,11 @@ export function serializeMotionDraft(draft: MotionDraft): string {
     ratio: draft.ratio,
     seconds: draft.seconds,
     script: draft.script.slice(0, SCRIPT_MAX),
-  });
+  };
+}
+
+export function serializeMotionDraft(draft: MotionDraft): string {
+  return JSON.stringify(storedDraft(draft));
 }
 
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -125,4 +134,210 @@ export function saveMotionDraft(
 
 export function clearMotionDraft(storage: DraftStorage | undefined = defaultStorage()): void {
   try { storage?.removeItem(MOTION_DRAFT_KEY); } catch { /* best effort */ }
+}
+
+/**
+ * Named drafts: keep several shorts sequences on this device and reopen
+ * any of them, instead of the single autosave being overwritten by the
+ * next idea. Same storage and sanitization as the autosave; saving under
+ * an existing name replaces that draft and moves it to the front.
+ */
+export interface NamedMotionDraft {
+  name: string;
+  savedAt: number;
+  draft: MotionDraft;
+}
+
+export const MOTION_DRAFT_LIBRARY_KEY = 'cc.studio.motionDrafts.v1';
+export const MOTION_DRAFT_LIBRARY_LIMIT = 20;
+const DRAFT_NAME_MAX = 60;
+
+export const normalizeDraftName = (name: string): string =>
+  name.trim().replace(/\s+/g, ' ').slice(0, DRAFT_NAME_MAX);
+
+/** Validate the stored library; corrupt entries are dropped, not fatal. */
+export function parseMotionDraftLibrary(raw: string | null): NamedMotionDraft[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return []; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return [];
+  const entries = (parsed as Record<string, unknown>).drafts;
+  if (!Array.isArray(entries)) return [];
+  const seen = new Set<string>();
+  const library: NamedMotionDraft[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Record<string, unknown>;
+    const name = typeof e.name === 'string' ? normalizeDraftName(e.name) : '';
+    const draft = parseStoredDraft(e.draft);
+    if (!name || !draft || seen.has(name)) continue;
+    seen.add(name);
+    library.push({
+      name,
+      savedAt: typeof e.savedAt === 'number' && Number.isFinite(e.savedAt) ? e.savedAt : 0,
+      draft,
+    });
+    if (library.length >= MOTION_DRAFT_LIBRARY_LIMIT) break;
+  }
+  return library;
+}
+
+export function loadMotionDraftLibrary(
+  storage: DraftStorage | undefined = defaultStorage(),
+): NamedMotionDraft[] {
+  try {
+    return parseMotionDraftLibrary(storage?.getItem(MOTION_DRAFT_LIBRARY_KEY) ?? null);
+  } catch { return []; }
+}
+
+function persistLibrary(library: NamedMotionDraft[], storage: DraftStorage | undefined): void {
+  try {
+    storage?.setItem(MOTION_DRAFT_LIBRARY_KEY, JSON.stringify({
+      version: 1,
+      drafts: library.map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+    }));
+  } catch { /* quota/blocked: drafts are best-effort */ }
+}
+
+/**
+ * Save the current draft under a name (replacing a same-named draft).
+ * Returns the updated library, or null when the name is unusable.
+ */
+export function saveNamedMotionDraft(
+  name: string, draft: MotionDraft,
+  storage: DraftStorage | undefined = defaultStorage(), now: number = Date.now(),
+): NamedMotionDraft[] | null {
+  const clean = normalizeDraftName(name);
+  if (!clean) return null;
+  const library = [
+    { name: clean, savedAt: now, draft: parseStoredDraft(storedDraft(draft)) ?? emptyMotionDraft() },
+    ...loadMotionDraftLibrary(storage).filter((e) => e.name !== clean),
+  ].slice(0, MOTION_DRAFT_LIBRARY_LIMIT);
+  persistLibrary(library, storage);
+  return library;
+}
+
+export function deleteNamedMotionDraft(
+  name: string, storage: DraftStorage | undefined = defaultStorage(),
+): NamedMotionDraft[] {
+  const clean = normalizeDraftName(name);
+  const library = loadMotionDraftLibrary(storage).filter((e) => e.name !== clean);
+  persistLibrary(library, storage);
+  return library;
+}
+
+/**
+ * Draft file export/import: move a shorts sequence between devices as a
+ * small JSON file. The file carries scenes/captions/script/settings and
+ * the /media/ paths of the picked files — NOT the image/audio bytes, so
+ * on another device those files must exist in its media pool (same paths)
+ * or the scenes simply will not render until re-picked. Imported files
+ * are untrusted input: they go through the exact same sanitization as
+ * storage (durable paths only, caps, known motions/ratios), and anything
+ * that is not a recognizable draft file is rejected whole.
+ */
+export const MOTION_DRAFT_FILE_KIND = 'openchatcut.motion-draft';
+export const MOTION_DRAFT_FILE_MAX_BYTES = 256 * 1024;
+
+export interface ImportedMotionDraft {
+  name: string;
+  draft: MotionDraft;
+}
+
+export function exportMotionDraftFile(
+  name: string, draft: MotionDraft, now: number = Date.now(),
+): string {
+  return JSON.stringify({
+    kind: MOTION_DRAFT_FILE_KIND,
+    version: 1,
+    name: normalizeDraftName(name),
+    exportedAt: now,
+    draft: storedDraft(draft),
+  }, null, 2);
+}
+
+/** Parse an imported draft file; unrecognized/corrupt content yields null. */
+export function parseMotionDraftFile(raw: string | null): ImportedMotionDraft | null {
+  if (!raw || raw.length > MOTION_DRAFT_FILE_MAX_BYTES) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const file = parsed as Record<string, unknown>;
+  if (file.kind === MOTION_DRAFT_FILE_KIND) {
+    if (file.version !== 1) return null;
+    const draft = parseStoredDraft(file.draft);
+    if (!draft) return null;
+    return {
+      name: typeof file.name === 'string' ? normalizeDraftName(file.name) : '',
+      draft,
+    };
+  }
+  if ('kind' in file) return null; // some other app's file, not a bare draft
+  // A bare stored draft (the autosave shape) is accepted too, unnamed.
+  const draft = parseStoredDraft(file);
+  return draft ? { name: '', draft } : null;
+}
+
+/** Filesystem-safe download name; Arabic names stay Arabic. */
+export function motionDraftFileName(name: string): string {
+  const clean = normalizeDraftName(name)
+    .replace(/[\\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+  return `${clean || 'openchatcut-draft'}.json`;
+}
+
+/**
+ * Whole-library file: back up / move every named draft at once instead of
+ * exporting one by one. Same paths-only caveat and sanitization as the
+ * single-draft file. Import merges into this device's library: an imported
+ * draft replaces a same-named local one, local drafts the file does not
+ * mention are kept, and the library limit still applies (imported first).
+ */
+export const MOTION_DRAFT_LIBRARY_FILE_KIND = 'openchatcut.motion-draft-library';
+export const MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES = 2 * 1024 * 1024;
+
+export function exportMotionDraftLibraryFile(
+  library: NamedMotionDraft[], now: number = Date.now(),
+): string {
+  return JSON.stringify({
+    kind: MOTION_DRAFT_LIBRARY_FILE_KIND,
+    version: 1,
+    exportedAt: now,
+    drafts: library.slice(0, MOTION_DRAFT_LIBRARY_LIMIT)
+      .map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+  }, null, 2);
+}
+
+/** Parse a library file; not-a-library / corrupt / empty yields null. */
+export function parseMotionDraftLibraryFile(raw: string | null): NamedMotionDraft[] | null {
+  if (!raw || raw.length > MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const file = parsed as Record<string, unknown>;
+  if (file.kind !== MOTION_DRAFT_LIBRARY_FILE_KIND || file.version !== 1) return null;
+  const library = parseMotionDraftLibrary(raw);
+  return library.length > 0 ? library : null;
+}
+
+/**
+ * Merge imported drafts into this device's library (imported wins on a
+ * name clash). Returns the updated library and how many imported drafts
+ * survived the library limit.
+ */
+export function mergeMotionDraftLibrary(
+  imported: NamedMotionDraft[],
+  storage: DraftStorage | undefined = defaultStorage(),
+): { library: NamedMotionDraft[]; importedCount: number } {
+  const names = new Set(imported.map((e) => e.name));
+  const library = [
+    ...imported,
+    ...loadMotionDraftLibrary(storage).filter((e) => !names.has(e.name)),
+  ].slice(0, MOTION_DRAFT_LIBRARY_LIMIT);
+  persistLibrary(library, storage);
+  return {
+    library,
+    importedCount: library.filter((e) => names.has(e.name)).length,
+  };
 }

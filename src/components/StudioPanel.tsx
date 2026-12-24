@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CINEMA_PRESETS, MARKETING_PRESETS, applyCinemaPresets, applyMarketingPresets,
   badgeFor, defaultStudioEntry, studioEntries, type StudioEntry, type StudioKind,
@@ -16,7 +16,13 @@ import {
   type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
-  clearMotionDraft, emptyMotionDraft, loadMotionDraft, saveMotionDraft,
+  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  loadMotionDraft,
+  loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
+  parseMotionDraftFile, parseMotionDraftLibraryFile,
+  saveMotionDraft, saveNamedMotionDraft,
+  type MotionDraft, type NamedMotionDraft,
 } from '../generate/motion-draft';
 import { getLocale, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
@@ -67,13 +73,82 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionSeconds, motionScript]);
 
+  const applyDraft = (draft: MotionDraft) => {
+    setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
+    setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
+    setMotionKind(draft.motion); setMotionRatio(draft.ratio);
+    setMotionSeconds(draft.seconds); setMotionScript(draft.script);
+  };
+
   const clearDraft = () => {
-    const empty = emptyMotionDraft();
     clearMotionDraft();
-    setMotionScenes(empty.scenes); setMotionAudio(empty.audioSrc);
-    setMotionMusic(empty.musicSrc); setMotionMusicVolume(empty.musicVolume);
-    setMotionKind(empty.motion); setMotionRatio(empty.ratio);
-    setMotionSeconds(empty.seconds); setMotionScript(empty.script);
+    applyDraft(emptyMotionDraft());
+  };
+
+  // Named drafts on this device, so several shorts sequences can coexist
+  // instead of the single autosave being overwritten by the next idea.
+  const [draftLibrary, setDraftLibrary] = useState<NamedMotionDraft[]>(loadMotionDraftLibrary);
+  const [draftName, setDraftName] = useState('');
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const saveNamedDraft = () => {
+    const library = saveNamedMotionDraft(draftName, {
+      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      seconds: motionSeconds, script: motionScript,
+    });
+    if (library) {
+      setDraftLibrary(library);
+      setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
+      setDraftName('');
+    }
+  };
+
+  // Draft file export/import moves a sequence between devices as JSON.
+  // The file holds /media/ paths only, not the image/audio bytes.
+  const currentDraft = (): MotionDraft => ({
+    scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    seconds: motionSeconds, script: motionScript,
+  });
+  const downloadJson = (fileName: string, text: string) => {
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+  const downloadDraftFile = (name: string, draft: MotionDraft) =>
+    downloadJson(motionDraftFileName(name), exportMotionDraftFile(name, draft));
+  const downloadDraftLibraryFile = () =>
+    downloadJson('openchatcut-drafts.json', exportMotionDraftLibraryFile(draftLibrary));
+  const importDraftFile = async (file: File | undefined) => {
+    if (!file) return;
+    const raw = file.size <= MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES
+      ? await file.text().catch(() => null) : null;
+    const libraryFile = parseMotionDraftLibraryFile(raw);
+    if (libraryFile) {
+      const merged = mergeMotionDraftLibrary(libraryFile);
+      setDraftLibrary(merged.library);
+      setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
+      return;
+    }
+    const imported = parseMotionDraftFile(raw);
+    if (!imported) {
+      setMessage(t('草稿文件无效，未导入任何内容'));
+      return;
+    }
+    applyDraft(imported.draft);
+    if (imported.name) {
+      const library = saveNamedMotionDraft(imported.name, imported.draft);
+      if (library) setDraftLibrary(library);
+      setMessage(t('已导入草稿「{name}」', { name: imported.name }));
+    } else {
+      setMessage(t('已导入草稿'));
+    }
   };
 
   const entries = useMemo(() => studioEntries({ kind, paidEnabled }), [kind, paidEnabled]);
@@ -228,6 +303,61 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               </button>
             )}
           </div>
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+            <input type="text" maxLength={60} value={draftName}
+              onChange={(e) => setDraftName(e.target.value)}
+              placeholder={t('草稿名称（例如：产品短片）')}
+              aria-label={t('草稿名称（例如：产品短片）')} style={{ fontSize: 12, flex: 1 }} />
+            <button type="button" disabled={!draftName.trim() || motionScenes.length === 0}
+              onClick={saveNamedDraft} style={{ fontSize: 12 }}>
+              {t('保存命名草稿')}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button type="button" disabled={motionScenes.length === 0 && !motionScript}
+              onClick={() => downloadDraftFile(draftName, currentDraft())} style={{ fontSize: 12 }}>
+              {t('导出草稿文件')}
+            </button>
+            <button type="button" onClick={() => importInputRef.current?.click()} style={{ fontSize: 12 }}>
+              {t('导入草稿文件')}
+            </button>
+            <button type="button" disabled={draftLibrary.length === 0}
+              onClick={downloadDraftLibraryFile} style={{ fontSize: 12 }}>
+              {t('导出全部草稿')}
+            </button>
+            <input ref={importInputRef} type="file" accept=".json,application/json" hidden
+              aria-label={t('导入草稿文件')}
+              onChange={(e) => { void importDraftFile(e.target.files?.[0]); e.target.value = ''; }} />
+          </div>
+          <small>{t('草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件')}</small>
+          {draftLibrary.length > 0 && (
+            <div role="group" aria-label={t('已保存的草稿')}
+              style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
+              <small>{t('已保存的草稿')}</small>
+              {draftLibrary.map((entry) => (
+                <div key={entry.name} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{entry.name}</bdi></span>
+                  <small>{t('已选 {n} 个场景', { n: entry.draft.scenes.length })}</small>
+                  <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 2 }}>
+                    <button type="button" style={{ fontSize: 12 }}
+                      onClick={() => { applyDraft(entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
+                      {t('打开')}
+                    </button>
+                    <button type="button" style={{ fontSize: 12 }}
+                      aria-label={t('导出草稿「{name}」', { name: entry.name })}
+                      onClick={() => downloadDraftFile(entry.name, entry.draft)}>
+                      {t('导出草稿文件')}
+                    </button>
+                    <button type="button" style={{ fontSize: 12 }}
+                      aria-label={t('删除草稿「{name}」', { name: entry.name })}
+                      onClick={() => setDraftLibrary(deleteNamedMotionDraft(entry.name))}>
+                      {t('删除')}
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           <div role="group" aria-label={t('场景图片（按顺序）')}
             style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
             {poolImages.map((a) => {
