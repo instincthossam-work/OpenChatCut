@@ -293,6 +293,38 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Use the 1 selected image as reference (edit)', other: 'Use the {n} selected images as reference (edit)' },
   },
+  // Bare counters: the project list total and "n of total".
+  '{n} 个': {
+    ar: { zero: 'لا شيء', one: 'واحد', two: 'اثنان', few: '{n} عناصر', many: '{n} عنصرًا', other: '{n} عنصر' },
+    en: { one: '1 total', other: '{n} total' },
+  },
+  '{n} / {total} 个': {
+    ar: { zero: 'لا شيء من {total}', one: 'واحد من {total}', two: 'اثنان من {total}', few: '{n} من {total}', many: '{n} من {total}', other: '{n} من {total}' },
+    en: { one: '1 of {total}', other: '{n} of {total}' },
+  },
+  // Motion-layer render failures and the tool-call failure summary.
+  '{n} 个动态图层渲染失败，XML 已保留占位': {
+    ar: {
+      zero: 'لم يفشل رندر أي رسم متحرك؛ واحتُفظ بالعناصر النائبة في XML',
+      one: 'فشل رندر رسم متحرك واحد؛ واحتُفظ بعنصر نائب في XML',
+      two: 'فشل رندر رسمين متحركين؛ واحتُفظ بعنصرين نائبين في XML',
+      few: 'فشل رندر {n} رسوم متحركة؛ واحتُفظ بعناصر نائبة في XML',
+      many: 'فشل رندر {n} رسمًا متحركًا؛ واحتُفظ بعناصر نائبة في XML',
+      other: 'فشل رندر {n} رسم متحرك؛ واحتُفظ بعناصر نائبة في XML',
+    },
+    en: { one: '1 motion layer failed to render; placeholders were kept in the XML', other: '{n} motion layers failed to render; placeholders were kept in the XML' },
+  },
+  '本轮有 {n} 个工具调用失败，模型已据此作答：{details}': {
+    ar: {
+      zero: 'لم يفشل أي استدعاء أداة في هذا التشغيل: {details}',
+      one: 'فشل استدعاء أداة واحد في هذا التشغيل وأجاب النموذج واضعًا ذلك في الاعتبار: {details}',
+      two: 'فشل استدعاءان في هذا التشغيل وأجاب النموذج واضعًا ذلك في الاعتبار: {details}',
+      few: 'فشل {n} استدعاءات أدوات في هذا التشغيل وأجاب النموذج واضعًا ذلك في الاعتبار: {details}',
+      many: 'فشل {n} استدعاء أداة في هذا التشغيل وأجاب النموذج واضعًا ذلك في الاعتبار: {details}',
+      other: 'فشل {n} استدعاء أداة في هذا التشغيل وأجاب النموذج واضعًا ذلك في الاعتبار: {details}',
+    },
+    en: { one: 'In this run 1 tool call failed and the model answered with that in mind: {details}', other: 'In this run {n} tool calls failed and the model answered with that in mind: {details}' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
