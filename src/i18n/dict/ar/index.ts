@@ -6,6 +6,7 @@ import backgroundRemoval from './backgroundRemoval';
 import captions from './captions';
 import chat from './chat';
 import components from './components';
+import dashboard from './dashboard';
 import edgeTts from './edgeTts';
 import editor from './editor';
 import exportPanel from './exportPanel';
@@ -27,7 +28,7 @@ import transcript from './transcript';
 export const AR: Record<string, string> = Object.assign(
   {},
   // first, so an existing namespace keeps its wording for a shared key
-  scriptToVideo, studio,
+  scriptToVideo, studio, dashboard,
   audio, captions, chat, components, editor, exportPanel, fx, generate,
   library, media, progress, review, script, settings, settingsExtra, timeline, topbar, transcript, edgeTts,
   backgroundRemoval,

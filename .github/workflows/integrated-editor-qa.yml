@@ -1,0 +1,118 @@
+# Optional visual evidence for the isolated dashboard UX PR; no deployment.
+name: Integrated user journey QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/integrated-editor-qa.yml'
+      - 'scripts/integrated-editor-qa.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integrated-editor-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/editor-final-eight-qa-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check exact head SHA
+        run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      # Same runner-only FFmpeg installation used in the repository's ci.yml.
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run fresh isolated dashboard smoke with runner Chrome
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          ffmpeg="$(command -v ffmpeg)"
+          ffprobe="$(command -v ffprobe)"
+          test -x "$ffmpeg" && test -x "$ffprobe"
+          "$ffmpeg" -version | head -1
+          "$ffprobe" -version | head -1
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/dashboard-ux-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 8m node scripts/integrated-editor-qa.mjs
+      - name: Upload synthetic dashboard screenshots and smoke summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrated-editor-qa
+          path: ${{ runner.temp }}/dashboard-ux-artifacts
+          if-no-files-found: warn
+          retention-days: 7
+
+
+  windows-browser:
+    if: github.head_ref == 'dot/editor-final-eight-qa-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check exact head SHA
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne '${{ github.event.pull_request.head.sha }}') { throw 'SHA mismatch' }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Resolve Windows Chrome and local FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $x86 = [Environment]::GetEnvironmentVariable('ProgramFiles(x86)')
+          $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "$x86\Google\Chrome\Application\chrome.exe") | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+          if (-not $chrome) { throw 'Windows runner Chrome binary unavailable' }
+          $ffmpeg = (Get-Command ffmpeg -ErrorAction SilentlyContinue).Source
+          $ffprobe = (Get-Command ffprobe -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpeg -or -not $ffprobe) {
+            choco install ffmpeg --yes --no-progress
+            $ffmpeg = (Get-Command ffmpeg -ErrorAction Stop).Source
+            $ffprobe = (Get-Command ffprobe -ErrorAction Stop).Source
+          }
+          $homeDir = Join-Path $env:RUNNER_TEMP "occ-windows-home-$PID"
+          $artifact = Join-Path $env:RUNNER_TEMP 'integrated-editor-windows'
+          New-Item -ItemType Directory -Force -Path $homeDir,$artifact,(Join-Path $homeDir 'AppData\Roaming'),(Join-Path $homeDir 'AppData\Local') | Out-Null
+          $env:HOME = $homeDir
+          $env:USERPROFILE = $homeDir
+          $env:APPDATA = Join-Path $homeDir 'AppData\Roaming'
+          $env:LOCALAPPDATA = Join-Path $homeDir 'AppData\Local'
+          $env:CC_BROWSER_EXECUTABLE = $chrome
+          $env:DASHBOARD_CHROME = $chrome
+          $env:OPENCHATCUT_FFMPEG = $ffmpeg
+          $env:OPENCHATCUT_FFPROBE = $ffprobe
+          $env:DASHBOARD_ARTIFACT_DIR = $artifact
+          $env:VITE_CONFIG_NATIVE_IGNORE_WARNING = 'true'
+          $env:BROWSER = 'none'
+          & $ffmpeg -version | Select-Object -First 1
+          & $ffprobe -version | Select-Object -First 1
+          node scripts/integrated-editor-qa.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload Windows synthetic UI verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integrated-editor-windows
+          path: ${{ runner.temp }}/integrated-editor-windows
+          if-no-files-found: warn
+          retention-days: 7

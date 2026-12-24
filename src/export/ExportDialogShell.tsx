@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../components/icons';
 import type { TimelineState } from '../editor/types';
 import { useT } from '../i18n/locale';
@@ -27,14 +27,76 @@ function ExportDialogHeader({ base, state, onClose }: Omit<ExportDialogShellProp
   );
 }
 
+// The visual overlay is not a native dialog. Keep keyboard focus and the
+// editor's global shortcut dispatcher out of the covered workspace while open.
+function exportTabStops(panel: HTMLElement): HTMLElement[] {
+  return Array.from(panel.querySelectorAll<HTMLElement>(
+    'button, input, select, textarea, a[href], [tabindex], [contenteditable="true"]',
+  )).filter((element) =>
+    element.tabIndex >= 0 &&
+    !element.matches(':disabled') &&
+    !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
+    element.getClientRects().length > 0 &&
+    getComputedStyle(element).visibility === 'visible',
+  );
+}
+
 export function ExportDialogShell({ base, state, onClose, children }: ExportDialogShellProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusFirst = () => (exportTabStops(panel)[0] ?? panel).focus({ preventScroll: true });
+    const keepFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof Node && !panel.contains(event.target)) focusFirst();
+    };
+    document.addEventListener('focusin', keepFocusIn);
+    focusFirst();
+    return () => {
+      document.removeEventListener('focusin', keepFocusIn);
+      if (previous?.isConnected && !panel.contains(previous)) previous.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const onDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // Preserve native button, textarea and select key behavior, but do not let
+    // these keys reach the editor's window-level shortcuts (e.g. Tab asks AI).
+    event.stopPropagation();
+    if (event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+    const panel = event.currentTarget;
+    const stops = exportTabStops(panel);
+    const current = document.activeElement;
+    if (stops.length === 0) {
+      event.preventDefault();
+      panel.focus({ preventScroll: true });
+      return;
+    }
+    const first = stops[0]!;
+    const last = stops[stops.length - 1]!;
+    if ((current === first && event.shiftKey) || (current === last && !event.shiftKey) ||
+        !stops.includes(current as HTMLElement)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus({ preventScroll: true });
+    }
+  };
+
   return (
     <div className="cc-export-overlay" onClick={onClose}>
       <div
+        ref={panelRef}
         className="cc-export-panel"
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="cc-export-title"
+        onKeyDown={onDialogKeyDown}
         onClick={(event) => event.stopPropagation()}
       >
         <ExportDialogHeader base={base} state={state} onClose={onClose} />

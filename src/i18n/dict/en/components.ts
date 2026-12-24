@@ -165,6 +165,8 @@ export default {
   '自动：跟随画质策略（画质优先=高清，均衡=流畅）': 'Auto: follows the quality policy (Master=high quality, Balanced=smooth)',
   '正在导入媒体…': 'Importing media…',
   '拖拽媒体到这里': 'Drop media here',
+  '添加第一个视频': 'Add your first video',
+  '选择视频、图片或音频，也可以拖到这里。': 'Choose a video, image or audio file, or drop it here.',
   '拖拽框选画面区域作为引用': 'Drag to select a frame region as a reference',
 
   // ---- Divider ----

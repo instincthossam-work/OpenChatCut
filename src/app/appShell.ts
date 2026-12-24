@@ -223,13 +223,27 @@ const projectStartupSource: ProjectStartupSource = {
   createDemo: async () => createProject(t('示例工程'), await seedDoc()),
 };
 
+// Coalesce startup effects (including React StrictMode remounts) within
+// the same runtime. Do not cache settled results or cross project sources.
+const startupLoads = new WeakMap<ProjectStartupSource, Promise<ProjectMeta[]>>();
+
 export async function loadInitialProjects(
   source: ProjectStartupSource = projectStartupSource,
 ): Promise<ProjectMeta[]> {
-  const list = await source.list();
-  if (list.length > 0 || await source.hasHistory()) return list;
-  if (!source.canSeedDemo()) return [];
-  return [await source.createDemo()];
+  const pending = startupLoads.get(source);
+  if (pending) return pending;
+  const load = (async () => {
+    const list = await source.list();
+    if (list.length > 0 || await source.hasHistory()) return list;
+    if (!source.canSeedDemo()) return [];
+    return [await source.createDemo()];
+  })();
+  startupLoads.set(source, load);
+  try {
+    return await load;
+  } finally {
+    if (startupLoads.get(source) === load) startupLoads.delete(source);
+  }
 }
 
 export function useProjects(): {

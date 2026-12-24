@@ -1,0 +1,49 @@
+# Optional real UI evidence, no deployment or model invocation.
+name: Compact capability notice UX smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/capability-compact-ux-smoke.yml'
+      - 'scripts/capability-compact-ux-smoke.mjs'
+      - 'src/components/chat/CapabilityGapBanner*.tsx'
+      - 'src/components/chat/capability-gap-compact.css'
+      - 'src/i18n/dict/ar/chat.ts'
+      - 'src/i18n/dict/en/chat.ts'
+permissions:
+  contents: read
+concurrency:
+  group: capability-compact-ux-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  chrome:
+    if: github.head_ref == 'dot/compact-capability-ux-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify exact head
+        run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --loglevel=error
+      - name: Actual editor UI and native keyboard
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/capability-compact-ux"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/capability-compact-ux-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capability-compact-ux
+          path: ${{ runner.temp }}/capability-compact-ux
+          if-no-files-found: warn
+          retention-days: 7
