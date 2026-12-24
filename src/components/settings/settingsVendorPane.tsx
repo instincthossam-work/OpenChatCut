@@ -24,6 +24,7 @@ import { XaiOauthVendorPane } from './XaiOauthVendorPane';
 import { EdgeTtsVendorPane } from './EdgeTtsVendorPane';
 import { EDGE_TTS_SETTINGS_PAGE } from './settingsMediaProviders';
 import { VisionModelPane } from './VisionModelPane';
+import { AccountsHubPane } from './AccountsHubPane';
 import { LocalAsrPane } from './LocalAsrPane';
 import { LocalModelPackPane } from './LocalModelPackPane';
 import { SemanticModelPackPane } from './SemanticModelPackPane';
@@ -109,6 +110,7 @@ export function VendorPane({ page, hint, ctx }: {
       {page.fields.map((field) => <FieldRow key={field.name} field={field} ctx={ctx} />)}
     </EdgeTtsVendorPane>
   );
+  if (page.kind === 'accounts') return <AccountsHubPane ctx={ctx} />;
   if (page.key === 'llm/vision') return <VisionModelPane />;
   if (page.key === PERFORMANCE_SETTINGS_PAGE) return <PerformancePane page={page} hint={hint} />;
   if (page.kind === 'local-models') return <LocalModelsPane page={page} fields={page.fields} ctx={ctx} />;
