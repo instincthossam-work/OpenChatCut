@@ -617,6 +617,74 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Audio length about 1 second', other: 'Audio length about {n} seconds' },
   },
+  // Preview/analysis, multicam alignment, export readiness, orphan docs, the
+  // caption-display notice and the export bundle that skipped missing assets.
+  '已预览 {n} 个片段，{failed} 个分析失败': {
+    ar: {
+      zero: 'لم تُعايَن أي مقاطع؛ فشل تحليل {failed}',
+      one: 'عُوين مقطع واحد؛ فشل تحليل {failed}',
+      two: 'عُوين مقطعان؛ فشل تحليل {failed}',
+      few: 'عُوينت {n} مقاطع؛ فشل تحليل {failed}',
+      many: 'عُوين {n} مقطعًا؛ فشل تحليل {failed}',
+      other: 'عُوين {n} مقطع؛ فشل تحليل {failed}',
+    },
+    en: { one: 'Previewed 1 clip; {failed} analysis failed', other: 'Previewed {n} clips; {failed} analysis failed' },
+  },
+  '对 {n} 个片段按时间码、采集时钟或音频依次对齐': {
+    ar: {
+      zero: 'لا مقاطع لمحاذاتها',
+      one: 'محاذاة مقطع واحد بالرمز الزمني أو ساعة الالتقاط أو الصوت',
+      two: 'محاذاة مقطعين بالرمز الزمني أو ساعة الالتقاط أو الصوت',
+      few: 'محاذاة {n} مقاطع بالرمز الزمني أو ساعة الالتقاط أو الصوت',
+      many: 'محاذاة {n} مقطعًا بالرمز الزمني أو ساعة الالتقاط أو الصوت',
+      other: 'محاذاة {n} مقطع بالرمز الزمني أو ساعة الالتقاط أو الصوت',
+    },
+    en: { one: 'Align 1 clip by timecode, capture clock, or audio', other: 'Align {n} clips by timecode, capture clock, or audio' },
+  },
+  '导出素材未就绪：{n} 个素材仍是未完成的上传占位（可能因磁盘满或断网上传失败），请删除或重新导入这些素材：{list}': {
+    ar: {
+      zero: 'مواد التصدير غير جاهزة: لا مواد نائبة لرفع غير مكتمل. {list}',
+      one: 'مواد التصدير غير جاهزة: مادة واحدة ما تزال عنصرًا نائبًا لرفع غير مكتمل (قد يكون الرفع فشل بسبب امتلاء القرص أو انقطاع الشبكة). احذفها أو أعد استيرادها: {list}',
+      two: 'مواد التصدير غير جاهزة: مادتان ما تزالان عنصرين نائبين لرفع غير مكتمل (قد يكون الرفع فشل بسبب امتلاء القرص أو انقطاع الشبكة). احذفهما أو أعد استيرادهما: {list}',
+      few: 'مواد التصدير غير جاهزة: {n} مواد ما تزال عناصر نائبة لرفع غير مكتمل (قد يكون الرفع فشل بسبب امتلاء القرص أو انقطاع الشبكة). احذفها أو أعد استيرادها: {list}',
+      many: 'مواد التصدير غير جاهزة: {n} مادة ما تزال عناصر نائبة لرفع غير مكتمل (قد يكون الرفع فشل بسبب امتلاء القرص أو انقطاع الشبكة). احذفها أو أعد استيرادها: {list}',
+      other: 'مواد التصدير غير جاهزة: {n} من المواد ما تزال عناصر نائبة لرفع غير مكتمل (قد يكون الرفع فشل بسبب امتلاء القرص أو انقطاع الشبكة). احذفها أو أعد استيرادها: {list}',
+    },
+    en: { one: 'Export media not ready: 1 asset is still an unfinished upload placeholder (upload may have failed due to disk full or network loss). Delete or re-import it: {list}', other: 'Export media not ready: {n} assets are still unfinished upload placeholders (upload may have failed due to disk full or network loss). Delete or re-import them: {list}' },
+  },
+  '已顺手清掉 {n} 份孤儿工程文档(测试残留)': {
+    ar: {
+      zero: 'لم تُحذف أي مستندات مشاريع يتيمة (بقايا اختبار)',
+      one: 'حُذف أيضًا مستند مشروع يتيم واحد (بقايا اختبار)',
+      two: 'حُذف أيضًا مستندا مشاريع يتيمين (بقايا اختبار)',
+      few: 'حُذفت أيضًا {n} مستندات مشاريع يتيمة (بقايا اختبار)',
+      many: 'حُذف أيضًا {n} مستند مشاريع يتيمًا (بقايا اختبار)',
+      other: 'حُذف أيضًا {n} من مستندات المشاريع اليتيمة (بقايا اختبار)',
+    },
+    en: { one: 'Also purged 1 orphaned project doc (test leftovers)', other: 'Also purged {n} orphaned project docs (test leftovers)' },
+  },
+  '字幕显示（画面有 {n} 个文字素材，无字幕轨数据；关闭会一并隐藏）': {
+    ar: {
+      zero: 'عرض الترجمة المرئية (لا مواد نصية على الشاشة، ودون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+      one: 'عرض الترجمة المرئية (مادة نصية واحدة على الشاشة، دون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+      two: 'عرض الترجمة المرئية (مادتان نصيتان على الشاشة، دون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+      few: 'عرض الترجمة المرئية ({n} مواد نصية على الشاشة، دون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+      many: 'عرض الترجمة المرئية ({n} مادة نصية على الشاشة، دون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+      other: 'عرض الترجمة المرئية ({n} مادة نصية على الشاشة، دون بيانات مسار ترجمة مرئية؛ إيقافه يخفيها أيضًا)',
+    },
+    en: { one: 'Caption display (1 text asset on screen, no caption track data; turning off hides it too)', other: 'Caption display ({n} text assets on screen, no caption track data; turning off hides them too)' },
+  },
+  '已导出「{name}」;{n} 个素材两端都取不到,未随包': {
+    ar: {
+      zero: 'صُدّر «{name}»؛ لا أصول غير متاحة، كلها ضُّمّنت',
+      one: 'صُدّر «{name}»؛ أصل واحد غير متاح في أيٍّ من الطرفين، لم يُضمَّن',
+      two: 'صُدّر «{name}»؛ أصلان غير متاحين في أيٍّ من الطرفين، لم يُضمَّنا',
+      few: 'صُدّر «{name}»؛ {n} أصول غير متاحة في أيٍّ من الطرفين، لم تُضمَّن',
+      many: 'صُدّر «{name}»؛ {n} أصلًا غير متاح في أيٍّ من الطرفين، لم يُضمَّن',
+      other: 'صُدّر «{name}»؛ {n} أصل غير متاح في أيٍّ من الطرفين، لم يُضمَّن',
+    },
+    en: { one: 'Exported "{name}"; 1 asset unavailable on both ends, not bundled', other: 'Exported "{name}"; {n} assets unavailable on both ends, not bundled' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
