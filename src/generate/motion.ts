@@ -20,6 +20,10 @@ export interface SubmitMotionVideoArgs {
   scenes?: MotionScene[];
   /** Optional voice/music track from the pool, fitted to the clip length. */
   audioSrc?: string;
+  /** Optional background music: looped, faded, mixed under the voice. */
+  musicSrc?: string;
+  /** Background-music gain 0–1 (server default 0.15). */
+  musicVolume?: number;
   name?: string;
   /** Seconds per scene. */
   durationSeconds?: number;
@@ -48,6 +52,8 @@ export async function submitMotionVideo(
     body: JSON.stringify({
       scenes,
       audioSrc: args.audioSrc || undefined,
+      musicSrc: args.musicSrc || undefined,
+      musicVolume: args.musicVolume,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
