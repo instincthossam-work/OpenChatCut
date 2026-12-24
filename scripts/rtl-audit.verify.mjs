@@ -29,7 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 
 /** Unmirrored physical declarations we accept today. Lower it, never raise it. */
-const BASELINE = 28;
+const BASELINE = 0;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
 const INLINE_BASELINE = 0;
@@ -45,7 +45,35 @@ const PHYSICAL = [
   /^float$/,
 ];
 
-const LTR_ISLAND = ['.cc-timeline', '.cc-track-head', '.cc-ruler-head'];
+// `.cc-clip-*` and `.cc-caption-track*` sit inside the timeline, whose
+// direction is pinned to ltr, so their logical side resolves to the same edge.
+const LTR_ISLAND = ['.cc-timeline', '.cc-track-head', '.cc-ruler-head', '.cc-clip-', '.cc-caption-track'];
+
+// Physical edges that are right as written:
+//   - macOS draws the traffic lights in the window's left corner whatever the
+//     document direction, and the titlebar reserves room for them there.
+//   - a tick glyph is drawn inside a fixed-size checkbox, so it moves with the
+//     box, not with the reading direction.
+const EXEMPT_SELECTORS = [
+  '.cc-window-controls', '.cc-window-control-glyph', '.cc-window-titlebar--mac',
+  '.cc-widget-check::after', '.cc-proposal-check-ui::after',
+];
+
+/**
+ * An offset that cannot be mirrored and therefore needs no counterpart:
+ *   - a block that pins BOTH left and right with the same value stretches the
+ *     box instead of choosing a side (`left:0; right:0`);
+ *   - `left: 50%` together with a `translate…(…50%)` is a centred box — flipping
+ *     the inset without also flipping the transform would push it off centre.
+ */
+function directionNeutral(block, decls, decl) {
+  if (decl.prop !== 'left' && decl.prop !== 'right') return false;
+  const left = decls.find((d) => d.prop === 'left');
+  const right = decls.find((d) => d.prop === 'right');
+  if (left && right && left.value === right.value) return true;
+  if (/translate(?:X|3d)?\([^)]*50%/.test(block.body) && (left?.value === '50%' || right?.value === '50%')) return true;
+  return false;
+}
 
 function isPhysical(prop, value) {
   if (!PHYSICAL.some((re) => re.test(prop))) return false;
@@ -169,10 +197,13 @@ function scanStylesheet(file) {
   for (const block of all) {
     if (block.selector.includes('[dir="rtl"]')) continue;
     if (LTR_ISLAND.some((skip) => block.selector.includes(skip))) continue;
-    const found = declarations(block.body).filter((decl) => isPhysical(decl.prop, decl.value));
+    if (EXEMPT_SELECTORS.some((skip) => block.selector.includes(skip))) continue;
+    const decls = declarations(block.body);
+    const found = decls.filter((decl) => isPhysical(decl.prop, decl.value));
     if (found.length === 0) continue;
     const selectors = block.selector.split(',').map((s) => s.trim());
     for (const decl of found) {
+      if (directionNeutral(block, decls, decl)) continue;
       if (selectors.every((s) => mirroredDecls.has(`${s}|${decl.prop}`))) continue;
       offenders.push({ file: rel, selector: block.selector.trim(), prop: decl.prop });
     }
