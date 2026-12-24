@@ -303,7 +303,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
         <div className="cc-export-info">
           <span><Icon name="check" size={19} /></span>
           <div>
-            <strong>{t('草稿已生成')} · {outcome.draftName}</strong>
+            <strong>{t('草稿已生成')} · <bdi>{outcome.draftName}</bdi></strong>
             <p>
               {t('{videos} 个视频 · {audios} 个音轨 · {captions} 条字幕', {
                 videos: outcome.addedVideos,
@@ -311,7 +311,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
                 captions: outcome.captions,
               })}
               <br />
-              {outcome.draftPath}
+              <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{outcome.draftPath}</bdi></span>
               {outcome.warnings.length > 0 && (
                 <><br />{outcome.warnings.join('；')}</>
               )}
