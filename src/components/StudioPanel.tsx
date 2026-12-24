@@ -9,6 +9,7 @@ import type { MobileUploadRecord } from '../media/mobileUploadApi';
 import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
+import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
 import { useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -34,6 +35,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [selectedId, setSelectedId] = useState<string | undefined>(() => defaultStudioEntry('image')?.id);
   const [prompt, setPrompt] = useState('');
   const [presets, setPresets] = useState<string[]>([]);
+  const [motionImage, setMotionImage] = useState('');
+  const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
+  const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
+  const [motionSeconds, setMotionSeconds] = useState(5);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -46,8 +51,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setSelectedId(defaultStudioEntry(next, paidEnabled)?.id);
   };
 
+  const isMotion = selected?.route === 'motion-local';
+  const poolImages = (state?.assets ?? []).filter((a) => a.kind === 'image');
+
   const generate = async () => {
-    if (!selected || !prompt.trim() || busy) return;
+    if (!selected || busy) return;
+    if (isMotion ? !motionImage : !prompt.trim()) return;
     setBusy(true); setMessage('');
     const finalPrompt = applyMarketingPresets(applyCinemaPresets(prompt, presets), presets);
     try {
@@ -71,6 +80,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         else setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
       } else if (!state) {
         setMessage(t('افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت'));
+      } else if (isMotion) {
+        const asset = await submitMotionVideo({
+          src: motionImage, name: prompt.trim().slice(0, 60) || undefined,
+          durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
+        }, state);
+        onAssets?.([asset]); setMessage(t('تمت الإضافة إلى مجموعة الوسائط'));
       } else if (selected.kind === 'video') {
         await submitVideo({
           model: selected.route as never, falModel: selected.falModel,
@@ -146,11 +161,44 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         </div>
       )}
 
+      {isMotion && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <small>{t('اختر صورة من مجموعة الوسائط وسيُصنع منها فيديو بحركة كاميرا محليًا، من غير أي تكلفة')}</small>
+          <select value={motionImage} onChange={(e) => setMotionImage(e.target.value)}
+            aria-label={t('الصورة المصدر')}>
+            <option value="">{t('الصورة المصدر')}</option>
+            {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+          </select>
+          {poolImages.length === 0 && <small>{t('لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة')}</small>}
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <select value={motionKind} onChange={(e) => setMotionKind(e.target.value as MotionKind)}
+              aria-label={t('حركة الكاميرا')}>
+              <option value="zoom-in">{t('اقتراب')}</option>
+              <option value="zoom-out">{t('ابتعاد')}</option>
+              <option value="pan-left">{t('تحريك لليسار')}</option>
+              <option value="pan-right">{t('تحريك لليمين')}</option>
+            </select>
+            <select value={motionRatio} onChange={(e) => setMotionRatio(e.target.value as MotionRatio)}
+              aria-label={t('أبعاد الفيديو')}>
+              <option value="9:16">9:16</option>
+              <option value="16:9">16:9</option>
+              <option value="1:1">1:1</option>
+            </select>
+            <label style={{ fontSize: 12 }}>
+              {t('المدة بالثواني')}
+              <input type="number" min={1} max={30} value={motionSeconds}
+                onChange={(e) => setMotionSeconds(Math.min(30, Math.max(1, Number(e.target.value) || 5)))}
+                style={{ width: 56, marginInlineStart: 4 }} />
+            </label>
+          </div>
+        </div>
+      )}
+
       <small>{t('مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield')}</small>
 
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('صِف ما تريد توليده')} aria-label={t('الوصف')} />
-      <button type="button" disabled={busy || !selected || !prompt.trim()} onClick={() => void generate()}>
+      <button type="button" disabled={busy || !selected || (isMotion ? !motionImage : !prompt.trim())} onClick={() => void generate()}>
         {busy ? t('جارٍ التوليد…') : t('توليد')}
       </button>
       {message && <small role="status">{message}</small>}
