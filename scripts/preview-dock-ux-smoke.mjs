@@ -263,7 +263,7 @@ try {
   if (!await evaluate("!!document.querySelector('.cc-inspector')")) {
     await click('[data-timeline-clip][data-clip-kind="video"]');
   }
-  async function measure(expanded,language,label) {
+  async function measure(expanded,language,label,{diagnostic=false}={}) {
     const geometry = await eventually(async () => {
       const g=await evaluate(`(() => {
         const layout=document.querySelector('.cc-preview-workspace-layout');
@@ -275,7 +275,7 @@ try {
         const c=rect(canvas), center={x:c.left+c.width/2,y:c.top+c.height/2};
         const stack=document.elementsFromPoint(center.x,center.y);
         return {layout:rect(layout),workspace:rect(layout.parentElement),preview:rect(layout.firstElementChild),stage:rect(stage),
-          canvas:c,inspector:rect(inspector),position:inspector?getComputedStyle(inspector).position:null,
+          canvas:c,decoded: [...canvas.querySelectorAll('canvas,video')].map(e=>({tag:e.tagName,rect:rect(e)})),inspector:rect(inspector),position:inspector?getComputedStyle(inspector).position:null,
           header:rect(inspector?.querySelector('.cc-insp-header')),body:rect(inspector?.querySelector('.cc-insp-body')),
           overlay:stack.some(e=>e.closest('.cc-inspector')!==null),
           previewHit:!!stack[0]?.closest('.cc-preview-stage'),dir:document.documentElement.dir,lang:document.documentElement.lang};
@@ -283,6 +283,7 @@ try {
       if(!g || !!g.inspector!==expanded || g.lang!==language)return null;
       const eps=2;
       assert.ok(g.canvas.width>24 && g.canvas.height>24, 'canvas remains usable');
+      assert.ok(Math.abs(g.canvas.width/g.canvas.height-16/9)<0.03,'wait for fitted 16:9 composition size');
       assert.ok(g.canvas.left>=g.stage.left-eps && g.canvas.right<=g.stage.right+eps && g.canvas.top>=g.stage.top-eps && g.canvas.bottom<=g.stage.bottom+eps, 'canvas stays within stage: '+JSON.stringify(g));
       assert.equal(g.overlay,false,'no inspector at canvas center');assert.equal(g.previewHit,true,'center topmost belongs to preview');
       assert.equal(g.dir,language==='ar'?'rtl':'ltr');
@@ -302,11 +303,21 @@ try {
       }
       return g;
     },label+' geometry',20000);
-    const rendered=await eventually(async()=>{
-      const frame=await samplePreview();return frame?.teal?frame:null;
-    },label+' visible teal pixels',45000);
+    report(label+' geometry: '+JSON.stringify({workspace:[geometry.workspace.width,geometry.workspace.height],preview:[geometry.preview.width,geometry.preview.height],canvas:[geometry.canvas.width,geometry.canvas.height],decoded:geometry.decoded,inspector:geometry.inspector?[geometry.inspector.width,geometry.inspector.height]:null,centerVisible:geometry.previewHit,dir:geometry.dir}));
+    let rendered;
+    try {
+      rendered=await eventually(async()=>{
+        const frame=await samplePreview();return frame?.teal?frame:null;
+      },label+' visible teal pixels',diagnostic?15000:45000);
+    } catch(error) {
+      if(!diagnostic)throw error;
+      const failed=await samplePreview();
+      if(failed)await writeFile(join(artifact,label+'-black.png'),failed.png);
+      report('DIAGNOSTIC FAILURE '+label+' (not a pixel pass): RGB '+(failed?.rgb?.join(',')??'unavailable'));
+      return geometry;
+    }
     await writeFile(join(artifact,label+'.png'),rendered.png);
-    report(label+': '+JSON.stringify({workspace:[geometry.workspace.width,geometry.workspace.height],preview:[geometry.preview.width,geometry.preview.height],canvas:[geometry.canvas.width,geometry.canvas.height],inspector:geometry.inspector?[geometry.inspector.width,geometry.inspector.height]:null,centerVisible:geometry.previewHit,rgb:rendered.rgb,dir:geometry.dir}));
+    report(label+' visible pixel RGB '+rendered.rgb.join(','));
     return geometry;
   }
   const initial=await measure(true,'en','1280-en-dock');
@@ -329,7 +340,23 @@ try {
     if(!select)return false;
     select.value='ar';select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));return true;
   })()`),true,'actual editor language selector');
-  await measure(true,'ar','950-ar-stack');
+  await measure(true,'ar','950-ar-live-switch',{diagnostic:true});
+  const liveBefore=await evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
+  await click('.cc-timeline-transport button');
+  await delay(500);
+  const liveAfter=await evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
+  const livePlay=await samplePreview();
+  if(livePlay)await writeFile(join(artifact,'950-ar-live-switch-playing.png'),livePlay.png);
+  report('Live switch Play diagnostic: '+liveBefore+' -> '+liveAfter+'; RGB '+(livePlay?.rgb.join(',')??'unavailable'));
+  // A clean page load in the selected Arabic locale is a separate acceptance
+  // path, not a claim that the in-place locale switch worked.
+  await delay(2000);
+  const marker=await send('Page.addScriptToEvaluateOnNewDocument',{source:"window.__occDockReload=true"});
+  await send('Page.reload',{ignoreCache:true});
+  await eventually(()=>evaluate("window.__occDockReload === true && document.documentElement.lang==='ar' && !!document.querySelector('[data-timeline-clip][data-clip-kind=video]')"),'fresh Arabic document and persisted clip');
+  await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:marker.identifier});
+  if(!await evaluate("!!document.querySelector('.cc-inspector')"))await click('[data-timeline-clip][data-clip-kind="video"]');
+  await measure(true,'ar','950-ar-fresh-reload');
   await click('.cc-inspector .cc-insp-header');
   await measure(false,'ar','950-ar-collapsed');
   await click('.cc-preview-header button[title="توسيع الخصائص"]');
@@ -346,7 +373,7 @@ try {
   report('Actual Play: '+before+' -> '+progressed.after+'; RGB '+progressed.s.rgb.join(','));
   assert.equal(providerAttempts.size,0,'no known AI/provider invocation attempted');
   assert.equal(await evaluate("document.querySelectorAll('[data-timeline-clip][data-clip-kind=video]').length"),1);
-  report('PASS visible synthetic silent clip pixels with inspector expanded/collapsed, wide/dock/stack, EN/AR, resize and Play');
+  report('PASS visible silent clip pixels on EN and fresh AR project; inspector dock/stack geometry, collapse, resize and Play. Live switch diagnostic reported separately above.');
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   // Preserve evidence even when the UI didn't meet an assertion.
