@@ -50,4 +50,13 @@ assert.ok(/<input[\s\S]{0,120}?dir="ltr"/.test(textInput), 'settings text input 
 const dirInput = vendorPane.slice(vendorPane.indexOf('function DirectoryInput'));
 assert.ok(/<input dir="ltr"/.test(dirInput), 'settings directory input (absolute path) is LTR');
 
+
+// Rendered user text needs the same treatment as the field it was typed in:
+// a comment or chat message written in Arabic must read RTL in any UI language.
+const reviewPane = readFileSync(new URL('../review/ReviewCommentsButton.tsx', import.meta.url), 'utf8');
+assert.ok(/<p dir="auto"[^>]*>\{comment\.text\}/.test(reviewPane), 'review comment text carries dir="auto"');
+assert.ok(/<div key=\{entry\.id\} dir="auto"/.test(reviewPane), 'review replies carry dir="auto"');
+const chatMessage = readFileSync(new URL('../components/chat/ChatMessage.tsx', import.meta.url), 'utf8');
+assert.ok(/<div dir="auto" style=\{\{ maxWidth: '86%'/.test(chatMessage), 'chat message bubble carries dir="auto"');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

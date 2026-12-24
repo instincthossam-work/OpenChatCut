@@ -229,8 +229,8 @@ function CommentCard({ comment, ...props }: CommentListProps & { comment: Review
         {formatFrame(comment.anchor.frame, props.state.fps)}
         {comment.anchor.itemId ? ` · ${t('片段')}` : ` · ${t('时间线')}`}
       </button>
-      <p style={{ margin: '7px 0', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{comment.text}</p>
-      {comment.replies.map((entry) => <div key={entry.id} style={replyRow}>{entry.text}</div>)}
+      <p dir="auto" style={{ margin: '7px 0', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{comment.text}</p>
+      {comment.replies.map((entry) => <div key={entry.id} dir="auto" style={replyRow}>{entry.text}</div>)}
       {props.replyingTo === comment.id && (
         <ReplyForm {...props} commentId={comment.id} />
       )}
