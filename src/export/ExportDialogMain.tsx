@@ -64,6 +64,7 @@ function BackgroundExportJobs({ model }: { model: ExportDialogModel }) {
 }
 
 function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
+  const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
     ? <p className="cc-export-error">{model.workflow.error}</p>
@@ -71,9 +72,9 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   return (
     <div className="cc-export-error" role="alert">
       <strong>{failure.message}</strong>
-      <div>{failure.stage} · {failure.code} · {failure.retryable ? 'retryable' : 'not retryable'}</div>
-      <div>cleanup: {failure.cleanupStatus}</div>
-      {failure.targetPath && <div>{failure.targetPath}</div>}
+      <div>{failure.stage} · {failure.code} · {failure.retryable ? t('可重试') : t('不可重试')}</div>
+      <div>{t('清理')}: {failure.cleanupStatus}</div>
+      {failure.targetPath && <div dir="ltr">{failure.targetPath}</div>}
       {failure.mediaIssues?.length ? (
         <ul>
           {failure.mediaIssues.map((issue, index) => (

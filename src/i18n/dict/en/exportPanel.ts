@@ -200,4 +200,8 @@ export default {
   '正在生成草稿…': 'Creating draft…',
   '自定义路径': 'Custom path',
   '草稿库路径': 'Draft store path',
+  // Export failure panel (export/ExportDialogMain.tsx).
+  '可重试': 'retryable',
+  '不可重试': 'not retryable',
+  '清理': 'cleanup',
 } as Record<string, string>;
