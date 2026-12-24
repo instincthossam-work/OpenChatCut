@@ -78,4 +78,7 @@ export default {
   '已导入 {n} 条字幕到场景': 'Applied {n} subtitles to the scenes',
   '已导入 {n} 条字幕，{m} 条超出视频时长未导入': 'Applied {n} subtitles; {m} beyond the clip length were skipped',
   'SRT 文件无效，未导入任何内容': 'That SRT file is not valid; nothing was imported',
+  '按 SRT 时间调整场景时长': 'Fit scene durations to the SRT timing',
+  '已导入 {n} 条字幕并按其时间调整场景时长': 'Applied {n} subtitles and fitted scene durations to their timing',
+  '已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变': 'Applied {n} subtitles, but durations could not be fitted to the timing (fewer subtitles than scenes, or out of limits); durations unchanged',
 };
