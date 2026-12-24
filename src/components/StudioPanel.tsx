@@ -165,10 +165,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       fitDurations: srtFitDurations, result: applied,
     });
   };
+  // Undo/redo for an applied SRT import: the pre-import scenes are
+  // kept until the scenes change any other way (identity check, same
+  // as the preview), so undo can never clobber a later edit.
+  const [srtUndo, setSrtUndo] = useState<{
+    before: MotionSceneDraft[]; after: MotionSceneDraft[];
+  } | null>(null);
   const applySrtPreview = () => {
     if (!srtPreview || srtPreview.base !== motionScenes) return;
     const applied = srtPreview.result;
     const fitDurations = srtPreview.fitDurations;
+    setSrtUndo({ before: srtPreview.base, after: applied.scenes });
     setSrtPreview(null);
     setMotionScenes(applied.scenes);
     if (fitDurations) {
@@ -182,6 +189,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
         { n: applied.appliedCues, m: applied.skippedCues })
       : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
+  };
+  const undoSrtImport = () => {
+    if (!srtUndo || motionScenes !== srtUndo.after) return;
+    setMotionScenes(srtUndo.before);
+    setMessage(t('已撤销 SRT 导入，场景字幕与时长已恢复'));
+  };
+  const redoSrtImport = () => {
+    if (!srtUndo || motionScenes !== srtUndo.before) return;
+    setMotionScenes(srtUndo.after);
+    setMessage(t('已重做 SRT 导入'));
   };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
@@ -551,6 +568,18 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     </button>
                   </div>
                 </div>
+              )}
+              {srtUndo && motionScenes === srtUndo.after && (
+                <button type="button" onClick={undoSrtImport}
+                  style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+                  {t('撤销 SRT 导入')}
+                </button>
+              )}
+              {srtUndo && motionScenes === srtUndo.before && (
+                <button type="button" onClick={redoSrtImport}
+                  style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+                  {t('重做 SRT 导入')}
+                </button>
               )}
             </div>
           )}

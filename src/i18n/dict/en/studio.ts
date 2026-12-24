@@ -88,4 +88,8 @@ export default {
   '（无字幕）': '(no subtitle)',
   '{a} 秒 → {b} 秒': '{a}s → {b}s',
   '应用导入': 'Apply import',
+  '撤销 SRT 导入': 'Undo SRT import',
+  '重做 SRT 导入': 'Redo SRT import',
+  '已撤销 SRT 导入，场景字幕与时长已恢复': 'SRT import undone; scene captions and durations restored',
+  '已重做 SRT 导入': 'SRT import redone',
 };
