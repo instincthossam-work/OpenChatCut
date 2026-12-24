@@ -16,6 +16,12 @@ export function scrubInternalPaths(message: string): string {
   if (HOME && HOME.length > 3) {
     out = out.split(HOME).join('~');
   }
+  // file:// URLs: an ESM import failure or a stack frame reports the module as
+  // a URL, so the same layout leaks through a different shape. Keep the scheme
+  // and the leaf, drop the tree.
+  out = out.replace(/file:\/\/(?:[^\s"'<>]*\/)([^/\s"'<>]+)/g, (_match, tail: string) => (
+    `file://…/${tail}`
+  ));
   // POSIX absolute paths: keep the final segment (usually the interesting part,
   // e.g. the file name) and drop the directories leading to it.
   out = out.replace(/(^|[\s"'(<])\/(?:[\w.+-]+\/)+([\w.+-]+)/g, (_match, prefix: string, tail: string) => (
