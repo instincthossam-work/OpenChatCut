@@ -61,4 +61,7 @@ export default {
   "بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط": "Generation started; the result will appear in the media pool",
   "لا يوجد مسار مجاني أو بالاشتراك لهذا النوع بعد": "No free or subscription route for this kind yet",
   "افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت": "Open Studio inside the editor to generate video and voice",
+  "موسيقى": "Music",
+  "بريستات تسويقية": "Marketing presets",
+  "مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield": "Lip-sync: no provider linked yet, and we will not spend on Higgsfield",
 } as Record<string, string>;
