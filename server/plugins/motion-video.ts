@@ -41,6 +41,8 @@ const RENDER_TIMEOUT_MS = 5 * 60_000;
 export interface MotionSceneRequest {
   src: string;
   motion: MotionKind;
+  /** Seconds for this scene (its own, or the request-wide default). */
+  durationSeconds: number;
   /** Optional caption burned onto this scene (Arabic shapes via libass). */
   caption?: string;
 }
@@ -61,9 +63,21 @@ export interface MotionVideoRequest {
 }
 
 /** Whole clip length: scenes back to back minus the crossfade overlaps. */
-export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number): number {
-  if (sceneCount <= 1) return perSceneSeconds;
-  return sceneCount * perSceneSeconds - (sceneCount - 1) * MOTION_CROSSFADE_SECONDS;
+export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number): number;
+export function motionTotalSeconds(sceneSeconds: number[]): number;
+export function motionTotalSeconds(a: number | number[], perSceneSeconds?: number): number {
+  const durations = Array.isArray(a) ? a : Array.from({ length: a }, () => perSceneSeconds ?? 0);
+  if (durations.length <= 1) return durations[0] ?? 0;
+  return durations.reduce((sum, d) => sum + d, 0)
+    - (durations.length - 1) * MOTION_CROSSFADE_SECONDS;
+}
+
+/** Start time of each scene on the joined timeline (crossfades overlap). */
+export function motionSceneStarts(sceneSeconds: number[]): number[] {
+  const starts: number[] = [];
+  let t = 0;
+  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? MOTION_CROSSFADE_SECONDS : 0); });
+  return starts;
 }
 
 function assTime(seconds: number): string {
@@ -95,20 +109,20 @@ export function escapeAssText(text: string): string {
 export function buildMotionAss(args: {
   captions: (string | undefined)[];
   ratio: MotionRatio;
-  perSceneSeconds: number;
+  /** Seconds per scene, same order as captions. */
+  sceneSeconds: number[];
 }): string | null {
   const { width, height } = MOTION_RATIOS[args.ratio];
-  const total = motionTotalSeconds(args.captions.length, args.perSceneSeconds);
+  const total = motionTotalSeconds(args.sceneSeconds);
+  const starts = motionSceneStarts(args.sceneSeconds);
   const events: string[] = [];
   args.captions.forEach((caption, i) => {
     const text = caption ? escapeAssText(caption) : '';
     if (!text) return;
-    const start = i * (args.perSceneSeconds - MOTION_CROSSFADE_SECONDS)
-      + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
+    const start = starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
     const end = i === args.captions.length - 1
       ? total
-      : (i + 1) * (args.perSceneSeconds - MOTION_CROSSFADE_SECONDS)
-        + MOTION_CROSSFADE_SECONDS / 2;
+      : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2;
     events.push(
       `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
   });
@@ -150,6 +164,15 @@ function parseSceneSrc(value: unknown): string {
   return src;
 }
 
+function parseDuration(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') return fallback;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds < MOTION_MIN_SECONDS || seconds > MOTION_MAX_SECONDS) {
+    throw new Error(`durationSeconds must be ${MOTION_MIN_SECONDS}–${MOTION_MAX_SECONDS}`);
+  }
+  return seconds;
+}
+
 function parseCaption(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined;
   const caption = String(value).trim();
@@ -164,6 +187,7 @@ function parseCaption(value: unknown): string | undefined {
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
   const motion = parseMotion(b.motion, 'zoom-in');
+  const durationSeconds = parseDuration(b.durationSeconds, 5);
   let scenes: MotionSceneRequest[];
   if (Array.isArray(b.scenes)) {
     if (b.scenes.length === 0) throw new Error('scenes must not be empty');
@@ -175,12 +199,13 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
       const caption = parseCaption(s.caption);
       return {
         src: parseSceneSrc(s.src), motion: parseMotion(s.motion, motion),
+        durationSeconds: parseDuration(s.durationSeconds, durationSeconds),
         ...(caption ? { caption } : {}),
       };
     });
   } else {
     const caption = parseCaption(b.caption);
-    scenes = [{ src: parseSceneSrc(b.src), motion, ...(caption ? { caption } : {}) }];
+    scenes = [{ src: parseSceneSrc(b.src), motion, durationSeconds, ...(caption ? { caption } : {}) }];
   }
   let audioSrc: string | undefined;
   if (b.audioSrc !== undefined && String(b.audioSrc).trim() !== '') {
@@ -191,12 +216,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
       throw new Error('audioSrc must be an audio file (mp3/wav/m4a/aac/ogg/flac)');
     }
   }
-  const durationSeconds = Number(b.durationSeconds ?? 5);
-  if (!Number.isFinite(durationSeconds)
-    || durationSeconds < MOTION_MIN_SECONDS || durationSeconds > MOTION_MAX_SECONDS) {
-    throw new Error(`durationSeconds must be ${MOTION_MIN_SECONDS}–${MOTION_MAX_SECONDS}`);
-  }
-  const totalSeconds = motionTotalSeconds(scenes.length, durationSeconds);
+  const totalSeconds = motionTotalSeconds(scenes.map((sc) => sc.durationSeconds));
   if (totalSeconds > MOTION_MAX_TOTAL_SECONDS) {
     throw new Error(`whole clip must be at most ${MOTION_MAX_TOTAL_SECONDS} seconds`);
   }
@@ -248,29 +268,29 @@ export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSec
  * optional audio input (index = scene count) is padded/trimmed to the clip.
  */
 export function motionSequenceFilter(args: {
-  motions: MotionKind[];
+  scenes: { motion: MotionKind; durationSeconds: number }[];
   ratio: MotionRatio;
-  perSceneSeconds: number;
   hasAudio: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
 }): string {
-  const frames = Math.max(1, Math.round(args.perSceneSeconds * MOTION_FPS));
-  const parts = args.motions.map((motion, i) =>
-    `[${i}:v]${motionFilter(motion, args.ratio, args.perSceneSeconds)}`
-    + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`);
+  const parts = args.scenes.map((scene, i) => {
+    const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
+      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
+  });
+  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
   let current = 'v0';
-  for (let i = 1; i < args.motions.length; i++) {
-    const offset = (i * (args.perSceneSeconds - MOTION_CROSSFADE_SECONDS)).toFixed(3);
-    const out = i === args.motions.length - 1 ? 'vout' : `vx${i}`;
-    parts.push(`[${current}][v${i}]xfade=transition=fade:duration=${MOTION_CROSSFADE_SECONDS}:offset=${offset}[${out}]`);
+  for (let i = 1; i < args.scenes.length; i++) {
+    const out = i === args.scenes.length - 1 ? 'vout' : `vx${i}`;
+    parts.push(`[${current}][v${i}]xfade=transition=fade:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
     current = out;
   }
-  if (args.motions.length === 1) parts.push('[v0]null[vout]');
+  if (args.scenes.length === 1) parts.push('[v0]null[vout]');
   if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
   if (args.hasAudio) {
-    const total = motionTotalSeconds(args.motions.length, args.perSceneSeconds);
-    parts.push(`[${args.motions.length}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
+    const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
+    parts.push(`[${args.scenes.length}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
   }
   return parts.join(';');
 }
@@ -294,17 +314,18 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
 }
 
 export async function renderMotionSequence(args: {
-  scenes: { inputPath: string; motion: MotionKind; caption?: string }[];
+  scenes: { inputPath: string; motion: MotionKind; caption?: string; durationSeconds?: number }[];
   audioPath?: string;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
   ratio: MotionRatio;
 }): Promise<void> {
-  const total = motionTotalSeconds(args.scenes.length, args.durationSeconds);
+  const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
+  const total = motionTotalSeconds(sceneSeconds);
   const ass = buildMotionAss({
     captions: args.scenes.map((s) => s.caption),
-    ratio: args.ratio, perSceneSeconds: args.durationSeconds,
+    ratio: args.ratio, sceneSeconds,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -316,9 +337,8 @@ export async function renderMotionSequence(args: {
   if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
   ffmpegArgs.push(
     '-filter_complex', motionSequenceFilter({
-      motions: args.scenes.map((s) => s.motion),
+      scenes: args.scenes.map((s, i) => ({ motion: s.motion, durationSeconds: sceneSeconds[i] })),
       ratio: args.ratio,
-      perSceneSeconds: args.durationSeconds,
       hasAudio: Boolean(args.audioPath),
       captionsFile: ass ? 'captions.ass' : undefined,
     }),
@@ -389,7 +409,7 @@ export function motionVideoPlugin(): Plugin {
           sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
           return;
         }
-        const scenes: { inputPath: string; motion: MotionKind; caption?: string }[] = [];
+        const scenes: { inputPath: string; motion: MotionKind; caption?: string; durationSeconds: number }[] = [];
         for (const scene of request.scenes) {
           const name = uploadNameFromSrc(scene.src) as string;
           const inputPath = resolveUploadFile(name);
@@ -397,7 +417,7 @@ export function motionVideoPlugin(): Plugin {
             sendJson(res, 404, { error: `media not found: ${name}` });
             return;
           }
-          scenes.push({ inputPath, motion: scene.motion, caption: scene.caption });
+          scenes.push({ inputPath, motion: scene.motion, caption: scene.caption, durationSeconds: scene.durationSeconds });
         }
         let audioPath: string | undefined;
         if (request.audioSrc) {
