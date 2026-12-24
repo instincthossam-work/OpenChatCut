@@ -5,7 +5,7 @@ import { ExportHistory } from './ExportHistory';
 import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
-import { ALL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
+import { ALL_LOCALES, RTL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
 import { LANGUAGE_MARKS, NATIVE_LANGUAGE_NAMES } from '../i18n/nativeLanguageNames';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
@@ -95,6 +95,7 @@ interface TopBarProps {
 
 export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, exportJobCount = 0, onHome, onRename, onResumeGeneration }: TopBarProps) {
   const t = useT();
+  const rtl = RTL_LOCALES.has(getLocale());
   const isMacDesktop = window.openChatCutDesktop?.platform === 'darwin';
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(projectName);
@@ -132,7 +133,11 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
         )}
       </div>
 
-      <div className="cc-topbar-actions">
+      {/* Pinned to the logical end: the class sets a physical margin-left:auto,
+          which in RTL pushes the cluster towards the start and leaves a gap at
+          the end. Setting both physical margins inline per direction keeps it
+          on the end edge in either language. */}
+      <div className="cc-topbar-actions" style={rtl ? { marginLeft: 0, marginRight: 'auto' } : { marginLeft: 'auto', marginRight: 0 }}>
 
       {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />
