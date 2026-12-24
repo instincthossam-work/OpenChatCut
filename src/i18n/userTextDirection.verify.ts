@@ -59,4 +59,15 @@ assert.ok(/<div key=\{entry\.id\} dir="auto"/.test(reviewPane), 'review replies 
 const chatMessage = readFileSync(new URL('../components/chat/ChatMessage.tsx', import.meta.url), 'utf8');
 assert.ok(/<div dir="auto" style=\{\{ maxWidth: '86%'/.test(chatMessage), 'chat message bubble carries dir="auto"');
 
+
+// Saved names are user text too: a version the user renamed and an exported
+// file named in Arabic.
+for (const [rel, pattern, label] of [
+  ['../components/VersionHistory.tsx', /<div dir="auto"[^>]*>\{v\.name\}/, 'version name'],
+  ['../components/ExportHistory.tsx', /<div dir="auto"[^>]*>\{r\.name\}/, 'export history name'],
+] as const) {
+  const src = readFileSync(new URL(rel, import.meta.url), 'utf8');
+  assert.ok(pattern.test(src), `${label} carries dir="auto"`);
+}
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
