@@ -161,4 +161,11 @@ assert.ok(/<small dir="ltr"[^>]*>\{choice\.model\}/.test(picker), 'model id in t
 const toolbar = readFileSync(new URL('../components/chat/ComposerToolbar.tsx', import.meta.url), 'utf8');
 assert.ok(/<span dir="ltr"[^>]*>\{activeModel\?\.model/.test(toolbar), 'active model id is LTR');
 
+
+// A transcript paragraph is what was said: Arabic speech reads right-to-left
+// in any interface language, while its timecode stays a machine token.
+const transcript = readFileSync(new URL('../media/TranscriptViewerDialog.tsx', import.meta.url), 'utf8');
+assert.ok(/<p[^>]*dir="auto"[^>]*className="cc-transcript-viewer-paragraph"/.test(transcript), 'transcript paragraph follows its own script');
+assert.ok(/<span dir="ltr" className="cc-transcript-viewer-time"/.test(transcript), 'transcript timecode is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
