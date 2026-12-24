@@ -65,7 +65,7 @@ export function SkillsTabPanel({
         <button
           type="button"
           onClick={() => onCreativeModeChange(null)}
-          style={{ textAlign: 'left', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
+          style={{ textAlign: 'start', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
         >
           <div style={{ fontSize: 12, fontWeight: 600 }}>{t('当前：{name}', { name: skillName(active) })}</div>
           <div style={{ fontSize: 11, color: theme.textDim, marginTop: 1 }}>{t('点击取消创作模式，回到自由创作')}</div>

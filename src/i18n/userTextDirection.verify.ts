@@ -138,4 +138,15 @@ assert.ok(/<span dir="auto" className=\{`cc-clip-label/.test(lane), 'clip label 
 const trackHead = readFileSync(new URL('../components/timeline/TrackHead.tsx', import.meta.url), 'utf8');
 assert.ok(/<span dir="auto" className="cc-track-name-custom"/.test(trackHead), 'custom track name follows its own script');
 
+
+// Alignment of a menu row or list item is an inline edge as well.
+const physicalAlign = (() => {
+  try {
+    return execFileSync('rg', ['-n', "textAlign: '(left|right)'", 'src', '-g', '*.tsx'], { encoding: 'utf8' });
+  } catch (error) {
+    return (error as { stdout?: string }).stdout ?? '';
+  }
+})().split('\n').filter((line) => line && !line.includes('.verify.'));
+assert.equal(physicalAlign.join('\n'), '', `physical text-align left in components:\n${physicalAlign.join('\n')}`);
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
