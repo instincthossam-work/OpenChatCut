@@ -175,10 +175,18 @@ try {
   report('Click selected Rate stretch again returns to Select');
   async function press(name,key,lang) {
     assert.equal(await evaluate(`(() => {const b=document.querySelector(${JSON.stringify(button(name))});b.focus();return document.activeElement===b;})()`),true);
+    assert.equal(await evaluate(`(() => {
+      window.__occModeKeys=[];
+      for (const type of ['keydown','keyup','click']) window.addEventListener(type,event=>{
+        if(event.target instanceof Element && event.target.closest('.cc-timeline-mode-button'))
+          setTimeout(()=>window.__occModeKeys.push({type,key:event.key??null,trusted:event.isTrusted,defaultPrevented:event.defaultPrevented}),0);
+      },{capture:true,once:true});
+      return true;
+    })()`),true);
     const code=key===' '?'Space':'Enter'; const vk=key===' '?32:13;
-    await send('Input.dispatchKeyEvent',{type:'keyDown',key,code,text:key===' '?' ':'\\r',unmodifiedText:key===' '?' ':'\\r',windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key,code,text:key===' '?' ':'\r',unmodifiedText:key===' '?' ':'\r',windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});
     await send('Input.dispatchKeyEvent',{type:'keyUp',key,code,windowsVirtualKeyCode:vk,nativeVirtualKeyCode:vk});
-    await state(name,lang);
+    try { await state(name,lang); } finally { report('Native event trace: '+JSON.stringify(await evaluate('window.__occModeKeys'))); }
     report(`${lang} actual native ${code}: ${name}`);
   }
   await press('Blade',' ','en');
