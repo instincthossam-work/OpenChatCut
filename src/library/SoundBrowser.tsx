@@ -146,6 +146,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
         <input
           id="cc-sound-library-search"
           type="search"
+          dir="auto"
           placeholder={t('搜索音效')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}

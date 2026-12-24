@@ -51,10 +51,11 @@ export function SkillsTabPanel({
         <input
           type="search"
           value={query}
+          dir="auto"
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('搜索技能（名称 / 说明）')}
           style={{
-            width: '100%', padding: '6px 9px 6px 26px', borderRadius: 5,
+            width: '100%', paddingBlock: 6, paddingInline: '26px 9px', borderRadius: 5,
             border: `0.5px solid ${theme.borderLight}`, background: theme.inset,
             color: theme.text, fontSize: 12, outline: 'none',
           }}
@@ -188,6 +189,7 @@ function SkillEditDialog({
           {t('名称')}
           <input
             value={name}
+            dir="auto"
             onChange={(event) => setName(event.target.value)}
             style={{ padding: '5px 8px', borderRadius: 4, border: `0.5px solid ${theme.borderLight}`, background: theme.inset, color: theme.text, fontSize: 12 }}
           />
