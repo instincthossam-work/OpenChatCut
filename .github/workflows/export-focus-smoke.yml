@@ -1,0 +1,45 @@
+# Focused exact-head Export modal keyboard regression.
+name: Export modal focus smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/export-focus-smoke.yml'
+      - 'scripts/export-focus-qa.mjs'
+      - 'src/export/ExportDialogShell.tsx'
+permissions:
+  contents: read
+concurrency:
+  group: export-focus-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/export-modal-focus-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Actual Export modal keyboard focus in EN and AR
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$chrome"
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/export-focus-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" EXPORT_FOCUS_CHROME="$chrome" EXPORT_FOCUS_ARTIFACT_DIR="$artifact" EXPORT_FOCUS_EXPECT=fixed VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/export-focus-qa.mjs
+      - name: Upload screenshots and trusted key trace
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-modal-focus
+          path: ${{ runner.temp }}/export-focus-artifacts
+          if-no-files-found: error
+          retention-days: 7
