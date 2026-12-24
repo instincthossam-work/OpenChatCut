@@ -263,7 +263,7 @@ try {
   if (!await evaluate("!!document.querySelector('.cc-inspector')")) {
     await click('[data-timeline-clip][data-clip-kind="video"]');
   }
-  async function measure(expanded,language,label,{diagnostic=false}={}) {
+  async function measure(expanded,language,label) {
     const geometry = await eventually(async () => {
       const g=await evaluate(`(() => {
         const layout=document.querySelector('.cc-preview-workspace-layout');
@@ -285,6 +285,10 @@ try {
       assert.ok(g.canvas.width>24 && g.canvas.height>24, 'canvas remains usable');
       assert.ok(Math.abs(g.canvas.width/g.canvas.height-16/9)<0.03,'wait for fitted 16:9 composition size');
       assert.ok(g.canvas.left>=g.stage.left-eps && g.canvas.right<=g.stage.right+eps && g.canvas.top>=g.stage.top-eps && g.canvas.bottom<=g.stage.bottom+eps, 'canvas stays within stage: '+JSON.stringify(g));
+      assert.ok(g.decoded.some(({rect:r})=>r.left>=g.canvas.left-eps && r.right<=g.canvas.right+eps &&
+        r.top>=g.canvas.top-eps && r.bottom<=g.canvas.bottom+eps &&
+        Math.abs(r.width-g.canvas.width)<=eps && Math.abs(r.height-g.canvas.height)<=eps),
+        'decoded media surface must fill its visible wrapper, not be displaced offscreen: '+JSON.stringify(g));
       assert.equal(g.overlay,false,'no inspector at canvas center');assert.equal(g.previewHit,true,'center topmost belongs to preview');
       assert.equal(g.dir,language==='ar'?'rtl':'ltr');
       if(expanded) {
@@ -304,18 +308,9 @@ try {
       return g;
     },label+' geometry',20000);
     report(label+' geometry: '+JSON.stringify({workspace:[geometry.workspace.width,geometry.workspace.height],preview:[geometry.preview.width,geometry.preview.height],canvas:[geometry.canvas.width,geometry.canvas.height],decoded:geometry.decoded,inspector:geometry.inspector?[geometry.inspector.width,geometry.inspector.height]:null,centerVisible:geometry.previewHit,dir:geometry.dir}));
-    let rendered;
-    try {
-      rendered=await eventually(async()=>{
-        const frame=await samplePreview();return frame?.teal?frame:null;
-      },label+' visible teal pixels',diagnostic?15000:45000);
-    } catch(error) {
-      if(!diagnostic)throw error;
-      const failed=await samplePreview();
-      if(failed)await writeFile(join(artifact,label+'-black.png'),failed.png);
-      report('DIAGNOSTIC FAILURE '+label+' (not a pixel pass): RGB '+(failed?.rgb?.join(',')??'unavailable'));
-      return geometry;
-    }
+    const rendered=await eventually(async()=>{
+      const frame=await samplePreview();return frame?.teal?frame:null;
+    },label+' visible teal pixels',45000);
     await writeFile(join(artifact,label+'.png'),rendered.png);
     report(label+' visible pixel RGB '+rendered.rgb.join(','));
     return geometry;
@@ -340,14 +335,16 @@ try {
     if(!select)return false;
     select.value='ar';select.dispatchEvent(new Event('input',{bubbles:true}));select.dispatchEvent(new Event('change',{bubbles:true}));return true;
   })()`),true,'actual editor language selector');
-  await measure(true,'ar','950-ar-live-switch',{diagnostic:true});
+  await measure(true,'ar','950-ar-live-switch');
   const liveBefore=await evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
   await click('.cc-timeline-transport button');
   await delay(500);
   const liveAfter=await evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
   const livePlay=await samplePreview();
   if(livePlay)await writeFile(join(artifact,'950-ar-live-switch-playing.png'),livePlay.png);
-  report('Live switch Play diagnostic: '+liveBefore+' -> '+liveAfter+'; RGB '+(livePlay?.rgb.join(',')??'unavailable'));
+  assert.notEqual(liveBefore,liveAfter,'Arabic Play advances');
+  assert.ok(livePlay?.teal,'Arabic Play retains visible teal after live switch');
+  report('Live switch Play: '+liveBefore+' -> '+liveAfter+'; RGB '+livePlay.rgb.join(','));
   // A clean page load in the selected Arabic locale is a separate acceptance
   // path, not a claim that the in-place locale switch worked.
   await delay(2000);
@@ -373,7 +370,7 @@ try {
   report('Actual Play: '+before+' -> '+progressed.after+'; RGB '+progressed.s.rgb.join(','));
   assert.equal(providerAttempts.size,0,'no known AI/provider invocation attempted');
   assert.equal(await evaluate("document.querySelectorAll('[data-timeline-clip][data-clip-kind=video]').length"),1);
-  report('PASS visible silent clip pixels on EN and fresh AR project; inspector dock/stack geometry, collapse, resize and Play. Live switch diagnostic reported separately above.');
+  report('PASS visible silent clip pixels on EN and fresh AR project; inspector dock/stack geometry, collapse, resize and Play. Live switch, fresh reload and actual Play all verified.');
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   // Preserve evidence even when the UI didn't meet an assertion.

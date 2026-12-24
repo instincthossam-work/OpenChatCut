@@ -50,6 +50,12 @@
     border-block-start:1px solid var(--cc-border);
   }
 }
+/* Composition coordinates are physical (as in export), not UI reading order.
+ * In RTL the Player's decoded canvas otherwise falls outside the video rect.
+ * The header, controls, and dock still inherit the application's language. */
+.cc-preview-workspace-layout .cc-preview-canvas {
+  direction:ltr;
+}
 /* These adapt to the preview's actual column width (not workspace + inspector).
  * Wrap controls rather than hide the inspector toggle off-screen. */
 @container preview-content (max-width:480px) {
