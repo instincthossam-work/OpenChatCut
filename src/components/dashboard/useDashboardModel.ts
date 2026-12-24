@@ -57,12 +57,21 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 const THUMB_RENDER_VERSION = 1;
 const thumbKey = (project: ProjectMeta) => project.updatedAt + THUMB_RENDER_VERSION;
 
-export function relativeProjectTime(ms: number, translate: Translate): string {
+/**
+ * "3 minutes ago" in the reader's language. Arabic has a dual and separate
+ * few/many forms, so a counted phrase goes through tCount: "قبل دقيقتين" for
+ * two, "قبل 3 دقائق" for three, never one dictionary form for every count.
+ */
+export function relativeProjectTime(
+  ms: number,
+  translate: Translate,
+  count: (key: string, value: number) => string = (key, value) => translate(key, { n: value }),
+): string {
   const seconds = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (seconds < 60) return translate('刚刚');
-  if (seconds < 3600) return translate('{n} 分钟前', { n: Math.floor(seconds / 60) });
-  if (seconds < 86400) return translate('{n} 小时前', { n: Math.floor(seconds / 3600) });
-  return translate('{n} 天前', { n: Math.floor(seconds / 86400) });
+  if (seconds < 3600) return count('{n} 分钟前', Math.floor(seconds / 60));
+  if (seconds < 86400) return count('{n} 小时前', Math.floor(seconds / 3600));
+  return count('{n} 天前', Math.floor(seconds / 86400));
 }
 
 async function renderProjectPoster(project: ProjectMeta): Promise<string | null> {

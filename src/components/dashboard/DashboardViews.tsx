@@ -17,6 +17,8 @@ import {
   nameInput, newCard, searchBox, searchClear, searchEmpty, searchIcon, searchInput,
   settingsBtn, thumb,
 } from './dashboardStyles';
+import { tCount } from '../../i18n/count';
+import { isolateAuto } from '../../i18n/bidi';
 import { relativeProjectTime, type DashboardModel, type DashboardProps } from './useDashboardModel';
 
 function ModelSetupCard({ onOpen }: { onOpen: () => void }) {
@@ -42,6 +44,7 @@ function ProjectSearch({ value, onChange }: { value: string; onChange: (value: s
       <span style={searchIcon}><Icon name="search" size={13} /></span>
       <input
         type="search"
+        dir="auto"
         aria-label={t('搜索工程')}
         placeholder={t('搜索工程')}
         value={value}
@@ -150,7 +153,7 @@ function ProjectCard({ project, props, model }: { project: ProjectMeta; props: D
       <div style={{ padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <ProjectName project={project} model={model} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 11, color: theme.textDim, fontVariantNumeric: 'tabular-nums' }}>{relativeProjectTime(project.updatedAt, t)}</span>
+          <span style={{ fontSize: 11, color: theme.textDim, fontVariantNumeric: 'tabular-nums' }}>{relativeProjectTime(project.updatedAt, t, tCount)}</span>
           <div style={{ display: 'flex', gap: 2 }} className="acts"><ProjectActions project={project} props={props} model={model} /></div>
         </div>
       </div>
@@ -170,7 +173,7 @@ function ProjectGrid({ props, model }: { props: DashboardProps; model: Dashboard
         {model.visibleProjects.map((project) => <ProjectCard key={project.id} project={project} props={props} model={model} />)}
       </div>
       {model.normalizedQuery && model.visibleProjects.length === 0 && (
-        <div role="status" style={searchEmpty}><Icon name="search" size={14} />{t('没有找到匹配“{query}”的工程', { query: model.query.trim() })}</div>
+        <div role="status" style={searchEmpty}><Icon name="search" size={14} />{t('没有找到匹配“{query}”的工程', { query: isolateAuto(model.query.trim()) })}</div>
       )}
     </>
   );
