@@ -183,4 +183,10 @@ const bareCode = (() => {
   .filter((line) => line && !line.includes('.verify.') && !line.includes('dir='));
 assert.equal(bareCode.join('\n'), '', `code elements without a direction:\n${bareCode.join('\n')}`);
 
+
+// An email address is machine text: in the Arabic UI the @ and the dots can
+// reorder around it.
+const headerLinks = readFileSync(new URL('../components/DashboardHeaderLinks.tsx', import.meta.url), 'utf8');
+assert.ok(/<a dir="ltr" href=\{`mailto:/.test(headerLinks), 'author email link is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
