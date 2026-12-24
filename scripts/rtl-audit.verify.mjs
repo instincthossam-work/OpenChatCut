@@ -29,7 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 
 /** Unmirrored physical declarations we accept today. Lower it, never raise it. */
-const BASELINE = 83;
+const BASELINE = 85;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
 const INLINE_BASELINE = 0;
@@ -41,6 +41,7 @@ const PHYSICAL = [
   /^(left|right)$/,
   /^text-align$/,
   /^border-(top|bottom)-(left|right)-radius$/,
+  /^border-radius$/,
   /^float$/,
 ];
 
@@ -50,6 +51,13 @@ function isPhysical(prop, value) {
   if (!PHYSICAL.some((re) => re.test(prop))) return false;
   if (prop === 'text-align') return value === 'left' || value === 'right';
   if (prop === 'float') return value === 'left' || value === 'right';
+  if (prop === 'border-radius') {
+    // `5px 0 0 5px` puts the rounded corners on one side only: physical.
+    const parts = value.split(/\s+/).filter((part) => part && part !== '/');
+    if (parts.length <= 1) return false;
+    if (parts.length === 2) return parts[0] !== parts[1];
+    return !(parts[0] === parts[1] && parts[1] === parts[2] && parts[2] === parts[3]);
+  }
   return true;
 }
 
@@ -107,15 +115,34 @@ function declarations(body) {
     .filter(Boolean);
 }
 
+/** Base properties an Arabic declaration overrides (left <-> right, etc.). */
+function covers(decl) {
+  const swap = (prop) => prop
+    .replace(/left/, '\u0000')
+    .replace(/right/, 'left')
+    .replace(/\u0000/, 'right');
+  if (decl.prop === 'text-align') {
+    if (decl.value === 'right') return ['text-align'];
+    if (decl.value === 'left') return ['text-align'];
+    return [];
+  }
+  if (decl.prop === 'border-radius') return ['border-radius'];
+  return [decl.prop, swap(decl.prop)];
+}
+
 function scanStylesheet(file) {
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
   // Comments would otherwise be captured as part of the following selector.
   const css = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const all = blocks(css).filter((block) => block.body && !block.inKeyframes);
 
+  // Mirrors are tracked per (selector, property): an Arabic block that only
+  // flips a border does not excuse the same selector's margin.
+  const mirroredDecls = new Set();
   const mirroredTargets = new Set();
   for (const block of all) {
     if (!block.selector.includes('[dir="rtl"]')) continue;
+    const targets = [];
     for (const part of block.selector.split(',')) {
       const target = part.replace('[dir="rtl"]', '').trim();
       if (!target) continue;
@@ -124,11 +151,17 @@ function scanStylesheet(file) {
       if (grouped) {
         for (const inner of grouped[1].split(',')) {
           const one = inner.trim();
-          if (one) mirroredTargets.add(one);
+          if (one) targets.push(one);
         }
         continue;
       }
+      targets.push(target);
+    }
+    for (const target of targets) {
       mirroredTargets.add(target);
+      for (const decl of declarations(block.body)) {
+        for (const covered of covers(decl)) mirroredDecls.add(`${target}|${covered}`);
+      }
     }
   }
 
@@ -139,8 +172,10 @@ function scanStylesheet(file) {
     const found = declarations(block.body).filter((decl) => isPhysical(decl.prop, decl.value));
     if (found.length === 0) continue;
     const selectors = block.selector.split(',').map((s) => s.trim());
-    if (selectors.every((s) => mirroredTargets.has(s))) continue;
-    for (const decl of found) offenders.push({ file: rel, selector: block.selector.trim(), prop: decl.prop });
+    for (const decl of found) {
+      if (selectors.every((s) => mirroredDecls.has(`${s}|${decl.prop}`))) continue;
+      offenders.push({ file: rel, selector: block.selector.trim(), prop: decl.prop });
+    }
   }
   return { offenders, mirrored: mirroredTargets.size };
 }
