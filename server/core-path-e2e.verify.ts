@@ -1,9 +1,9 @@
 // Core-path end-to-end verify: import a generated media file -> edit timeline
-// state -> save project -> reopen -> export MP4 -> ffprobe validate.
+// state -> save project -> reopen -> planExport + media materialization -> render -> ffprobe.
 // Run with: npm run verify:core-path-e2e
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { copyFile, mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -13,12 +13,13 @@ import { importAgentPaths } from './local-path-import.ts';
 import { canonicalCurrentUploadDirectory } from './directory-watch-import.ts';
 import { mediaReferenceManifestPath } from './media-references.ts';
 import { planExport } from './plugins/export-plan.ts';
+import { acceptExportSubmission } from './plugins/export-submission.ts';
+import { renderExportPlan, setUploadsDirProvider } from './plugins/export-rendering.ts';
+import { uploadDir as currentUploadDir } from './media-dir.ts';
 import { reduce } from '../src/editor/reduce.ts';
 import { activeEditorState } from '../src/editor/projectTypes.ts';
 import type { TimelineState } from '../src/editor/types.ts';
 import { docFromTimeline, migrateProjectDoc } from '../src/persist/projectStore.ts';
-// @ts-expect-error — plain .mjs render pipeline has no .d.ts
-import { renderTimeline, setUploadsDirProvider } from '../remotion/render.mjs';
 
 const run = promisify(execFile);
 const workRoot = await mkdtemp(join(tmpdir(), 'occ-core-e2e-'));
@@ -84,23 +85,45 @@ try {
   assert.equal(reopenedState.items.length, 2, 'reopened timeline keeps both edited clips');
   assert.equal(reopenedState.items[0]?.src, asset.src, 'reopened clip keeps imported media src');
 
-  // 5. Export the reopened timeline to a real MP4 via the server renderer.
-  // Agent import stores a reference manifest, not bytes; the export pipeline
-  // materializes referenced media into the uploads dir before rendering
-  // (export-media-plan), so do the same here and point the renderer at it.
-  const materializedPath = join(uploadDir, asset.storedName);
-  await copyFile(sourcePath, materializedPath);
-  cleanup.add(materializedPath);
-  setUploadsDirProvider(() => uploadDir);
-  const outputPath = join(workRoot, 'core-e2e-export.mp4');
-  await renderTimeline({ state: reopenedState, outputLocation: outputPath, codec: 'h264' });
-  assert.ok((await stat(outputPath)).size > 0, 'export produced a non-empty file');
+  // 5. Export through the real server path, no manual media copy:
+  // acceptExportSubmission = planExport + materializeServerExportMedia
+  // (export-media-plan preflight + export-reference-materialization symlink
+  // exposure of the agent-import reference), then renderExportPlan renders
+  // the materialized snapshot exactly like the export job routes do.
+  setUploadsDirProvider(currentUploadDir);
+  let exportedPath = '';
+  const submission = await acceptExportSubmission({
+    state: reopenedState,
+    project: reopened,
+    timelineId: reopened.activeTimelineId,
+    codec: 'h264',
+    name: 'core-e2e-export',
+  });
+  try {
+    assert.equal(submission.plan.media.ext, 'mp4', 'planExport chose mp4');
+    assert.equal(submission.plan.totalFrames, 60, 'planExport sees the edited 60-frame timeline');
+    assert.ok(
+      submission.materializedPaths.length > 0,
+      'export-reference-materialization exposed the imported reference (no manual copy)',
+    );
+    const materializedSrc = submission.plan.state.items[0]?.src ?? '';
+    assert.match(
+      materializedSrc,
+      /^\/media\/uploads\/export-references\//,
+      `materialized snapshot rewrites clip src to the exposed reference (got ${materializedSrc})`,
+    );
+    exportedPath = join(workRoot, submission.plan.filename);
+    await renderExportPlan(submission.plan, exportedPath, () => undefined);
+    assert.ok((await stat(exportedPath)).size > 0, 'export produced a non-empty file');
+  } finally {
+    await submission.cleanup();
+  }
 
   // 6. ffprobe-validate the export: codec, dimensions, duration.
   const { stdout } = await run(ffprobeBin(), [
     '-v', 'error', '-select_streams', 'v:0',
     '-show_entries', 'stream=codec_name,width,height',
-    '-show_entries', 'format=duration', '-of', 'json', outputPath,
+    '-show_entries', 'format=duration', '-of', 'json', exportedPath,
   ]);
   const probe = JSON.parse(stdout) as {
     streams: Array<{ codec_name: string; width: number; height: number }>;
