@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { theme } from '../theme';
 import { Icon } from './icons';
 import { ExportHistory } from './ExportHistory';
@@ -6,6 +6,7 @@ import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
 import { ALL_LOCALES, getLocale, setLocale, useT } from '../i18n/locale';
+import { LANGUAGE_MARKS, NATIVE_LANGUAGE_NAMES } from '../i18n/nativeLanguageNames';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
 import { TopBarIconButton } from './TopBarIconButton';
@@ -16,24 +17,58 @@ import { TopBarIconButton } from './TopBarIconButton';
 // through the thunk for either to be split.
 const McpGuideDialog = lazy(() => loadMcpGuideDialog().then((m) => ({ default: m.McpGuideDialog })));
 
-// Language switching: The text pill displays the current language; clicking
-// cycles through the supported locales. First run defaults to the
+// Language switching: the pill shows the current language and opens a menu that
+// lists every supported language in its own script. It used to cycle to the next
+// locale on click, so a user reading Arabic landed on Chinese on the first click
+// with no way to see what the other options were. First run defaults to the
 // system language (or English) — see i18n/locale.ts.
 export function LocaleToggle() {
   const t = useT();
   const locale = getLocale();
-  const next = ALL_LOCALES[(ALL_LOCALES.indexOf(locale) + 1) % ALL_LOCALES.length]!;
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
   return (
-    <button
-      className="cc-tip cc-tip-r"
-      data-tip={t('切换界面语言')}
-      aria-label={t('切换界面语言')}
-      onClick={() => setLocale(next)}
-      style={{ minWidth: 30, height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 5px', fontSize: 11, fontWeight: 600, letterSpacing: 0.3, color: theme.textDim, display: 'grid', placeItems: 'center' }}
-      onMouseEnter={(e) => { e.currentTarget.style.color = theme.text; e.currentTarget.style.background = theme.panelAlt; }}
-      onMouseLeave={(e) => { e.currentTarget.style.color = theme.textDim; e.currentTarget.style.background = 'none'; }}>
-      {locale === 'zh' ? '中' : locale === 'ar' ? 'ع' : locale.toUpperCase()}
-    </button>
+    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <button
+        className="cc-tip cc-tip-r"
+        data-tip={t('切换界面语言')}
+        aria-label={t('切换界面语言')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        style={{ minWidth: 30, height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 5px', fontSize: 11, fontWeight: 600, letterSpacing: 0.3, color: theme.textDim, display: 'grid', placeItems: 'center' }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = theme.text; e.currentTarget.style.background = theme.panelAlt; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = theme.textDim; e.currentTarget.style.background = 'none'; }}>
+        {LANGUAGE_MARKS[locale]}
+      </button>
+      {open && (
+        <div role="menu" aria-label={t('切换界面语言')}
+          style={{ position: 'absolute', top: 26, insetInlineEnd: 0, zIndex: 130, minWidth: 132, padding: 4, background: theme.panel, border: `0.5px solid ${theme.border}`, borderRadius: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
+          {ALL_LOCALES.map((option) => (
+            <button key={option} role="menuitemradio" aria-checked={option === locale} type="button"
+              dir="auto"
+              onClick={() => { setLocale(option); setOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', background: option === locale ? theme.panelAlt : 'none', border: 'none', borderRadius: 4, cursor: 'pointer', color: option === locale ? theme.text : theme.textDim, fontSize: 12, textAlign: 'start' }}>
+              <span style={{ minWidth: 12, color: theme.accent }}>{option === locale ? '✓' : ''}</span>
+              <span>{NATIVE_LANGUAGE_NAMES[option]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
