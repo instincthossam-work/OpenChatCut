@@ -47,7 +47,7 @@ export function CodexVendorPane({ page, hint, ctx, children, rawOverrides, onOve
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
           <span style={{ fontSize: 11, color: on ? ON : theme.textDim }}>{statusLabel}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <CodexAccountCard
         controller={ctx.codex}

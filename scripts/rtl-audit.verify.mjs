@@ -33,7 +33,7 @@ const CSS_PATH = path.join(ROOT, 'src', 'index.css');
 const BASELINE = 75;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
-const INLINE_BASELINE = 60;
+const INLINE_BASELINE = 0;
 
 const PHYSICAL = [
   /^border-(left|right)(-|$)/,

@@ -196,7 +196,7 @@ export function TranscriptPanel({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="range" min={0.1} max={2} step={0.05} value={compressSec}
                 onChange={(e) => setCompressSec(Number(e.target.value))} style={{ flex: 1, accentColor: theme.accentDeep }} />
-              <span style={{ fontSize: 12, width: 42, textAlign: 'right' }}>{compressSec.toFixed(2)}s</span>
+              <span style={{ fontSize: 12, width: 42, textAlign: 'end' }}>{compressSec.toFixed(2)}s</span>
             </div>
             <label className="cc-tx-check">
               <input type="checkbox" checked={removeFillers} onChange={(e) => setRemoveFillers(e.target.checked)} />

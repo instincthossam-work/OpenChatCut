@@ -287,12 +287,12 @@ export const PreviewPanel = memo(function PreviewPanel({
       <div className="cc-preview-header" style={{ height: 30, padding: '0 12px', display: 'flex', alignItems: 'center', borderBottom: `0.5px solid ${theme.border}`, flexShrink: 0 }}>
         <span style={{ fontSize: 12, color: theme.text }}>{t('预览')}</span>
         {pickMode && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 10, fontSize: 11, color: theme.accent }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginInlineStart: 10, fontSize: 11, color: theme.accent }}>
             <Icon name="cursor" size={11} />
             {t('选择模式：在画面上拖框选区作为引用')}
           </span>
         )}
-        <div className="cc-preview-header-actions" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="cc-preview-header-actions" style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <ReviewCommentsButton
             projectId={projectId}
             timelineId={timelineId}

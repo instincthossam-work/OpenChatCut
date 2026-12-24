@@ -8,8 +8,8 @@ const VENDOR_COL_WIDTH = 185;
 export function navRowStyle(active: boolean, hovered: boolean): CSSProperties {
   return {
     font: 'inherit', fontSize: 12, display: 'flex', alignItems: 'center', gap: 7,
-    width: '100%', padding: '6px 9px', borderRadius: 6, cursor: 'pointer', textAlign: 'left',
-    border: 'none', borderLeft: `2px solid ${active ? theme.accent : 'transparent'}`,
+    width: '100%', padding: '6px 9px', borderRadius: 6, cursor: 'pointer', textAlign: 'start',
+    border: 'none', borderInlineStart: `2px solid ${active ? theme.accent : 'transparent'}`,
     background: active || hovered ? theme.panelAlt : 'transparent',
     color: active ? theme.text : theme.textDim,
   };
@@ -38,7 +38,7 @@ export const head: CSSProperties = {
 export const bodyRow: CSSProperties = { display: 'flex', flex: 1, minHeight: 0 };
 export const sidebar: CSSProperties = {
   width: TREE_WIDTH, flex: '0 0 auto', display: 'flex', flexDirection: 'column',
-  borderRight: `0.5px solid ${theme.border}`, overflow: 'hidden',
+  borderInlineEnd: `0.5px solid ${theme.border}`, overflow: 'hidden',
 };
 export const treeScroll: CSSProperties = {
   flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex',
@@ -53,7 +53,7 @@ export const chevronBox: CSSProperties = {
   display: 'inline-flex', color: theme.textDim, transition: 'transform 0.15s', flex: '0 0 auto',
 };
 export const navLabel: CSSProperties = {
-  flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+  flex: 1, textAlign: 'start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
 };
 export const sidebarNote: CSSProperties = {
   margin: 0, padding: '10px 12px', fontSize: 10.5, lineHeight: 1.6,
@@ -62,7 +62,7 @@ export const sidebarNote: CSSProperties = {
 export const vendorCol: CSSProperties = {
   width: VENDOR_COL_WIDTH, flex: '0 0 auto', minWidth: 0, minHeight: 0, overflowY: 'auto',
   display: 'flex', flexDirection: 'column', gap: 2, padding: '10px 8px',
-  borderRight: `0.5px solid ${theme.border}`,
+  borderInlineEnd: `0.5px solid ${theme.border}`,
 };
 export const routeBox: CSSProperties = {
   padding: '0 2px 10px', marginBottom: 6, borderBottom: `0.5px solid ${theme.border}`,
@@ -72,7 +72,7 @@ export const foot: CSSProperties = {
   borderTop: `0.5px solid ${theme.border}`, background: theme.panel,
 };
 export const footMsg: CSSProperties = {
-  flex: 1, minWidth: 0, textAlign: 'right', fontSize: 11.5,
+  flex: 1, minWidth: 0, textAlign: 'end', fontSize: 11.5,
   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
 };
 export const revealLabel: CSSProperties = {

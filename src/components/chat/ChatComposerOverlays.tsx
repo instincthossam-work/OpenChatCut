@@ -122,7 +122,7 @@ function SlashSkillRow({ skill, index, activeIndex, selected, onActivate, onHove
   return (
     <button type="button" onClick={() => onActivate(skill)} onMouseEnter={() => onHover(index)}
       onMouseLeave={() => { if (activeIndex === index) onHover(-1); }}
-      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', background: index === activeIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}>
+      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'start', background: index === activeIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}>
       <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name="wand" size={15} /></span>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
@@ -184,7 +184,7 @@ export function ComposerSlashPopover(props: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 12px 6px' }}>
         <Icon name="wand" size={14} />
         <strong style={{ fontSize: 12.5 }}>{props.explicit ? t('技能命令') : t('创作工作流')}</strong>
-        <code style={{ marginLeft: 'auto', fontSize: 10.5, color: theme.textDim }}>{props.value}</code>
+        <code style={{ marginInlineStart: 'auto', fontSize: 10.5, color: theme.textDim }}>{props.value}</code>
       </div>
       <div ref={props.listRef} style={{ maxHeight: 264, overflowY: 'auto', padding: '2px 6px 8px' }}>
         <SlashResults {...props} />

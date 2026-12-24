@@ -90,7 +90,7 @@ function PendingGuardDialog({ guard, confirmGuard }: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 6 }}>
         <Icon name="wand" size={14} />
         <strong style={{ fontSize: 12.5 }}>{t('真实工具确认')}</strong>
-        <code style={{ marginLeft: 'auto', color: theme.textDim, fontSize: 10 }}>{guard.id}</code>
+        <code style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 10 }}>{guard.id}</code>
       </div>
       <GuardDetails guard={guard} />
       <GuardActions guard={guard} confirmGuard={confirmGuard} />

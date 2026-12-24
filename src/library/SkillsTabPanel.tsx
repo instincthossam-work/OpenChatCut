@@ -65,7 +65,7 @@ export function SkillsTabPanel({
         <button
           type="button"
           onClick={() => onCreativeModeChange(null)}
-          style={{ textAlign: 'left', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
+          style={{ textAlign: 'start', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
         >
           <div style={{ fontSize: 12, fontWeight: 600 }}>{t('当前：{name}', { name: skillName(active) })}</div>
           <div style={{ fontSize: 11, color: theme.textDim, marginTop: 1 }}>{t('点击取消创作模式，回到自由创作')}</div>
@@ -182,7 +182,7 @@ function SkillEditDialog({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <strong style={{ fontSize: 14 }}>{t('修改技能')} · {skill.slug}</strong>
-          <button type="button" onClick={onClose} style={{ marginLeft: 'auto', padding: '3px 9px' }}>{t('取消')}</button>
+          <button type="button" onClick={onClose} style={{ marginInlineStart: 'auto', padding: '3px 9px' }}>{t('取消')}</button>
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           {t('名称')}

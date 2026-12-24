@@ -71,7 +71,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
           <span style={{ fontSize: 11, color: on ? ON : theme.textDim }}>{acknowledged ? t('已就绪') : t('需确认提示')}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <RiskWarningBox acknowledged={acknowledged} onToggleAcknowledge={toggleAcknowledge}
         warningAr={EDGE_RISK_WARNING_AR} warningEn={EDGE_RISK_WARNING_EN} />

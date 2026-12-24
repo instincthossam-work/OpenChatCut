@@ -87,7 +87,7 @@ export function PerformancePane({ page, hint }: { page: SettingsVendorPage; hint
           {page.icon && <Icon name={page.icon} size={18} />}
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <section style={fieldCardBox}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

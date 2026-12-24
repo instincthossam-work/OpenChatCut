@@ -428,7 +428,7 @@ function GroupRow({ title, on, active, onSelect }: {
   const [hovered, hoverProps] = useHover();
   return (
     <button type="button" onClick={onSelect} {...hoverProps}
-      style={{ ...navRowStyle(active, hovered), paddingLeft: 19 }}>
+      style={{ ...navRowStyle(active, hovered), paddingInlineStart: 19 }}>
       <span style={dot(on)} />
       <span style={navLabel}>{t(title)}</span>
     </button>

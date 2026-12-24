@@ -113,7 +113,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
           {!ok && <span style={{ color: theme.danger }}>：{String(r!.error)}</span>}
           {!ok && onOpenSettings && isMissingModelPacksResult(r) && (
             <button type="button" onClick={() => onOpenSettings(missingPacksSettingsRoute(r))}
-              style={{ marginLeft: 8, border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>
+              style={{ marginInlineStart: 8, border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>
               {t('去设置安装')}
             </button>
           )}
@@ -179,7 +179,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
         ),
       )}
       {!streaming && segments.some((segment) => segment.type === 'text' && !!segment.text.trim()) && (
-        <div style={{ marginTop: 6, marginLeft: -5 }}>
+        <div style={{ marginTop: 6, marginInlineStart: -5 }}>
           <button title={copied ? t('已复制') : t('复制文本')} onClick={copy}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 5, borderRadius: 6, lineHeight: 0, color: copied ? theme.text : theme.textDim, display: 'grid', placeItems: 'center' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = theme.panelAlt; e.currentTarget.style.color = theme.text; }}
