@@ -325,6 +325,99 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'In this run 1 tool call failed and the model answered with that in mind: {details}', other: 'In this run {n} tool calls failed and the model answered with that in mind: {details}' },
   },
+  // Media pool and library counts the user reads at a glance.
+  '{n} 个项目': {
+    ar: { zero: 'لا عناصر', one: 'عنصر واحد', two: 'عنصران', few: '{n} عناصر', many: '{n} عنصرًا', other: '{n} عنصر' },
+    en: { one: '1 item', other: '{n} items' },
+  },
+  '已选 {n}': {
+    ar: { zero: 'لم يُحدَّد شيء', one: 'المحدد عنصر واحد', two: 'المحدد عنصران', few: 'المحدد {n} عناصر', many: 'المحدد {n} عنصرًا', other: 'المحدد {n} عنصر' },
+    en: { one: 'Selected 1', other: 'Selected {n}' },
+  },
+  '已删 {n} 个文件': {
+    ar: { zero: 'لم يُحذف أي ملف', one: 'حُذف ملف واحد', two: 'حُذف ملفان', few: 'حُذف {n} ملفات', many: 'حُذف {n} ملفًا', other: 'حُذف {n} ملف' },
+    en: { one: 'Deleted 1 file', other: 'Deleted {n} files' },
+  },
+  '已跳过 {n} 个不支持的文件。': {
+    ar: {
+      zero: 'لم يُتخطَّ أي ملف غير مدعوم.',
+      one: 'تُخطّي ملف واحد غير مدعوم.',
+      two: 'تُخطّي ملفان غير مدعومين.',
+      few: 'تُخطّيت {n} ملفات غير مدعومة.',
+      many: 'تُخطّي {n} ملفًا غير مدعوم.',
+      other: 'تُخطّي {n} من الملفات غير المدعومة.',
+    },
+    en: { one: 'Skipped 1 unsupported file.', other: 'Skipped {n} unsupported files.' },
+  },
+  '有 {n} 个素材无法解码，已跳过': {
+    ar: {
+      zero: 'لم يتعذّر فك ترميز أي مادة',
+      one: 'تعذّر فك ترميز مادة واحدة وتُخطّيت',
+      two: 'تعذّر فك ترميز مادتين وتُخطّيتا',
+      few: 'تعذّر فك ترميز {n} مواد وتُخطّيت',
+      many: 'تعذّر فك ترميز {n} مادة وتُخطّيت',
+      other: 'تعذّر فك ترميز {n} من المواد وتُخطّيت',
+    },
+    en: { one: '1 asset could not be decoded and was skipped', other: '{n} assets could not be decoded and were skipped' },
+  },
+  '已接收并导入 {n} 个素材': {
+    ar: {
+      zero: 'لم يُستورد أي ملف مواد',
+      one: 'استُورد ملف مواد واحد',
+      two: 'استُورد ملفا مواد',
+      few: 'استُوردت {n} من ملفات المواد',
+      many: 'استُورد {n} ملف مواد',
+      other: 'استُورد {n} من ملفات المواد',
+    },
+    en: { one: '1 media file received and imported', other: '{n} media files received and imported' },
+  },
+  // Timeline: syncing, audio alignment and effect badges.
+  '已同步 {n} 个片段': {
+    ar: { zero: 'لم يُزامَن أي مقطع', one: 'زُومن مقطع واحد', two: 'زُومن مقطعان', few: 'زُومنت {n} مقاطع', many: 'زُومن {n} مقطعًا', other: 'زُومن {n} مقطع' },
+    en: { one: 'Synced 1 clip', other: 'Synced {n} clips' },
+  },
+  '对 {n} 个片段做音频对齐': {
+    ar: {
+      zero: 'لا مقاطع لمحاذاة صوتها',
+      one: 'محاذاة صوت مقطع واحد',
+      two: 'محاذاة صوت مقطعين',
+      few: 'محاذاة صوت {n} مقاطع',
+      many: 'محاذاة صوت {n} مقطعًا',
+      other: 'محاذاة صوت {n} مقطع',
+    },
+    en: { one: 'Audio-align 1 clip', other: 'Audio-align {n} clips' },
+  },
+  '{n} 个有效跟踪点': {
+    ar: {
+      zero: 'لا نقاط تتبّع صالحة',
+      one: 'نقطة تتبّع واحدة صالحة',
+      two: 'نقطتا تتبّع صالحتان',
+      few: '{n} نقاط تتبّع صالحة',
+      many: '{n} نقطة تتبّع صالحة',
+      other: '{n} نقطة تتبّع صالحة',
+    },
+    en: { one: '1 valid tracking point', other: '{n} valid tracking points' },
+  },
+  // Media search, transcripts and duration labels.
+  '相关文本 {n} 处': {
+    ar: { zero: 'لا نصوص ذات صلة', one: 'نص واحد ذو صلة', two: 'نصان ذوا صلة', few: '{n} نصوص ذات صلة', many: '{n} نصًا ذا صلة', other: '{n} نص ذو صلة' },
+    en: { one: 'Related text (1)', other: 'Related text ({n})' },
+  },
+  '包含疑似背景音乐（已跳过 {n} 段）': {
+    ar: {
+      zero: 'تضمين موسيقى خلفية محتملة (لم يُتخطَّ أي مقطع)',
+      one: 'تضمين موسيقى خلفية محتملة (تُخطّي مقطع واحد)',
+      two: 'تضمين موسيقى خلفية محتملة (تُخطّي مقطعان)',
+      few: 'تضمين موسيقى خلفية محتملة (تُخطّيت {n} مقاطع)',
+      many: 'تضمين موسيقى خلفية محتملة (تُخطّي {n} مقطعًا)',
+      other: 'تضمين موسيقى خلفية محتملة (تُخطّي {n} مقطع)',
+    },
+    en: { one: 'Include likely background music (1 clip skipped)', other: 'Include likely background music ({n} clips skipped)' },
+  },
+  '{n} 秒': {
+    ar: { zero: 'صفر ثانية', one: 'ثانية واحدة', two: 'ثانيتان', few: '{n} ثوانٍ', many: '{n} ثانية', other: '{n} ثانية' },
+    en: { one: '1s', other: '{n}s' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */

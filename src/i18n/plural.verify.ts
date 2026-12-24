@@ -38,6 +38,21 @@ assert.ok(scenesEn, 'the scene count has English forms too');
 assert.equal(pickPluralForm(scenesEn, 'en', 1), '1 scene selected');
 assert.equal(pickPluralForm(scenesEn, 'en', 4), '{n} scenes selected');
 
+// The newer batches really change wording too, not only the scene count.
+const synced = pluralFormsFor('已同步 {n} 个片段', 'ar')!;
+assert.equal(pickPluralForm(synced, 'ar', 0), 'لم يُزامَن أي مقطع');
+assert.equal(pickPluralForm(synced, 'ar', 2), 'زُومن مقطعان');
+assert.equal(pickPluralForm(synced, 'ar', 7), 'زُومنت {n} مقاطع');
+assert.equal(pickPluralForm(synced, 'ar', 40), 'زُومن {n} مقطعًا');
+const items = pluralFormsFor('{n} 个项目', 'ar')!;
+assert.equal(pickPluralForm(items, 'ar', 1), 'عنصر واحد');
+assert.equal(pickPluralForm(items, 'ar', 3), '{n} عناصر');
+assert.equal(pickPluralForm(items, 'ar', 1000), '{n} عنصر');
+assert.equal(pickPluralForm(items, 'ar', 250), '{n} عنصرًا', '250 falls in many, not other');
+const seconds = pluralFormsFor('{n} 秒', 'ar')!;
+assert.equal(pickPluralForm(seconds, 'ar', 2), 'ثانيتان');
+assert.equal(pickPluralForm(seconds, 'ar', 5), '{n} ثوانٍ');
+
 // A string that is not counted, or a locale with no forms, is not intercepted.
 assert.equal(pluralFormsFor('生成', 'ar'), undefined);
 assert.equal(pluralFormsFor('已选 {n} 个场景', 'zh'), undefined);
