@@ -28,6 +28,15 @@ assert.equal(isolateLtr('00:12'), `${LRI}00:12${PDI}`);
 
 
 // A file size is a number and a Latin unit: "12.4 MB" paints as "MB 12.4" in RTL.
+// A folder path is user text: it can be Arabic, so it gets a first-strong
+// isolate rather than the left-to-right one the numeric badges use.
+const panel = readFileSync(new URL('./MediaPoolPanel.tsx', import.meta.url), 'utf8');
+assert.match(panel, /isolateAuto\(folderPath\(currentFolder, folders\)\)/, 'the folder breadcrumb follows its own text');
+const overlays = readFileSync(new URL('./MediaPoolOverlays.tsx', import.meta.url), 'utf8');
+assert.match(overlays, /isolateAuto\(folderPath\(folder, props\.folders\)\)/, 'the folder option follows its own text');
+const cardSource = readFileSync(new URL('./MediaPoolCard.tsx', import.meta.url), 'utf8');
+assert.match(cardSource, /isolateAuto\(asset\.name\)/, 'a file name in the favourite label follows its own text');
+
 const cleanup = readFileSync(new URL('./MediaCleanupDialog.tsx', import.meta.url), 'utf8');
 assert.match(cleanup, /\{isolateLtr\(fmtBytes\(f\.bytes\)\)\}/, 'the size cell keeps its order');
 assert.match(cleanup, /size: isolateLtr\(fmtBytes\(pickedBytes\)\)/, 'the selected-size line keeps its order');

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { isolateLtr, isolateRatios } from './bidi';
+import { isolateAuto, isolateLtr, isolateRatios } from './bidi';
 
 const LRI = '\u2066';
+const FSI = '\u2068';
 const PDI = '\u2069';
 
 // A leading ratio is isolated, the Arabic after it is untouched.
@@ -22,5 +23,13 @@ assert.equal(isolateLtr('/Users/me/media/clip.mp4'), `${LRI}/Users/me/media/clip
 assert.ok(isolateLtr('مشروع/ملفات').startsWith(LRI));
 // isolateLtr leaves an empty token empty rather than emitting a bare pair.
 assert.equal(isolateLtr(''), '');
+
+// Text whose direction is unknown gets a first-strong isolate, not an LTR one:
+// an Arabic folder name must not be laid out as if it were Latin.
+assert.equal(isolateAuto('مشروع/ملفات'), `${FSI}مشروع/ملفات${PDI}`);
+assert.equal(isolateAuto('clips/2026'), `${FSI}clips/2026${PDI}`);
+assert.equal(isolateAuto(''), '');
+// The two isolations are different marks, so a caller cannot mix them by accident.
+assert.notEqual(isolateAuto('16:9'), isolateLtr('16:9'));
 
 console.log('bidi.verify: ok');

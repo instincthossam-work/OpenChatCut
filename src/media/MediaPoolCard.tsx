@@ -9,7 +9,7 @@ import { theme } from '../theme';
 import { setMediaAssetDrag } from './drag';
 import { assetIdsFromFolderDrop } from './folderDrop';
 import { durationLabel, mediaRatioLabel } from './mediaPoolFormat';
-import { isolateLtr } from '../i18n/bidi';
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
 import { MgThumb } from './MgThumb';
 import { usePreviewMediaSource } from './previewMedia';
 import { assetCanTranscribe } from '../transcript/transcribe-jobs';
@@ -260,7 +260,7 @@ function AssetBadges(props: MediaAssetCardProps) {
         type="button"
         className="cc-asset-favorite"
         aria-pressed={!!asset.favorite}
-        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}：${asset.name}`}
+        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}：${isolateAuto(asset.name)}`}
         title={asset.favorite ? t('取消收藏') : t('收藏')}
         onClick={(event) => {
           event.stopPropagation();
