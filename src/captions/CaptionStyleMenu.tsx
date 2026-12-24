@@ -15,7 +15,9 @@ import { newManualCaptions } from './manualCaptions';
 import { captionTemplatePatch } from './captionTemplatePatch';
 import { MenuDrillHeader } from '../components/timeline/MenuDrillHeader';
 
-const CAPTION_LANGS = ['English', '日本語', '한국어', 'Español', 'Français', 'Deutsch', 'Português'];
+// Arabic belongs in this list: the UI ships an Arabic locale and Cairo caption
+// presets, so an Arabic-speaking editor must be able to translate into it.
+const CAPTION_LANGS = ['English', 'العربية', '日本語', '한국어', 'Español', 'Français', 'Deutsch', 'Português'];
 
 interface CaptionStyleMenuProps {
   state: TimelineState;

@@ -38,8 +38,9 @@ const PACINGS: { v: CaptionPacing; label: string; hint: string }[] = [
 ];
 
 /** Translation target = second line language. When the spoken broadcast is in Chinese, it will be translated into English by default. Do not select "Chinese" again. */
-const TRANSLATE_TO: { id: string; label: string }[] = [
+export const TRANSLATE_TO: { id: string; label: string }[] = [
   { id: 'English', label: '英文' },
+  { id: 'العربية', label: 'العربية' },
   { id: '日本語', label: '日文' },
   { id: 'Español', label: '西班牙文' },
   { id: 'Français', label: '法文' },

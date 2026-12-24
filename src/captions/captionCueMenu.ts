@@ -4,6 +4,7 @@ import { updateManualCue } from './manualCaptions';
 
 export const CAPTION_CUE_TRANSLATION_LANGS = [
   { label: 'English', flag: '🇺🇸' },
+  { label: 'العربية', flag: '🇸🇦' },
   { label: '日本語', flag: '🇯🇵' },
   { label: '한국어', flag: '🇰🇷' },
   { label: 'Español', flag: '🇪🇸' },

@@ -286,7 +286,9 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       {store === 'jianying' && <p className="cc-export-footnote">{jianyingStoreHint(windowsHost)}</p>}
       {store === 'custom' && (
         <Row label={t('草稿库路径')}>
-          <input className="cc-export-select" placeholder="~/Movies/.../com.lveditor.draft"
+          {/* A filesystem path is machine text: keep it LTR inside an Arabic UI so the
+              slashes and segments stay in reading order. */}
+          <input className="cc-export-select" dir="ltr" placeholder="~/Movies/.../com.lveditor.draft"
             value={customDir}
             onChange={(event) => {
               setCustomDir(event.target.value);
