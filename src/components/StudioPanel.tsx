@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
 import {
-  CINEMA_PRESETS, applyCinemaPresets, badgeFor, defaultStudioEntry,
-  studioEntries, type StudioEntry, type StudioKind,
+  CINEMA_PRESETS, MARKETING_PRESETS, applyCinemaPresets, applyMarketingPresets,
+  badgeFor, defaultStudioEntry, studioEntries, type StudioEntry, type StudioKind,
 } from '../../shared/studio-catalog';
 import type { MediaAsset, TimelineState } from '../editor/types';
 import { postImageGeneration, requestImage } from '../generate/image';
 import type { MobileUploadRecord } from '../media/mobileUploadApi';
 import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
+import { submitMusic } from '../generate/music';
 import { useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
   { kind: 'image', labelKey: 'صورة' },
   { kind: 'video', labelKey: 'فيديو' },
   { kind: 'voice', labelKey: 'صوت' },
+  { kind: 'music', labelKey: 'موسيقى' },
 ];
 
 /**
@@ -47,7 +49,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const generate = async () => {
     if (!selected || !prompt.trim() || busy) return;
     setBusy(true); setMessage('');
-    const finalPrompt = applyCinemaPresets(prompt, presets);
+    const finalPrompt = applyMarketingPresets(applyCinemaPresets(prompt, presets), presets);
     try {
       if (selected.kind === 'image' && !state && onImportGenerated) {
         const outcome = await postImageGeneration({
@@ -73,6 +75,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         await submitVideo({
           model: selected.route as never, falModel: selected.falModel,
           prompt: finalPrompt, name: prompt.slice(0, 60),
+        }, state);
+        setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
+      } else if (selected.kind === 'music') {
+        await submitMusic({
+          provider: selected.route as never, prompt: finalPrompt, name: prompt.slice(0, 60),
         }, state);
         setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
       } else {
@@ -126,6 +133,20 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           ))}
         </div>
       )}
+
+      {(kind === 'image' || kind === 'video') && (
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} aria-label={t('بريستات تسويقية')}>
+          {MARKETING_PRESETS.map((p) => (
+            <button key={p.id} type="button" aria-pressed={presets.includes(p.id)}
+              onClick={() => setPresets((cur) => cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id])}
+              style={{ fontSize: 12, fontWeight: presets.includes(p.id) ? 700 : 400 }}>
+              {p.labelAr}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <small>{t('مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield')}</small>
 
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('صِف ما تريد توليده')} aria-label={t('الوصف')} />
