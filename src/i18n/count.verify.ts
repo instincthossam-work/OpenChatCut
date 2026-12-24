@@ -26,9 +26,10 @@ const messages = { one: 'رسالة مصدر واحدة', two: 'رسالتا م�
 assert.equal(countPhrase(3, messages, 'ar'), '3 رسائل مصدر');
 assert.equal(countPhrase(12, messages, 'ar'), '12 رسالة مصدر');
 
-// Other locales keep their own categories and never see the Arabic wording.
+// The locale picks the category, not the wording: an English category table
+// selects 'one' for 1 and 'other' for 3, and the form is filled the same way.
 assert.equal(countPhrase(1, clips, 'en'), 'مقطع');
-assert.equal(countPhrase(3, clips, 'en'), 'مقطع');
+assert.equal(countPhrase(3, clips, 'en'), '3 مقطع');
 
 // Every counted key must exist in the Arabic dictionary, or the forms are dead.
 for (const key of countedKeys()) {
