@@ -5,9 +5,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import {
-  ACCOUNT_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
-  type AccountSummary,
+  ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
+  deriveServiceSummaries,
+  type AccountSummary, type ServiceSummary,
 } from '../../shared/accounts-hub.ts';
+import { readCopilotAuth } from '../copilot/client.ts';
 import { getKey } from '../keystore.ts';
 import { claudeCodeStatus } from './claude-code-agent.ts';
 import { codexStatus } from './codex-agent.ts';
@@ -21,6 +23,12 @@ export interface AccountsHubResponse {
   })[];
   readonly connected: number;
   readonly total: number;
+  readonly services: readonly (ServiceSummary & {
+    readonly title: string;
+    readonly cost: string;
+    readonly settingsRoute: string | null;
+    readonly powers: readonly string[];
+  })[];
 }
 
 const settle = async <T>(read: () => Promise<T>): Promise<T | null> => {
@@ -40,7 +48,17 @@ export async function accountsHubStatus(): Promise<AccountsHubResponse> {
       CODEX_RISK_ACK: getKey('CODEX_RISK_ACK'),
     },
   });
+  const configured: Record<string, boolean> = {};
+  for (const def of SERVICE_DEFINITIONS) {
+    for (const name of def.detectKeys ?? []) configured[name] = Boolean(getKey(name as Parameters<typeof getKey>[0]));
+  }
+  const copilot = await settle(readCopilotAuth);
+  const serviceSummaries = deriveServiceSummaries(configured, Boolean(copilot?.authenticated));
   return {
+    services: serviceSummaries.map((summary) => {
+      const def = SERVICE_DEFINITIONS.find((d) => d.id === summary.id)!;
+      return { ...summary, title: def.title, cost: def.cost, settingsRoute: def.settingsRoute, powers: def.powers };
+    }),
     accounts: summaries.map((summary) => {
       const def = ACCOUNT_DEFINITIONS.find((d) => d.id === summary.id)!;
       return { ...summary, title: def.title, settingsRoute: def.settingsRoute, powers: def.powers };
