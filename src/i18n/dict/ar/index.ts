@@ -3,10 +3,11 @@
 // so a partial update is always safe to land: add a module here once it is
 // translated.
 import editor from './editor';
+import media from './media';
 import timeline from './timeline';
 import topbar from './topbar';
 
 export const AR: Record<string, string> = Object.assign(
   {},
-  editor, timeline, topbar,
+  editor, media, timeline, topbar,
 );
