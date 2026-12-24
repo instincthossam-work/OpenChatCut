@@ -1,0 +1,79 @@
+/* The preview must occupy a genuinely visible area even with properties open.
+ * The outer workspace remains the existing named container for legacy styles. */
+.cc-preview-workspace-layout {
+  flex:1;
+  min-inline-size:0;
+  min-block-size:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+  overflow:hidden;
+}
+.cc-preview-workspace-layout.has-inspector {
+  grid-template-columns:minmax(0,1fr) 320px;
+}
+.cc-preview-workspace-layout > section:first-child {
+  min-inline-size:0;
+  min-block-size:0;
+  container:preview-content / inline-size;
+}
+/* Explicitly override the old absolute-overlay mode, but only in this layout. */
+.cc-preview-workspace-layout > .cc-inspector {
+  position:relative;
+  inset:auto;
+  z-index:auto;
+  inline-size:100%;
+  min-inline-size:0;
+  min-block-size:0;
+  flex:none;
+  box-shadow:none;
+  border:0;
+  border-inline-start:1px solid var(--cc-border);
+}
+.cc-preview-workspace-layout > .cc-inspector:not(.collapsed) .cc-insp-body {
+  min-block-size:0;
+}
+@container preview-workspace (max-width:720px) {
+  .cc-preview-workspace-layout.has-inspector {
+    grid-template-columns:minmax(0,1fr) clamp(220px,44%,320px);
+  }
+}
+/* In a very small column, resize vertically instead of obscuring the video.
+ * The inspector's own body scrolls; both panel headers remain reachable. */
+@container preview-workspace (max-width:480px) {
+  .cc-preview-workspace-layout.has-inspector {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) minmax(0,45%);
+  }
+  .cc-preview-workspace-layout > .cc-inspector {
+    border-inline-start:0;
+    border-block-start:1px solid var(--cc-border);
+  }
+}
+/* These adapt to the preview's actual column width (not workspace + inspector).
+ * Wrap controls rather than hide the inspector toggle off-screen. */
+@container preview-content (max-width:480px) {
+  .cc-preview-workspace-layout .cc-preview-header {
+    height:auto !important;
+    min-height:30px;
+    padding:4px 8px !important;
+    gap:4px;
+    flex-wrap:wrap;
+  }
+  .cc-preview-workspace-layout .cc-preview-header-actions {
+    min-inline-size:0;
+    flex:1 1 auto;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    margin:0 !important;
+    margin-inline-start:auto !important;
+    overflow:visible;
+  }
+  .cc-preview-workspace-layout .cc-preview-stage {
+    padding:8px;
+  }
+  .cc-preview-workspace-layout .cc-preview-empty {
+    max-inline-size:100%;
+    padding:12px;
+  }
+}
