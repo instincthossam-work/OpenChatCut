@@ -1,6 +1,6 @@
 // Real Chrome smoke (optional PR job); all browser requests except loopback are blocked.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -71,6 +71,8 @@ try {
   let nextId = 0;
   const pending = new Map();
   const blocked = new Set();
+  const providerAttempts = new Set();
+  const localMediaRequests = new Set();
   let chooser;
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
@@ -92,11 +94,23 @@ try {
     } else if (event.method === 'Fetch.requestPaused') {
       const url = event.params.request.url;
       const local = url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:');
+      const pathname = url.startsWith(origin + '/') ? new URL(url).pathname : '';
+      const method = event.params.request.method;
+      // Permit same-origin storage, media normalization and local preview.
+      // Known model/agent invocation POST routes are explicitly forbidden.
+      const invokesProvider = method === 'POST' && (
+        /^\/generate\/(?:image|video|voice|music|sound|subtitles|motion-video)$/.test(pathname)
+        || /^\/api\/agent-runs\/[^/]+\/start$/.test(pathname)
+        || /^\/(?:assemblyai|api\/(?:assemblyai-upload|transcribe|codex\/turn))(?:\/|$)/.test(pathname)
+      );
+      if (invokesProvider) providerAttempts.add(pathname);
+      if (/^\/upload(?:\/|$)|^\/api\/(?:normalize-media|extract-frames)$/.test(pathname)) localMediaRequests.add(`${method}:${pathname}`);
       if (!local) {
         try { blocked.add(new URL(url).origin); } catch { blocked.add('non-loopback'); }
       }
-      void send(local ? 'Fetch.continueRequest' : 'Fetch.failRequest', {
-        requestId: event.params.requestId, ...(local ? {} : { errorReason: 'BlockedByClient' }),
+      const allowed = local && !invokesProvider;
+      void send(allowed ? 'Fetch.continueRequest' : 'Fetch.failRequest', {
+        requestId: event.params.requestId, ...(allowed ? {} : { errorReason: 'BlockedByClient' }),
       }).catch(() => undefined);
     } else if (event.method === 'Page.fileChooserOpened') {
       chooser = event.params;
@@ -201,6 +215,80 @@ try {
   await eventually(async () => evaluate("location.hash.startsWith('#/editor/') && !!document.querySelector('.cc-topbar') && !document.querySelector('.cc-dashboard-quickstart')"), 'Create project enters editor');
   await screenshot('dashboard-created-editor.png');
   report('Create action entered an actual new empty editor route');
+
+  // Exercise the real first-edit action through the editor's empty preview
+  // file picker. The only uploaded fixture is a tiny synthetic silent clip,
+  // created with the runner's existing FFmpeg; no downloads or paid models.
+  execFileSync('ffmpeg', ['-version'], { timeout: 5000, stdio: 'ignore' });
+  const fixture = join(profile, 'dashboard-smoke-silent-teal.mp4');
+  execFileSync('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=0x2bc8ad:s=320x180:r=30:d=2',
+    '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', fixture,
+  ], { timeout: 20000, stdio: 'pipe' });
+  const probe = JSON.parse(execFileSync('ffprobe', [
+    '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,r_frame_rate,duration',
+    '-of', 'json', fixture,
+  ], { timeout: 5000, encoding: 'utf8' }));
+  assert.equal(probe.streams.length, 1, 'fixture contains exactly one video stream (silent)');
+  assert.equal(probe.streams[0].codec_type, 'video');
+  assert.equal(probe.streams[0].codec_name, 'h264');
+  report('Synthetic fixture: silent H.264 320×180 30fps, 2 seconds');
+
+  assert.equal(await evaluate("localStorage.setItem('cc.autoTranscribeIngest', 'off'); localStorage.getItem('cc.autoTranscribeIngest')"), 'off');
+  report('Auto-transcription disabled in this isolated test profile via its supported preference; manual editing only');
+  await eventually(() => evaluate("!!document.querySelector('.cc-preview-empty:not(:disabled)')"), 'empty preview import button');
+  chooser = null;
+  await click('.cc-preview-empty');
+  await eventually(() => chooser, 'preview media file chooser', 10000);
+  assert.ok(chooser.backendNodeId, 'preview chooser must target actual input');
+  const mediaInput = await send('DOM.describeNode', { backendNodeId: chooser.backendNodeId });
+  assert.equal(mediaInput.node.nodeName, 'INPUT');
+  const mediaAttrs = mediaInput.node.attributes ?? [];
+  assert.ok(mediaAttrs.includes('file') && mediaAttrs.some(value => value.includes('video/*')), 'chooser accepts video media');
+  await send('DOM.setFileInputFiles', { files: [fixture], backendNodeId: chooser.backendNodeId });
+  report('Actual preview picker selected only the synthetic silent local video');
+
+  const clip = await eventually(async () => evaluate(`(() => {
+    const videos = [...document.querySelectorAll('[data-timeline-clip][data-clip-kind="video"]')];
+    const audio = document.querySelectorAll('[data-timeline-clip][data-clip-kind="audio"]').length;
+    const preview = document.querySelector('.cc-preview-canvas');
+    if (videos.length !== 1 || audio !== 0 || !preview) return null;
+    const name = videos[0].querySelector('.cc-clip-label')?.textContent;
+    const frames = Number(videos[0].querySelector('[data-cc-live-duration]')?.getAttribute('data-cc-live-duration'));
+    if (!name?.includes('dashboard-smoke-silent-teal') || Math.abs(frames - 60) > 1 || !Number.isFinite(frames)) return null;
+    return {name, frames, audio};
+  })()`), 'imported video timeline clip and preview', 90000);
+  report(`Timeline: ${clip.name}; ${clip.frames} frames; audio clips=${clip.audio}`);
+
+  // Confirm real visible decoded pixels, not just a mounted canvas or
+  // placeholder clip. The expected teal is distinctive from the dark UI.
+  // Headless PNG screenshots are 1280×800 device pixels at scale 1.
+  const rendered = await eventually(async () => {
+    const point = await evaluate(`(() => {
+      const rect = document.querySelector('.cc-preview-canvas')?.getBoundingClientRect();
+      if (!rect || rect.width < 24 || rect.height < 24) return null;
+      return {x:Math.floor(rect.x+rect.width/2)-6,y:Math.floor(rect.y+rect.height/2)-6};
+    })()`);
+    if (!point) return null;
+    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
+    const png = Buffer.from(shot.data, 'base64');
+    const pixel = execFileSync('ffmpeg', [
+      '-hide_banner','-loglevel','error','-i','pipe:0',
+      '-vf', `crop=12:12:${point.x}:${point.y},scale=1:1,format=rgb24`,
+      '-frames:v','1','-f','rawvideo','pipe:1',
+    ], { input: png, timeout: 8000 });
+    const [r,g,b] = pixel;
+    if (!(r < 100 && g > 130 && b > 100 && g > b)) return null;
+    return {png, rgb:[r,g,b]};
+  }, 'visible teal pixels in decoded editor preview', 60000);
+  await writeFile(join(artifact, 'dashboard-first-edit.png'), rendered.png);
+  report(`Preview decoded the synthetic video: center RGB ${rendered.rgb.join(',')}`);
+  assert.ok(localMediaRequests.has('POST:/upload'), 'local upload proxy actually received the synthetic media');
+  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted');
+  report(`Observed loopback media routes: ${[...localMediaRequests].sort().join(', ')}`);
+  report('Known AI/provider invocation attempts: 0');
+  report('PASS actual silent video import through the editor preview picker');
   report(`Blocked external browser origins: ${blocked.size}`);
   report('PASS dashboard browser smoke');
 } catch (error) {
