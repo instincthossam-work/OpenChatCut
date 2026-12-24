@@ -5,6 +5,7 @@
 //  — As long as the component that renders its output calls useT(), it will be recalculated when switching languages.
 // LLM interface (systemPrompt/tool ​​description/skill content) and persistent dynamic history tags do not enter i18n.
 // Default language: the saved choice wins; otherwise the system language (zh/ru), and English for everything else.
+import { pickPluralForm, pluralFormsFor } from './plural';
 import { useSyncExternalStore } from 'react';
 import { ensureLocaleDict, localeDictReady, localeDicts } from './dictRegistry';
 
@@ -121,7 +122,12 @@ export function prefetchLocaleDicts(): void {
 /** t('Selected {n}', { n: 3 }) - The Chinese original text is the key; the placeholder {name} has the same name in both languages. */
 export function t(zh: string, params?: Record<string, string | number>): string {
   const { ui, uiFallback } = localeDicts(current);
-  const raw = ui[zh] ?? uiFallback[zh] ?? zh;
+  // A counted string may carry per-category wording (Arabic has six). Only a
+  // numeric `n` selects one; without it the plain dictionary value is used, so
+  // every existing call site keeps working.
+  const count = params?.n;
+  const forms = typeof count === 'number' ? pluralFormsFor(zh, current) : undefined;
+  const raw = forms ? pickPluralForm(forms, current, count) : (ui[zh] ?? uiFallback[zh] ?? zh);
   if (!params) return raw;
   return raw.replace(/\{(\w+)\}/g, (match, key: string) => (key in params ? String(params[key]) : match));
 }
