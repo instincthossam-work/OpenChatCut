@@ -42,6 +42,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [presets, setPresets] = useState<string[]>([]);
   const [motionScenes, setMotionScenes] = useState<MotionSceneDraft[]>([]);
   const [motionAudio, setMotionAudio] = useState('');
+  const [motionMusic, setMotionMusic] = useState('');
+  const [motionMusicVolume, setMotionMusicVolume] = useState(15);
   const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
   const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
   const [motionSeconds, setMotionSeconds] = useState(5);
@@ -109,6 +111,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             durationSeconds: scene.seconds || undefined,
           })),
           audioSrc: motionAudio || undefined,
+          musicSrc: motionMusic || undefined,
+          musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
         }, state);
@@ -290,6 +294,19 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 {t('按音频时长分配场景')}
               </button>
             </div>
+          )}
+          <select value={motionMusic} onChange={(e) => setMotionMusic(e.target.value)}
+            aria-label={t('背景音乐（可选）')}>
+            <option value="">{t('无背景音乐')}</option>
+            {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+          </select>
+          {motionMusic && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              {t('音乐音量 {n}%', { n: motionMusicVolume })}
+              <input type="range" min={0} max={100} value={motionMusicVolume}
+                onChange={(e) => setMotionMusicVolume(Number(e.target.value))} />
+              <small>{t('音乐将循环并淡入淡出，位于人声之下')}</small>
+            </label>
           )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <select value={motionKind} onChange={(e) => setMotionKind(e.target.value as MotionKind)}
