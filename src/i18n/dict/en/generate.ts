@@ -83,4 +83,10 @@ export default {
   "مدة كل صورة بالثواني": "Seconds per image",
   "ترجمة المشهد {n} (اختياري)": "Scene {n} caption (optional)",
   "ستُحرق الترجمة على الفيديو نفسه": "Captions are burned into the video itself",
+  "الحركة العامة": "Overall camera move",
+  "حركة المشهد {n}": "Scene {n} camera move",
+  "مدة المشهد {n} بالثواني": "Scene {n} seconds",
+  "الصق السكريبت هنا، سطر لكل مشهد": "Paste the script here, one line per scene",
+  "وزّع السكريبت على المشاهد": "Spread the script over the scenes",
+  "الطول الكلي تقريبًا {n} ثانية": "Total length about {n} seconds",
 } as Record<string, string>;
