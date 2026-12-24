@@ -4,6 +4,10 @@
 // moment either side gained a character class the other lacked.
 const FORBIDDEN_FILE_NAME_CHARS = /[/\\:*?"<>|]+/g;
 
+// Windows reserves these stems at every extension: "CON", "CON.mp4" and
+// "con.tar.gz" all open the console device instead of creating a file.
+const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
+
 function replaceControlCharacters(value: string): string {
   return Array.from(value, (character) => {
     const codePoint = character.codePointAt(0);
@@ -13,7 +17,15 @@ function replaceControlCharacters(value: string): string {
 
 /** Preserve Unicode while replacing characters forbidden by common filesystems. */
 export function sanitizeFileName(value: string, fallback: string): string {
-  return replaceControlCharacters(value)
+  const cleaned = replaceControlCharacters(value)
     .replace(FORBIDDEN_FILE_NAME_CHARS, '_')
-    .trim() || fallback;
+    .trim();
+  // Windows silently drops trailing dots and spaces, so a file we saved as
+  // "clip." is on disk as "clip" and every later lookup by the name we reported
+  // misses it. A name made only of dots stays as it is: the export destination
+  // rejects "." and ".." itself, and the browser side expects to see them.
+  const withoutTrailingDots = cleaned.replace(/[. ]+$/, '');
+  const normalized = withoutTrailingDots.length > 0 ? withoutTrailingDots : cleaned;
+  if (WINDOWS_RESERVED_NAME.test(normalized)) return `_${normalized}`;
+  return normalized || fallback;
 }
