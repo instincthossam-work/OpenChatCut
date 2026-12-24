@@ -50,6 +50,7 @@ import { codexAgentPlugin } from "./codex-agent.ts";
 import { copilotAgentPlugin } from "./copilot-agent.ts";
 import { claudeCodeAgentPlugin } from "./claude-code-agent.ts";
 import { antigravityAgentPlugin } from "./antigravity-agent.ts";
+import { accountsHubPlugin } from "./accounts-hub.ts";
 import { xaiOauthPlugin } from "./xai-oauth.ts";
 import { llmProxyPlugin } from "./llm-proxy.ts";
 import { agentRunsPlugin } from "../agent-runs/routes.ts";
@@ -87,6 +88,7 @@ export function serverPlugins(options: { projectStoreHttp?: boolean } = {}): Plu
     copilotAgentPlugin(),
     claudeCodeAgentPlugin(),
     antigravityAgentPlugin(),
+    accountsHubPlugin(),
     settingsPlugin(),
     exportStagePlugin(),
     exportPlugin(),

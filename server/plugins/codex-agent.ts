@@ -140,7 +140,7 @@ function accountSummary(value: unknown): CodexAccountSummary | null {
   };
 }
 
-async function codexStatus(): Promise<CodexAgentStatus> {
+export async function codexStatus(): Promise<CodexAgentStatus> {
   const installation = await inspectCodexInstallation();
   if (!installation.installed) {
     activeClient?.stop();
