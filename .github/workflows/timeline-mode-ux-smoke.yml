@@ -1,0 +1,51 @@
+# Optional exact-branch browser proof for timeline editing mode feedback.
+name: Timeline mode UX smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/timeline-mode-ux-smoke.yml'
+      - 'scripts/timeline-mode-ux-smoke.mjs'
+      - 'src/components/timeline/TimelineEditModes*'
+      - 'src/components/timeline/TimelineToolbar.tsx'
+      - 'src/components/timeline/timeline-edit-modes.css'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: timeline-mode-ux-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/timeline-modes-ux-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Test actual editor with isolated runner Chrome
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/timeline-ux-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" TIMELINE_CHROME="$chrome" TIMELINE_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/timeline-mode-ux-smoke.mjs
+      - name: Upload empty timeline screenshots and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timeline-mode-ux
+          path: ${{ runner.temp }}/timeline-ux-artifacts
+          if-no-files-found: warn
+          retention-days: 7

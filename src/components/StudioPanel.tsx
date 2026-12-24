@@ -1,3 +1,4 @@
+import { downloadBlob } from '../export/exportFiles';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CINEMA_PRESETS, MARKETING_PRESETS, applyCinemaPresets, applyMarketingPresets,
@@ -109,17 +110,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
   });
-  const downloadJson = (fileName: string, text: string) => {
-    const blob = new Blob([text], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  };
+  const downloadJson = (fileName: string, text: string) => downloadBlob(new Blob([text], { type: 'application/json' }), fileName);
   const downloadDraftFile = (name: string, draft: MotionDraft) =>
     downloadJson(motionDraftFileName(name), exportMotionDraftFile(name, draft));
   const downloadDraftLibraryFile = () =>

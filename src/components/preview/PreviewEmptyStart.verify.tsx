@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ensureLocaleDict, setLocale } from '../../i18n/locale';
+import { PreviewEmptyStart } from './PreviewEmptyStart';
+
+const render = (busy: boolean) => renderToStaticMarkup(<PreviewEmptyStart busy={busy} onChoose={() => undefined} />);
+await ensureLocaleDict('en');
+setLocale('en');
+const en = render(false);
+assert.match(en, /<button type="button"/);
+assert.match(en, /aria-label="Add your first video"/);
+assert.match(en, /aria-describedby="([^"]+)"[^>]*>.*id="\1"/);
+assert.match(en, /Choose a video, image or audio file, or drop it here\./);
+assert.doesNotMatch(en, /disabled=""/);
+const busy = render(true);
+assert.match(busy, /disabled=""/);
+assert.match(busy, /aria-busy="true"/);
+assert.match(busy, /Importing media…/);
+assert.doesNotMatch(busy, /aria-describedby/);
+await ensureLocaleDict('ar');
+setLocale('ar');
+const ar = render(false);
+assert.match(ar, /aria-label="أضف أول فيديو"/);
+assert.match(ar, /اختار فيديو أو صورة أو ملف صوتي، أو اسحبه هنا\./);
+assert.doesNotMatch(ar, /Add your first video/);
+console.log('PreviewEmptyStart.verify: bilingual picker CTA, busy state and accessible helper');
