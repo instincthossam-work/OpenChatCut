@@ -1115,7 +1115,7 @@ button, input, select { font: inherit; }
 .cc-caption-translate span:first-child { font-size:11px; opacity:0.75; }
 .cc-caption-translate span:last-child { margin-left:auto; font-size:13px; line-height:1; color:var(--cc-text-muted); }
 .cc-caption-translate-wrap { position:relative; flex:0 0 auto; }
-.cc-caption-language-menu { position:absolute; left:calc(100% + 4px); bottom:0; width:128px; padding:4px; border:0.5px solid var(--cc-border); border-radius:5px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
+.cc-caption-language-menu { position:absolute; inset-inline-start:calc(100% + 4px); bottom:0; width:128px; padding:4px; border:0.5px solid var(--cc-border); border-radius:5px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
 .cc-caption-language-menu.is-drill { position:static; width:auto; min-height:0; overflow-y:auto; border:0; border-radius:0; box-shadow:none; }
 .cc-caption-language-menu button { min-height:26px; padding:3px 8px; font-size:12px; }
 .cc-caption-style-error { padding:6px 10px; border-top:0.5px solid var(--cc-border); color:#e98d82; font-size:10px; line-height:1.35; }
