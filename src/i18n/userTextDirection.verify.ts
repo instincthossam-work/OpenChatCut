@@ -130,4 +130,12 @@ const physicalPadding = (() => {
   .filter((line) => !line.startsWith('src/components/PreviewPanel.tsx'));
 assert.equal(physicalPadding.join('\n'), '', `physical padding left in components:\n${physicalPadding.join('\n')}`);
 
+
+// The timeline stays LTR as a machine surface, but the user's own words inside
+// it (a clip name, a custom track name) still follow their own script.
+const lane = readFileSync(new URL('../components/timeline/TrackLane.tsx', import.meta.url), 'utf8');
+assert.ok(/<span dir="auto" className=\{`cc-clip-label/.test(lane), 'clip label follows its own script');
+const trackHead = readFileSync(new URL('../components/timeline/TrackHead.tsx', import.meta.url), 'utf8');
+assert.ok(/<span dir="auto" className="cc-track-name-custom"/.test(trackHead), 'custom track name follows its own script');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
