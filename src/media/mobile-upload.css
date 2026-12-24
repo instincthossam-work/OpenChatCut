@@ -23,3 +23,7 @@
 .cc-mobile-upload-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:11px; padding:10px 14px; border-top:0.5px solid var(--cc-border); }
 .cc-mobile-upload-dialog footer button { flex:0 0 auto; padding:6px 14px; background:var(--cc-accent); color:var(--cc-on-accent); }
 @media (max-width:620px) { .cc-mobile-upload-body { grid-template-columns:1fr; } .cc-mobile-upload-qr { justify-self:center; } .cc-mobile-upload-dialog footer { align-items:flex-end; } }
+
+/* Arabic: the ordered-list indent and the link chip border sit on the leading edge. */
+[dir="rtl"] .cc-mobile-upload-instructions ol { padding-left:0; padding-right:20px; }
+[dir="rtl"] .cc-mobile-upload-link code { border-right:0.5px solid var(--cc-border); border-left:0; border-radius:0 5px 5px 0; }

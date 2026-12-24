@@ -151,3 +151,6 @@
   .cc-scene-row { grid-template-columns: 1fr; }
   .cc-scene-outside { grid-column: 1; }
 }
+
+/* Arabic: the options panel divider moves to the leading edge. */
+[dir="rtl"] .cc-scene-options { border-right:0; border-left:0.5px solid var(--cc-border); }
