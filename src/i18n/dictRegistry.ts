@@ -52,12 +52,13 @@ async function fetchDicts(locale: Locale): Promise<LocaleDicts> {
     return { ui: ru.RU, uiFallback: EMPTY, data: enData.default, dataFallback: EMPTY };
   }
   if (locale === 'ar') {
-    // Arabic falls back to English for untranslated keys (never Chinese),
-    // and its data names come from the English table.
-    const [ar, en, enData] = await Promise.all([
-      import('./dict/ar'), import('./dict/en'), import('./dict/en/templates-data'),
+    // Arabic falls back to English for untranslated keys and data names
+    // (never Chinese); template data names are Arabic-first.
+    const [ar, arData, en, enData] = await Promise.all([
+      import('./dict/ar'), import('./dict/ar/templates-data'),
+      import('./dict/en'), import('./dict/en/templates-data'),
     ]);
-    return { ui: ar.AR, uiFallback: en.EN, data: enData.default, dataFallback: EMPTY };
+    return { ui: ar.AR, uiFallback: en.EN, data: arData.default, dataFallback: enData.default };
   }
   const [it, itData, en, enData] = await Promise.all([
     import('./dict/it'), import('./dict/it/templates-data'),
