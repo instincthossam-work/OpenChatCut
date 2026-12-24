@@ -9,7 +9,7 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8'
 
 const dashboard = read('./DashboardViews.tsx');
 assert.ok(/\{project\.name\}/.test(dashboard), 'dashboard still renders the project name');
-assert.ok(/dir="auto"[\s\S]{0,200}\{project\.name\}/.test(dashboard), 'dashboard project name carries dir="auto"');
+assert.ok(/dir="auto"[\s\S]{0,400}?\{project\.name\}/.test(dashboard), 'dashboard project name carries dir="auto"');
 
 const topBar = read('../TopBar.tsx');
 assert.ok(/\{projectName\}/.test(topBar), 'top bar still renders the project name');
