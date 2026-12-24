@@ -5,7 +5,8 @@ import type { TimelineState, TrackId } from '../editor/types';
 import type { CaptionsData } from './types';
 import { captionSelectionKey, captionSelectionRef, type CaptionSelectionRef } from './captionSelection';
 import { CAPTION_STYLES } from './styles';
-import { captionPreviewTextColor, captionPreviewTextColorPatch, captionTextStyle, containerStyle } from './renderStyles';
+import { captionPreviewDirection, captionPreviewTextColor, captionPreviewTextColorPatch, captionFlowStyle, captionTextStyle, containerStyle } from './renderStyles';
+import { captionDirectionStyle } from './captionDirection';
 import { buildCues, fmtCueMs } from './captionCues';
 import {
   captionPreviewLayoutPatch,
@@ -163,8 +164,12 @@ export function CaptionPreviewEditor({ trackId, state, captions, playerRef, onUp
   const preset = target.preset;
   const currentTextColor = captionPreviewTextColor(preset);
   const block = containerStyle(preset, captions.template, box.w, box.h, target.layout);
+  // The render decides direction per cue; the hitbox has to agree, or selecting a
+  // caption snaps it to the other edge.
+  const cueDirection = captionPreviewDirection(preset, cue.text);
   const textCss = {
     ...captionTextStyle(preset, box.h, !preset.wholeLine, Boolean(preset.wholeLine)),
+    ...captionDirectionStyle(cueDirection),
     whiteSpace: 'pre-wrap' as const,
   };
 
@@ -251,7 +256,7 @@ export function CaptionPreviewEditor({ trackId, state, captions, playerRef, onUp
   return (
     <div ref={rootRef} style={{ position: 'absolute', inset: 0, zIndex: 4, pointerEvents: 'none', overflow: 'visible' }}>
       <div style={{ ...block, pointerEvents: 'none' }}>
-        <div style={{ position: 'relative', pointerEvents: 'auto', maxWidth: '100%', transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}>
+        <div style={{ position: 'relative', pointerEvents: 'auto', maxWidth: '100%', ...captionFlowStyle(preset, cueDirection), transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}>
           {editing ? (
             <textarea
               dir="auto"
