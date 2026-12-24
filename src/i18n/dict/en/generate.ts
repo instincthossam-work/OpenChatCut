@@ -81,4 +81,6 @@ export default {
   "بدون صوت": "No audio",
   "سيُضبط الصوت على طول الفيديو (يُقص أو يُكمَّل بصمت)": "Audio is fitted to the clip length (trimmed or padded with silence)",
   "مدة كل صورة بالثواني": "Seconds per image",
+  "ترجمة المشهد {n} (اختياري)": "Scene {n} caption (optional)",
+  "ستُحرق الترجمة على الفيديو نفسه": "Captions are burned into the video itself",
 } as Record<string, string>;
