@@ -51,6 +51,15 @@ async function fetchDicts(locale: Locale): Promise<LocaleDicts> {
     ]);
     return { ui: ru.RU, uiFallback: EMPTY, data: enData.default, dataFallback: EMPTY };
   }
+  if (locale === 'ar') {
+    // Arabic is translated in stages, so every key that has no Arabic entry yet
+    // falls back to English — never to the Chinese source, which an Arabic
+    // reader cannot use. Data names come from the English table.
+    const [ar, en, enData] = await Promise.all([
+      import('./dict/ar'), import('./dict/en'), import('./dict/en/templates-data'),
+    ]);
+    return { ui: ar.AR, uiFallback: en.EN, data: enData.default, dataFallback: EMPTY };
+  }
   const [it, itData, en, enData] = await Promise.all([
     import('./dict/it'), import('./dict/it/templates-data'),
     import('./dict/en'), import('./dict/en/templates-data'),

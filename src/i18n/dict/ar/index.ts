@@ -1,0 +1,11 @@
+// AR dictionary assembly. Arabic is translated in stages and falls back to the
+// English table for keys that have no Arabic entry yet (see dictRegistry.ts),
+// so a partial update is always safe to land: add a module here once it is
+// translated.
+import editor from './editor';
+import topbar from './topbar';
+
+export const AR: Record<string, string> = Object.assign(
+  {},
+  editor, topbar,
+);

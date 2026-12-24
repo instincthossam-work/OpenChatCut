@@ -10,22 +10,45 @@ import { ensureLocaleDict, localeDictReady, localeDicts } from './dictRegistry';
 
 export { ensureLocaleDict } from './dictRegistry';
 
-export type Locale = 'zh' | 'en' | 'it' | 'ru';
+export type Locale = 'zh' | 'en' | 'ar' | 'it' | 'ru';
 
-export const ALL_LOCALES: readonly Locale[] = ['zh', 'en', 'it', 'ru'];
+export const ALL_LOCALES: readonly Locale[] = ['zh', 'en', 'ar', 'it', 'ru'];
 
 const STORAGE_KEY = 'cc.locale';
 const DOCUMENT_LANG: Record<Locale, string> = {
   zh: 'zh-CN',
   en: 'en',
+  ar: 'ar',
   it: 'it',
   ru: 'ru',
 };
+
+/** Writing direction per locale. Arabic reads right-to-left, so the whole document mirrors. */
+export type TextDirection = 'ltr' | 'rtl';
+const LOCALE_DIRECTION: Record<Locale, TextDirection> = {
+  zh: 'ltr',
+  en: 'ltr',
+  ar: 'rtl',
+  it: 'ltr',
+  ru: 'ltr',
+};
+
+export function localeDirection(locale: Locale = current): TextDirection {
+  return LOCALE_DIRECTION[locale];
+}
+
+/** Keep `<html lang>` and `<html dir>` in step with the active locale. */
+function applyDocumentLanguage(locale: Locale): void {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = DOCUMENT_LANG[locale];
+  document.documentElement.dir = LOCALE_DIRECTION[locale];
+}
 
 function systemLocale(): Locale {
   try {
     const tag = String(navigator.language ?? '').toLowerCase();
     if (tag.startsWith('zh')) return 'zh';
+    if (tag.startsWith('ar')) return 'ar';
     if (tag.startsWith('it')) return 'it';
     if (tag.startsWith('ru')) return 'ru';
     return 'en';
@@ -37,7 +60,7 @@ function systemLocale(): Locale {
 function readInitial(): Locale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'zh' || stored === 'en' || stored === 'it' || stored === 'ru') return stored;
+    if (stored === 'zh' || stored === 'en' || stored === 'ar' || stored === 'it' || stored === 'ru') return stored;
   } catch {
     // Private mode / storage disabled → system language below.
   }
@@ -45,7 +68,7 @@ function readInitial(): Locale {
 }
 
 let current: Locale = readInitial();
-if (typeof document !== 'undefined') document.documentElement.lang = DOCUMENT_LANG[current];
+applyDocumentLanguage(current);
 const subscribers = new Set<() => void>();
 
 export function getLocale(): Locale {
@@ -58,8 +81,9 @@ export function subscribeLocale(onChange: () => void): () => void {
   return () => { subscribers.delete(onChange); };
 }
 
-export function localeLanguageName(locale: Locale): 'Chinese' | 'English' | 'Italian' | 'Russian' {
+export function localeLanguageName(locale: Locale): 'Chinese' | 'English' | 'Arabic' | 'Italian' | 'Russian' {
   if (locale === 'zh') return 'Chinese';
+  if (locale === 'ar') return 'Arabic';
   if (locale === 'it') return 'Italian';
   if (locale === 'ru') return 'Russian';
   return 'English';
@@ -85,7 +109,7 @@ export function setLocale(next: Locale): void {
     localStorage.setItem(STORAGE_KEY, next);
   } catch { /* If the private mode cannot be saved, it will only affect this session */ }
   if (typeof document !== 'undefined') {
-    document.documentElement.lang = DOCUMENT_LANG[next];
+  applyDocumentLanguage(next);
   }
   // Switch the UI now — an unloaded dictionary renders the Chinese original
   // rather than nothing — then re-render once the dictionary lands. In practice
