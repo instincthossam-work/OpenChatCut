@@ -71,7 +71,7 @@ const overrides: Record<string, string> = {
   '无法连接 Antigravity 服务，请确认开发服务正在运行。': 'Impossibile connettersi al servizio Antigravity. Verifica che il server di sviluppo sia in esecuzione.',
   '无法读取 Antigravity 模型列表，请稍后重试。': 'Impossibile leggere l’elenco dei modelli Antigravity. Riprova più tardi.',
   '风险提示 · Risk Warning': 'Avviso di rischio · Risk Warning',
-  'أفهم ذلك / I understand': 'Ho compreso / I understand',
+  '我明白': 'Ho compreso / I understand',
   '请先确认上方的风险提示': 'Conferma prima l’avviso di rischio sopra',
   '需确认提示': 'Conferma richiesta',
   '已就绪': 'Pronto',

@@ -4,10 +4,9 @@
 // key, and check-i18n cannot see it, because that gate only looks for
 // unregistered Chinese literals.
 //
-// StudioPanel.tsx shipped these that way: 32 at first, then 9 more when the
-// motion-video work landed. They are not this check's problem to fix (that is a
-// re-keying job), so they are baselined here: the list may only shrink. A new
-// key in a non-Chinese script fails.
+// StudioPanel.tsx and the Studio dictionary block shipped 47 keys that way; they
+// were re-keyed to Chinese originals (Arabic/English stay as translation values),
+// so the baseline is now empty and a new key in a non-Chinese script fails.
 import assert from 'node:assert/strict';
 import { AR } from './ar/index';
 import { EN } from './en/index';
@@ -15,19 +14,9 @@ import { EN } from './en/index';
 const CHINESE_KEY = /[\u3400-\u4dbf\u4e00-\u9fff]/;
 
 /** Studio keys still keyed by their Arabic text. Remove a line when it is re-keyed. */
-const BASELINE = new Set([
-  'الاستوديو', 'صورة', 'فيديو', 'صوت', 'إظهار المدفوع', 'الموديلات', 'اشتراك', 'مجاني', 'مدفوع',
-  'بريستات سينمائية', 'صِف ما تريد توليده', 'الوصف', 'جارٍ التوليد…', 'توليد',
-  'تمت الإضافة إلى مجموعة الوسائط', 'بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط',
-  'لا يوجد مسار مجاني أو بالاشتراك لهذا النوع بعد', 'افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت',
-  'موسيقى', 'بريستات تسويقية', 'مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield',
-  'اختر صورة من مجموعة الوسائط وسيُصنع منها فيديو بحركة كاميرا محليًا، من غير أي تكلفة', 'الصورة المصدر',
-  'لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة', 'حركة الكاميرا', 'اقتراب',
-  'ابتعاد', 'تحريك لليسار', 'تحريك لليمين', 'أبعاد الفيديو', 'المدة بالثواني',
-  'اختر صورة أو أكثر بالترتيب، وسيُصنع منها فيديو بحركة كاميرا وانتقالات ناعمة محليًا، من غير أي تكلفة',
-  'صور المشاهد (بالترتيب)', '{n} مشهد مختار', 'الصوت المصاحب (اختياري)', 'بدون صوت',
-  'سيُضبط الصوت على طول الفيديو (يُقص أو يُكمَّل بصمت)', 'مدة كل صورة بالثواني',
-  'ترجمة المشهد {n} (اختياري)', 'ستُحرق الترجمة على الفيديو نفسه', 'أفهم ذلك / I understand',
+const BASELINE = new Set<string>([
+  // Empty: the StudioPanel keys were re-keyed to their Chinese originals.
+  // A new key in a non-Chinese script fails here; keep this list empty.
 ]);
 
 
