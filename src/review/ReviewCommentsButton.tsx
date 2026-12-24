@@ -186,7 +186,7 @@ function AddCommentForm({ text, setText, busy, onAdd }: {
   const t = useT();
   return (
     <div style={{ padding: 10, borderBottom: `0.5px solid ${theme.border}` }}>
-      <textarea autoFocus value={text} onChange={(event) => setText(event.target.value)}
+      <textarea dir="auto" autoFocus value={text} onChange={(event) => setText(event.target.value)}
         placeholder={t('在当前帧添加审阅评论')} style={textarea} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
         <span style={{ flex: 1, fontSize: 10, color: theme.textMuted }}>

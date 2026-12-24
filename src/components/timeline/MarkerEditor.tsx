@@ -24,7 +24,7 @@ export function MarkerEditor({ editing, fps, commands, onClose }: MarkerEditorPr
         <svg width="12" height="14" viewBox="0 0 24 24" fill={MARKER_HEX[editing.color]}><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /></svg>
         {t('标记')} · {fmt(editing.fromFrame, fps)}
       </div>
-      <textarea autoFocus value={editing.note} onChange={(e) => commands.updateMarker(editing.id, { note: e.target.value })} rows={3} placeholder={t('批注…')}
+      <textarea dir="auto" autoFocus value={editing.note} onChange={(e) => commands.updateMarker(editing.id, { note: e.target.value })} rows={3} placeholder={t('批注…')}
         style={{ width: '100%', resize: 'vertical', background: theme.bg, color: theme.text, border: `0.5px solid ${theme.borderLight}`, borderRadius: 6, padding: '6px 8px', fontSize: 12, fontFamily: 'inherit' }} />
       <div style={{ display: 'flex', gap: 6, margin: '9px 0' }}>
         {(Object.keys(MARKER_HEX) as MarkerColor[]).map((c) => (

@@ -182,7 +182,7 @@ export function TextControl({ item, mixed, onPropChange }: { item: TimelineItem;
       {/* 1. Content */}
       <label style={{ fontSize: 11, color: theme.textDim }}>
         <div style={{ marginBottom: 4 }}>{t('文字')}</div>
-        <textarea value={mixed?.('text') ? '' : String(p.text ?? '')} placeholder={mixed?.('text') ? '—' : undefined} onChange={(e) => onPropChange('text', e.target.value)} rows={2}
+        <textarea dir="auto" value={mixed?.('text') ? '' : String(p.text ?? '')} placeholder={mixed?.('text') ? '—' : undefined} onChange={(e) => onPropChange('text', e.target.value)} rows={2}
           style={{ width: '100%', padding: '6px 8px', background: theme.bg, color: theme.text, border: `0.5px solid ${theme.borderLight}`, borderRadius: 5, resize: 'vertical', fontFamily: 'inherit', fontSize: 12 }} />
       </label>
 

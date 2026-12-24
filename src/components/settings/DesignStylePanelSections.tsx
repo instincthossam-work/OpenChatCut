@@ -248,7 +248,7 @@ function GuideSection({ model }: { model: Model }) {
   const t = useT();
   return <section>
     <div style={sectionTitle}>{t('工程创作指引（可选）')}</div>
-    <textarea value={model.draft.styleGuide ?? ''} placeholder={t('写下调色、字幕、节奏、转场偏好和禁用项，Agent 编辑时会遵守。')}
+    <textarea dir="auto" value={model.draft.styleGuide ?? ''} placeholder={t('写下调色、字幕、节奏、转场偏好和禁用项，Agent 编辑时会遵守。')}
       onChange={(event) => model.setDraft((current) => ({ ...current, styleGuide: event.target.value }))}
       style={{ ...textInput, minHeight: 54, resize: 'vertical', fontFamily: 'inherit' }} />
   </section>;

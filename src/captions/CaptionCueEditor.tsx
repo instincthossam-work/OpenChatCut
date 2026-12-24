@@ -64,7 +64,7 @@ export function CaptionCueEditor({ captions, items, fps, onUpdate, onSeekMs }: C
                 </button>
                 {editIdx === k ? (
                   <div className="cc-cap-cue-edit">
-                    <textarea
+                    <textarea dir="auto"
                       dir="auto"
                       value={draft}
                       autoFocus

@@ -194,7 +194,7 @@ function SkillEditDialog({
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           {t('说明')}
-          <textarea
+          <textarea dir="auto"
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             rows={2}
@@ -203,7 +203,7 @@ function SkillEditDialog({
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           {t('正文（Markdown，含 frontmatter）')}
-          <textarea
+          <textarea dir="auto"
             value={body}
             onChange={(event) => setBody(event.target.value)}
             rows={14}

@@ -285,7 +285,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       <small>{t('مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield')}</small>
 
-      <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
+      <textarea dir="auto" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('صِف ما تريد توليده')} aria-label={t('الوصف')} />
       <button type="button" disabled={busy || !selected || (isMotion ? motionImages.length === 0 : !prompt.trim())} onClick={() => void generate()}>
         {busy ? t('جارٍ التوليد…') : t('توليد')}

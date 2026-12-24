@@ -340,7 +340,7 @@ export function ChatComposer(props: ChatComposerProps) {
         onRemoveRef={onRemoveRef}
         onDismissPasteError={onDismissPasteError}
       />
-      <textarea
+      <textarea dir="auto"
         ref={taRef}
         data-cc-chat-composer
         value={value}
