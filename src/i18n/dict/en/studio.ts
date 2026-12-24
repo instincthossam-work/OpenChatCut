@@ -71,4 +71,6 @@ export default {
   '草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件': 'The file holds only the paths of images/audio, not the files themselves — the other device needs the same files',
   '导出全部草稿': 'Export all drafts',
   '已导入 {n} 个草稿到草稿库': 'Imported {n} drafts into the library',
+  '导出字幕 SRT': 'Export subtitles SRT',
+  '字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台': 'The subtitle file uses the same timing as the burned captions; upload it to YouTube etc.',
 };
