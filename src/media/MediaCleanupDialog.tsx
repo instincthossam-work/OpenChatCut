@@ -78,7 +78,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
           <span style={{ color: theme.accent, display: 'inline-flex' }}><Icon name="trash" size={15} /></span>
           <b style={{ fontSize: 13.5 }}>{t('清理素材')}</b>
           <span style={{ color: theme.textDim, fontSize: 12 }}>{t('列出所有工程都不引用的上传文件')}</span>
-          <button onClick={onClose} style={{ ...miniBtn, marginLeft: 'auto' }} title={t('关闭')}>✕</button>
+          <button onClick={onClose} style={{ ...miniBtn, marginInlineStart: 'auto' }} title={t('关闭')}>✕</button>
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '6px 8px' }}>
@@ -96,7 +96,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderTop: `0.5px solid ${theme.border}` }}>
           {note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span>}
-          <span style={{ marginLeft: 'auto', color: theme.textDim, fontSize: 12, flexShrink: 0 }}>
+          <span style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 12, flexShrink: 0 }}>
             {t('已选 {n} 个 · {size}', { n: picked.size, size: fmtBytes(pickedBytes) })}
           </span>
           <button onClick={() => void removePicked()} disabled={busy || picked.size === 0} style={dangerBtn}>

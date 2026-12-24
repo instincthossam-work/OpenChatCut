@@ -78,4 +78,19 @@ assert.ok(/<code dir="ltr"/.test(approval), 'approval detail values are LTR');
 assert.ok(/<span dir="ltr">\{operationId\}/.test(approval), 'operation id is LTR');
 assert.ok(/<span dir="ltr">\{argsDigest\}/.test(approval), 'args digest is LTR');
 
+
+// marginLeft: 'auto' pushes a flex item to the trailing edge only in LTR. In
+// the Arabic UI it pinned items to the right while the layout ran the other
+// way. marginInlineStart: 'auto' is the same push in both directions.
+import { execFileSync } from 'node:child_process';
+const offenders = (() => {
+  try {
+    return execFileSync('rg', ['-n', "margin(Left|Right): 'auto'", 'src', '-g', '*.tsx'], { encoding: 'utf8' });
+  } catch (error) {
+    const out = (error as { stdout?: string }).stdout ?? '';
+    return out;
+  }
+})().trim();
+assert.equal(offenders, '', `physical auto margins left in components:\n${offenders}`);
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

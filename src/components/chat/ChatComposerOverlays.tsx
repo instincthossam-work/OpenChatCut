@@ -184,7 +184,7 @@ export function ComposerSlashPopover(props: {
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '10px 12px 6px' }}>
         <Icon name="wand" size={14} />
         <strong style={{ fontSize: 12.5 }}>{props.explicit ? t('技能命令') : t('创作工作流')}</strong>
-        <code style={{ marginLeft: 'auto', fontSize: 10.5, color: theme.textDim }}>{props.value}</code>
+        <code dir="ltr" style={{ marginInlineStart: 'auto', fontSize: 10.5, color: theme.textDim }}>{props.value}</code>
       </div>
       <div ref={props.listRef} style={{ maxHeight: 264, overflowY: 'auto', padding: '2px 6px 8px' }}>
         <SlashResults {...props} />

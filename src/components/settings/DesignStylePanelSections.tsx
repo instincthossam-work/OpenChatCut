@@ -113,7 +113,7 @@ function OwnedStyleList({ model }: { model: Model }) {
       <span>{t('我的风格')}</span>
       {!!library.sceneOptions.length && <select value={library.sceneFilter}
         onChange={(event) => library.setSceneFilter(event.target.value)}
-        style={{ ...textInput, marginLeft: 'auto', width: 128, padding: '4px 6px' }}>
+        style={{ ...textInput, marginInlineStart: 'auto', width: 128, padding: '4px 6px' }}>
         <option value="">{t('全部场景')}</option>
         {library.sceneOptions.map((scenario) => <option key={scenario} value={scenario}>{scenario}</option>)}
       </select>}

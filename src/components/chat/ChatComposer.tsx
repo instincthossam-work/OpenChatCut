@@ -169,7 +169,7 @@ export function ChatComposer(props: ChatComposerProps) {
         onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'none'; }}>
         <div style={{ fontSize: 12, fontWeight: 550, display: 'flex', alignItems: 'center' }}>
           {label}
-          {active && <span style={{ marginLeft: 'auto', color: theme.accent, display: 'inline-flex' }}><Icon name="check" size={12} strokeWidth={2.4} /></span>}
+          {active && <span style={{ marginInlineStart: 'auto', color: theme.accent, display: 'inline-flex' }}><Icon name="check" size={12} strokeWidth={2.4} /></span>}
         </div>
         <div style={{ fontSize: 10.5, color: theme.textDim, marginTop: 1, lineHeight: 1.45 }}>{desc}</div>
       </button>
