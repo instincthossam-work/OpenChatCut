@@ -122,7 +122,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
           action cluster once the Arabic labels widen it (seen at 950px). As a
           flex item with min-width:0 it shrinks and ellipsizes instead of
           overlapping, in both directions. */}
-      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 auto', minWidth: 0, maxWidth: 'none', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
+      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 0', minWidth: 0, maxWidth: 'none', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
         {editing ? (
           <input autoFocus dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
@@ -136,7 +136,7 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
           margin-left:auto, which pushes towards the start in RTL and leaves a
           gap at the end. The title above absorbs the free space instead, so the
           cluster sits on the end edge in either direction. */}
-      <div className="cc-topbar-actions">
+      <div className="cc-topbar-actions" style={{ flex: '0 0 auto' }}>
 
       {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />
