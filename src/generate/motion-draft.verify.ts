@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {
-  clearMotionDraft, deleteNamedMotionDraft, emptyMotionDraft, loadMotionDraft,
-  loadMotionDraftLibrary, normalizeDraftName, parseMotionDraft,
-  parseMotionDraftLibrary, saveMotionDraft, saveNamedMotionDraft,
-  serializeMotionDraft, type MotionDraft,
+  MOTION_DRAFT_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  emptyMotionDraft, exportMotionDraftFile, loadMotionDraft,
+  loadMotionDraftLibrary, motionDraftFileName, normalizeDraftName,
+  parseMotionDraft, parseMotionDraftFile, parseMotionDraftLibrary,
+  saveMotionDraft, saveNamedMotionDraft, serializeMotionDraft,
+  type MotionDraft,
 } from './motion-draft';
 
 const draft: MotionDraft = {
@@ -140,5 +142,59 @@ assert.equal(mixed.length, 1, 'bad/duplicate entries dropped');
 assert.equal(mixed[0].name, 'سليمة');
 assert.deepEqual(mixed[0].draft, draft, 'first occurrence wins');
 assert.deepEqual(loadMotionDraftLibrary(undefined), []);
+
+// Draft file export/import: round-trip keeps name + draft, blob srcs stripped.
+const exported = exportMotionDraftFile('  شورتس   المنتج ', withBlob, 12345);
+const imported = parseMotionDraftFile(exported);
+assert.equal(imported?.name, 'شورتس المنتج');
+assert.equal(imported?.draft.scenes.length, 2, 'blob scene not exported');
+assert.equal(imported?.draft.audioSrc, '', 'blob audio not exported');
+assert.deepEqual(
+  parseMotionDraftFile(exportMotionDraftFile('', draft, 1))?.draft, draft,
+  'unnamed export round-trips',
+);
+// A bare stored draft (autosave shape) imports unnamed.
+assert.deepEqual(
+  parseMotionDraftFile(serializeMotionDraft(draft)),
+  { name: '', draft },
+);
+// Foreign/corrupt/oversized files are rejected whole, never half-applied.
+assert.equal(parseMotionDraftFile(null), null);
+assert.equal(parseMotionDraftFile('{nope'), null);
+assert.equal(parseMotionDraftFile('[]'), null);
+assert.equal(parseMotionDraftFile('{"kind":"other","version":1,"draft":{}}'), null);
+assert.equal(parseMotionDraftFile(JSON.stringify({
+  kind: 'openchatcut.motion-draft', version: 2, name: 'x',
+  draft: JSON.parse(serializeMotionDraft(draft)),
+})), null, 'future version rejected');
+assert.equal(parseMotionDraftFile(JSON.stringify({
+  kind: 'openchatcut.motion-draft', version: 1, name: 'x', draft: { version: 9 },
+})), null, 'corrupt inner draft rejected');
+assert.equal(
+  parseMotionDraftFile(' '.repeat(MOTION_DRAFT_FILE_MAX_BYTES + 1)), null,
+  'oversized file rejected',
+);
+// Hostile imported values get the same sanitization as storage.
+const hostileFile = parseMotionDraftFile(JSON.stringify({
+  kind: 'openchatcut.motion-draft', version: 1, name: 'ن'.repeat(100),
+  draft: {
+    version: 1,
+    scenes: [{ id: 's', src: 'https://evil.example/x.png', name: 'x', caption: 'c', motion: 'spin', seconds: 999 }],
+    audioSrc: '/media/../secret', musicVolume: 500, motion: 'spin', ratio: '4:3', seconds: -3,
+  },
+}));
+assert.ok(hostileFile);
+assert.equal(hostileFile.name.length, 60, 'imported name capped');
+assert.equal(hostileFile.draft.scenes.length, 0, 'remote scene src rejected');
+assert.equal(hostileFile.draft.audioSrc, '', 'traversal audio rejected');
+assert.equal(hostileFile.draft.musicVolume, 100);
+assert.equal(hostileFile.draft.motion, 'zoom-in');
+assert.equal(hostileFile.draft.ratio, '9:16');
+// Download filename: Arabic kept, path separators/control chars stripped.
+assert.equal(motionDraftFileName('شورتس المنتج'), 'شورتس المنتج.json');
+assert.equal(motionDraftFileName('../../etc/passwd'), 'etc passwd.json');
+assert.equal(motionDraftFileName('a/b\\c:d'), 'a b c d.json');
+assert.equal(motionDraftFileName('   '), 'openchatcut-draft.json');
+assert.equal(motionDraftFileName('...'), 'openchatcut-draft.json');
 
 console.log('motion-draft.verify: ok');

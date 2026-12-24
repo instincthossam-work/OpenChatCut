@@ -225,3 +225,64 @@ export function deleteNamedMotionDraft(
   persistLibrary(library, storage);
   return library;
 }
+
+/**
+ * Draft file export/import: move a shorts sequence between devices as a
+ * small JSON file. The file carries scenes/captions/script/settings and
+ * the /media/ paths of the picked files — NOT the image/audio bytes, so
+ * on another device those files must exist in its media pool (same paths)
+ * or the scenes simply will not render until re-picked. Imported files
+ * are untrusted input: they go through the exact same sanitization as
+ * storage (durable paths only, caps, known motions/ratios), and anything
+ * that is not a recognizable draft file is rejected whole.
+ */
+export const MOTION_DRAFT_FILE_KIND = 'openchatcut.motion-draft';
+export const MOTION_DRAFT_FILE_MAX_BYTES = 256 * 1024;
+
+export interface ImportedMotionDraft {
+  name: string;
+  draft: MotionDraft;
+}
+
+export function exportMotionDraftFile(
+  name: string, draft: MotionDraft, now: number = Date.now(),
+): string {
+  return JSON.stringify({
+    kind: MOTION_DRAFT_FILE_KIND,
+    version: 1,
+    name: normalizeDraftName(name),
+    exportedAt: now,
+    draft: storedDraft(draft),
+  }, null, 2);
+}
+
+/** Parse an imported draft file; unrecognized/corrupt content yields null. */
+export function parseMotionDraftFile(raw: string | null): ImportedMotionDraft | null {
+  if (!raw || raw.length > MOTION_DRAFT_FILE_MAX_BYTES) return null;
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  const file = parsed as Record<string, unknown>;
+  if (file.kind === MOTION_DRAFT_FILE_KIND) {
+    if (file.version !== 1) return null;
+    const draft = parseStoredDraft(file.draft);
+    if (!draft) return null;
+    return {
+      name: typeof file.name === 'string' ? normalizeDraftName(file.name) : '',
+      draft,
+    };
+  }
+  if ('kind' in file) return null; // some other app's file, not a bare draft
+  // A bare stored draft (the autosave shape) is accepted too, unnamed.
+  const draft = parseStoredDraft(file);
+  return draft ? { name: '', draft } : null;
+}
+
+/** Filesystem-safe download name; Arabic names stay Arabic. */
+export function motionDraftFileName(name: string): string {
+  const clean = normalizeDraftName(name)
+    .replace(/[\\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '');
+  return `${clean || 'openchatcut-draft'}.json`;
+}
