@@ -40,7 +40,7 @@ jobs:
           home="$(mktemp -d)"
           artifact="$RUNNER_TEMP/dashboard-ux-artifacts"
           mkdir -p "$artifact"
-          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none node scripts/dashboard-ux-smoke.mjs
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/dashboard-ux-smoke.mjs
       - name: Upload synthetic dashboard screenshots and smoke summary
         if: always()
         uses: actions/upload-artifact@v4

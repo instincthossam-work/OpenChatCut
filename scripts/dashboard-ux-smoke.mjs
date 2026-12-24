@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -12,7 +13,12 @@ const chromePath = process.env.DASHBOARD_CHROME ?? 'google-chrome';
 const profile = await mkdtemp(join(tmpdir(), 'openchatcut-dashboard-browser-'));
 await mkdir(artifact, { recursive: true });
 const transcript = [];
-const report = (line) => { transcript.push(line); console.log(line); };
+const summary = join(artifact, 'summary.txt');
+const report = (line) => {
+  transcript.push(line);
+  console.log(line);
+  appendFileSync(summary, line + '\n');
+};
 const children = [];
 async function eventually(fn, label, timeout = 90_000) {
   const deadline = Date.now() + timeout;
@@ -25,17 +31,19 @@ async function eventually(fn, label, timeout = 90_000) {
   throw new Error(`Timed out: ${label}${last ? `: ${last.message}` : ''}`);
 }
 function start(command, args, options = {}) {
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], ...options });
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true, ...options });
   children.push(child);
   child.on('error', (error) => report(`Process start: ${error.message}`));
   return child;
 }
 let ws;
+let captureFailure;
+let observeFailure;
+const serverLog = [];
 try {
   // npm dependencies are installed by the job. Use the repository's isolated
   // dev-profile entrypoint, without opening the system browser.
   const server = start(process.execPath, ['scripts/dev-profile.mjs', '--host', '127.0.0.1', '--port', '5199', '--strictPort', '--open=false']);
-  const serverLog = [];
   for (const stream of [server.stdout, server.stderr]) stream.on('data', (chunk) => {
     serverLog.push(String(chunk));
     if (serverLog.length > 20) serverLog.shift();
@@ -112,6 +120,8 @@ try {
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
     await writeFile(join(artifact, name), Buffer.from(shot.data, 'base64'));
   }
+  captureFailure = () => screenshot('dashboard-failure.png');
+  observeFailure = () => evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState}))()`);
   async function click(selector) {
     const point = await evaluate(`(() => {const node = document.querySelector(${JSON.stringify(selector)}); if (!node || node.disabled) throw Error('button unavailable'); const r = node.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
@@ -148,13 +158,16 @@ try {
   await viewport(1280, 800);
   await send('Page.navigate', { url: origin + '/' });
   const en = await heroState('en', 'Start a video project');
-  assert.deepEqual(en.bounds.map((b) => b.text), ['New Project', 'Import Project']);
+  assert.deepEqual(en.bounds.map((b) => b.text), ['New Project', 'Open saved project (.ccproj)']);
   await screenshot('dashboard-en.png');
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: initial.identifier });
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "try { localStorage.setItem('cc.locale', 'ar'); } catch {}" });
-  await send('Page.reload', {});
+  // Set the real same-origin preference in the existing browser context,
+  // then reload. Observe the value before relying on the new document.
+  assert.equal(await evaluate("localStorage.setItem('cc.locale', 'ar'); localStorage.getItem('cc.locale')"), 'ar');
+  report('Locale preference stored: ar');
+  await send('Page.reload', { ignoreCache: true });
   const ar = await heroState('ar', 'ابدأ مشروع فيديو');
-  assert.deepEqual(ar.bounds.map((b) => b.text), ['مشروع جديد', 'استيراد مشروع']);
+  assert.deepEqual(ar.bounds.map((b) => b.text), ['مشروع جديد', 'افتح مشروعًا محفوظًا (.ccproj)']);
   await screenshot('dashboard-ar.png');
   await viewport(650, 800);
   const compact = await heroState('ar', 'ابدأ مشروع فيديو');
@@ -183,10 +196,28 @@ try {
   report('PASS dashboard browser smoke');
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
+  // Preserve evidence even when the UI didn't meet an assertion.
+  if (observeFailure) {
+    const observation = await Promise.race([observeFailure().catch(() => null), delay(4000, null)]);
+    if (observation) report(`Browser state: ${JSON.stringify(observation)}`);
+  }
+  if (captureFailure) await Promise.race([captureFailure().catch(() => undefined), delay(4000)]);
+  const tail = serverLog.join('').split('\n').slice(-12).filter(Boolean).join('\n');
+  if (tail) console.error('Vite tail:', tail);
   process.exitCode = 1;
 } finally {
   if (ws?.readyState === WebSocket.OPEN) ws.close();
-  for (const child of children) child.kill('SIGTERM');
-  await writeFile(join(artifact, 'summary.txt'), transcript.join('\n') + '\n');
+  // Stop the entire process group, not just dev-profile's wrapper process.
+  for (const child of children) {
+    if (child.pid) {
+      try { process.kill(-child.pid, 'SIGTERM'); } catch { /* exited */ }
+    }
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    child.unref();
+  }
+  await writeFile(summary, transcript.join('\n') + '\n');
   await rm(profile, { recursive: true, force: true }).catch(() => undefined);
+  // Do not let a pending CDP timer or a grandchild's pipe prevent artifact upload.
+  setTimeout(() => process.exit(process.exitCode ?? 0), 1000).unref();
 }

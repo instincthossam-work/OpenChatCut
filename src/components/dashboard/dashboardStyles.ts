@@ -15,15 +15,15 @@ export const miniBtn: CSSProperties = { background: 'none', border: 'none', colo
 export const settingsBtn: CSSProperties = { background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', padding: 6, borderRadius: 6, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' };
 export const modelSetupCard: CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, padding: '13px 14px',
-  border: `0.5px solid ${theme.accent}`, borderRadius: 6, background: theme.panelAlt,
+  border: `1px solid ${theme.border}`, borderRadius: 8, background: theme.panelAlt,
 };
 export const modelSetupIcon: CSSProperties = {
   width: 34, height: 34, flex: '0 0 auto', display: 'grid', placeItems: 'center',
   borderRadius: 6, color: theme.textStrong, background: theme.hover,
 };
 export const modelSetupButton: CSSProperties = {
-  flex: '0 0 auto', border: `0.5px solid ${theme.accent}`, borderRadius: 5,
-  background: theme.accent, color: theme.onAccent, padding: '7px 12px',
+  flex: '0 0 auto', border: `1px solid ${theme.borderLight}`, borderRadius: 6,
+  background: theme.bg, color: theme.textStrong, padding: '7px 12px',
   fontSize: 12, fontWeight: 650, cursor: 'pointer',
 };
 export const importBtn: CSSProperties = {

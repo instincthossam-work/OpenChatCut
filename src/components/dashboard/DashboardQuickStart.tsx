@@ -26,7 +26,7 @@ export function DashboardQuickStart({ onNew, onImport, busy }: {
               <Icon name="plus" size={18} /> {t('新建工程')}
             </button>
             <button type="button" className="cc-dashboard-secondary" onClick={onImport} disabled={busy}>
-              <Icon name="upload" size={16} /> {t('导入工程')}
+              <Icon name="upload" size={16} /> <span>{t('打开已保存的工程')} <bdi>(.ccproj)</bdi></span>
             </button>
           </div>
         </div>
