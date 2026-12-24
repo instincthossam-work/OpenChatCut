@@ -167,6 +167,9 @@ try {
   });
   async function click(selector) {
     const point = await evaluate(`(() => {const node = document.querySelector(${JSON.stringify(selector)}); if (!node || node.disabled) throw Error('button unavailable'); const r = node.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+    await clickPoint(point);
+  }
+  async function clickPoint(point) {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
   }
@@ -307,7 +310,7 @@ try {
   // Confirm real visible decoded pixels, not just a mounted canvas or
   // placeholder clip. The expected teal is distinctive from the dark UI.
   // Headless PNG screenshots are 1280×800 device pixels at scale 1.
-  const rendered = await eventually(async () => {
+  async function samplePreview() {
     const point = await evaluate(`(() => {
       const rect = document.querySelector('.cc-preview-canvas')?.getBoundingClientRect();
       const stage = document.querySelector('.cc-preview-stage')?.getBoundingClientRect();
@@ -326,9 +329,71 @@ try {
       '-frames:v','1','-f','rawvideo','pipe:1',
     ], { input: png, timeout: 8000 });
     const [r,g,b] = pixel;
-    if (!(r < 100 && g > 130 && b > 100 && g > b)) return null;
-    return {png, rgb:[r,g,b]};
-  }, 'visible teal pixels in decoded editor preview', 60000);
+    return {png, rgb:[r,g,b], teal:r < 100 && g > 130 && b > 100 && g > b};
+  }
+  let rendered;
+  try {
+    rendered = await eventually(async () => {
+      const sample = await samplePreview();
+      return sample?.teal ? sample : null;
+    }, 'visible teal pixels in decoded editor preview', 60000);
+  } catch (initialFailure) {
+    // Preserve the initial-frame failure. A bounded actual Play/seek
+    // diagnostic must not turn it into a green test by hiding the problem.
+    const initial = await samplePreview().catch(() => null);
+    if (initial) await writeFile(join(artifact, 'dashboard-initial-black.png'), initial.png);
+    report(`Initial preview failure: ${initialFailure.message}; RGB=${initial?.rgb?.join(',') ?? 'unavailable'}`);
+    const timecode = () => evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
+    let playbackTeal = false;
+    let seekTeal = false;
+    try {
+      const before = await timecode();
+      await click('.cc-timeline-transport button');
+      let observed = before;
+      const until = Date.now() + 5000;
+      let latest;
+      while (Date.now() < until) {
+        observed = await timecode();
+        latest = await samplePreview();
+        if (latest?.teal) { playbackTeal = true; break; }
+        await delay(150);
+      }
+      if (latest) await writeFile(join(artifact, 'dashboard-playback-diagnostic.png'), latest.png);
+      assert.notEqual(observed, before, 'actual Play control progressed the transport timecode');
+      report(`Actual Play: ${before} -> ${observed}; teal=${playbackTeal}; RGB=${latest?.rgb?.join(',') ?? 'unavailable'}`);
+    } catch (playError) {
+      report(`Play diagnostic could not complete: ${playError.message}`);
+    }
+    try {
+      // Wait for the two-second clip to finish before clicking ruler.
+      await delay(2300);
+      const point = await evaluate(`(() => {
+        const clip = document.querySelector('[data-timeline-clip][data-clip-kind="video"]')?.getBoundingClientRect();
+        const ruler = document.querySelector('.cc-timeline-ruler')?.getBoundingClientRect();
+        if (!clip || !ruler) return null;
+        return {x:clip.left+clip.width/2,y:ruler.top+ruler.height/2};
+      })()`);
+      assert.ok(point, 'actual ruler and clip midpoint coordinates');
+      await clickPoint(point);
+      const soughtAt = await eventually(async () => {
+        const value = await timecode();
+        return /^00:0[01]\./.test(value ?? '') && !value?.startsWith('00:00.00') ? value : null;
+      }, 'actual ruler seek within clip', 5000);
+      report(`Actual ruler seek: ${soughtAt}`);
+      let seekSample;
+      const seekDeadline = Date.now() + 15000;
+      while (Date.now() < seekDeadline) {
+        seekSample = await samplePreview();
+        if (seekSample?.teal) { seekTeal = true; break; }
+        await delay(250);
+      }
+      if (seekSample) await writeFile(join(artifact, 'dashboard-seek-diagnostic.png'), seekSample.png);
+      report(`Seek preview teal=${seekTeal}; RGB=${seekSample?.rgb?.join(',') ?? 'unavailable'}`);
+    } catch (diagnosticError) {
+      report(`Seek diagnostic could not complete: ${diagnosticError.message}`);
+    }
+    throw new Error(`Initial visible preview failed (playback teal=${playbackTeal}, seek teal=${seekTeal}); not a passing first-edit smoke`);
+  }
   await writeFile(join(artifact, 'dashboard-first-edit.png'), rendered.png);
   report(`Preview decoded the synthetic video: center RGB ${rendered.rgb.join(',')}`);
   assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted while rendering');
