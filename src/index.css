@@ -2210,6 +2210,7 @@ button, input, select { font: inherit; }
 /* Ellipsis-truncated labels: base direction from the first strong character,
    so Latin provider/template names clip at their end instead of losing their
    first letters, while Arabic labels keep clipping on the left. */
+[dir="rtl"] .cc-clip-label,
 [dir="rtl"] .cc-cap-cue-text,
 [dir="rtl"] .cc-track-name-title,
 [dir="rtl"] .cc-track-name-custom,
