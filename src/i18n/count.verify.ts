@@ -20,6 +20,12 @@ assert.equal(countPhrase(0, selected, 'ar'), 'لم يُحدَّد أي مقطع'
 assert.equal(countPhrase(3, selected, 'ar'), 'حُدّد 3 مقاطع');
 assert.equal(countPhrase(40, selected, 'ar'), 'حُدّد 40 مقطعًا');
 
+
+// The {count} spelling of the placeholder is filled the same way.
+const messages = { one: 'رسالة مصدر واحدة', two: 'رسالتا مصدر', few: '{count} رسائل مصدر', many: '{count} رسالة مصدر', other: '{count} رسالة مصدر' };
+assert.equal(countPhrase(3, messages, 'ar'), '3 رسائل مصدر');
+assert.equal(countPhrase(12, messages, 'ar'), '12 رسالة مصدر');
+
 // Other locales keep their own categories and never see the Arabic wording.
 assert.equal(countPhrase(1, clips, 'en'), 'مقطع');
 assert.equal(countPhrase(3, clips, 'en'), 'مقطع');

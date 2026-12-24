@@ -28,13 +28,25 @@ const AR_COUNTED: Record<string, PluralForms> = {
   '{n} 分钟前': { one: 'قبل دقيقة', two: 'قبل دقيقتين', few: 'قبل {n} دقائق', many: 'قبل {n} دقيقة', other: 'قبل {n} دقيقة' },
   '{n} 小时前': { one: 'قبل ساعة', two: 'قبل ساعتين', few: 'قبل {n} ساعات', many: 'قبل {n} ساعة', other: 'قبل {n} ساعة' },
   '{n} 天前': { one: 'قبل يوم', two: 'قبل يومين', few: 'قبل {n} أيام', many: 'قبل {n} يومًا', other: 'قبل {n} يوم' },
+  '（{n} 句）': { one: ' (سطر)', two: ' (سطران)', few: ' ({n} أسطر)', many: ' ({n} سطرًا)', other: ' ({n} سطر)' },
+  '（{n} 车道）': { one: ' (مسار)', two: ' (مساران)', few: ' ({n} مسارات)', many: ' ({n} مسارًا)', other: ' ({n} مسار)' },
+  '{n} 次': { one: 'مرة واحدة', two: 'مرتان', few: '{n} مرات', many: '{n} مرة', other: '{n} مرة' },
+  '预览中 · {n} 个片段': {
+    one: 'جارٍ المعاينة · مقطع',
+    two: 'جارٍ المعاينة · مقطعان',
+    few: 'جارٍ المعاينة · {n} مقاطع',
+    many: 'جارٍ المعاينة · {n} مقطعًا',
+    other: 'جارٍ المعاينة · {n} مقطع',
+  },
+  ' · {n} 个失败': { one: ' · فشل واحد', two: ' · فشلان', few: ' · {n} حالات فشل', many: ' · {n} فشلًا', other: ' · {n} فشل' },
 };
 
 /** Categories whose Arabic wording reads with the number in front of the noun. */
 const PREFIXED = new Set<string>(['few', 'many', 'other']);
 
 function fill(form: string, count: number, category: string): string {
-  if (form.includes('{n}')) return form.split('{n}').join(String(count));
+  const filled = form.split('{n}').join(String(count)).split('{count}').join(String(count));
+  if (filled !== form) return filled;
   return PREFIXED.has(category) ? `${count} ${form}` : form;
 }
 
@@ -60,5 +72,5 @@ export function tCount(key: string, count: number): string {
     const forms = AR_COUNTED[key];
     if (forms) return countPhrase(count, forms, 'ar');
   }
-  return t(key, { n: count });
+  return t(key, { n: count, count });
 }

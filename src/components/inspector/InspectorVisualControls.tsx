@@ -5,6 +5,7 @@ import type { ClipEffect, ClipEffectValue, ClipFilters, TimelineItem } from '../
 import { ALL_FX as FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import type { SelectedPreviewStatus } from '../../gl/previewAdapter';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { ColorParamInput, SliderRow } from './InspectorKeyframeControls';
 import type { AutoGradeControlProps } from './InspectorTypes';
 import { PreviewFidelityStatus } from './PreviewFidelityStatus';
@@ -75,8 +76,8 @@ export function FilterControl({ item, mixed, onChange, autoGrade }: {
           {autoGrade.previewCount > 0 && (
             <div className="cc-auto-grade-result">
               <div>
-                <b>{t('预览中 · {n} 个片段', { n: autoGrade.previewCount })}</b>
-                {autoGrade.failedCount > 0 && <span>{t(' · {n} 个失败', { n: autoGrade.failedCount })}</span>}
+                <b>{tCount('预览中 · {n} 个片段', autoGrade.previewCount)}</b>
+                {autoGrade.failedCount > 0 && <span>{tCount(' · {n} 个失败', autoGrade.failedCount)}</span>}
                 {autoGrade.selectedPreview && (
                   <span>
                     {` · ${autoGrade.selectedPreview.bitDepth}-bit${autoGrade.selectedPreview.hdr ? ' HDR' : ' SDR'}`}

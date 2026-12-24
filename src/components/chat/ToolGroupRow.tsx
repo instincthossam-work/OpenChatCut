@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { ChatMessage } from './ChatMessage';
 import type { DisplayMessage } from '../../agent/agent-session';
 
@@ -25,7 +26,7 @@ export function ToolGroupRow({ name, items, onOpenSettings }: { name: string; it
       >
         <span style={{ width: 7, height: 7, borderRadius: '50%', background: anyError ? theme.danger : GREEN, flexShrink: 0 }} />
         <span style={{ fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 0.2 }}>{name}</span>
-        <span style={{ opacity: 0.8 }}>· {t('{n} 次', { n: items.length })}</span>
+        <span style={{ opacity: 0.8 }}>· {tCount('{n} 次', items.length)}</span>
         <span style={{ fontSize: 9, opacity: 0.7 }}>{open ? '▾' : '▸'}</span>
       </button>
       {open && (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { TimelineItem } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import type { TranscriptWord } from '../transcript/types';
 import {
   appendManualCue, appendManualLane, isManualCaptionEntry,
@@ -35,7 +36,7 @@ export function ManualCaptionEditor({ captions, items, onUpdate, getPlayheadMs, 
   return (
     <div className="cc-cap-bilingual">
       <button type="button" className="cc-cap-bilingual-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        <span>{t('手动字幕')}{lanes.length ? t('（{n} 车道）', { n: lanes.length }) : ''}</span>
+        <span>{t('手动字幕')}{lanes.length ? tCount('（{n} 车道）', lanes.length) : ''}</span>
         <span className="cc-cap-hint">{open ? t('收起') : t('展开')}</span>
       </button>
       {open && <ManualLanePanel {...{ captions, lanes, lane, laneId, setLaneId, addLane, onUpdate, getPlayheadMs, onSeekMs }} />}
