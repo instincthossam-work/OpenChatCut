@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export async function verifyStudioDownloads(ctx) {
@@ -10,7 +10,8 @@ export async function verifyStudioDownloads(ctx) {
     if (!el) return null;
     el.scrollIntoView({block:'center',inline:'nearest'});
     const r = el.getBoundingClientRect();
-    return r.width && r.height ? {x:r.x+r.width/2,y:r.y+r.height/2} : null;
+    const x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);
+    return r.width && r.height && hit && el.contains(hit) ? {x,y} : null;
   })()`);
   const press = async (selector, text, label=selector) => {
     const p = await eventually(() => findPoint(selector, text), label, 15000);
@@ -40,11 +41,15 @@ export async function verifyStudioDownloads(ctx) {
   await send('DOM.setFileInputFiles',{files:[fixture],backendNodeId:opened.backendNodeId});
   await eventually(()=>evaluate(`!![...document.querySelectorAll(${JSON.stringify(studio+' button')})].find(n=>!n.disabled&&n.textContent.trim()==='صدّر ملف ترجمة SRT')`),'imported fixture has enabled SRT',15000);
   await press(studio+' input[aria-label="اسم المسودة (مثلًا: شورتس المنتج)"]',undefined,'draft name');
+  assert.equal(await evaluate(`document.activeElement===document.querySelector(${JSON.stringify(studio+' input[aria-label="اسم المسودة (مثلًا: شورتس المنتج)"]')})`),true,'actual draft name input focused');
   await send('Input.insertText',{text:name});
+  const displayedName=await evaluate(`document.querySelector(${JSON.stringify(studio+' input[aria-label="اسم المسودة (مثلًا: شورتس المنتج)"]')}).value`);
+  assert.equal(displayedName,name,'typed draft name in real UI');
+  report('Studio draft name entered: '+displayedName);
 
   const jsonPath=join(downloadDir,name+'.json'), libPath=join(downloadDir,'openchatcut-drafts.json');
   const srtPath=join(downloadDir,name+'.srt');
-  const readWhenReady=(file)=>eventually(async()=>{const data=await readFile(file);return data.length?data:null;},'actual browser download '+file,30000);
+  const readWhenReady=async(file)=>{try{return await eventually(async()=>{const data=await readFile(file);return data.length?data:null;},'actual browser download '+file,30000);}catch(e){report('Download directory entries: '+JSON.stringify(await readdir(downloadDir)));throw e;}};
   await press(studio+' button','صدّر ملف مسودة','single JSON actual export');
   const single=JSON.parse((await readWhenReady(jsonPath)).toString('utf8'));
   assert.equal(single.kind,'openchatcut.motion-draft');assert.equal(single.name,name);
