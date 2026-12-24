@@ -1233,7 +1233,9 @@ button, input, select { font: inherit; }
   border-color:var(--cc-accent); background:var(--cc-accent);
 }
 .cc-proposal-check:checked + .cc-proposal-check-ui::after {
-  content:""; position:absolute; left:4px; top:1px; width:4px; height:8px;
+  content:""; position:absolute; inset-inline-start:4px; top:1px; width:4px; height:8px;
+  /* The tick itself keeps its shape in both directions — a check mark is not a
+     directional symbol — but it sits on the inline start edge, so it mirrors. */
   border:solid var(--cc-on-accent); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
 }
 .cc-proposal-check:focus-visible + .cc-proposal-check-ui { outline:2px solid var(--cc-accent); outline-offset:2px; }
@@ -1333,7 +1335,9 @@ button, input, select { font: inherit; }
   border-color:var(--cc-accent); background:var(--cc-accent);
 }
 .cc-widget-option.on .cc-widget-check::after {
-  content:""; position:absolute; left:4px; top:1px; width:4px; height:8px;
+  content:""; position:absolute; inset-inline-start:4px; top:1px; width:4px; height:8px;
+  /* The tick itself keeps its shape in both directions — a check mark is not a
+     directional symbol — but it sits on the inline start edge, so it mirrors. */
   border:solid var(--cc-on-accent); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
 }
 .cc-widget-option input:focus-visible + .cc-widget-radio,
