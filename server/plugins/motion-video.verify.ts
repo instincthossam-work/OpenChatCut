@@ -15,7 +15,7 @@ import {
 const ok = parseMotionVideoRequest({ src: '/media/uploads/hero.png' });
 assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
-  scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in' }],
+  scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', totalSeconds: 5,
 });
@@ -34,6 +34,18 @@ assert.equal(seq.scenes[0].motion, 'zoom-out');
 assert.equal(seq.scenes[1].motion, 'pan-left');
 assert.equal(seq.totalSeconds, 11); // 3*4 - 2*0.5 crossfades
 assert.equal(motionTotalSeconds(1, 7), 7);
+// Per-scene durations: own seconds win, others inherit the request default.
+const varied = parseMotionVideoRequest({
+  scenes: [
+    { src: '/media/uploads/a.png', durationSeconds: 2 },
+    { src: '/media/uploads/b.png' },
+    { src: '/media/uploads/c.png', durationSeconds: 6 },
+  ],
+  durationSeconds: 4,
+});
+assert.deepEqual(varied.scenes.map((sc) => sc.durationSeconds), [2, 4, 6]);
+assert.equal(varied.totalSeconds, 11); // 2+4+6 - 2*0.5
+assert.equal(motionTotalSeconds([2, 4, 6]), 11);
 
 // Captions: parsed per scene (trimmed, empty dropped), shorthand caption,
 // overlong rejected.
@@ -55,13 +67,16 @@ assert.throws(() => parseMotionVideoRequest({
 // ASS track: crossfade-midpoint timing, override-tag escaping, null when empty.
 const ass = buildMotionAss({
   captions: ['ده أول مشهد', undefined, '{\\pos(0,0)}سطر\nتاني'],
-  ratio: '9:16', perSceneSeconds: 2,
+  ratio: '9:16', sceneSeconds: [2, 2, 2],
 });
 assert.ok(ass && ass.includes('PlayResX: 720') && ass.includes('PlayResY: 1280'));
 assert.ok(ass.includes('Dialogue: 0,0:00:00.00,0:00:01.75,Caption,,0,0,0,,ده أول مشهد'), ass);
 assert.ok(ass.includes('Dialogue: 0,0:00:03.25,0:00:05.00,Caption,,0,0,0,,pos(0,0)سطر\\Nتاني'), ass);
-assert.equal(buildMotionAss({ captions: [undefined, '  '], ratio: '9:16', perSceneSeconds: 2 }), null);
+assert.equal(buildMotionAss({ captions: [undefined, '  '], ratio: '9:16', sceneSeconds: [2, 2] }), null);
 assert.equal(escapeAssText('a{b}\\c'), 'abc');
+const assVaried = buildMotionAss({ captions: ['أول', 'تاني'], ratio: '9:16', sceneSeconds: [2, 4] });
+assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:00.00,0:00:01.75,Caption,,0,0,0,,أول'), assVaried);
+assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:01.75,0:00:05.50,Caption,,0,0,0,,تاني'), assVaried);
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
   { src: 'https://example.com/x.png' },
@@ -74,6 +89,8 @@ for (const bad of [
   { scenes: Array.from({ length: 13 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })) },
   { scenes: [{ src: '/media/uploads/a.png' }, { src: '/media/uploads/b.mp4' }] },
   { scenes: [{ src: '/media/uploads/a.png', motion: 'spin' }] },
+  { scenes: [{ src: '/media/uploads/a.png', durationSeconds: 0 }] },
+  { scenes: [{ src: '/media/uploads/a.png', durationSeconds: 31 }] },
   { src: '/media/uploads/hero.png', audioSrc: '/media/uploads/clip.mp4' },
   { src: '/media/uploads/hero.png', audioSrc: '/media/uploads/../secret.mp3' },
   { // 12 scenes x 30s blows the whole-clip cap
@@ -89,7 +106,12 @@ assert.ok(f.includes(`d=${4 * MOTION_FPS}`) && f.includes('s=1280x720') && f.inc
 
 // Sequence filter: per-scene segments, xfade offsets, fitted audio.
 const sf = motionSequenceFilter({
-  motions: ['zoom-in', 'pan-left', 'zoom-out'], ratio: '9:16', perSceneSeconds: 4, hasAudio: true,
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 4 },
+    { motion: 'pan-left', durationSeconds: 4 },
+    { motion: 'zoom-out', durationSeconds: 4 },
+  ],
+  ratio: '9:16', hasAudio: true,
 });
 assert.ok(sf.includes('[0:v]') && sf.includes('[1:v]') && sf.includes('[2:v]'));
 assert.ok(sf.includes('xfade=transition=fade:duration=0.5:offset=3.500'));
@@ -171,8 +193,22 @@ try {
   let bright = 0;
   for (const px of band) if (px > 200) bright++;
   assert.ok(bright > 500, `caption band bright pixels ${bright}`);
+
+  // Real varied-duration render: 2s + 4s scenes = 5.5s clip.
+  const variedOut = join(dir, 'varied.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: stills[0], motion: 'zoom-in', durationSeconds: 2, caption: 'مشهد قصير' },
+      { inputPath: stills[1], motion: 'pan-right', durationSeconds: 4, caption: 'مشهد أطول منه' },
+    ],
+    outputPath: variedOut, durationSeconds: 5, ratio: '9:16',
+  });
+  const variedDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', variedOut,
+  ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+  assert.ok(variedDur > 5.3 && variedDur < 5.7, `varied duration ${variedDur}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('motion-video.verify: ok (validation, filters, ASS captions, real single + 3-scene crossfade render with padded aac audio + burned Arabic captions)');
+console.log('motion-video.verify: ok (validation, filters, ASS captions, real single + 3-scene crossfade + varied-duration render with padded aac audio + burned Arabic captions)');

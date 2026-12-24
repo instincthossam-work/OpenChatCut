@@ -63,7 +63,14 @@ function BackgroundExportJobs({ model }: { model: ExportDialogModel }) {
   );
 }
 
+const CLEANUP_LABEL_KEYS: Record<string, string> = {
+  'not-required': '无需清理',
+  succeeded: '清理成功',
+  failed: '清理失败',
+};
+
 function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
+  const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
     ? <p className="cc-export-error">{model.workflow.error}</p>
@@ -71,9 +78,9 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   return (
     <div className="cc-export-error" role="alert">
       <strong>{failure.message}</strong>
-      <div>{failure.stage} · {failure.code} · {failure.retryable ? 'retryable' : 'not retryable'}</div>
-      <div>cleanup: {failure.cleanupStatus}</div>
-      {failure.targetPath && <div>{failure.targetPath}</div>}
+      <div><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{failure.stage} · {failure.code}</span> · {failure.retryable ? t('可重试') : t('不可重试')}</div>
+      <div>{t('清理：{status}', { status: t(CLEANUP_LABEL_KEYS[failure.cleanupStatus] ?? failure.cleanupStatus) })}</div>
+      {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{failure.targetPath}</bdi></div>}
       {failure.mediaIssues?.length ? (
         <ul>
           {failure.mediaIssues.map((issue, index) => (

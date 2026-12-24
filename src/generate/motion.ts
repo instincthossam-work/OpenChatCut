@@ -7,6 +7,8 @@ export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
   src: string;
   motion?: MotionKind;
+  /** Seconds for this scene; falls back to the request-wide default. */
+  durationSeconds?: number;
   /** Optional caption burned onto this scene. */
   caption?: string;
 }
