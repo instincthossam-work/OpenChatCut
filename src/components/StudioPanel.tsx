@@ -41,6 +41,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
   const [motionSeconds, setMotionSeconds] = useState(5);
   const [motionCaptions, setMotionCaptions] = useState<Record<string, string>>({});
+  const [motionSceneKinds, setMotionSceneKinds] = useState<Record<string, MotionKind | ''>>({});
+  const [motionSceneSeconds, setMotionSceneSeconds] = useState<Record<string, number | ''>>({});
+  const [motionScript, setMotionScript] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -58,6 +61,22 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
   const toggleMotionImage = (src: string) => setMotionImages((cur) =>
     cur.includes(src) ? cur.filter((s) => s !== src) : [...cur, src].slice(0, 12));
+  const motionTotal = motionImages.length === 0 ? 0
+    : motionImages.reduce((sum, src) => sum + (motionSceneSeconds[src] || motionSeconds), 0)
+      - (motionImages.length - 1) * 0.5;
+  // Paste a script (one line per scene, or sentences) and spread it over
+  // the selected scenes as burned captions, in order.
+  const distributeScript = () => {
+    const lines = motionScript.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const parts = lines.length > 1 ? lines
+      : (lines[0] ?? '').split(/(?<=[.؟!؛])\s+/).map((l) => l.trim()).filter(Boolean);
+    if (parts.length === 0 || motionImages.length === 0) return;
+    setMotionCaptions((cur) => {
+      const next = { ...cur };
+      motionImages.forEach((src, i) => { if (parts[i]) next[src] = parts[i].slice(0, 280); });
+      return next;
+    });
+  };
 
   const generate = async () => {
     if (!selected || busy) return;
@@ -89,6 +108,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         const asset = await submitMotionVideo({
           scenes: motionImages.map((src) => ({
             src, caption: motionCaptions[src]?.trim() || undefined,
+            motion: motionSceneKinds[src] || undefined,
+            durationSeconds: motionSceneSeconds[src] || undefined,
           })),
           audioSrc: motionAudio || undefined,
           name: prompt.trim().slice(0, 60) || undefined,
@@ -185,18 +206,53 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     {order >= 0 && <b>{order + 1}</b>}
                   </label>
                   {order >= 0 && (
-                    <input type="text" maxLength={280} value={motionCaptions[a.src] ?? ''}
-                      onChange={(e) => setMotionCaptions((cur) => ({ ...cur, [a.src]: e.target.value }))}
-                      placeholder={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
-                      aria-label={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
-                      style={{ fontSize: 12, marginInlineStart: 22 }} />
+                    <>
+                      <input type="text" maxLength={280} value={motionCaptions[a.src] ?? ''}
+                        onChange={(e) => setMotionCaptions((cur) => ({ ...cur, [a.src]: e.target.value }))}
+                        placeholder={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
+                        aria-label={t('ترجمة المشهد {n} (اختياري)', { n: order + 1 })}
+                        style={{ fontSize: 12, marginInlineStart: 22 }} />
+                      <div style={{ display: 'flex', gap: 4, marginInlineStart: 22 }}>
+                        <select value={motionSceneKinds[a.src] ?? ''}
+                          onChange={(e) => setMotionSceneKinds((cur) => ({ ...cur, [a.src]: e.target.value as MotionKind | '' }))}
+                          aria-label={t('حركة المشهد {n}', { n: order + 1 })} style={{ fontSize: 12 }}>
+                          <option value="">{t('الحركة العامة')}</option>
+                          <option value="zoom-in">{t('اقتراب')}</option>
+                          <option value="zoom-out">{t('ابتعاد')}</option>
+                          <option value="pan-left">{t('تحريك لليسار')}</option>
+                          <option value="pan-right">{t('تحريك لليمين')}</option>
+                        </select>
+                        <label style={{ fontSize: 12 }}>
+                          {t('مدة المشهد {n} بالثواني', { n: order + 1 })}
+                          <input type="number" min={1} max={30} placeholder={String(motionSeconds)}
+                            value={motionSceneSeconds[a.src] ?? ''}
+                            onChange={(e) => setMotionSceneSeconds((cur) => ({
+                              ...cur,
+                              [a.src]: e.target.value === '' ? ''
+                                : Math.min(30, Math.max(1, Number(e.target.value) || motionSeconds)),
+                            }))}
+                            style={{ width: 52, marginInlineStart: 4, fontSize: 12 }} />
+                        </label>
+                      </div>
+                    </>
                   )}
                 </div>
               );
             })}
           </div>
           {poolImages.length === 0 && <small>{t('لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة')}</small>}
-          {motionImages.length > 0 && <small>{t('{n} مشهد مختار', { n: motionImages.length })} — {t('ستُحرق الترجمة على الفيديو نفسه')}</small>}
+          {motionImages.length > 0 && <small>{t('{n} مشهد مختار', { n: motionImages.length })} — {t('ستُحرق الترجمة على الفيديو نفسه')} — {t('الطول الكلي تقريبًا {n} ثانية', { n: motionTotal })}</small>}
+          {motionImages.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
+                placeholder={t('الصق السكريبت هنا، سطر لكل مشهد')}
+                aria-label={t('الصق السكريبت هنا، سطر لكل مشهد')} style={{ fontSize: 12 }} />
+              <button type="button" disabled={!motionScript.trim()} onClick={distributeScript}
+                style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+                {t('وزّع السكريبت على المشاهد')}
+              </button>
+            </div>
+          )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
             aria-label={t('الصوت المصاحب (اختياري)')}>
             <option value="">{t('بدون صوت')}</option>
