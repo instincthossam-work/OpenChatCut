@@ -31,16 +31,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --loglevel=error --ignore-scripts
+      # Same runner-only FFmpeg installation used in the repository's ci.yml.
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Run fresh isolated dashboard smoke with runner Chrome
         shell: bash
         run: |
           chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
           test -n "$chrome"
           "$chrome" --version
+          ffmpeg="$(command -v ffmpeg)"
+          ffprobe="$(command -v ffprobe)"
+          test -x "$ffmpeg" && test -x "$ffprobe"
+          "$ffmpeg" -version | head -1
+          "$ffprobe" -version | head -1
           home="$(mktemp -d)"
           artifact="$RUNNER_TEMP/dashboard-ux-artifacts"
           mkdir -p "$artifact"
-          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/dashboard-ux-smoke.mjs
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/dashboard-ux-smoke.mjs
       - name: Upload synthetic dashboard screenshots and smoke summary
         if: always()
         uses: actions/upload-artifact@v4

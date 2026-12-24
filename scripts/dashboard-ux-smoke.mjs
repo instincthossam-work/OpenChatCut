@@ -10,6 +10,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const origin = 'http://127.0.0.1:5199';
 const artifact = process.env.DASHBOARD_ARTIFACT_DIR ?? 'dashboard-ux-artifacts';
 const chromePath = process.env.DASHBOARD_CHROME ?? 'google-chrome';
+const ffmpegPath = process.env.OPENCHATCUT_FFMPEG ?? 'ffmpeg';
+const ffprobePath = process.env.OPENCHATCUT_FFPROBE ?? 'ffprobe';
 const profile = await mkdtemp(join(tmpdir(), 'openchatcut-dashboard-browser-'));
 await mkdir(artifact, { recursive: true });
 const transcript = [];
@@ -219,14 +221,14 @@ try {
   // Exercise the real first-edit action through the editor's empty preview
   // file picker. The only uploaded fixture is a tiny synthetic silent clip,
   // created with the runner's existing FFmpeg; no downloads or paid models.
-  execFileSync('ffmpeg', ['-version'], { timeout: 5000, stdio: 'ignore' });
+  execFileSync(ffmpegPath, ['-version'], { timeout: 5000, stdio: 'ignore' });
   const fixture = join(profile, 'dashboard-smoke-silent-teal.mp4');
-  execFileSync('ffmpeg', [
+  execFileSync(ffmpegPath, [
     '-hide_banner', '-loglevel', 'error', '-y',
     '-f', 'lavfi', '-i', 'color=c=0x2bc8ad:s=320x180:r=30:d=2',
     '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', fixture,
   ], { timeout: 20000, stdio: 'pipe' });
-  const probe = JSON.parse(execFileSync('ffprobe', [
+  const probe = JSON.parse(execFileSync(ffprobePath, [
     '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,r_frame_rate,duration',
     '-of', 'json', fixture,
   ], { timeout: 5000, encoding: 'utf8' }));
@@ -273,7 +275,7 @@ try {
     if (!point) return null;
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
     const png = Buffer.from(shot.data, 'base64');
-    const pixel = execFileSync('ffmpeg', [
+    const pixel = execFileSync(ffmpegPath, [
       '-hide_banner','-loglevel','error','-i','pipe:0',
       '-vf', `crop=12:12:${point.x}:${point.y},scale=1:1,format=rgb24`,
       '-frames:v','1','-f','rawvideo','pipe:1',
