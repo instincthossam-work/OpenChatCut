@@ -18,6 +18,7 @@ import { listenWithAffinity } from './embedded-port.ts';
 import { runtimeProfile } from '../server/runtime-profile.ts';
 import { distStaticMiddleware, uploadsMiddleware } from './static-files.ts';
 import { registerProductAssetRoot } from '../server/product-assets.ts';
+import { logMediaBinarySelfCheck } from '../server/media-binaries.ts';
 
 export interface EmbeddedServer {
   server: Server;
@@ -74,6 +75,9 @@ export function mountAssemblyAiProxy(
 export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServer> {
   // Product files (fonts, voice samples, LUTs, …) live in resources/dist when packaged.
   registerProductAssetRoot(distDir);
+  // Non-fatal, non-blocking: warn early with an actionable fix if the resolved
+  // ffmpeg/ffprobe cannot spawn (copied tree, lost executable bit, missing binary).
+  void logMediaBinarySelfCheck();
   await seedFromEnvLocal();
 
   const app = createMiniConnect((err) => {
