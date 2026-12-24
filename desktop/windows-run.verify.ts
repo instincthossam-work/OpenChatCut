@@ -1,10 +1,13 @@
-// Windows-run guards: the local Windows build path must not assume a POSIX
-// shell. npm scripts run under cmd.exe on Windows, where `VAR=1 command`
-// fails, and execFileSync('npm') cannot spawn npm.cmd. These assertions pin
-// the cross-platform forms so a future edit cannot silently re-break
+// Windows-run STATIC guards (no Windows execution happens here — real
+// build/install/smoke evidence comes from the windows CI workflows and a
+// human run; see the windows-run checklist). The local Windows build path
+// must not assume a POSIX shell: npm scripts run under cmd.exe on Windows,
+// where `VAR=1 command` fails, and execFileSync('npm') cannot spawn
+// npm.cmd. These assertions pin the cross-platform forms and referenced
+// files so a future edit cannot silently re-break
 // `npm run desktop:dist:win` / `desktop:smoke` on a Windows machine.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
   scripts: Record<string, string>;
@@ -35,4 +38,20 @@ assert.match(builder, /win: \{\s*\n\s*target: \['nsis'\]/);
 assert.match(builder, /'win32-x64': 'win32-x64-msvc'/);
 assert.match(builder, /'win32-x64': 'windows-x64'/);
 
-console.log('windows-run.verify: Windows build path has no POSIX shell assumptions');
+// Every desktop:* script a Windows user might run: no POSIX env prefixes,
+// and every repo file a script names must exist (a renamed file would only
+// surface as a failed build on the Windows machine).
+for (const [name, script] of Object.entries(pkg.scripts)) {
+  // macOS-only dist scripts legitimately use POSIX env prefixes.
+  if (!name.startsWith('desktop:') || /:(dist|dist:local|dist:mac)/.test(name)) continue;
+  assert.ok(!/(^|&&\s*)[A-Z_]+=\S+\s+\S/.test(script), `${name} uses POSIX env prefix: ${script}`);
+  for (const ref of script.matchAll(/(?:^|\s)((?:desktop|config|scripts)\/[A-Za-z0-9_./-]+\.(?:mts|ts|mjs|js|json))/g)) {
+    assert.ok(existsSync(new URL(`../${ref[1]}`, import.meta.url)), `${name} references missing file ${ref[1]}`);
+  }
+}
+// Icons electron-builder points at must exist in the repo.
+for (const icon of builder.matchAll(/icon: '([^']+)'/g)) {
+  assert.ok(existsSync(new URL(`../${icon[1]}`, import.meta.url)), `electron-builder icon missing: ${icon[1]}`);
+}
+
+console.log('windows-run.verify: static guards passed (no POSIX shell assumptions, referenced files exist) — not a Windows execution test');
