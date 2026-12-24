@@ -415,6 +415,10 @@ function TextInput({ field, shown, reveal, configured, stagedClear, onStage }: T
     <>
       <input
         type={field.kind === 'secret' && !reveal ? 'password' : 'text'}
+        // Keys and endpoints are machine values: they must read left to right even
+        // inside the Arabic shell. A plain text field may hold JSON or prose, so it
+        // follows its own content instead.
+        dir={field.kind === 'secret' ? 'ltr' : 'auto'}
         autoComplete="off" spellCheck={false} list={listId}
         value={displayValue}
         onChange={(e) => onStage(field, e.target.value)}
@@ -453,7 +457,7 @@ function DirectoryInput({ field, shown, stagedClear, onStage }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 7 }}>
-        <input type="text" autoComplete="off" spellCheck={false} value={shown}
+        <input type="text" dir="ltr" autoComplete="off" spellCheck={false} value={shown}
           onChange={(e) => onStage(field, e.target.value)}
           placeholder={fieldPlaceholder(field, false, stagedClear)}
           style={{ ...(stagedClear ? { ...input, border: `0.5px solid ${WARN}` } : input), minWidth: 0 }} />
