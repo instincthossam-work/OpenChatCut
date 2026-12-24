@@ -62,4 +62,11 @@ export default {
   '已保存草稿「{name}」': 'Saved draft “{name}”',
   '已打开草稿「{name}」': 'Opened draft “{name}”',
   '删除草稿「{name}」': 'Delete draft “{name}”',
+  '导出草稿文件': 'Export draft file',
+  '导入草稿文件': 'Import draft file',
+  '导出草稿「{name}」': 'Export draft “{name}”',
+  '已导入草稿「{name}」': 'Imported draft “{name}”',
+  '已导入草稿': 'Imported draft',
+  '草稿文件无效，未导入任何内容': 'That draft file is not valid; nothing was imported',
+  '草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件': 'The file holds only the paths of images/audio, not the files themselves — the other device needs the same files',
 };
