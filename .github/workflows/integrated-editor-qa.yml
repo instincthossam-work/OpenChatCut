@@ -48,7 +48,7 @@ jobs:
           home="$(mktemp -d)"
           artifact="$RUNNER_TEMP/dashboard-ux-artifacts"
           mkdir -p "$artifact"
-          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 8m node scripts/integrated-editor-qa.mjs
+          env -i PATH="$PATH" HOME="$home" LANG=C.UTF-8 LC_ALL=C.UTF-8 CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 8m node scripts/integrated-editor-qa.mjs
       - name: Upload synthetic dashboard screenshots and smoke summary
         if: always()
         uses: actions/upload-artifact@v4
