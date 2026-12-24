@@ -2113,3 +2113,13 @@ button, input, select { font: inherit; }
 .cc-preview-text-edit-draft textarea:focus {
   border-color:color-mix(in srgb, var(--cc-accent) 50%, var(--cc-border));
 }
+
+/* Arabic-first RTL: the UI mirrors with document.dir, but time itself does
+   not — the timeline, ruler and timecodes always flow left→right, and code /
+   numeric fields stay LTR so values never render scrambled. */
+[dir="rtl"] .cc-timeline,
+[dir="rtl"] .cc-timeline-ruler,
+[dir="rtl"] .cc-timeline-timecode { direction: ltr; }
+[dir="rtl"] input[type="number"],
+[dir="rtl"] code,
+[dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
