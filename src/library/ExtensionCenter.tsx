@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/icons';
+import { joinList } from '../i18n/listJoin';
 import { getLocale, useT, type Locale } from '../i18n/locale';
 import type { InstallResult } from '../plugins/install';
 import { removePack, setPackEnabled } from '../plugins/store';
@@ -87,7 +88,7 @@ function useExtensionActions(onInstalled: () => void) {
         onInstalled();
         return;
       }
-      setStatus({ ok: false, text: result.errors.slice(0, 3).join('；') });
+      setStatus({ ok: false, text: joinList(result.errors.slice(0, 3), getLocale()) });
     }).catch((error) => {
       setBusyId(null);
       setStatus({ ok: false, text: error instanceof Error ? error.message : String(error) });

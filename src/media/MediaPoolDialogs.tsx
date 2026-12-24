@@ -1,6 +1,7 @@
 import type { FormEvent, MouseEvent } from 'react';
-import { useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
+import { joinList } from '../i18n/listJoin';
+import { getLocale, useT } from '../i18n/locale';
 
 export interface MediaPromptState {
   title: string;
@@ -79,7 +80,7 @@ function AssetDeleteDialog(props: Pick<MediaPoolDialogsProps,
     <div className="cc-modal" onClick={stop}>
       <strong>{props.assetDeleteTitle}</strong>
       <p className="cc-asset-delete-detail">{detail}</p>
-      <p className="cc-asset-delete-detail" title={state.names.join('\n')}>{state.names.join('、')}</p>
+      <p className="cc-asset-delete-detail" title={state.names.join('\n')}>{joinList(state.names, getLocale())}</p>
       <div><button type="button" onClick={props.onCloseAssetDelete}>{t('取消')}</button><button type="button" className="danger" onClick={() => props.onDeleteAssets(state.ids)}>{t('确认删除')}</button></div>
     </div>
   </div>;
