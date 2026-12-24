@@ -4,6 +4,7 @@ import type { EditorCommands } from '../editor/store';
 import type { TimelineItem, TimelineState } from '../editor/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { analyzeMotion } from './analyzeMotion';
 import { buildTrackingKeyframeActions, trackingTargets, type TrackingApplyMode } from './keyframeActions';
 import { TrackingError, type TrackingProgress, type TrackingRegion, type TrackingResult } from './types';
@@ -82,7 +83,7 @@ function TrackingSettings(props: TrackingSettingsProps) {
     <label><span>{t('最低置信度')}</span><strong>{props.minConfidence.toFixed(2)}</strong><input type="range" min={0.5} max={0.9} step={0.01} value={props.minConfidence} disabled={props.running} onChange={(event) => props.onConfidence(Number(event.target.value))} /></label>
     <div className="cc-tracking-progress"><div><span>{props.running ? t('正在跟踪画面…') : props.result ? t('跟踪分析完成') : t('等待框选目标')}</span><strong>{props.percent}%</strong></div><i><b style={{ transform: `scaleX(${props.percent / 100})` }} /></i></div>
     {props.result && <div className={`cc-tracking-result${props.result.stoppedBecauseLost ? ' warning' : ''}`}>
-      <strong>{t('{n} 个有效跟踪点', { n: props.result.points.length })}</strong>
+      <strong>{tCount('{n} 个有效跟踪点', props.result.points.length)}</strong>
       <span>{t('平均置信度 {value}', { value: props.result.averageConfidence.toFixed(2) })}</span>
       {props.result.stoppedBecauseLost && <small>{t('目标连续丢失，已提前停止；低置信度帧不会写入关键帧。')}</small>}
     </div>}

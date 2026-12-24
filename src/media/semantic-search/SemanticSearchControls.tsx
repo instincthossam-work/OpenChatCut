@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../../components/icons';
 import type { MediaAsset } from '../../editor/types';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { isSemanticMedia } from './mediaFrames';
 import { resolveSemanticPanelRect } from './semanticPanelPosition';
 import { MAX_SEMANTIC_QUERY_LENGTH, type SemanticMatch } from './types';
@@ -245,14 +246,14 @@ function IndexStatus(props: ReadyViewProps) {
       <button type="button" onClick={props.rebuild}>{t('重建')}</button>
       <button type="button" onClick={props.disable}>{t('停用本地模型')}</button>
     </div>}
-    {state.skippedAssets > 0 && <small>{t('有 {n} 个素材无法解码，已跳过', { n: state.skippedAssets })}</small>}
+    {state.skippedAssets > 0 && <small>{tCount('有 {n} 个素材无法解码，已跳过', state.skippedAssets)}</small>}
   </div>;
 }
 
 function SearchResults({ state, names, t }: ViewProps & { names: Map<string, string> }) {
   if (state.matches.length === 0) return null;
   return <div className="cc-semantic-results">
-    <strong>{t('语义结果 {n} 个', { n: state.matches.length })}</strong>
+    <strong>{tCount('语义结果 {n} 个', state.matches.length)}</strong>
     {state.matches.slice(0, 5).map((match) => <span key={`${match.assetId}:${match.sampleTime}`}>
       <b>{names.get(match.assetId) ?? match.assetId}</b>
       <em>{match.sampleTime > 0 ? formatTime(match.sampleTime) : `${Math.round(match.score * 100)}%`}</em>

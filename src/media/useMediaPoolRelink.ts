@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { MediaAsset, MediaAssetRelinkPatch } from '../editor/types';
 import type { t as translate } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { matchRelinkFile } from './mediaRelinkMatch';
 import { importMedia } from './upload';
 
@@ -55,7 +56,7 @@ function relinkResultMessage(
   t: typeof translate,
 ): string {
   if (relinked > 0 && unmatched.length === 0) {
-    return t('已从文件夹按文件名重链 {n} 个素材', { n: relinked });
+    return tCount('已从文件夹按文件名重链 {n} 个素材', relinked);
   }
   if (relinked > 0) {
     return t('已重链 {n} 个素材；未找到匹配的文件：{list}', {

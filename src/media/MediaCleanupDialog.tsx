@@ -36,7 +36,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
       const scan = await scanUnreferenced();
       setFiles(scan.files);
       setPicked(new Set(scan.files.map((f) => f.name)));
-      if (scan.orphanDocsPurged > 0) setNote(t('已顺手清掉 {n} 份孤儿工程文档(测试残留)', { n: scan.orphanDocsPurged }));
+      if (scan.orphanDocsPurged > 0) setNote(tCount('已顺手清掉 {n} 份孤儿工程文档(测试残留)', scan.orphanDocsPurged));
     } catch (err) {
       setFiles([]);
       setNote(t('扫描失败:{msg}', { msg: err instanceof Error ? err.message : String(err) }));

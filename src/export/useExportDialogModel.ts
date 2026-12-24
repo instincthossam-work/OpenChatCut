@@ -9,6 +9,7 @@ import {
   type TrackId,
 } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { sanitizeFileName } from '../media/fileName';
 import {
   DEFAULT_CUSTOM_BITRATE_MBPS,
@@ -215,7 +216,7 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
     subtitleFormat: subtitles.format, subtitleCaptions: subtitles.captions,
     nleFormat, includeMg: includeAvailableMg, mgItems, onClose,
   }, exportJobs);
-  const name = outputName(base, tab, video, subtitles, nleFormat, t('{n} 个透明 MOV 文件', { n: mgItems.length }));
+  const name = outputName(base, tab, video, subtitles, nleFormat, tCount('{n} 个透明 MOV 文件', mgItems.length));
   const qualityTag = qualityMode === 'master' ? ` · ${t('画质优先')}` : '';
   const codecLabel = video.codec === 'prores'
     ? 'MOV · ProRes 422 HQ'

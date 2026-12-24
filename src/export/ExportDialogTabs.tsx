@@ -2,6 +2,7 @@ import type { ProjectDoc, TimelineState } from '../editor/types';
 import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
   MAX_VIDEO_BITRATE_MBPS,
@@ -145,7 +146,7 @@ function MotionGraphicsTab({ count }: { count: number }) {
   return (
     <InfoCard
       icon="sparkles"
-      title={count ? t('{n} 个动态图层', { n: count }) : t('没有可导出的动态图层')}
+      title={count ? tCount('{n} 个动态图层', count) : t('没有可导出的动态图层')}
       text={count
         ? t('逐个生成带透明通道的 ProRes 4444 MOV，方便在其他工程中复用。')
         : t('先在时间线上添加 MG 动画，再从这里生成透明素材。')}

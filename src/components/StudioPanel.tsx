@@ -19,6 +19,7 @@ import {
   clearMotionDraft, emptyMotionDraft, loadMotionDraft, saveMotionDraft,
 } from '../generate/motion-draft';
 import { getLocale, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
   { kind: 'image', labelKey: '图片' },
@@ -234,7 +235,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               return (
                 <div key={a.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{a.name}</bdi></span>
-                  {used > 0 && <small>{t('已用 {n} 次', { n: used })}</small>}
+                  {used > 0 && <small>{tCount('已用 {n} 次', used)}</small>}
                   <button type="button" disabled={motionScenes.length >= MOTION_SCENE_LIMIT}
                     onClick={() => setMotionScenes((cur) => addScene(cur, a.src, a.name, newSceneId))}
                     style={{ fontSize: 12, marginInlineStart: 'auto' }}>
@@ -300,7 +301,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             </ol>
           )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
-          {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
+          {motionScenes.length > 0 && <small>{tCount('已选 {n} 个场景', motionScenes.length)} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
           {motionScenes.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
