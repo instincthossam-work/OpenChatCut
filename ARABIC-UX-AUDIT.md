@@ -1,6 +1,6 @@
 # تدقيق تجربة المستخدم العربية — OpenChatCut
 
-خيري (uyixegaqeta195-ui). آخر تحديث: 2026-12-24 09:45 EET، على `origin/main` عند `fa6e242`.
+خيري (uyixegaqeta195-ui). آخر تحديث: 2026-12-24 11:35 EET، على `origin/main` عند `fa6e242`.
 
 ## كيف اتعمل التدقيق — وحدوده
 
@@ -69,6 +69,21 @@
 | 6.5 | اسم النسخة المحفوظة واسم ملف التصدير في سجل التصدير | `VersionHistory.tsx:77`، `ExportHistory.tsx:78` | **اتصلّح** في PR #16 |
 | 6.6 | **مفيش جمع عربي في طبقة الترجمة** — لا `Intl.PluralRules` ولا مفاتيح جمع؛ كل نصوص العدّ بصيغة واحدة، فـ«3 مسار» بدل «3 مسارات» | `dict/ar/captions.ts:93,168`، `dict/ar/chat.ts:83,336,348`، طبقة `src/i18n/` نفسها | **مفتوح** — يحتاج تصميم، مش إصلاح سطر |
 | 6.7 | برومبت الوكيل بيحدد لغة الرد من لغة الواجهة (`agentLanguagePrompt`) → الوكيل بيجاوب بالعربي في الواجهة العربية | `src/agent/systemPrompt.ts:38-41` | سليم |
+
+## ٧. أسطح الاتجاه (تدقيق الكومبوننت، مش الشاشة)
+
+| # | البند | الموضع | الحالة |
+|---|---|---|---|
+| 7.1 | هوامش تلقائية فيزيائية (`marginLeft: 'auto'`) كانت بتثبّت العنصر على اليمين في LTR بس | 14 حالة: `PreviewPanel.tsx:295`، `AgentRunInspector.tsx:329`، `ChatComposer.tsx:172`، `DashboardViews.tsx:66,84`، `InspectorMediaControls.tsx:377`، `DesignStylePanelSections.tsx:116`، `McpGuide.tsx`، `MediaCleanupDialog.tsx`، `SkillsTabPanel.tsx` | **اتصلّح** في PR #16 |
+| 7.2 | حدود فيزيائية على حافة اللوحة (`borderLeft/Right`) | `ChatPanelView.tsx:40,261`، `ToolGroupRow.tsx:32`، `MediaPoolOverlays.tsx:227`، `ReviewCommentsButton.tsx:315` | **اتصلّح** في PR #16 (التايم لاين مستثنى عن قصد) |
+| 7.3 | حشو فيزيائي بيحجز مكان أيقونة/زر على جانب واحد | 14 حالة في 11 ملف تحت `src/components/settings/` | **اتصلّح** في PR #16 |
+| 7.4 | `textAlign: 'left'` في صفوف القوائم والقوائم المنسدلة | 16 حالة (شات، منتقي الموديل، متصفحات المكتبة، لوحة النص المفرّغ) | **اتصلّح** في PR #16 |
+| 7.5 | معرّفات الماكينة جوه نص عربي: مفتاح API، base URL، معرّف موديل، مسار مجلد، مسار تصدير، أمر CLI، operation id | `settingsVendorPane.tsx:419,459`، `ExportDestinationBar.tsx:26`، `ComposerModelPicker.tsx:61`، `ComposerToolbar.tsx:92`، `ApprovalDetails.tsx:24`، `AccountsHubPane.tsx:141` | **اتصلّح** في PR #16 |
+| 7.6 | نص المستخدم في حقول ومعروض: كابشن، شات، تعليق مراجعة، ماركر، فقرة نص مفرّغ، اسم مقطع/مسار | 12 حقل + 6 أسطح عرض | **اتصلّح** في PR #16 |
+| 7.7 | تواريخ بتاخد لغة نظام التشغيل مش لغة الواجهة | `AgentChangeLogMenu.tsx:64`، `AgentRunInspector.tsx:116`، `XaiOauthVendorPane.tsx:97`، `ExtensionInstalled.tsx:64` | **اتصلّح** في PR #16 |
+| 7.8 | زر اللغة كان بيكرّر بدل قائمة، وأول ضغطة من العربية بتوقع على الصينية | `TopBar.tsx:22-38`، `locale.ts:15` | **اتصلّح** في PR #16 (قائمة بأسماء اللغات بلغاتها) |
+| 7.9 | المفاتيح العربية في `StudioPanel.tsx` (32 مفتاح) ناقصة من الروسي، والروسي مالوش رجوع للإنجليزي | `dictRegistry.ts:47-53` (`uiFallback: EMPTY`) | **مفتوح** — الحل إعادة المفاتيح للصيني الأصلي، محتاج قرار ملكية |
+| 7.10 | صفحة الرفع من الموبايل بالعامية المصرية بينما التطبيق بالفصحى | `server/mobile-upload-service.ts:169` | **سؤال ذوق** لـMuse، مش عيب تقني |
 
 ---
 
