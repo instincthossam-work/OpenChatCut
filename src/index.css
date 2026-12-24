@@ -2123,3 +2123,20 @@ button, input, select { font: inherit; }
 [dir="rtl"] input[type="number"],
 [dir="rtl"] code,
 [dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
+/* Mixed Arabic + numeric spec lines (export header/footer): keep the spec
+   order (1920×1080, 30 fps, 10.0 Mbps) from bidi-swapping, aligned to the
+   inline end so they still sit on the Arabic reading side. */
+[dir="rtl"] .cc-export-main-header p { unicode-bidi: plaintext; }
+/* Ellipsis-truncated labels: base direction from the first strong character,
+   so Latin provider/template names clip at their end instead of losing their
+   first letters, while Arabic labels keep clipping on the left. */
+[dir="rtl"] .cc-track-name-title,
+[dir="rtl"] .cc-track-name-custom,
+[dir="rtl"] .cc-sequence-name,
+[dir="rtl"] .cc-template-name,
+[dir="rtl"] .cc-asset-name,
+[dir="rtl"] .cc-media-menu-item-label,
+[dir="rtl"] .cc-export-tab strong,
+[dir="rtl"] .cc-export-tab small { unicode-bidi: plaintext; }
+/* The Latin brand lockup must never mirror or clip inside the RTL topbar. */
+[dir="rtl"] .cc-chat-brand-copy { direction: ltr; }
