@@ -1,0 +1,139 @@
+import type { MotionKind } from './motion';
+
+/**
+ * One scene instance in the local motion-video sequence. Scenes are
+ * instances, not images: the same pool image can appear several times
+ * with different captions/motion/duration, and order is explicit.
+ */
+export interface MotionSceneDraft {
+  id: string;
+  src: string;
+  name: string;
+  caption: string;
+  /** '' = inherit the request-wide motion. */
+  motion: MotionKind | '';
+  /** '' = inherit the request-wide per-scene duration. */
+  seconds: number | '';
+}
+
+export const MOTION_SCENE_LIMIT = 12;
+export const MOTION_SCENE_MIN_SECONDS = 1;
+export const MOTION_SCENE_MAX_SECONDS = 30;
+export const MOTION_CROSSFADE_SECONDS = 0.5;
+export const MOTION_MAX_TOTAL_SECONDS = 120;
+
+export function addScene(
+  scenes: MotionSceneDraft[], src: string, name: string, makeId: () => string,
+): MotionSceneDraft[] {
+  if (scenes.length >= MOTION_SCENE_LIMIT) return scenes;
+  return [...scenes, { id: makeId(), src, name, caption: '', motion: '', seconds: '' }];
+}
+
+export function removeScene(scenes: MotionSceneDraft[], id: string): MotionSceneDraft[] {
+  return scenes.filter((s) => s.id !== id);
+}
+
+export function duplicateScene(
+  scenes: MotionSceneDraft[], id: string, makeId: () => string,
+): MotionSceneDraft[] {
+  const at = scenes.findIndex((s) => s.id === id);
+  if (at < 0 || scenes.length >= MOTION_SCENE_LIMIT) return scenes;
+  const copy = { ...scenes[at], id: makeId() };
+  return [...scenes.slice(0, at + 1), copy, ...scenes.slice(at + 1)];
+}
+
+export function moveScene(
+  scenes: MotionSceneDraft[], id: string, direction: -1 | 1,
+): MotionSceneDraft[] {
+  const at = scenes.findIndex((s) => s.id === id);
+  const to = at + direction;
+  if (at < 0 || to < 0 || to >= scenes.length) return scenes;
+  const next = [...scenes];
+  [next[at], next[to]] = [next[to], next[at]];
+  return next;
+}
+
+export function updateScene(
+  scenes: MotionSceneDraft[], id: string, patch: Partial<Omit<MotionSceneDraft, 'id'>>,
+): MotionSceneDraft[] {
+  return scenes.map((s) => (s.id === id ? { ...s, ...patch } : s));
+}
+
+/** Paste a script (one line per scene, or sentences) over the scenes in order. */
+export function distributeScript(
+  scenes: MotionSceneDraft[], script: string,
+): MotionSceneDraft[] {
+  const lines = script.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const parts = lines.length > 1 ? lines
+    : (lines[0] ?? '').split(/(?<=[.؟!؛])\s+/).map((l) => l.trim()).filter(Boolean);
+  if (parts.length === 0) return scenes;
+  return scenes.map((s, i) => (parts[i] ? { ...s, caption: parts[i].slice(0, 280) } : s));
+}
+
+export function motionDraftTotal(scenes: MotionSceneDraft[], defaultSeconds: number): number {
+  if (scenes.length === 0) return 0;
+  const sum = scenes.reduce((acc, s) => acc + (s.seconds || defaultSeconds), 0);
+  return sum - (scenes.length - 1) * MOTION_CROSSFADE_SECONDS;
+}
+
+/**
+ * Fit scene durations to a voice track so the clip ends with the audio
+ * instead of trimming/padding it. Longer captions (more spoken words)
+ * get proportionally more time; scenes without a caption get a small
+ * floor weight. Returns new drafts, or null when the audio cannot fit
+ * the per-scene (1–30s) / whole-clip (120s) limits.
+ */
+export function fitScenesToAudio(
+  scenes: MotionSceneDraft[], audioSeconds: number,
+): MotionSceneDraft[] | null {
+  const n = scenes.length;
+  if (n === 0 || !Number.isFinite(audioSeconds) || audioSeconds <= 0) return null;
+  if (audioSeconds > MOTION_MAX_TOTAL_SECONDS) return null;
+  // Scene durations overlap by the crossfade, so they must sum to more
+  // than the audible length.
+  const target = audioSeconds + (n - 1) * MOTION_CROSSFADE_SECONDS;
+  if (target < n * MOTION_SCENE_MIN_SECONDS || target > n * MOTION_SCENE_MAX_SECONDS) return null;
+
+  const weights = scenes.map((s) => Math.max(8, s.caption.trim().length));
+  const durations = new Array<number>(n).fill(0);
+  let remaining = target;
+  let open = weights.map((_, i) => i);
+  // Water-filling: share proportionally, pin scenes that hit a bound,
+  // then redistribute what is left among the rest.
+  while (open.length > 0) {
+    const weightSum = open.reduce((acc, i) => acc + weights[i], 0);
+    const pinned = open.filter((i) => {
+      const share = (remaining * weights[i]) / weightSum;
+      return share < MOTION_SCENE_MIN_SECONDS || share > MOTION_SCENE_MAX_SECONDS;
+    });
+    if (pinned.length === 0) {
+      for (const i of open) durations[i] = (remaining * weights[i]) / weightSum;
+      break;
+    }
+    for (const i of pinned) {
+      const share = (remaining * weights[i]) / weightSum;
+      durations[i] = share < MOTION_SCENE_MIN_SECONDS
+        ? MOTION_SCENE_MIN_SECONDS : MOTION_SCENE_MAX_SECONDS;
+      remaining -= durations[i];
+    }
+    open = open.filter((i) => !pinned.includes(i));
+    if (remaining < open.length * MOTION_SCENE_MIN_SECONDS
+      || remaining > open.length * MOTION_SCENE_MAX_SECONDS) return null;
+  }
+
+  // Round to tenths for a readable UI, then fix the drift on the longest
+  // scene that stays inside the bounds.
+  const rounded = durations.map((d) => Math.round(d * 10) / 10);
+  let drift = Math.round((target - rounded.reduce((a, d) => a + d, 0)) * 10) / 10;
+  const order = rounded.map((_, i) => i).sort((a, b) => rounded[b] - rounded[a]);
+  for (const i of order) {
+    if (drift === 0) break;
+    const adjusted = Math.round((rounded[i] + drift) * 10) / 10;
+    if (adjusted >= MOTION_SCENE_MIN_SECONDS && adjusted <= MOTION_SCENE_MAX_SECONDS) {
+      rounded[i] = adjusted;
+      drift = 0;
+    }
+  }
+  if (drift !== 0) return null;
+  return scenes.map((s, i) => ({ ...s, seconds: rounded[i] }));
+}
