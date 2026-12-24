@@ -81,4 +81,11 @@ export default {
   '按 SRT 时间调整场景时长': 'Fit scene durations to the SRT timing',
   '已导入 {n} 条字幕并按其时间调整场景时长': 'Applied {n} subtitles and fitted scene durations to their timing',
   '已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变': 'Applied {n} subtitles, but durations could not be fitted to the timing (fewer subtitles than scenes, or out of limits); durations unchanged',
+  'SRT 导入预览：{name}': 'SRT import preview: {name}',
+  '将导入 {n} 条字幕': 'Will import {n} subtitles',
+  '{m} 条超出视频时长将被跳过': '{m} beyond the clip length will be skipped',
+  '无法按其时间调整时长，时长将保持不变': 'Durations cannot be fitted to the timing and will stay unchanged',
+  '（无字幕）': '(no subtitle)',
+  '{a} 秒 → {b} 秒': '{a}s → {b}s',
+  '应用导入': 'Apply import',
 };
