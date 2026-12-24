@@ -98,7 +98,7 @@
     "verify:studio": "tsx shared/studio-catalog.verify.ts",
     "verify:rtl": "tsx src/i18n/locale.verify.ts",
     "check:ui-english": "node scripts/check-ui-english.verify.mjs && node scripts/check-ui-english.mjs",
-    "verify:ar-ux": "tsx --tsconfig tsconfig.app.json src/i18n/userTextDirection.verify.ts && tsx --tsconfig tsconfig.app.json src/i18n/localeDateFormat.verify.ts && tsx --tsconfig tsconfig.app.json src/i18n/nativeLanguageNames.verify.ts && tsx --tsconfig tsconfig.app.json src/components/topbarLanguageMenu.verify.tsx",
+    "verify:ar-ux": "tsx --tsconfig tsconfig.app.json src/i18n/userTextDirection.verify.ts && tsx --tsconfig tsconfig.app.json src/i18n/localeDateFormat.verify.ts && tsx --tsconfig tsconfig.app.json src/i18n/nativeLanguageNames.verify.ts && tsx --tsconfig tsconfig.app.json src/components/topbarLanguageMenu.verify.tsx && tsx --tsconfig tsconfig.app.json src/components/inspector/inspectorTabKeys.verify.ts",
     "verify:motion-video": "tsx server/plugins/motion-video.verify.ts"
   },
   "dependencies": {

@@ -244,7 +244,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           {motionImages.length > 0 && <small>{t('已选 {n} 个场景', { n: motionImages.length })} — {t('字幕将烧录到视频画面中')} — {t('总长约 {n} 秒', { n: motionTotal })}</small>}
           {motionImages.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
+              <textarea dir="auto" value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
                 placeholder={t('在此粘贴脚本，每行一个场景')}
                 aria-label={t('在此粘贴脚本，每行一个场景')} style={{ fontSize: 12 }} />
               <button type="button" disabled={!motionScript.trim()} onClick={distributeScript}
