@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
           ref: ${{ github.event.pull_request.head.sha }}
       - name: Check exact QA product parent
         run: |
@@ -47,5 +47,5 @@ jobs:
         with:
           name: compact-topbar-qa
           path: ${{ runner.temp }}/topbar-qa-artifacts
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7

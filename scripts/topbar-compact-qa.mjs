@@ -8,9 +8,9 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const origin = 'http://127.0.0.1:5199';
-const artifact = process.env.TIMELINE_ARTIFACT_DIR ?? 'timeline-ux-artifacts';
-const chromePath = process.env.TIMELINE_CHROME ?? 'google-chrome';
-const profile = await mkdtemp(join(tmpdir(), 'openchatcut-timeline-browser-'));
+const artifact = process.env.TOPBAR_QA_ARTIFACT_DIR ?? 'topbar-qa-artifacts';
+const chromePath = process.env.TOPBAR_QA_CHROME ?? 'google-chrome';
+const profile = await mkdtemp(join(tmpdir(), 'openchatcut-topbar-qa-browser-'));
 await mkdir(artifact, { recursive: true });
 const transcript = [];
 const summary = join(artifact, 'summary.txt');
@@ -120,7 +120,7 @@ try {
     const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
     await writeFile(join(artifact, name), Buffer.from(shot.data, 'base64'));
   }
-  captureFailure = () => screenshot('timeline-failure.png');
+  captureFailure = () => screenshot('topbar-failure.png');
   observeFailure = () => evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, mode:document.querySelector('.cc-timeline-mode-status')?.textContent, ready:document.readyState}))()`);
   async function click(selector) {
     const point = await evaluate(`(() => {const node = document.querySelector(${JSON.stringify(selector)}); if (!node || node.disabled) throw Error('button unavailable'); const r = node.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
