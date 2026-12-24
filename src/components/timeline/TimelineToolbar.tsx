@@ -15,6 +15,8 @@ import { SceneDetectionDialog } from '../../scene-detection/SceneDetectionDialog
 import { MotionTrackingDialog } from '../../tracking/MotionTrackingDialog';
 import { TrackCreateControl } from './TrackCreateControl';
 import { TimelineFrameRateControl } from './TimelineFrameRateControl';
+import { TimelineEditModes } from './TimelineEditModes';
+import './timeline-edit-modes.css';
 
 // Group spacing between toolbar clusters uses gaps without a visible divider.
 function ToolSep() {
@@ -150,28 +152,13 @@ export function TimelineToolbar({
       <div className="cc-timeline-tool-group">
         <TrackCreateControl commands={commands} />
         <ToolSep />
-        <TB icon="cursor" title={t('选择模式 (V)：拖动移动 / 裁剪首尾')} active={editMode === 'selection'} onClick={() => invokeAction('interaction-mode-selection', undefined, 'toolbar')} />
-        <TB icon="trim" title={t('修剪模式 (N)：裁剪片段边缘，后续片段自动跟随合缝（波纹）')} active={editMode === 'trim'} onClick={() => invokeAction('interaction-mode-trim', undefined, 'toolbar')} />
-        <TB
-          icon="swap"
-          title={t('滑移模式 (U)：保持时间线位置和时长，仅拖动源素材区间')}
-          active={editMode === 'slip'}
-          onClick={() => invokeAction('interaction-mode-slip', undefined, 'toolbar')}
-        />
-        <TB
-          icon="rateStretch"
-          title={editMode === 'rate-stretch'
-            ? t('退出比率拉伸，返回选择模式')
-            : t('比率拉伸：拖动片段首尾，保持源区间并改变播放速度')}
-          active={editMode === 'rate-stretch'}
-          onClick={() => invokeAction(
-            editMode === 'rate-stretch' ? 'interaction-mode-selection' : 'interaction-mode-rate-stretch',
-            undefined,
-            'toolbar',
-          )}
-        />
-        <TB icon="blade" title={t('刀片模式 (B)：点击片段在该处切分')} active={editMode === 'blade'} onClick={() => invokeAction('interaction-mode-blade', undefined, 'toolbar')} />
-        <TB icon="pencil" title={t('钢笔模式 (P)：在选中片段上点击绘制关键帧（视觉片段=透明度，音频片段=音量；纵向=值，拖点改帧/值，右键删点）')} active={editMode === 'pen'} onClick={() => invokeAction('interaction-mode-pen', undefined, 'toolbar')} />
+        <TimelineEditModes mode={editMode} onChange={(mode) => invokeAction(
+          mode === 'rate-stretch' && editMode === 'rate-stretch'
+            ? 'interaction-mode-selection'
+            : `interaction-mode-${mode}`,
+          undefined,
+          'toolbar',
+        )} />
         <TB icon="scissors" title={t('在播放头切分选中片段 (C)')} onClick={() => invokeAction('split', undefined, 'toolbar')} />
         <TB icon="magnet" title={snapping ? t('磁性吸附：开 (S)') : t('磁性吸附：关 (S)')} active={snapping} onClick={() => invokeAction('snapping', undefined, 'toolbar')} />
         <ToolSep />
