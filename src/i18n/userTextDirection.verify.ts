@@ -196,4 +196,9 @@ const exportTabs = readFileSync(new URL('../export/ExportDialogTabs.tsx', import
 assert.ok(/className="cc-export-select" dir="auto" value=\{draftName\}/.test(exportTabs), 'draft name follows its own script');
 assert.ok(/className="cc-export-select" dir="ltr" placeholder="~\/Movies/.test(exportTabs), 'draft path is LTR');
 
+
+// Assistant markdown: a fenced code block must stay LTR inside the Arabic UI.
+const markdown = readFileSync(new URL('../components/chat/Markdown.tsx', import.meta.url), 'utf8');
+assert.ok(/pre: \(\{ children \}\) => <pre dir="ltr">/.test(markdown), 'markdown code blocks are LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);

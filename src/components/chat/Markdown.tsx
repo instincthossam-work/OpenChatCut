@@ -22,6 +22,11 @@ export function Markdown({ text, style }: MarkdownProps) {
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noreferrer">{children}</a>
           ),
+          // A fenced code block is machine text: inside the Arabic UI it would
+          // inherit dir=rtl and print with the punctuation and indentation on the
+          // wrong side. Inline code is left alone so an Arabic word in backticks
+          // still follows the sentence.
+          pre: ({ children }) => <pre dir="ltr">{children}</pre>,
           table: ({ children }) => (
             <div className="cc-md-table-scroll" tabIndex={0}>
               <table>{children}</table>
