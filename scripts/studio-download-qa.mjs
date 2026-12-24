@@ -22,7 +22,9 @@ export async function verifyStudioDownloads(ctx) {
   const studio='section[aria-label="الاستوديو"]';
   const assertPopup=async(width)=>{
     await viewport(width,800);
-    const box=await eventually(()=>evaluate(`(() => {const n=document.querySelector('.cc-studio-popover');if(!n)return null;const r=n.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+20;const hit=document.elementFromPoint(x,y);return {width:innerWidth,x:r.x,y:r.y,right:r.right,bottom:r.bottom,portal:n.parentElement===document.body,position:getComputedStyle(n).position,hittable:!!hit&&n.contains(hit)};})()`),'portal geometry');
+    const read=()=>evaluate(`(() => {const n=document.querySelector('.cc-studio-popover'),button=document.querySelector('button[aria-label="الاستوديو"]');if(!n||!button)return null;const r=n.getBoundingClientRect(),a=button.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+20);const w=Math.min(420,innerWidth-16),expected=Math.max(8,Math.min(a.right-w,innerWidth-w-8)),top=Math.max(8,Math.min(a.bottom+6,innerHeight-200));return {width:innerWidth,x:r.x,y:r.y,right:r.right,bottom:r.bottom,expected,top,portal:n.parentElement===document.body,position:getComputedStyle(n).position,hittable:!!hit&&n.contains(hit)};})()`);
+    const matches=b=>b&&b.width===width&&b.hittable&&Math.abs(b.x-b.expected)<2&&Math.abs(b.y-b.top)<2;
+    const box=await eventually(async()=>{const first=await read();if(!matches(first))return null;await new Promise(r=>setTimeout(r,120));const second=await read();return matches(second)&&Math.abs(first.x-second.x)<2?second:null;},'settled exact anchored portal geometry',15000);
     assert.ok(box.portal && box.position==='fixed' && box.hittable && box.x>=0 && box.y>=0 && box.right<=box.width && box.bottom<=800,JSON.stringify(box));
     report('Studio popup actual geometry '+JSON.stringify(box));
   };
