@@ -18,7 +18,7 @@ function ExportDialogHeader({ base, state, onClose }: Omit<ExportDialogShellProp
     <header className="cc-export-header">
       <div>
         <h2 id="cc-export-title">{t('导出')}</h2>
-        <p>{base} · {state.width}×{state.height} · {state.fps} fps</p>
+        <p>{base} · <span dir="ltr">{state.width}×{state.height} · {state.fps} fps</span></p>
       </div>
       <button type="button" className="cc-export-close" onClick={onClose} title={t('关闭')}>
         <Icon name="x" size={16} />
