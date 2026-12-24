@@ -46,12 +46,29 @@ function RuntimeVideo({ browserRenderer, style, ...props }: RuntimeVideoProps) {
   const { objectFit, ...browserStyle } = style ?? {};
   // QA-ONLY temporary instrumentation; not a product patch. Source is the synthetic
   // loopback fixture inside the isolated CI browser. Do not merge this branch.
-  const qaGlobal = globalThis as typeof globalThis & { __dotRenderQa?: { src: string; frames: number; errors: number; lastError?: string } };
+  const qaGlobal = globalThis as typeof globalThis & { __dotRenderQa?: { src: string; frames: number; errors: number; lastError?: string; samples: Array<{ width?: number; height?: number; rgb?: number[]; error?: string }> } };
   if (!qaGlobal.__dotRenderQa || qaGlobal.__dotRenderQa.src !== props.src) {
-    qaGlobal.__dotRenderQa = { src: props.src, frames: 0, errors: 0 };
+    qaGlobal.__dotRenderQa = { src: props.src, frames: 0, errors: 0, samples: [] };
   }
   return <BrowserVideo {...props} style={browserStyle} objectFit={objectFit as BrowserVideoProps['objectFit']}
-    onVideoFrame={() => { if (qaGlobal.__dotRenderQa?.src === props.src) qaGlobal.__dotRenderQa.frames++; }}
+    onVideoFrame={(frame) => {
+      const stats = qaGlobal.__dotRenderQa;
+      if (!stats || stats.src !== props.src) return;
+      stats.frames++;
+      if (stats.samples.length >= 4) return;
+      // Read the callback frame once into a separate 1px canvas; never close
+      // or mutate a frame owned by the renderer.
+      const info = frame as unknown as { displayWidth?: number; displayHeight?: number; width?: number; height?: number };
+      const sample: typeof stats.samples[number] = { width: info.displayWidth ?? info.width, height: info.displayHeight ?? info.height };
+      try {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('no 2d context for QA sample');
+        ctx.drawImage(frame as unknown as CanvasImageSource, 0, 0, 1, 1);
+        sample.rgb = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      } catch (error) { sample.error = error instanceof Error ? error.message : String(error); }
+      stats.samples.push(sample);
+    }}
     onError={(error) => {
       if (qaGlobal.__dotRenderQa?.src === props.src) {
         qaGlobal.__dotRenderQa.errors++;

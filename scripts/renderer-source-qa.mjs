@@ -302,6 +302,8 @@ try {
     assert.equal(originOnly.origin, origin, 'only a local synthetic source');
     assert.ok(originOnly.pathname.startsWith('/media/'), 'only the synthetic media route');
     report('Exact resolved Player source + frame callbacks before native A/B: ' + JSON.stringify(stats));
+    report('Canvas and overlay geometry: '+JSON.stringify(await evaluate(`(() => {const c=document.querySelector('.cc-preview-canvas canvas'); if(!c) return null;const r=c.getBoundingClientRect();const describe=e=>{const z=getComputedStyle(e),b=e.getBoundingClientRect();return {tag:e.tagName,className:typeof e.className==='string'?e.className:'',x:b.x,y:b.y,width:b.width,height:b.height,opacity:z.opacity,visibility:z.visibility,display:z.display,zIndex:z.zIndex,background:z.backgroundColor,transform:z.transform}};return {canvas:describe(c),stack:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,9).map(describe)}})()`)));
+
     const result = await evaluate(`(async () => {
       const video = document.createElement('video');
       video.muted = true;
@@ -363,6 +365,7 @@ try {
       if (latest) await writeFile(join(artifact, 'dashboard-playback-diagnostic.png'), latest.png);
       assert.notEqual(observed, before, 'actual Play control progressed the transport timecode');
       report(`Actual Play: ${before} -> ${observed}; teal=${playbackTeal}; RGB=${latest?.rgb?.join(',') ?? 'unavailable'}`);
+      report('Callback samples after Play: '+JSON.stringify(await evaluate("globalThis.__dotRenderQa ?? null")));
     } catch (playError) {
       report(`Play diagnostic could not complete: ${playError.message}`);
     }
