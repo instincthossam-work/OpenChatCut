@@ -31,16 +31,21 @@ export function unpackedPath(path: string): string {
  * production dependencies, so media import does not depend on the user's PATH.
  */
 export function ffmpegBin(): string {
+  // The static binary is fetched by an install script; a copied/zipped tree
+  // may carry the package without the binary. Fall back to PATH instead of
+  // returning a path that cannot spawn.
+  const bundled = ffmpegStatic ? unpackedPath(ffmpegStatic) : null;
   return process.env.OPENCHATCUT_FFMPEG
     ?? process.env.FFMPEG_PATH
-    ?? (ffmpegStatic ? unpackedPath(ffmpegStatic) : null)
+    ?? (bundled && existsSync(bundled) ? bundled : null)
     ?? 'ffmpeg';
 }
 
 export function ffprobeBin(): string {
+  const bundled = ffprobeInstaller.path ? unpackedPath(ffprobeInstaller.path) : null;
   return process.env.OPENCHATCUT_FFPROBE
     ?? process.env.FFPROBE_PATH
-    ?? (ffprobeInstaller.path ? unpackedPath(ffprobeInstaller.path) : null)
+    ?? (bundled && existsSync(bundled) ? bundled : null)
     ?? 'ffprobe';
 }
 

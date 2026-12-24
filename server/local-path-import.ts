@@ -140,6 +140,10 @@ export async function importAgentPaths(
   const knownHashes = new Set(request.knownHashes);
   const pinnedUploadDirectory = await canonicalCurrentUploadDirectory();
   for (const candidate of candidates) {
+    // importDirectoryCandidate reports the underlying failure only through
+    // reportError; capture it so a retryable failure (e.g. ffprobe cannot
+    // spawn) surfaces its cause instead of a generic message.
+    let reportedError: unknown;
     const candidateRequest: DirectoryCandidateRequest = {
       sourcePath: candidate.path,
       root: candidate.root,
@@ -148,6 +152,7 @@ export async function importAgentPaths(
       knownHashes,
       cancelled: () => false,
       signal: new AbortController().signal,
+      reportError: (error) => { reportedError = error; },
     };
     try {
       const result = await importDirectoryCandidate(candidateRequest);
@@ -155,7 +160,12 @@ export async function importAgentPaths(
         imported.push(result.prepared.file);
         knownHashes.add(result.prepared.file.contentHash);
       } else if (result.status === 'retry') {
-        errors.push({ path: candidate.path, error: 'import failed and can be retried' });
+        const cause = reportedError instanceof Error ? reportedError.message
+          : reportedError !== undefined ? String(reportedError) : '';
+        errors.push({
+          path: candidate.path,
+          error: cause ? `import failed and can be retried: ${cause}` : 'import failed and can be retried',
+        });
       } else if (result.status === 'unsupported') {
         unsupportedFiles.push(candidate.name);
       } else {
