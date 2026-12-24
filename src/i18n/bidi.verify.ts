@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isolateLtr, isolateRatios } from './bidi.ts';
+import { isolateLtr, isolateRatios } from './bidi';
 
 const LRI = '\u2066';
 const PDI = '\u2069';
