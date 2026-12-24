@@ -16,7 +16,7 @@ const ok = parseMotionVideoRequest({ src: '/media/uploads/hero.png' });
 assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
-  audioSrc: undefined,
+  audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -93,11 +93,34 @@ for (const bad of [
   { scenes: [{ src: '/media/uploads/a.png', durationSeconds: 31 }] },
   { src: '/media/uploads/hero.png', audioSrc: '/media/uploads/clip.mp4' },
   { src: '/media/uploads/hero.png', audioSrc: '/media/uploads/../secret.mp3' },
+  { src: '/media/uploads/hero.png', musicSrc: '/media/uploads/clip.mp4' },
+  { src: '/media/uploads/hero.png', musicVolume: 2 },
+  { src: '/media/uploads/hero.png', musicVolume: -0.1 },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
   },
 ]) assert.throws(() => parseMotionVideoRequest(bad), undefined, JSON.stringify(bad));
+
+// Background music: parsed + volume default/override.
+const mus = parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3',
+  musicSrc: '/media/uploads/bed.mp3', musicVolume: 0.2,
+});
+assert.equal(mus.musicSrc, '/media/uploads/bed.mp3');
+assert.equal(mus.musicVolume, 0.2);
+const musFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicVolume: 0.2,
+});
+assert.ok(musFilter.includes('[2:a]') && musFilter.includes('volume=0.200'));
+assert.ok(musFilter.includes('afade=t=in') && musFilter.includes('afade=t=out:st=3.000'));
+assert.ok(musFilter.includes('amix=inputs=2') && musFilter.includes('[aout]'));
+const musOnly = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true,
+});
+assert.ok(musOnly.includes('[1:a]') && musOnly.includes('[music]anull[aout]'));
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -207,8 +230,35 @@ try {
     '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', variedOut,
   ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
   assert.ok(variedDur > 5.3 && variedDur < 5.7, `varied duration ${variedDur}`);
+  // Real music render: 1s music bed looped under a 1s voice on a 3.5s
+  // clip — audio must span the clip and stay audible past the voice end.
+  const bed = join(dir, 'bed.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'sine=frequency=220:duration=1', bed],
+    { stdio: 'ignore' });
+  const musOut = join(dir, 'music.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: stills[0], motion: 'zoom-in' },
+      { inputPath: stills[1], motion: 'pan-left' },
+    ],
+    audioPath: tone, musicPath: bed, musicVolume: 0.5,
+    outputPath: musOut, durationSeconds: 2, ratio: '9:16',
+  });
+  const musDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', musOut,
+  ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+  assert.ok(musDur > 3.3 && musDur < 3.7, `music clip duration ${musDur}`);
+  const tail = execFileSync(ffmpegBin(), [
+    '-v', 'error', '-ss', '2.5', '-i', musOut, '-t', '0.8',
+    '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-',
+  ], { maxBuffer: 1024 * 1024 });
+  let peak = 0;
+  for (let i = 0; i + 1 < tail.length; i += 2) {
+    peak = Math.max(peak, Math.abs(tail.readInt16LE(i)));
+  }
+  assert.ok(peak > 1000, `looped music tail peak ${peak} (voice ended at 1s)`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('motion-video.verify: ok (validation, filters, ASS captions, real single + 3-scene crossfade + varied-duration render with padded aac audio + burned Arabic captions)');
+console.log('motion-video.verify: ok (validation, filters, ASS captions, real single + 3-scene crossfade + varied-duration + looped background-music-under-voice render with padded aac audio + burned Arabic captions)');

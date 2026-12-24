@@ -33,6 +33,8 @@ export const MOTION_MAX_TOTAL_SECONDS = 120;
 export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
 export const MOTION_MAX_CAPTION_CHARS = 280;
+export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
+export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
 const MAX_JSON = 32 * 1024;
@@ -51,8 +53,12 @@ export interface MotionVideoRequest {
   /** First scene's src (kept for single-image callers). */
   src: string;
   scenes: MotionSceneRequest[];
-  /** Optional voice/music track from the media pool, fitted to the clip. */
+  /** Optional voice track from the media pool, fitted to the clip. */
   audioSrc?: string;
+  /** Optional background-music track: looped, faded, mixed under voice. */
+  musicSrc?: string;
+  /** Background-music gain 0–1 (default MOTION_DEFAULT_MUSIC_VOLUME). */
+  musicVolume: number;
   /** Seconds per scene. */
   durationSeconds: number;
   /** Default camera move for scenes that do not name their own. */
@@ -183,6 +189,24 @@ function parseCaption(value: unknown): string | undefined {
   return caption;
 }
 
+function parseAudioSrc(value: unknown, field: string): string | undefined {
+  if (value === undefined || String(value).trim() === '') return undefined;
+  const src = String(value).trim();
+  const name = uploadNameFromSrc(src);
+  if (!name) throw new Error(`${field} must be /media/uploads/<safe-name>`);
+  if (!AUDIO_EXTS.has(extname(name).toLowerCase())) {
+    throw new Error(`${field} must be an audio file (mp3/wav/m4a/aac/ogg/flac)`);
+  }
+  return src;
+}
+
+function parseMusicVolume(value: unknown): number {
+  if (value === undefined || value === null || value === '') return MOTION_DEFAULT_MUSIC_VOLUME;
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0 || v > 1) throw new Error('musicVolume must be 0–1');
+  return v;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -207,22 +231,16 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     const caption = parseCaption(b.caption);
     scenes = [{ src: parseSceneSrc(b.src), motion, durationSeconds, ...(caption ? { caption } : {}) }];
   }
-  let audioSrc: string | undefined;
-  if (b.audioSrc !== undefined && String(b.audioSrc).trim() !== '') {
-    audioSrc = String(b.audioSrc).trim();
-    const name = uploadNameFromSrc(audioSrc);
-    if (!name) throw new Error('audioSrc must be /media/uploads/<safe-name>');
-    if (!AUDIO_EXTS.has(extname(name).toLowerCase())) {
-      throw new Error('audioSrc must be an audio file (mp3/wav/m4a/aac/ogg/flac)');
-    }
-  }
+  const audioSrc = parseAudioSrc(b.audioSrc, 'audioSrc');
+  const musicSrc = parseAudioSrc(b.musicSrc, 'musicSrc');
+  const musicVolume = parseMusicVolume(b.musicVolume);
   const totalSeconds = motionTotalSeconds(scenes.map((sc) => sc.durationSeconds));
   if (totalSeconds > MOTION_MAX_TOTAL_SECONDS) {
     throw new Error(`whole clip must be at most ${MOTION_MAX_TOTAL_SECONDS} seconds`);
   }
   const ratio = String(b.ratio ?? '9:16') as MotionRatio;
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
-  return { src: scenes[0].src, scenes, audioSrc, durationSeconds, motion, ratio, totalSeconds };
+  return { src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, durationSeconds, motion, ratio, totalSeconds };
 }
 
 function uploadNameFromSrc(src: string): string | null {
@@ -271,6 +289,9 @@ export function motionSequenceFilter(args: {
   scenes: { motion: MotionKind; durationSeconds: number }[];
   ratio: MotionRatio;
   hasAudio: boolean;
+  /** Background music input follows the voice input (or scenes if no voice). */
+  hasMusic?: boolean;
+  musicVolume?: number;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
 }): string {
@@ -289,9 +310,25 @@ export function motionSequenceFilter(args: {
   }
   if (args.scenes.length === 1) parts.push('[v0]null[vout]');
   if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
-  if (args.hasAudio) {
-    const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
-    parts.push(`[${args.scenes.length}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
+  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
+  const voiceIdx = args.scenes.length;
+  const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
+  if (args.hasAudio && !args.hasMusic) {
+    parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
+  }
+  if (args.hasMusic) {
+    // Music input is fed with -stream_loop -1, so it never runs out:
+    // trim to the clip, apply gain, fade in/out so it never cuts hard.
+    const vol = (args.musicVolume ?? MOTION_DEFAULT_MUSIC_VOLUME).toFixed(3);
+    const fade = Math.min(MOTION_MUSIC_FADE_SECONDS, total / 2);
+    const fadeOutAt = Math.max(0, total - fade).toFixed(3);
+    parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
+    if (args.hasAudio) {
+      parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[voice]`);
+      parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+    } else {
+      parts.push('[music]anull[aout]');
+    }
   }
   return parts.join(';');
 }
@@ -317,6 +354,8 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
 export async function renderMotionSequence(args: {
   scenes: { inputPath: string; motion: MotionKind; caption?: string; durationSeconds?: number }[];
   audioPath?: string;
+  musicPath?: string;
+  musicVolume?: number;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
@@ -336,15 +375,18 @@ export async function renderMotionSequence(args: {
   const ffmpegArgs = ['-y', ...ffmpegThreadArgs()];
   for (const scene of args.scenes) ffmpegArgs.push('-loop', '1', '-i', scene.inputPath);
   if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
+  if (args.musicPath) ffmpegArgs.push('-stream_loop', '-1', '-i', args.musicPath);
   ffmpegArgs.push(
     '-filter_complex', motionSequenceFilter({
       scenes: args.scenes.map((s, i) => ({ motion: s.motion, durationSeconds: sceneSeconds[i] })),
       ratio: args.ratio,
       hasAudio: Boolean(args.audioPath),
+      hasMusic: Boolean(args.musicPath),
+      musicVolume: args.musicVolume,
       captionsFile: ass ? 'captions.ass' : undefined,
     }),
     '-map', ass ? '[vcap]' : '[vout]',
-    ...(args.audioPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
+    ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-t', total.toFixed(3),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
     '-movflags', '+faststart', '-f', 'mp4',
@@ -421,13 +463,19 @@ export function motionVideoPlugin(): Plugin {
           scenes.push({ inputPath, motion: scene.motion, caption: scene.caption, durationSeconds: scene.durationSeconds });
         }
         let audioPath: string | undefined;
-        if (request.audioSrc) {
-          const audioName = uploadNameFromSrc(request.audioSrc) as string;
-          audioPath = resolveUploadFile(audioName) ?? undefined;
-          if (!audioPath) {
-            sendJson(res, 404, { error: `media not found: ${audioName}` });
+        let musicPath: string | undefined;
+        for (const [src, assign] of [
+          [request.audioSrc, (v: string) => { audioPath = v; }],
+          [request.musicSrc, (v: string) => { musicPath = v; }],
+        ] as const) {
+          if (!src) continue;
+          const name = uploadNameFromSrc(src) as string;
+          const resolved = resolveUploadFile(name);
+          if (!resolved) {
+            sendJson(res, 404, { error: `media not found: ${name}` });
             return;
           }
+          assign(resolved);
         }
         const name = uploadNameFromSrc(request.src) as string;
         const stem = name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]+/g, '_').slice(0, 60) || 'image';
@@ -438,7 +486,8 @@ export function motionVideoPlugin(): Plugin {
         try {
           await mkdir(dir, { recursive: true });
           await renderMotionSequence({
-            scenes, audioPath, outputPath: partPath,
+            scenes, audioPath, musicPath, musicVolume: request.musicVolume,
+            outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
           });
           const info = await stat(partPath);
@@ -449,6 +498,7 @@ export function motionVideoPlugin(): Plugin {
             durationSeconds: request.totalSeconds,
             scenes: request.scenes.length,
             hasAudio: Boolean(audioPath),
+            hasMusic: Boolean(musicPath),
             hasCaptions: request.scenes.some((s) => s.caption),
             motion: request.motion,
             ratio: request.ratio,
