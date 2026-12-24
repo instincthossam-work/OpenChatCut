@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-const documentElement = { lang: 'en' };
+const documentElement = { lang: 'en', dir: 'ltr' };
 let persistedLocale = 'it';
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
@@ -21,5 +21,12 @@ assert.equal(documentElement.lang, 'it', 'the persisted locale must set the init
 setLocale('zh');
 assert.equal(persistedLocale, 'zh');
 assert.equal(documentElement.lang, 'zh-CN');
+assert.equal(documentElement.dir, 'ltr');
+setLocale('ar');
+assert.equal(persistedLocale, 'ar');
+assert.equal(documentElement.lang, 'ar');
+assert.equal(documentElement.dir, 'rtl', 'Arabic must mirror the UI');
+setLocale('en');
+assert.equal(documentElement.dir, 'ltr', 'leaving Arabic restores LTR');
 
 console.log('locale.verify: persisted and changed locales update the document language');

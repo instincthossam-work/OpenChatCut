@@ -10,9 +10,16 @@ import { ensureLocaleDict, localeDictReady, localeDicts } from './dictRegistry';
 
 export { ensureLocaleDict } from './dictRegistry';
 
-export type Locale = 'zh' | 'en' | 'it' | 'ru';
+export type Locale = 'zh' | 'en' | 'it' | 'ru' | 'ar';
 
-export const ALL_LOCALES: readonly Locale[] = ['zh', 'en', 'it', 'ru'];
+export const ALL_LOCALES: readonly Locale[] = ['ar', 'zh', 'en', 'it', 'ru'];
+
+/** Right-to-left locales: the whole UI mirrors via document.dir. */
+export const RTL_LOCALES: ReadonlySet<Locale> = new Set(['ar']);
+
+export function localeDirection(locale: Locale): 'rtl' | 'ltr' {
+  return RTL_LOCALES.has(locale) ? 'rtl' : 'ltr';
+}
 
 const STORAGE_KEY = 'cc.locale';
 const DOCUMENT_LANG: Record<Locale, string> = {
@@ -20,6 +27,7 @@ const DOCUMENT_LANG: Record<Locale, string> = {
   en: 'en',
   it: 'it',
   ru: 'ru',
+  ar: 'ar',
 };
 
 function systemLocale(): Locale {
@@ -28,6 +36,7 @@ function systemLocale(): Locale {
     if (tag.startsWith('zh')) return 'zh';
     if (tag.startsWith('it')) return 'it';
     if (tag.startsWith('ru')) return 'ru';
+    if (tag.startsWith('ar')) return 'ar';
     return 'en';
   } catch {
     return 'en';
@@ -37,7 +46,7 @@ function systemLocale(): Locale {
 function readInitial(): Locale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'zh' || stored === 'en' || stored === 'it' || stored === 'ru') return stored;
+    if (stored === 'zh' || stored === 'en' || stored === 'it' || stored === 'ru' || stored === 'ar') return stored;
   } catch {
     // Private mode / storage disabled → system language below.
   }
@@ -45,7 +54,10 @@ function readInitial(): Locale {
 }
 
 let current: Locale = readInitial();
-if (typeof document !== 'undefined') document.documentElement.lang = DOCUMENT_LANG[current];
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = DOCUMENT_LANG[current];
+  document.documentElement.dir = localeDirection(current);
+}
 const subscribers = new Set<() => void>();
 
 export function getLocale(): Locale {
@@ -58,10 +70,11 @@ export function subscribeLocale(onChange: () => void): () => void {
   return () => { subscribers.delete(onChange); };
 }
 
-export function localeLanguageName(locale: Locale): 'Chinese' | 'English' | 'Italian' | 'Russian' {
+export function localeLanguageName(locale: Locale): 'Chinese' | 'English' | 'Italian' | 'Russian' | 'Arabic' {
   if (locale === 'zh') return 'Chinese';
   if (locale === 'it') return 'Italian';
   if (locale === 'ru') return 'Russian';
+  if (locale === 'ar') return 'Arabic';
   return 'English';
 }
 
@@ -86,6 +99,7 @@ export function setLocale(next: Locale): void {
   } catch { /* If the private mode cannot be saved, it will only affect this session */ }
   if (typeof document !== 'undefined') {
     document.documentElement.lang = DOCUMENT_LANG[next];
+    document.documentElement.dir = localeDirection(next);
   }
   // Switch the UI now — an unloaded dictionary renders the Chinese original
   // rather than nothing — then re-render once the dictionary lands. In practice
