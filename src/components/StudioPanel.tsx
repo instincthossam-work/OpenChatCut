@@ -24,7 +24,9 @@ import {
   saveMotionDraft, saveNamedMotionDraft,
   type MotionDraft, type NamedMotionDraft,
 } from '../generate/motion-draft';
-import { buildMotionSrt, hasMotionCaptions } from '../generate/motion-srt';
+import {
+  MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, hasMotionCaptions,
+} from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
 
@@ -133,6 +135,24 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     if (!srt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
+  };
+  // SRT import spreads an external subtitle file over the scenes,
+  // replacing current captions; durations stay as they are.
+  const srtInputRef = useRef<HTMLInputElement>(null);
+  const importSrtFile = async (file: File | undefined) => {
+    if (!file) return;
+    const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
+      ? await file.text().catch(() => null) : null;
+    const applied = applyMotionSrt(motionScenes, motionSeconds, raw);
+    if (!applied) {
+      setMessage(t('SRT 文件无效，未导入任何内容'));
+      return;
+    }
+    setMotionScenes(applied.scenes);
+    setMessage(applied.skippedCues > 0
+      ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
+        { n: applied.appliedCues, m: applied.skippedCues })
+      : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
   };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
@@ -455,7 +475,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   style={{ fontSize: 12 }}>
                   {t('导出字幕 SRT')}
                 </button>
+                <button type="button" onClick={() => srtInputRef.current?.click()}
+                  style={{ fontSize: 12 }}>
+                  {t('导入字幕 SRT')}
+                </button>
+                <input ref={srtInputRef} type="file" accept=".srt,text/plain" hidden
+                  aria-label={t('导入字幕 SRT')}
+                  onChange={(e) => { void importSrtFile(e.target.files?.[0]); e.target.value = ''; }} />
                 <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
+                <small>{t('导入的 SRT 将替换当前场景字幕（时长不变）')}</small>
               </div>
             </div>
           )}

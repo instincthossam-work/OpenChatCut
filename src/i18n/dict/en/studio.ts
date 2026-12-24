@@ -73,4 +73,9 @@ export default {
   '已导入 {n} 个草稿到草稿库': 'Imported {n} drafts into the library',
   '导出字幕 SRT': 'Export subtitles SRT',
   '字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台': 'The subtitle file uses the same timing as the burned captions; upload it to YouTube etc.',
+  '导入字幕 SRT': 'Import subtitles SRT',
+  '导入的 SRT 将替换当前场景字幕（时长不变）': 'Imported SRT is spread by scene timing and replaces current captions (durations unchanged)',
+  '已导入 {n} 条字幕到场景': 'Applied {n} subtitles to the scenes',
+  '已导入 {n} 条字幕，{m} 条超出视频时长未导入': 'Applied {n} subtitles; {m} beyond the clip length were skipped',
+  'SRT 文件无效，未导入任何内容': 'That SRT file is not valid; nothing was imported',
 };
