@@ -65,7 +65,6 @@ export function CaptionCueEditor({ captions, items, fps, onUpdate, onSeekMs }: C
                 {editIdx === k ? (
                   <div className="cc-cap-cue-edit">
                     <textarea dir="auto"
-                      dir="auto"
                       value={draft}
                       autoFocus
                       rows={2}

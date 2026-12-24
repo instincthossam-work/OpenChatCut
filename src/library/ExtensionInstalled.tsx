@@ -1,4 +1,5 @@
 import { useT } from '../i18n/locale';
+import { documentLocaleTag } from '../i18n/documentLocaleTag';
 import type { InstalledPack } from '../plugins/store';
 import { theme } from '../theme';
 import { EXTENSION_TYPE_LABEL, packCounts, secondaryButton } from './ExtensionCenterModel';
