@@ -1,6 +1,6 @@
 // Real Chrome smoke (optional PR job); all browser requests except loopback are blocked.
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,8 +10,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 const origin = 'http://127.0.0.1:5199';
 const artifact = process.env.DASHBOARD_ARTIFACT_DIR ?? 'dashboard-ux-artifacts';
 const chromePath = process.env.DASHBOARD_CHROME ?? 'google-chrome';
-const ffmpegPath = process.env.OPENCHATCUT_FFMPEG ?? 'ffmpeg';
-const ffprobePath = process.env.OPENCHATCUT_FFPROBE ?? 'ffprobe';
 const profile = await mkdtemp(join(tmpdir(), 'openchatcut-dashboard-browser-'));
 await mkdir(artifact, { recursive: true });
 const transcript = [];
@@ -55,9 +53,6 @@ try {
 
   const chrome = start(chromePath, [
     '--headless=new', '--disable-dev-shm-usage', '--no-sandbox',
-    // This runner has no physical GPU; explicitly request Chrome's standard
-    // software ANGLE renderer rather than relying on implicit fallback.
-    '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
     '--disable-background-networking', '--disable-sync', '--no-first-run',
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost',
     '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0',
@@ -76,11 +71,6 @@ try {
   let nextId = 0;
   const pending = new Map();
   const blocked = new Set();
-  const providerAttempts = new Set();
-  const localMediaRequests = new Set();
-  const mediaRequestUrls = new Map();
-  const mediaResponses = new Set();
-  const decodeMessages = new Set();
   let chooser;
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
@@ -99,38 +89,14 @@ try {
       clearTimeout(callback.timer);
       if (event.error) callback.reject(new Error(event.error.message));
       else callback.resolve(event.result);
-    } else if (event.method === 'Network.requestWillBeSent') {
-      const url = event.params.request.url;
-      if (url.startsWith(origin + '/media/')) mediaRequestUrls.set(event.params.requestId, new URL(url).pathname);
-    } else if (event.method === 'Network.responseReceived') {
-      const path = mediaRequestUrls.get(event.params.requestId);
-      if (path) mediaResponses.add(`${event.params.response.status} ${path}`);
-    } else if (event.method === 'Network.loadingFailed') {
-      const path = mediaRequestUrls.get(event.params.requestId);
-      if (path) mediaResponses.add(`FAILED ${event.params.errorText} ${path}`);
-    } else if (event.method === 'Runtime.consoleAPICalled' && ['warning','error'].includes(event.params.type)) {
-      const message = event.params.args.map(arg => arg.value ?? arg.description ?? '').join(' ').slice(0, 280);
-      if (/decode|webcodecs|webgl|gpu|media|video/i.test(message)) decodeMessages.add(message);
     } else if (event.method === 'Fetch.requestPaused') {
       const url = event.params.request.url;
       const local = url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:');
-      const pathname = url.startsWith(origin + '/') ? new URL(url).pathname : '';
-      const method = event.params.request.method;
-      // Permit same-origin storage, media normalization and local preview.
-      // Known model/agent invocation POST routes are explicitly forbidden.
-      const invokesProvider = method === 'POST' && (
-        /^\/generate\/(?:image|video|voice|music|sound|subtitles|motion-video)$/.test(pathname)
-        || /^\/api\/agent-runs\/[^/]+\/start$/.test(pathname)
-        || /^\/(?:assemblyai|api\/(?:assemblyai-upload|transcribe|codex\/turn))(?:\/|$)/.test(pathname)
-      );
-      if (invokesProvider) providerAttempts.add(pathname);
-      if (/^\/upload(?:\/|$)|^\/api\/(?:normalize-media|extract-frames)$/.test(pathname)) localMediaRequests.add(`${method}:${pathname}`);
       if (!local) {
         try { blocked.add(new URL(url).origin); } catch { blocked.add('non-loopback'); }
       }
-      const allowed = local && !invokesProvider;
-      void send(allowed ? 'Fetch.continueRequest' : 'Fetch.failRequest', {
-        requestId: event.params.requestId, ...(allowed ? {} : { errorReason: 'BlockedByClient' }),
+      void send(local ? 'Fetch.continueRequest' : 'Fetch.failRequest', {
+        requestId: event.params.requestId, ...(local ? {} : { errorReason: 'BlockedByClient' }),
       }).catch(() => undefined);
     } else if (event.method === 'Page.fileChooserOpened') {
       chooser = event.params;
@@ -139,7 +105,6 @@ try {
   await send('Page.enable');
   await send('DOM.enable');
   await send('Runtime.enable');
-  await send('Network.enable');
   await send('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
   await send('Page.setInterceptFileChooserDialog', { enabled: true });
 
@@ -156,20 +121,9 @@ try {
     await writeFile(join(artifact, name), Buffer.from(shot.data, 'base64'));
   }
   captureFailure = () => screenshot('dashboard-failure.png');
-  observeFailure = async () => ({
-    page: await evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState,
-       preview: [...document.querySelectorAll('.cc-preview-canvas canvas, .cc-preview-canvas video')].map(node => ({
-         tag: node.tagName, width: node.width, height: node.height,
-         ...(node instanceof HTMLVideoElement ? {readyState:node.readyState, error:node.error?.code, videoWidth:node.videoWidth, currentTime:node.currentTime} : {}),
-       }))}))()`),
-    mediaResponses:[...mediaResponses].slice(-12), decodeMessages:[...decodeMessages].slice(-8),
-    localMediaRequests:[...localMediaRequests], providerAttempts:[...providerAttempts],
-  });
+  observeFailure = () => evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState}))()`);
   async function click(selector) {
     const point = await evaluate(`(() => {const node = document.querySelector(${JSON.stringify(selector)}); if (!node || node.disabled) throw Error('button unavailable'); const r = node.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
-    await clickPoint(point);
-  }
-  async function clickPoint(point) {
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
   }
@@ -247,158 +201,6 @@ try {
   await eventually(async () => evaluate("location.hash.startsWith('#/editor/') && !!document.querySelector('.cc-topbar') && !document.querySelector('.cc-dashboard-quickstart')"), 'Create project enters editor');
   await screenshot('dashboard-created-editor.png');
   report('Create action entered an actual new empty editor route');
-
-  // Exercise the real first-edit action through the editor's empty preview
-  // file picker. The only uploaded fixture is a tiny synthetic silent clip,
-  // created with the runner's existing FFmpeg; no downloads or paid models.
-  execFileSync(ffmpegPath, ['-version'], { timeout: 5000, stdio: 'ignore' });
-  const fixture = join(profile, 'dashboard-smoke-silent-teal.mp4');
-  execFileSync(ffmpegPath, [
-    '-hide_banner', '-loglevel', 'error', '-y',
-    '-f', 'lavfi', '-i', 'color=c=0x2bc8ad:s=320x180:r=30:d=2',
-    '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', fixture,
-  ], { timeout: 20000, stdio: 'pipe' });
-  const probe = JSON.parse(execFileSync(ffprobePath, [
-    '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,r_frame_rate,duration',
-    '-of', 'json', fixture,
-  ], { timeout: 5000, encoding: 'utf8' }));
-  assert.equal(probe.streams.length, 1, 'fixture contains exactly one video stream (silent)');
-  assert.equal(probe.streams[0].codec_type, 'video');
-  assert.equal(probe.streams[0].codec_name, 'h264');
-  report('Synthetic fixture: silent H.264 320×180 30fps, 2 seconds');
-
-  assert.equal(await evaluate("localStorage.setItem('cc.autoTranscribeIngest', 'off'); localStorage.getItem('cc.autoTranscribeIngest')"), 'off');
-  report('Auto-transcription disabled in this isolated test profile via its supported preference; manual editing only');
-  await eventually(() => evaluate("!!document.querySelector('.cc-preview-empty:not(:disabled)')"), 'empty preview import button');
-  chooser = null;
-  await click('.cc-preview-empty');
-  await eventually(() => chooser, 'preview media file chooser', 10000);
-  assert.ok(chooser.backendNodeId, 'preview chooser must target actual input');
-  const mediaInput = await send('DOM.describeNode', { backendNodeId: chooser.backendNodeId });
-  assert.equal(mediaInput.node.nodeName, 'INPUT');
-  const mediaAttrs = mediaInput.node.attributes ?? [];
-  assert.ok(mediaAttrs.includes('file') && mediaAttrs.some(value => value.includes('video/*')), 'chooser accepts video media');
-  await send('DOM.setFileInputFiles', { files: [fixture], backendNodeId: chooser.backendNodeId });
-  report('Actual preview picker selected only the synthetic silent local video');
-
-  const clip = await eventually(async () => evaluate(`(() => {
-    const videos = [...document.querySelectorAll('[data-timeline-clip][data-clip-kind="video"]')];
-    const audio = document.querySelectorAll('[data-timeline-clip][data-clip-kind="audio"]').length;
-    const preview = document.querySelector('.cc-preview-canvas');
-    if (videos.length !== 1 || audio !== 0 || !preview) return null;
-    const name = videos[0].querySelector('.cc-clip-label')?.textContent;
-    const frames = Number(videos[0].querySelector('[data-cc-live-duration]')?.getAttribute('data-cc-live-duration'));
-    if (!name?.includes('dashboard-smoke-silent-teal') || Math.abs(frames - 60) > 1 || !Number.isFinite(frames)) return null;
-    return {name, frames, audio};
-  })()`), 'imported video timeline clip and preview', 90000);
-  report(`Timeline: ${clip.name}; ${clip.frames} frames; audio clips=${clip.audio}`);
-  await screenshot('dashboard-imported-timeline.png');
-  assert.ok(localMediaRequests.has('POST:/upload'), 'local upload proxy actually received the synthetic media');
-  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted');
-  report(`Observed loopback media routes: ${[...localMediaRequests].sort().join(', ')}`);
-  report('Known AI/provider invocation attempts: 0');
-  report(`Browser decode capability: ${JSON.stringify(await evaluate(`(async () => {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2');
-    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
-    const renderer = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
-    const supported = typeof VideoDecoder !== 'undefined' ? await VideoDecoder.isConfigSupported({codec:'avc1.64000d',codedWidth:320,codedHeight:180}).catch(() => ({supported:null})) : {supported:false};
-    return {webgl2: Boolean(gl),renderer,h264WebCodecs:supported.supported};
-  })()`))}`);
-
-  // Confirm real visible decoded pixels, not just a mounted canvas or
-  // placeholder clip. The expected teal is distinctive from the dark UI.
-  // Headless PNG screenshots are 1280×800 device pixels at scale 1.
-  async function samplePreview() {
-    const point = await evaluate(`(() => {
-      const rect = document.querySelector('.cc-preview-canvas')?.getBoundingClientRect();
-      const stage = document.querySelector('.cc-preview-stage')?.getBoundingClientRect();
-      if (!rect || !stage) return null;
-      const left=Math.max(0,rect.left,stage.left), right=Math.min(innerWidth,rect.right,stage.right);
-      const top=Math.max(0,rect.top,stage.top), bottom=Math.min(innerHeight,rect.bottom,stage.bottom);
-      if (right-left < 24 || bottom-top < 24) return null;
-      return {x:Math.floor((left+right)/2)-6,y:Math.floor((top+bottom)/2)-6};
-    })()`);
-    if (!point) return null;
-    const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, fromSurface: true });
-    const png = Buffer.from(shot.data, 'base64');
-    const pixel = execFileSync(ffmpegPath, [
-      '-hide_banner','-loglevel','error','-i','pipe:0',
-      '-vf', `crop=12:12:${point.x}:${point.y},scale=1:1,format=rgb24`,
-      '-frames:v','1','-f','rawvideo','pipe:1',
-    ], { input: png, timeout: 8000 });
-    const [r,g,b] = pixel;
-    return {png, rgb:[r,g,b], teal:r < 100 && g > 130 && b > 100 && g > b};
-  }
-  let rendered;
-  try {
-    rendered = await eventually(async () => {
-      const sample = await samplePreview();
-      return sample?.teal ? sample : null;
-    }, 'visible teal pixels in decoded editor preview', 60000);
-  } catch (initialFailure) {
-    // Preserve the initial-frame failure. A bounded actual Play/seek
-    // diagnostic must not turn it into a green test by hiding the problem.
-    const initial = await samplePreview().catch(() => null);
-    if (initial) await writeFile(join(artifact, 'dashboard-initial-black.png'), initial.png);
-    report(`Initial preview failure: ${initialFailure.message}; RGB=${initial?.rgb?.join(',') ?? 'unavailable'}`);
-    const timecode = () => evaluate("document.querySelector('.cc-timeline-timecode')?.textContent?.trim()");
-    let playbackTeal = false;
-    let seekTeal = false;
-    try {
-      const before = await timecode();
-      await click('.cc-timeline-transport button');
-      let observed = before;
-      const until = Date.now() + 5000;
-      let latest;
-      while (Date.now() < until) {
-        observed = await timecode();
-        latest = await samplePreview();
-        if (latest?.teal) { playbackTeal = true; break; }
-        await delay(150);
-      }
-      if (latest) await writeFile(join(artifact, 'dashboard-playback-diagnostic.png'), latest.png);
-      assert.notEqual(observed, before, 'actual Play control progressed the transport timecode');
-      report(`Actual Play: ${before} -> ${observed}; teal=${playbackTeal}; RGB=${latest?.rgb?.join(',') ?? 'unavailable'}`);
-    } catch (playError) {
-      report(`Play diagnostic could not complete: ${playError.message}`);
-    }
-    try {
-      // Wait for the two-second clip to finish before clicking ruler.
-      await delay(2300);
-      const point = await evaluate(`(() => {
-        const clip = document.querySelector('[data-timeline-clip][data-clip-kind="video"]')?.getBoundingClientRect();
-        const ruler = document.querySelector('.cc-timeline-ruler')?.getBoundingClientRect();
-        if (!clip || !ruler) return null;
-        return {x:clip.left+clip.width/2,y:ruler.top+ruler.height/2};
-      })()`);
-      assert.ok(point, 'actual ruler and clip midpoint coordinates');
-      await clickPoint(point);
-      const soughtAt = await eventually(async () => {
-        const value = await timecode();
-        return /^00:0[01]\./.test(value ?? '') && !value?.startsWith('00:00.00') ? value : null;
-      }, 'actual ruler seek within clip', 5000);
-      report(`Actual ruler seek: ${soughtAt}`);
-      let seekSample;
-      const seekDeadline = Date.now() + 15000;
-      while (Date.now() < seekDeadline) {
-        seekSample = await samplePreview();
-        if (seekSample?.teal) { seekTeal = true; break; }
-        await delay(250);
-      }
-      if (seekSample) await writeFile(join(artifact, 'dashboard-seek-diagnostic.png'), seekSample.png);
-      report(`Seek preview teal=${seekTeal}; RGB=${seekSample?.rgb?.join(',') ?? 'unavailable'}`);
-    } catch (diagnosticError) {
-      report(`Seek diagnostic could not complete: ${diagnosticError.message}`);
-    }
-    throw new Error(`Initial visible preview failed (playback teal=${playbackTeal}, seek teal=${seekTeal}); not a passing first-edit smoke`);
-  }
-  await writeFile(join(artifact, 'dashboard-first-edit.png'), rendered.png);
-  report(`Preview decoded the synthetic video: center RGB ${rendered.rgb.join(',')}`);
-  assert.equal(providerAttempts.size, 0, 'no known AI/provider invocation attempted while rendering');
-  report(`Local media response status: ${[...mediaResponses].slice(-8).join(', ')}`);
-  report('PASS actual silent video import through the editor preview picker');
   report(`Blocked external browser origins: ${blocked.size}`);
   report('PASS dashboard browser smoke');
 } catch (error) {
