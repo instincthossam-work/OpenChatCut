@@ -6,6 +6,7 @@ import audio from './audio';
 import backgroundRemoval from './backgroundRemoval';
 import captions from './captions';
 import edgeTts from './edgeTts';
+import fx from './fx';
 import generate from './generate';
 import library from './library';
 import editor from './editor';
@@ -19,5 +20,5 @@ import topbar from './topbar';
 
 export const AR: Record<string, string> = Object.assign(
   {},
-  audio, backgroundRemoval, captions, edgeTts, editor, exportPanel, generate, library, media, review, scriptToVideo, timeline, topbar, transcript,
+  audio, backgroundRemoval, captions, edgeTts, editor, exportPanel, fx, generate, library, media, review, scriptToVideo, timeline, topbar, transcript,
 );
