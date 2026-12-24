@@ -1,12 +1,16 @@
 // POST /generate/motion-video — free local "motion video" route: turn one
-// still image from the media pool into a camera-move clip (Ken Burns zoom /
-// pan) rendered on this machine with ffmpeg. No provider, no API key, no
-// spend — this is the subscription/free video path: generate the still with
-// a subscription image model (e.g. Antigravity/Google AI Pro), then move it
-// locally. Output lands in the uploads dir like every generated asset.
+// or more still images from the media pool into a camera-move clip
+// (Ken Burns zoom / pan per scene, crossfades between scenes, optional
+// voice/music track muxed in, optional per-scene caption burned in via
+// libass) rendered on this machine with ffmpeg. No
+// provider, no API key, no spend — this is the subscription/free video
+// path: generate the stills with a subscription image model (e.g.
+// Antigravity/Google AI Pro), voice with Edge TTS, then assemble locally.
+// Output lands in the uploads dir like every generated asset.
 import type { Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { mkdir, rename, stat, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, rename, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { isSafeUploadName, resolveUploadFile, uploadDir } from '../media-dir.ts';
 import { ffmpegBin } from '../media-binaries.ts';
@@ -24,37 +28,219 @@ export type MotionRatio = keyof typeof MOTION_RATIOS;
 
 export const MOTION_MIN_SECONDS = 1;
 export const MOTION_MAX_SECONDS = 30;
+export const MOTION_MAX_SCENES = 12;
+export const MOTION_MAX_TOTAL_SECONDS = 120;
+export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
+export const MOTION_MAX_CAPTION_CHARS = 280;
+export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
+export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
-const MAX_JSON = 8 * 1024;
+const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
+const MAX_JSON = 32 * 1024;
 const RENDER_TIMEOUT_MS = 5 * 60_000;
 
-export interface MotionVideoRequest {
+export interface MotionSceneRequest {
   src: string;
+  motion: MotionKind;
+  /** Seconds for this scene (its own, or the request-wide default). */
   durationSeconds: number;
+  /** Optional caption burned onto this scene (Arabic shapes via libass). */
+  caption?: string;
+}
+
+export interface MotionVideoRequest {
+  /** First scene's src (kept for single-image callers). */
+  src: string;
+  scenes: MotionSceneRequest[];
+  /** Optional voice track from the media pool, fitted to the clip. */
+  audioSrc?: string;
+  /** Optional background-music track: looped, faded, mixed under voice. */
+  musicSrc?: string;
+  /** Background-music gain 0–1 (default MOTION_DEFAULT_MUSIC_VOLUME). */
+  musicVolume: number;
+  /** Seconds per scene. */
+  durationSeconds: number;
+  /** Default camera move for scenes that do not name their own. */
   motion: MotionKind;
   ratio: MotionRatio;
+  /** Whole clip length after crossfades. */
+  totalSeconds: number;
+}
+
+/** Whole clip length: scenes back to back minus the crossfade overlaps. */
+export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number): number;
+export function motionTotalSeconds(sceneSeconds: number[]): number;
+export function motionTotalSeconds(a: number | number[], perSceneSeconds?: number): number {
+  const durations = Array.isArray(a) ? a : Array.from({ length: a }, () => perSceneSeconds ?? 0);
+  if (durations.length <= 1) return durations[0] ?? 0;
+  return durations.reduce((sum, d) => sum + d, 0)
+    - (durations.length - 1) * MOTION_CROSSFADE_SECONDS;
+}
+
+/** Start time of each scene on the joined timeline (crossfades overlap). */
+export function motionSceneStarts(sceneSeconds: number[]): number[] {
+  const starts: number[] = [];
+  let t = 0;
+  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? MOTION_CROSSFADE_SECONDS : 0); });
+  return starts;
+}
+
+function assTime(seconds: number): string {
+  const cs = Math.max(0, Math.round(seconds * 100));
+  const h = Math.floor(cs / 360000);
+  const m = Math.floor((cs % 360000) / 6000);
+  const sec = Math.floor((cs % 6000) / 100);
+  const c = cs % 100;
+  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+}
+
+/** Escape user text for an ASS Dialogue line: no override tags, \N breaks. */
+export function escapeAssText(text: string): string {
+  return text
+    .replace(/[\\{}]/g, '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\\N');
+}
+
+/**
+ * ASS subtitle track burning one caption per scene. libass does Arabic
+ * shaping/bidi and line wrapping; Cairo is named first (bundled in the app)
+ * with system Arabic font fallback. Caption i runs from its scene start to
+ * the crossfade midpoint so two captions never overlap. Null when no scene
+ * carries a caption.
+ */
+export function buildMotionAss(args: {
+  captions: (string | undefined)[];
+  ratio: MotionRatio;
+  /** Seconds per scene, same order as captions. */
+  sceneSeconds: number[];
+}): string | null {
+  const { width, height } = MOTION_RATIOS[args.ratio];
+  const total = motionTotalSeconds(args.sceneSeconds);
+  const starts = motionSceneStarts(args.sceneSeconds);
+  const events: string[] = [];
+  args.captions.forEach((caption, i) => {
+    const text = caption ? escapeAssText(caption) : '';
+    if (!text) return;
+    const start = starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
+    const end = i === args.captions.length - 1
+      ? total
+      : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2;
+    events.push(
+      `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
+  });
+  if (events.length === 0) return null;
+  const fontSize = Math.round(width * 0.07);
+  const marginV = Math.round(height * 0.09);
+  const marginH = Math.round(width * 0.06);
+  return [
+    '[Script Info]',
+    'ScriptType: v4.00+',
+    `PlayResX: ${width}`,
+    `PlayResY: ${height}`,
+    'WrapStyle: 0',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(fontSize / 12))},0,2,${marginH},${marginH},${marginV},1`,
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    ...events,
+    '',
+  ].join('\n');
+}
+
+function parseMotion(value: unknown, fallback: MotionKind): MotionKind {
+  const motion = String(value ?? fallback) as MotionKind;
+  if (!MOTION_KINDS.includes(motion)) throw new Error(`motion must be one of ${MOTION_KINDS.join(', ')}`);
+  return motion;
+}
+
+function parseSceneSrc(value: unknown): string {
+  const src = String(value ?? '').trim();
+  const name = uploadNameFromSrc(src);
+  if (!name) throw new Error('scene src must be /media/uploads/<safe-name>');
+  if (!IMAGE_EXTS.has(extname(name).toLowerCase())) {
+    throw new Error('motion video needs still images (png/jpg/webp)');
+  }
+  return src;
+}
+
+function parseDuration(value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') return fallback;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds < MOTION_MIN_SECONDS || seconds > MOTION_MAX_SECONDS) {
+    throw new Error(`durationSeconds must be ${MOTION_MIN_SECONDS}–${MOTION_MAX_SECONDS}`);
+  }
+  return seconds;
+}
+
+function parseCaption(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const caption = String(value).trim();
+  if (!caption) return undefined;
+  if (caption.length > MOTION_MAX_CAPTION_CHARS) {
+    throw new Error(`caption must be at most ${MOTION_MAX_CAPTION_CHARS} characters`);
+  }
+  return caption;
+}
+
+function parseAudioSrc(value: unknown, field: string): string | undefined {
+  if (value === undefined || String(value).trim() === '') return undefined;
+  const src = String(value).trim();
+  const name = uploadNameFromSrc(src);
+  if (!name) throw new Error(`${field} must be /media/uploads/<safe-name>`);
+  if (!AUDIO_EXTS.has(extname(name).toLowerCase())) {
+    throw new Error(`${field} must be an audio file (mp3/wav/m4a/aac/ogg/flac)`);
+  }
+  return src;
+}
+
+function parseMusicVolume(value: unknown): number {
+  if (value === undefined || value === null || value === '') return MOTION_DEFAULT_MUSIC_VOLUME;
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0 || v > 1) throw new Error('musicVolume must be 0–1');
+  return v;
 }
 
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
-  const src = String(b.src ?? '').trim();
-  const name = uploadNameFromSrc(src);
-  if (!name) throw new Error('src must be /media/uploads/<safe-name>');
-  if (!IMAGE_EXTS.has(extname(name).toLowerCase())) {
-    throw new Error('motion video needs a still image (png/jpg/webp)');
+  const motion = parseMotion(b.motion, 'zoom-in');
+  const durationSeconds = parseDuration(b.durationSeconds, 5);
+  let scenes: MotionSceneRequest[];
+  if (Array.isArray(b.scenes)) {
+    if (b.scenes.length === 0) throw new Error('scenes must not be empty');
+    if (b.scenes.length > MOTION_MAX_SCENES) {
+      throw new Error(`scenes must be at most ${MOTION_MAX_SCENES}`);
+    }
+    scenes = b.scenes.map((raw) => {
+      const s = (raw ?? {}) as Record<string, unknown>;
+      const caption = parseCaption(s.caption);
+      return {
+        src: parseSceneSrc(s.src), motion: parseMotion(s.motion, motion),
+        durationSeconds: parseDuration(s.durationSeconds, durationSeconds),
+        ...(caption ? { caption } : {}),
+      };
+    });
+  } else {
+    const caption = parseCaption(b.caption);
+    scenes = [{ src: parseSceneSrc(b.src), motion, durationSeconds, ...(caption ? { caption } : {}) }];
   }
-  const durationSeconds = Number(b.durationSeconds ?? 5);
-  if (!Number.isFinite(durationSeconds)
-    || durationSeconds < MOTION_MIN_SECONDS || durationSeconds > MOTION_MAX_SECONDS) {
-    throw new Error(`durationSeconds must be ${MOTION_MIN_SECONDS}–${MOTION_MAX_SECONDS}`);
+  const audioSrc = parseAudioSrc(b.audioSrc, 'audioSrc');
+  const musicSrc = parseAudioSrc(b.musicSrc, 'musicSrc');
+  const musicVolume = parseMusicVolume(b.musicVolume);
+  const totalSeconds = motionTotalSeconds(scenes.map((sc) => sc.durationSeconds));
+  if (totalSeconds > MOTION_MAX_TOTAL_SECONDS) {
+    throw new Error(`whole clip must be at most ${MOTION_MAX_TOTAL_SECONDS} seconds`);
   }
-  const motion = String(b.motion ?? 'zoom-in') as MotionKind;
-  if (!MOTION_KINDS.includes(motion)) throw new Error(`motion must be one of ${MOTION_KINDS.join(', ')}`);
   const ratio = String(b.ratio ?? '9:16') as MotionRatio;
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
-  return { src, durationSeconds, motion, ratio };
+  return { src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, durationSeconds, motion, ratio, totalSeconds };
 }
 
 function uploadNameFromSrc(src: string): string | null {
@@ -94,24 +280,61 @@ export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSec
   ].join(',');
 }
 
-export function renderMotionVideo(args: {
-  inputPath: string;
-  outputPath: string;
-  durationSeconds: number;
-  motion: MotionKind;
+/**
+ * filter_complex for a scene sequence: each still becomes a camera-move
+ * segment of exactly perSceneSeconds, segments join with crossfades, and an
+ * optional audio input (index = scene count) is padded/trimmed to the clip.
+ */
+export function motionSequenceFilter(args: {
+  scenes: { motion: MotionKind; durationSeconds: number }[];
   ratio: MotionRatio;
-}): Promise<void> {
-  const ffmpegArgs = [
-    '-y', ...ffmpegThreadArgs(),
-    '-loop', '1', '-i', args.inputPath,
-    '-vf', motionFilter(args.motion, args.ratio, args.durationSeconds),
-    '-frames:v', String(Math.max(1, Math.round(args.durationSeconds * MOTION_FPS))),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
-    '-movflags', '+faststart', '-f', 'mp4',
-    args.outputPath,
-  ];
+  hasAudio: boolean;
+  /** Background music input follows the voice input (or scenes if no voice). */
+  hasMusic?: boolean;
+  musicVolume?: number;
+  /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
+  captionsFile?: string;
+}): string {
+  const parts = args.scenes.map((scene, i) => {
+    const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
+      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
+  });
+  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
+  let current = 'v0';
+  for (let i = 1; i < args.scenes.length; i++) {
+    const out = i === args.scenes.length - 1 ? 'vout' : `vx${i}`;
+    parts.push(`[${current}][v${i}]xfade=transition=fade:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
+    current = out;
+  }
+  if (args.scenes.length === 1) parts.push('[v0]null[vout]');
+  if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
+  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
+  const voiceIdx = args.scenes.length;
+  const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
+  if (args.hasAudio && !args.hasMusic) {
+    parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
+  }
+  if (args.hasMusic) {
+    // Music input is fed with -stream_loop -1, so it never runs out:
+    // trim to the clip, apply gain, fade in/out so it never cuts hard.
+    const vol = (args.musicVolume ?? MOTION_DEFAULT_MUSIC_VOLUME).toFixed(3);
+    const fade = Math.min(MOTION_MUSIC_FADE_SECONDS, total / 2);
+    const fadeOutAt = Math.max(0, total - fade).toFixed(3);
+    parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
+    if (args.hasAudio) {
+      parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[voice]`);
+      parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+    } else {
+      parts.push('[music]anull[aout]');
+    }
+  }
+  return parts.join(';');
+}
+
+function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
     child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-4000); });
     const timer = setTimeout(() => {
@@ -124,6 +347,68 @@ export function renderMotionVideo(args: {
       if (code === 0) resolve();
       else reject(new Error(`ffmpeg motion render failed (${code}): ${stderr.split('\n').slice(-3).join(' ')}`));
     });
+  });
+}
+
+export async function renderMotionSequence(args: {
+  scenes: { inputPath: string; motion: MotionKind; caption?: string; durationSeconds?: number }[];
+  audioPath?: string;
+  musicPath?: string;
+  musicVolume?: number;
+  outputPath: string;
+  /** Seconds per scene. */
+  durationSeconds: number;
+  ratio: MotionRatio;
+}): Promise<void> {
+  const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
+  const total = motionTotalSeconds(sceneSeconds);
+  const ass = buildMotionAss({
+    captions: args.scenes.map((s) => s.caption),
+    ratio: args.ratio, sceneSeconds,
+  });
+  // The ASS file lives in its own temp dir and ffmpeg runs there, so the
+  // filter references a bare filename — no path escaping on any platform.
+  const assDir = ass ? await mkdtemp(join(tmpdir(), 'occ-motion-ass-')) : undefined;
+  try {
+  if (ass && assDir) await writeFile(join(assDir, 'captions.ass'), ass, 'utf8');
+  const ffmpegArgs = ['-y', ...ffmpegThreadArgs()];
+  for (const scene of args.scenes) ffmpegArgs.push('-loop', '1', '-i', scene.inputPath);
+  if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
+  if (args.musicPath) ffmpegArgs.push('-stream_loop', '-1', '-i', args.musicPath);
+  ffmpegArgs.push(
+    '-filter_complex', motionSequenceFilter({
+      scenes: args.scenes.map((s, i) => ({ motion: s.motion, durationSeconds: sceneSeconds[i] })),
+      ratio: args.ratio,
+      hasAudio: Boolean(args.audioPath),
+      hasMusic: Boolean(args.musicPath),
+      musicVolume: args.musicVolume,
+      captionsFile: ass ? 'captions.ass' : undefined,
+    }),
+    '-map', ass ? '[vcap]' : '[vout]',
+    ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
+    '-t', total.toFixed(3),
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
+    '-movflags', '+faststart', '-f', 'mp4',
+    args.outputPath,
+  );
+  await runFfmpeg(ffmpegArgs, assDir);
+  } finally {
+    if (assDir) await rm(assDir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+export function renderMotionVideo(args: {
+  inputPath: string;
+  outputPath: string;
+  durationSeconds: number;
+  motion: MotionKind;
+  ratio: MotionRatio;
+}): Promise<void> {
+  return renderMotionSequence({
+    scenes: [{ inputPath: args.inputPath, motion: args.motion }],
+    outputPath: args.outputPath,
+    durationSeconds: args.durationSeconds,
+    ratio: args.ratio,
   });
 }
 
@@ -166,30 +451,54 @@ export function motionVideoPlugin(): Plugin {
           sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
           return;
         }
-        const name = uploadNameFromSrc(request.src) as string;
-        const inputPath = resolveUploadFile(name);
-        if (!inputPath) {
-          sendJson(res, 404, { error: `media not found: ${name}` });
-          return;
+        const scenes: { inputPath: string; motion: MotionKind; caption?: string; durationSeconds: number }[] = [];
+        for (const scene of request.scenes) {
+          const name = uploadNameFromSrc(scene.src) as string;
+          const inputPath = resolveUploadFile(name);
+          if (!inputPath) {
+            sendJson(res, 404, { error: `media not found: ${name}` });
+            return;
+          }
+          scenes.push({ inputPath, motion: scene.motion, caption: scene.caption, durationSeconds: scene.durationSeconds });
         }
+        let audioPath: string | undefined;
+        let musicPath: string | undefined;
+        for (const [src, assign] of [
+          [request.audioSrc, (v: string) => { audioPath = v; }],
+          [request.musicSrc, (v: string) => { musicPath = v; }],
+        ] as const) {
+          if (!src) continue;
+          const name = uploadNameFromSrc(src) as string;
+          const resolved = resolveUploadFile(name);
+          if (!resolved) {
+            sendJson(res, 404, { error: `media not found: ${name}` });
+            return;
+          }
+          assign(resolved);
+        }
+        const name = uploadNameFromSrc(request.src) as string;
         const stem = name.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_\u0600-\u06FF-]+/g, '_').slice(0, 60) || 'image';
-        const outName = `${stem}.motion-${request.motion}-${Date.now()}.mp4`;
+        const outName = `${stem}.motion-${request.scenes.length}scenes-${Date.now()}.mp4`;
         const dir = uploadDir();
         const partPath = join(dir, `.${outName}.part`);
         const outPath = join(dir, outName);
         try {
           await mkdir(dir, { recursive: true });
-          await renderMotionVideo({
-            inputPath, outputPath: partPath,
-            durationSeconds: request.durationSeconds,
-            motion: request.motion, ratio: request.ratio,
+          await renderMotionSequence({
+            scenes, audioPath, musicPath, musicVolume: request.musicVolume,
+            outputPath: partPath,
+            durationSeconds: request.durationSeconds, ratio: request.ratio,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
           await rename(partPath, outPath);
           sendJson(res, 200, {
             path: `/media/uploads/${outName}`,
-            durationSeconds: request.durationSeconds,
+            durationSeconds: request.totalSeconds,
+            scenes: request.scenes.length,
+            hasAudio: Boolean(audioPath),
+            hasMusic: Boolean(musicPath),
+            hasCaptions: request.scenes.some((s) => s.caption),
             motion: request.motion,
             ratio: request.ratio,
           });

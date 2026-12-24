@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CINEMA_PRESETS, MARKETING_PRESETS, applyCinemaPresets, applyMarketingPresets,
   badgeFor, defaultStudioEntry, studioEntries, type StudioEntry, type StudioKind,
@@ -10,13 +10,21 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
-import { useT } from '../i18n/locale';
+import {
+  MOTION_SCENE_LIMIT, addScene, distributeScript as spreadScript, duplicateScene,
+  fitScenesToAudio, motionDraftTotal, moveScene, removeScene, updateScene,
+  type MotionSceneDraft,
+} from '../generate/motion-scenes';
+import {
+  clearMotionDraft, emptyMotionDraft, loadMotionDraft, saveMotionDraft,
+} from '../generate/motion-draft';
+import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
-  { kind: 'image', labelKey: 'صورة' },
-  { kind: 'video', labelKey: 'فيديو' },
-  { kind: 'voice', labelKey: 'صوت' },
-  { kind: 'music', labelKey: 'موسيقى' },
+  { kind: 'image', labelKey: '图片' },
+  { kind: 'video', labelKey: '视频' },
+  { kind: 'voice', labelKey: '音频' },
+  { kind: 'music', labelKey: '音乐' },
 ];
 
 /**
@@ -35,12 +43,37 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [selectedId, setSelectedId] = useState<string | undefined>(() => defaultStudioEntry('image')?.id);
   const [prompt, setPrompt] = useState('');
   const [presets, setPresets] = useState<string[]>([]);
-  const [motionImage, setMotionImage] = useState('');
-  const [motionKind, setMotionKind] = useState<MotionKind>('zoom-in');
-  const [motionRatio, setMotionRatio] = useState<MotionRatio>('9:16');
-  const [motionSeconds, setMotionSeconds] = useState(5);
+  // Motion sequence autosaves to this device and restores on reopen, so
+  // closing the panel/app never loses a half-built shorts draft.
+  const [initialDraft] = useState(loadMotionDraft);
+  const [motionScenes, setMotionScenes] = useState<MotionSceneDraft[]>(initialDraft.scenes);
+  const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
+  const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
+  const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
+  const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
+  const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
+  const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
+  const [motionScript, setMotionScript] = useState(initialDraft.script);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    saveMotionDraft({
+      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      seconds: motionSeconds, script: motionScript,
+    });
+  }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
+    motionKind, motionRatio, motionSeconds, motionScript]);
+
+  const clearDraft = () => {
+    const empty = emptyMotionDraft();
+    clearMotionDraft();
+    setMotionScenes(empty.scenes); setMotionAudio(empty.audioSrc);
+    setMotionMusic(empty.musicSrc); setMotionMusicVolume(empty.musicVolume);
+    setMotionKind(empty.motion); setMotionRatio(empty.ratio);
+    setMotionSeconds(empty.seconds); setMotionScript(empty.script);
+  };
 
   const entries = useMemo(() => studioEntries({ kind, paidEnabled }), [kind, paidEnabled]);
   const selected: StudioEntry | undefined =
@@ -53,10 +86,24 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
   const isMotion = selected?.route === 'motion-local';
   const poolImages = (state?.assets ?? []).filter((a) => a.kind === 'image');
+  const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
+  const newSceneId = () => crypto.randomUUID?.()
+    ?? `scene_${Date.now()}_${Math.random().toString(36).slice(2)}`;
+  const motionTotal = motionDraftTotal(motionScenes, motionSeconds);
+  const selectedAudio = poolAudio.find((a) => a.src === motionAudio);
+  const audioSeconds = selectedAudio && state?.fps
+    ? selectedAudio.durationInFrames / state.fps : 0;
+  // Spread the voice track over the scenes (caption-weighted) so the clip
+  // ends with the audio instead of trimming or padding it.
+  const fitToAudio = () => {
+    const fitted = fitScenesToAudio(motionScenes, audioSeconds);
+    if (fitted) { setMotionScenes(fitted); setMessage(''); }
+    else setMessage(t('音频太短或太长，无法分配到这些场景'));
+  };
 
   const generate = async () => {
     if (!selected || busy) return;
-    if (isMotion ? !motionImage : !prompt.trim()) return;
+    if (isMotion ? motionScenes.length === 0 : !prompt.trim()) return;
     setBusy(true); setMessage('');
     const finalPrompt = applyMarketingPresets(applyCinemaPresets(prompt, presets), presets);
     try {
@@ -69,39 +116,47 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           for (const path of outcome.paths) {
             await onImportGenerated({ id: path, name: prompt.slice(0, 60), mime: 'image/jpeg', bytes: 0, path, createdAt: Date.now() });
           }
-          setMessage(t('تمت الإضافة إلى مجموعة الوسائط'));
-        } else setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
+          setMessage(t('已添加到素材池'));
+        } else setMessage(t('已开始生成，结果将出现在素材池中'));
       } else if (selected.kind === 'image' && state) {
         const outcome = await requestImage({
           model: selected.route as never, falModel: selected.falModel,
           prompt: finalPrompt, name: prompt.slice(0, 60),
         }, state);
-        if (outcome.kind === 'assets') { onAssets?.(outcome.assets); setMessage(t('تمت الإضافة إلى مجموعة الوسائط')); }
-        else setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
+        if (outcome.kind === 'assets') { onAssets?.(outcome.assets); setMessage(t('已添加到素材池')); }
+        else setMessage(t('已开始生成，结果将出现在素材池中'));
       } else if (!state) {
-        setMessage(t('افتح الاستوديو من داخل المحرر لتوليد الفيديو والصوت'));
+        setMessage(t('请在编辑器内打开工作室以生成视频和音频'));
       } else if (isMotion) {
         const asset = await submitMotionVideo({
-          src: motionImage, name: prompt.trim().slice(0, 60) || undefined,
+          scenes: motionScenes.map((scene) => ({
+            src: scene.src, caption: scene.caption.trim() || undefined,
+            motion: scene.motion || undefined,
+            durationSeconds: scene.seconds || undefined,
+          })),
+          audioSrc: motionAudio || undefined,
+          musicSrc: motionMusic || undefined,
+          musicVolume: motionMusicVolume / 100,
+          name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
         }, state);
-        onAssets?.([asset]); setMessage(t('تمت الإضافة إلى مجموعة الوسائط'));
+        onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
         await submitVideo({
           model: selected.route as never, falModel: selected.falModel,
           prompt: finalPrompt, name: prompt.slice(0, 60),
         }, state);
-        setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
+        setMessage(t('已开始生成，结果将出现在素材池中'));
       } else if (selected.kind === 'music') {
         await submitMusic({
           provider: selected.route as never, prompt: finalPrompt, name: prompt.slice(0, 60),
         }, state);
-        setMessage(t('بدأ التوليد، ستظهر النتيجة في مجموعة الوسائط'));
+        setMessage(t('已开始生成，结果将出现在素材池中'));
       } else {
         const asset = await submitVoice({
           provider: selected.route as never, voiceId: '', text: prompt,
         } as never, state);
-        onAssets?.([asset]); setMessage(t('تمت الإضافة إلى مجموعة الوسائط'));
+        onAssets?.([asset]); setMessage(t('已添加到素材池'));
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
@@ -109,9 +164,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   };
 
   return (
-    <section aria-label={t('الاستوديو')} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
+    <section aria-label={t('工作室')} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
       <header style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-        <b>{t('الاستوديو')}</b>
+        <b>{t('工作室')}</b>
         {KINDS.map(({ kind: k, labelKey }) => (
           <button key={k} type="button" onClick={() => switchKind(k)}
             aria-pressed={kind === k} style={{ fontWeight: kind === k ? 700 : 400 }}>
@@ -120,42 +175,42 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         ))}
         <label style={{ marginInlineStart: 'auto', fontSize: 12 }}>
           <input type="checkbox" checked={paidEnabled}
-            onChange={(e) => setPaidEnabled(e.target.checked)} /> {t('إظهار المدفوع')}
+            onChange={(e) => setPaidEnabled(e.target.checked)} /> {t('显示付费项')}
         </label>
       </header>
 
-      <div role="listbox" aria-label={t('الموديلات')} style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
+      <div role="listbox" aria-label={t('模型列表')} style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 220, overflowY: 'auto' }}>
         {entries.map((e) => (
           <button key={e.id} type="button" role="option" aria-selected={selected?.id === e.id}
             onClick={() => setSelectedId(e.id)}
             style={{ display: 'flex', gap: 8, alignItems: 'center', textAlign: 'start', fontWeight: selected?.id === e.id ? 700 : 400 }}>
-            <span>{e.label}</span>
+            <span><bdi>{t(e.label)}</bdi></span>
             <small>{e.provider}</small>
             <small data-source={e.source} style={{ marginInlineStart: 'auto' }}>{t(badgeFor(e).labelKey)}</small>
           </button>
         ))}
-        {entries.length === 0 && <small>{t('لا يوجد مسار مجاني أو بالاشتراك لهذا النوع بعد')}</small>}
+        {entries.length === 0 && <small>{t('此类型暂无免费或订阅路径')}</small>}
       </div>
 
       {(kind === 'image' || kind === 'video') && (
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} aria-label={t('بريستات سينمائية')}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} aria-label={t('电影预设')}>
           {CINEMA_PRESETS.map((p) => (
             <button key={p.id} type="button" aria-pressed={presets.includes(p.id)}
               onClick={() => setPresets((cur) => cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id])}
               style={{ fontSize: 12, fontWeight: presets.includes(p.id) ? 700 : 400 }}>
-              {p.labelAr}
+              {getLocale() === 'ar' ? p.labelAr : p.labelEn}
             </button>
           ))}
         </div>
       )}
 
       {(kind === 'image' || kind === 'video') && (
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} aria-label={t('بريستات تسويقية')}>
+        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }} aria-label={t('营销预设')}>
           {MARKETING_PRESETS.map((p) => (
             <button key={p.id} type="button" aria-pressed={presets.includes(p.id)}
               onClick={() => setPresets((cur) => cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id])}
               style={{ fontSize: 12, fontWeight: presets.includes(p.id) ? 700 : 400 }}>
-              {p.labelAr}
+              {getLocale() === 'ar' ? p.labelAr : p.labelEn}
             </button>
           ))}
         </div>
@@ -163,29 +218,144 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       {isMotion && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <small>{t('اختر صورة من مجموعة الوسائط وسيُصنع منها فيديو بحركة كاميرا محليًا، من غير أي تكلفة')}</small>
-          <select value={motionImage} onChange={(e) => setMotionImage(e.target.value)}
-            aria-label={t('الصورة المصدر')}>
-            <option value="">{t('الصورة المصدر')}</option>
-            {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+          <small>{t('选择一张或多张图片（按顺序），将在本地用相机运动和柔和转场制成视频，完全免费')}</small>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <small>{t('草稿会自动保存在本机')}</small>
+            {(motionScenes.length > 0 || motionScript) && (
+              <button type="button" onClick={clearDraft} style={{ fontSize: 12, marginInlineStart: 'auto' }}>
+                {t('清空草稿')}
+              </button>
+            )}
+          </div>
+          <div role="group" aria-label={t('场景图片（按顺序）')}
+            style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
+            {poolImages.map((a) => {
+              const used = motionScenes.filter((scene) => scene.src === a.src).length;
+              return (
+                <div key={a.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+                  <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{a.name}</bdi></span>
+                  {used > 0 && <small>{t('已用 {n} 次', { n: used })}</small>}
+                  <button type="button" disabled={motionScenes.length >= MOTION_SCENE_LIMIT}
+                    onClick={() => setMotionScenes((cur) => addScene(cur, a.src, a.name, newSceneId))}
+                    style={{ fontSize: 12, marginInlineStart: 'auto' }}>
+                    {t('添加场景')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          {motionScenes.length > 0 && (
+            <ol aria-label={t('场景图片（按顺序）')}
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: 0, padding: 0, listStyle: 'none', maxHeight: 260, overflowY: 'auto' }}>
+              {motionScenes.map((scene, order) => (
+                <li key={scene.id} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <div style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <b>{order + 1}</b>
+                    <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{scene.name}</bdi></span>
+                    <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 2 }}>
+                      <button type="button" disabled={order === 0} aria-label={t('上移场景 {n}', { n: order + 1 })}
+                        onClick={() => setMotionScenes((cur) => moveScene(cur, scene.id, -1))}>↑</button>
+                      <button type="button" disabled={order === motionScenes.length - 1}
+                        aria-label={t('下移场景 {n}', { n: order + 1 })}
+                        onClick={() => setMotionScenes((cur) => moveScene(cur, scene.id, 1))}>↓</button>
+                      <button type="button" disabled={motionScenes.length >= MOTION_SCENE_LIMIT}
+                        aria-label={t('复制场景 {n}', { n: order + 1 })}
+                        onClick={() => setMotionScenes((cur) => duplicateScene(cur, scene.id, newSceneId))}>
+                        {t('复制')}
+                      </button>
+                      <button type="button" aria-label={t('删除场景 {n}', { n: order + 1 })}
+                        onClick={() => setMotionScenes((cur) => removeScene(cur, scene.id))}>
+                        {t('删除')}
+                      </button>
+                    </span>
+                  </div>
+                  <input type="text" maxLength={280} value={scene.caption}
+                    onChange={(e) => setMotionScenes((cur) => updateScene(cur, scene.id, { caption: e.target.value }))}
+                    placeholder={t('场景 {n} 字幕（可选）', { n: order + 1 })}
+                    aria-label={t('场景 {n} 字幕（可选）', { n: order + 1 })}
+                    style={{ fontSize: 12, marginInlineStart: 22 }} />
+                  <div style={{ display: 'flex', gap: 4, marginInlineStart: 22 }}>
+                    <select value={scene.motion}
+                      onChange={(e) => setMotionScenes((cur) => updateScene(cur, scene.id, { motion: e.target.value as MotionKind | '' }))}
+                      aria-label={t('场景 {n} 运动', { n: order + 1 })} style={{ fontSize: 12 }}>
+                      <option value="">{t('通用运动')}</option>
+                      <option value="zoom-in">{t('推近')}</option>
+                      <option value="zoom-out">{t('拉远')}</option>
+                      <option value="pan-left">{t('向左平移')}</option>
+                      <option value="pan-right">{t('向右平移')}</option>
+                    </select>
+                    <label style={{ fontSize: 12 }}>
+                      {t('场景 {n} 时长（秒）', { n: order + 1 })}
+                      <input type="number" min={1} max={30} step={0.1} placeholder={String(motionSeconds)}
+                        value={scene.seconds}
+                        onChange={(e) => setMotionScenes((cur) => updateScene(cur, scene.id, {
+                          seconds: e.target.value === '' ? ''
+                            : Math.min(30, Math.max(1, Number(e.target.value) || motionSeconds)),
+                        }))}
+                        style={{ width: 60, marginInlineStart: 4, fontSize: 12 }} />
+                    </label>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+          {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
+          {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
+          {motionScenes.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
+                placeholder={t('在此粘贴脚本，每行一个场景')}
+                aria-label={t('在此粘贴脚本，每行一个场景')} style={{ fontSize: 12 }} />
+              <button type="button" disabled={!motionScript.trim()} onClick={() => setMotionScenes((cur) => spreadScript(cur, motionScript))}
+                style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+                {t('将脚本分配到场景')}
+              </button>
+            </div>
+          )}
+          <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
+            aria-label={t('伴随音频（可选）')}>
+            <option value="">{t('无音频')}</option>
+            {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
           </select>
-          {poolImages.length === 0 && <small>{t('لا توجد صور في مجموعة الوسائط بعد — ولّد صورة أولًا أو استورد واحدة')}</small>}
+          {motionAudio && <small>{t('音频将适配视频长度（裁剪或静音补齐）')}</small>}
+          {motionAudio && audioSeconds > 0 && (
+            <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <small>{t('音频时长约 {n} 秒', { n: Math.round(audioSeconds * 10) / 10 })}</small>
+              <button type="button" disabled={motionScenes.length === 0} onClick={fitToAudio}
+                style={{ fontSize: 12 }}>
+                {t('按音频时长分配场景')}
+              </button>
+            </div>
+          )}
+          <select value={motionMusic} onChange={(e) => setMotionMusic(e.target.value)}
+            aria-label={t('背景音乐（可选）')}>
+            <option value="">{t('无背景音乐')}</option>
+            {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+          </select>
+          {motionMusic && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              {t('音乐音量 {n}%', { n: motionMusicVolume })}
+              <input type="range" min={0} max={100} value={motionMusicVolume}
+                onChange={(e) => setMotionMusicVolume(Number(e.target.value))} />
+              <small>{t('音乐将循环并淡入淡出，位于人声之下')}</small>
+            </label>
+          )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <select value={motionKind} onChange={(e) => setMotionKind(e.target.value as MotionKind)}
-              aria-label={t('حركة الكاميرا')}>
-              <option value="zoom-in">{t('اقتراب')}</option>
-              <option value="zoom-out">{t('ابتعاد')}</option>
-              <option value="pan-left">{t('تحريك لليسار')}</option>
-              <option value="pan-right">{t('تحريك لليمين')}</option>
+              aria-label={t('相机运动')}>
+              <option value="zoom-in">{t('推近')}</option>
+              <option value="zoom-out">{t('拉远')}</option>
+              <option value="pan-left">{t('向左平移')}</option>
+              <option value="pan-right">{t('向右平移')}</option>
             </select>
             <select value={motionRatio} onChange={(e) => setMotionRatio(e.target.value as MotionRatio)}
-              aria-label={t('أبعاد الفيديو')}>
+              aria-label={t('视频尺寸')}>
               <option value="9:16">9:16</option>
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
             <label style={{ fontSize: 12 }}>
-              {t('المدة بالثواني')}
+              {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
                 onChange={(e) => setMotionSeconds(Math.min(30, Math.max(1, Number(e.target.value) || 5)))}
                 style={{ width: 56, marginInlineStart: 4 }} />
@@ -194,12 +364,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         </div>
       )}
 
-      <small>{t('مزامنة الشفاه: لا يوجد مزوّد مربوط بعد، ولن نصرف على Higgsfield')}</small>
+      <small>{t('口型同步：尚未连接任何服务，也不会在 Higgsfield 上花钱')}</small>
 
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
-        placeholder={t('صِف ما تريد توليده')} aria-label={t('الوصف')} />
-      <button type="button" disabled={busy || !selected || (isMotion ? !motionImage : !prompt.trim())} onClick={() => void generate()}>
-        {busy ? t('جارٍ التوليد…') : t('توليد')}
+        placeholder={t('描述你想生成的内容')} aria-label={t('描述')} />
+      <button type="button" disabled={busy || !selected || (isMotion ? motionScenes.length === 0 : !prompt.trim())} onClick={() => void generate()}>
+        {busy ? t('正在生成…') : t('生成')}
       </button>
       {message && <small role="status">{message}</small>}
     </section>
