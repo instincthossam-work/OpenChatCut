@@ -29,7 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
 
 /** Unmirrored physical declarations we accept today. Lower it, never raise it. */
-const BASELINE = 65;
+const BASELINE = 58;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
 const INLINE_BASELINE = 0;
