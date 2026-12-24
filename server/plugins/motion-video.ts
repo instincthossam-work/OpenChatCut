@@ -277,7 +277,8 @@ export function motionSequenceFilter(args: {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
-      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
+      // FFmpeg 7 setpts may clear frame-rate metadata; xfade requires CFR.
+      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),fps=${MOTION_FPS},settb=AVTB[v${i}]`;
   });
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
   let current = 'v0';
