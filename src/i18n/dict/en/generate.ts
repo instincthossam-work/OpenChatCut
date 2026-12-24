@@ -74,4 +74,11 @@ export default {
   "تحريك لليمين": "Pan right",
   "أبعاد الفيديو": "Video ratio",
   "المدة بالثواني": "Duration (seconds)",
+  "اختر صورة أو أكثر بالترتيب، وسيُصنع منها فيديو بحركة كاميرا وانتقالات ناعمة محليًا، من غير أي تكلفة": "Pick one or more images in order; a camera-move video with smooth transitions is rendered locally, at no cost",
+  "صور المشاهد (بالترتيب)": "Scene images (in order)",
+  "{n} مشهد مختار": "{n} scenes selected",
+  "الصوت المصاحب (اختياري)": "Accompanying audio (optional)",
+  "بدون صوت": "No audio",
+  "سيُضبط الصوت على طول الفيديو (يُقص أو يُكمَّل بصمت)": "Audio is fitted to the clip length (trimmed or padded with silence)",
+  "مدة كل صورة بالثواني": "Seconds per image",
 } as Record<string, string>;
