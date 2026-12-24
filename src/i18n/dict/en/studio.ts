@@ -50,4 +50,8 @@ export default {
   '按音频时长分配场景': 'Fit scenes to audio length',
   '音频时长约 {n} 秒': 'Audio length about {n} seconds',
   '音频太短或太长，无法分配到这些场景': 'Audio is too short or too long to fit these scenes',
+  '背景音乐（可选）': 'Background music (optional)',
+  '无背景音乐': 'No background music',
+  '音乐音量 {n}%': 'Music volume {n}%',
+  '音乐将循环并淡入淡出，位于人声之下': 'Music loops with fade in/out under the voice',
 };
