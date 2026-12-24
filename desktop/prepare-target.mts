@@ -80,7 +80,18 @@ async function ensureCompositor(pkg: string): Promise<void> {
   await rm(tmp, { recursive: true, force: true });
   await mkdir(tmp, { recursive: true });
   console.log(`[prepare] npm pack ${pkg}@${rendererVer}`);
-  execFileSync('npm', ['pack', `${pkg}@${rendererVer}`, '--pack-destination', tmp], { stdio: 'inherit' });
+  // On Windows npm is npm.cmd, which execFileSync cannot spawn directly
+  // (ENOENT/EINVAL since the CVE-2024-27980 hardening). Run npm's CLI entry
+  // with the current Node instead; npm_execpath is set when we were launched
+  // from an npm script, which is the desktop:dist:* path.
+  const npmCli = process.env.npm_execpath;
+  if (npmCli) {
+    execFileSync(process.execPath, [npmCli, 'pack', `${pkg}@${rendererVer}`, '--pack-destination', tmp], { stdio: 'inherit' });
+  } else if (process.platform === 'win32') {
+    execFileSync('npm.cmd', ['pack', `${pkg}@${rendererVer}`, '--pack-destination', tmp], { stdio: 'inherit', shell: true });
+  } else {
+    execFileSync('npm', ['pack', `${pkg}@${rendererVer}`, '--pack-destination', tmp], { stdio: 'inherit' });
+  }
   const tgz = (await readdir(tmp)).find((n) => n.endsWith('.tgz'));
   if (!tgz) throw new Error(`npm pack produced no tgz for ${pkg}`);
   execFileSync('tar', ['-xzf', join(tmp, tgz), '-C', tmp]);
