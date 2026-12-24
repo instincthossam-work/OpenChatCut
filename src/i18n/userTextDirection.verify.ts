@@ -189,4 +189,11 @@ assert.equal(bareCode.join('\n'), '', `code elements without a direction:\n${bar
 const headerLinks = readFileSync(new URL('../components/DashboardHeaderLinks.tsx', import.meta.url), 'utf8');
 assert.ok(/<a dir="ltr" href=\{`mailto:/.test(headerLinks), 'author email link is LTR');
 
+
+// In the export dialog the draft name is the user's words and the draft path is
+// a filesystem location: one follows its script, the other stays LTR.
+const exportTabs = readFileSync(new URL('../export/ExportDialogTabs.tsx', import.meta.url), 'utf8');
+assert.ok(/className="cc-export-select" dir="auto" value=\{draftName\}/.test(exportTabs), 'draft name follows its own script');
+assert.ok(/className="cc-export-select" dir="ltr" placeholder="~\/Movies/.test(exportTabs), 'draft path is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
