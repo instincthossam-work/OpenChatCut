@@ -1,6 +1,6 @@
 # تدقيق تجربة المستخدم العربية — OpenChatCut
 
-خيري (uyixegaqeta195-ui). آخر تحديث: 2026-12-24 11:35 EET، على `origin/main` عند `fa6e242`.
+خيري (uyixegaqeta195-ui). آخر تحديث: 2026-12-24 12:22 EET، على `origin/main` عند `fa6e242`.
 
 ## كيف اتعمل التدقيق — وحدوده
 
@@ -95,6 +95,11 @@
 | 7.7 | تواريخ بتاخد لغة نظام التشغيل مش لغة الواجهة | `AgentChangeLogMenu.tsx:64`، `AgentRunInspector.tsx:116`، `XaiOauthVendorPane.tsx:97`، `ExtensionInstalled.tsx:64` | **اتصلّح** في PR #16 |
 | 7.8 | زر اللغة كان بيكرّر بدل قائمة، وأول ضغطة من العربية بتوقع على الصينية | `TopBar.tsx:22-38`، `locale.ts:15` | **اتصلّح** في PR #16 (قائمة بأسماء اللغات بلغاتها) |
 | 7.9 | المفاتيح العربية في `StudioPanel.tsx` (32 مفتاح) ناقصة من الروسي، والروسي مالوش رجوع للإنجليزي | `dictRegistry.ts:47-53` (`uiFallback: EMPTY`) | **مفتوح** — الحل إعادة المفاتيح للصيني الأصلي، محتاج قرار ملكية |
+| 7.11 | نصوص إنجليزية مثبتة في لوحة فشل التصدير: `'retryable'` / `'not retryable'` و`cleanup:` | `src/export/ExportDialogMain.tsx:75-77` | **اتصلّح** في PR #16 (بقت `t()` + مدخلات عربي/إنجليزي) |
+| 7.12 | كتل الكود المسوّرة في ماركداون رد الوكيل كانت بتورّث `dir=rtl` | `src/components/chat/Markdown.tsx:27` | **اتصلّح** في PR #16 (`pre` بـ`dir="ltr"`) |
+| 7.13 | 14 عنصر `<code>` بمعرّفات ماكينة بدون اتجاه | `GenerationActivity.tsx:147`، `AgentRunInspector.tsx:221,222,250,274,276,291,293`، `ChatComposerOverlays.tsx:130`، `ClaudeCodeAccountCard.tsx:96`، `CodexAccountCard.tsx:133,135`، `SettingsDialog.tsx:384`، `MobileUploadDialog.tsx:51` | **اتصلّح** في PR #16 |
+| 7.14 | رابط إيميل المؤلف في شريط اللوحة | `DashboardHeaderLinks.tsx:68` | **اتصلّح** في PR #16 |
+| 7.15 | اسم المسودة (كلام مستخدم) ومسار مكتبة المسودات (ماكينة) في لوحة التصدير | `ExportDialogTabs.tsx:272,289` | **اتصلّح** في PR #16 |
 | 7.10 | صفحة الرفع من الموبايل بالعامية المصرية بينما التطبيق بالفصحى | `server/mobile-upload-service.ts:169` | **سؤال ذوق** لـMuse، مش عيب تقني |
 
 ---
