@@ -2123,3 +2123,21 @@ button, input, select { font: inherit; }
 [dir="rtl"] input[type="number"],
 [dir="rtl"] code,
 [dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
+
+/* Arabic-first RTL: corner-anchored chrome mirrors with the document. Only
+   surfaces outside the timeline are listed — the timeline, ruler and timecodes
+   stay LTR (see the block above), so their clip badges are deliberately absent
+   here. Every rule below swaps a physical anchor for its mirror image. */
+[dir="rtl"] .cc-preview-hover-frame { right:auto; left:10px; }
+[dir="rtl"] .cc-window-controls { left:auto; right:12px; }
+[dir="rtl"] .cc-skill-actions { right:auto; left:5px; }
+[dir="rtl"] .cc-template-favorite { left:auto; right:5px; }
+[dir="rtl"] .cc-template-more { right:auto; left:5px; }
+[dir="rtl"] .cc-media-sort-menu,
+[dir="rtl"] .cc-media-filter-menu,
+[dir="rtl"] .cc-media-actions-menu { right:auto; left:0; }
+[dir="rtl"] .cc-asset-duration { right:auto; left:4px; }
+[dir="rtl"] .cc-asset-ratio { left:auto; right:4px; }
+[dir="rtl"] .cc-asset-kind-mark { left:auto; right:4px; }
+[dir="rtl"] .cc-asset-favorite { left:auto; right:4px; }
+[dir="rtl"] .cc-asset-audio-mark { left:auto; right:5px; }
