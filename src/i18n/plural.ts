@@ -685,6 +685,63 @@ const FORMS: Record<string, Partial<Record<Locale, PluralForms>>> = {
     },
     en: { one: 'Exported "{name}"; 1 asset unavailable on both ends, not bundled', other: 'Exported "{name}"; {n} assets unavailable on both ends, not bundled' },
   },
+  // RAM, studio total length, the two multilingual transcription modes and the
+  // FCPXML background-fill note.
+  '{n} GB 内存': {
+    ar: {
+      zero: 'صفر غيغابايت من ذاكرة RAM',
+      one: 'غيغابايت واحد من ذاكرة RAM',
+      two: 'غيغابايتان من ذاكرة RAM',
+      few: '{n} غيغابايت من ذاكرة RAM',
+      many: '{n} غيغابايت من ذاكرة RAM',
+      other: '{n} غيغابايت من ذاكرة RAM',
+    },
+    en: { one: '1 GB RAM', other: '{n} GB RAM' },
+  },
+  '总时长约 {n} 秒': {
+    ar: {
+      zero: 'الطول الكلي تقريبًا صفر ثانية',
+      one: 'الطول الكلي تقريبًا ثانية واحدة',
+      two: 'الطول الكلي تقريبًا ثانيتان',
+      few: 'الطول الكلي تقريبًا {n} ثوانٍ',
+      many: 'الطول الكلي تقريبًا {n} ثانية',
+      other: 'الطول الكلي تقريبًا {n} ثانية',
+    },
+    en: { one: 'Total length about 1 second', other: 'Total length about {n} seconds' },
+  },
+  '多语言词级转写 · 本地模型 · 该轨共 {n} 段会逐段转写（免费、离线、素材不出本机）。转写后可点词删减（删词=剪音频）。': {
+    ar: {
+      zero: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · لا مقاطع في هذا المسار لتفريغها (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      one: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · يُفرَّغ مقطع واحد في هذا المسار (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      two: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · يُفرَّغ مقطعان في هذا المسار (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      few: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · تُفرَّغ {n} مقاطع من هذا المسار واحدًا تلو الآخر (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      many: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · تُفرَّغ {n} مقطعًا من هذا المسار واحدًا تلو الآخر (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      other: 'تفريغ متعدد اللغات على مستوى الكلمة · نموذج على الجهاز · تُفرَّغ كل مقاطع هذا المسار البالغة {n} واحدًا تلو الآخر (مجاني، دون اتصال، المواد تبقى على هذا الجهاز). ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+    },
+    en: { one: 'Multilingual word-level transcription · on-device model · the single clip on this track transcribes on its own (free, offline, media stays on this machine). Then click words to cut them (delete a word = cut the audio).', other: 'Multilingual word-level transcription · on-device model · all {n} clips on this track transcribe one by one (free, offline, media stays on this machine). Then click words to cut them (delete a word = cut the audio).' },
+  },
+  '多语言词级转写 · 说话人分离 · 该轨共 {n} 段会逐段上传。转写后可点词删减（删词=剪音频）。': {
+    ar: {
+      zero: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · لا مقاطع في هذا المسار لرفعها. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      one: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · يُرفع مقطع واحد في هذا المسار. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      two: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · يُرفع مقطعان في هذا المسار. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      few: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · تُرفع {n} مقاطع من هذا المسار واحدًا تلو الآخر. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      many: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · تُرفع {n} مقطعًا من هذا المسار واحدًا تلو الآخر. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+      other: 'تفريغ متعدد اللغات على مستوى الكلمة · فصل المتحدثين · تُرفع كل مقاطع هذا المسار البالغة {n} واحدًا تلو الآخر. ثم انقر الكلمات لقصها (حذف كلمة = قص الصوت).',
+    },
+    en: { one: 'Multilingual word-level transcription · speaker diarization · the single clip on this track uploads on its own. Then click words to cut them (delete a word = cut the audio).', other: 'Multilingual word-level transcription · speaker diarization · all {n} clips on this track upload one by one. Then click words to cut them (delete a word = cut the audio).' },
+  },
+  'OpenChatCut 会把 {n} 个片段的背景填充开关与百分比写入 FCPXML 元数据，但目标剪辑软件不会据此还原模糊图层；如需完全一致，请同时导出成片。': {
+    ar: {
+      zero: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+      one: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية لمقطع واحد في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+      two: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية لمقطعين في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+      few: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية لعدد {n} من المقاطع في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+      many: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية لعدد {n} مقطعًا في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+      other: 'يكتب OpenChatCut مفتاح تعبئة الخلفية ونسبتها المئوية لعدد {n} من المقاطع في بيانات FCPXML الوصفية، لكن محرر الوجهة لن يعيد بناء الطبقة المموهة منها. صدّر أيضًا نسخة فيديو رئيسية لمطابقة بصرية تامة.',
+    },
+    en: { one: 'OpenChatCut writes the background-fill toggle and percentage for 1 clip into FCPXML metadata, but the destination editor will not reconstruct the blurred layer from it. Export a video master as well for an exact visual match.', other: 'OpenChatCut writes the background-fill toggle and percentage for {n} clips into FCPXML metadata, but the destination editor will not reconstruct the blurred layer from it. Export a video master as well for an exact visual match.' },
+  },
 };
 
 /** Forms for this key and locale, or undefined when the string is not counted. */
