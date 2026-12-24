@@ -16,6 +16,10 @@ const once = isolateRatios('9:16 عمودي');
 assert.equal(isolateRatios(once), once);
 // Latin labels pass through with the same digits in the same order.
 assert.equal(isolateRatios('16:9'), `${LRI}16:9${PDI}`);
+// A file path is a single left-to-right run: isolated, its slashes keep their order.
+assert.equal(isolateLtr('/Users/me/media/clip.mp4'), `${LRI}/Users/me/media/clip.mp4${PDI}`);
+// Folder names can be Arabic and still live inside that path.
+assert.ok(isolateLtr('مشروع/ملفات').startsWith(LRI));
 // isolateLtr leaves an empty token empty rather than emitting a bare pair.
 assert.equal(isolateLtr(''), '');
 

@@ -6,6 +6,7 @@ import { useT } from '../i18n/locale';
 import { theme } from '../theme';
 import { AssetExportButton } from './AssetExportButton';
 import { folderPath } from './mediaPoolFormat';
+import { isolateLtr } from '../i18n/bidi';
 import { AssetMenuDestinations } from './AssetMenuDestinations';
 import { RemoveBackgroundMenuButton } from './RemoveBackgroundMenuButton';
 import type { MediaSortKey, MediaTypeFilter } from './mediaPoolFilter';
@@ -196,7 +197,7 @@ function AssetMenuActions(props: AssetMenuPortalProps & { asset: MediaAsset }) {
         <span>{t('移动到')}</span>
         <select aria-label={t('移动 {name}', { name: asset.name })} value={asset.folderId ?? ''} onChange={(event) => props.onMove(event.target.value || undefined)}>
           <option value="">Master</option>
-          {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPath(folder, props.folders)}</option>)}
+          {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{isolateLtr(folderPath(folder, props.folders))}</option>)}
         </select>
       </label>
       <AssetMenuDestinations assetName={asset.name} onAddTimeline={props.onAddTimeline} onAddChat={props.onAddChat} />

@@ -6,6 +6,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useFocusReturn } from '../hooks/useFocusReturn';
 import { useMediaPoolRelink } from './useMediaPoolRelink';
 import { folderPath } from './mediaPoolFormat';
+import { isolateLtr } from '../i18n/bidi';
 import { MediaPoolToolbar, type MediaToolbarMenu } from './MediaPoolToolbar';
 import type { SemanticMatch } from './semantic-search/types';
 import { filterMediaAssets, type MediaSortKey, type MediaTypeFilter } from './mediaPoolFilter';
@@ -385,7 +386,7 @@ export function MediaPoolPanel({
           if (favoritesOnly) setFavoritesOnly(false);
           else setCurrentFolderId(currentFolder?.parentId);
         }}>←</button>
-        <span>{t('我的素材')}{favoritesOnly ? ` / ${t('收藏夹')}` : currentFolder ? ` / ${folderPath(currentFolder, folders)}` : ''}</span>
+        <span>{t('我的素材')}{favoritesOnly ? ` / ${t('收藏夹')}` : currentFolder ? ` / ${isolateLtr(folderPath(currentFolder, folders))}` : ''}</span>
         {currentFolder && <button aria-label={t('重命名文件夹')} onClick={renameFolder}>{t('重命名')}</button>}
         {currentFolder && <button aria-label={t('删除空文件夹')} disabled={assets.some((asset) => asset.folderId === currentFolder.id) || folders.some((folder) => folder.parentId === currentFolder.id)} onClick={deleteFolder}>{t('删除')}</button>}
       </div>}
