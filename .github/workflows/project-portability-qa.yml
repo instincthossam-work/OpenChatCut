@@ -1,0 +1,63 @@
+# Temporary QA ONLY: independent source/destination .ccproj portability proof.
+name: Cross-profile project portability QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/project-portability-qa.yml'
+      - 'scripts/project-portability-qa.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: project-portability-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/project-portability-qa-20261224' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - name: Check exact product tree unchanged
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          test "$(git diff --name-only 11995540f7e5d7a004225f4fd9ce967502e150f4 HEAD | sort | tr '\n' ' ')" = ".github/workflows/project-portability-qa.yml scripts/project-portability-qa.mjs "
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Install repo CI's FFmpeg and ffprobe
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Actual create/cut/caption and package export, then independent profile import and MP4
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          ffmpeg="$(command -v ffmpeg)"
+          ffprobe="$(command -v ffprobe)"
+          test -x "$chrome" && test -x "$ffmpeg" && test -x "$ffprobe"
+          "$chrome" --version
+          home_a="$(mktemp -d)"
+          home_b="$(mktemp -d)"
+          exchange="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/portability-artifacts"
+          test "$home_a" != "$home_b"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home_a" CC_BROWSER_EXECUTABLE="$chrome" PORTABLE_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" PORTABLE_ARTIFACT_DIR="$artifact" PORTABLE_EXCHANGE="$exchange" PORTABLE_PHASE=source VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/project-portability-qa.mjs
+          # Do not let the destination pass by reading source media from a still-online process.
+          for i in {1..10}; do if ! curl -fsS --max-time 1 http://127.0.0.1:5199/ >/dev/null 2>&1; then break; fi; sleep 1; done
+          if curl -fsS --max-time 1 http://127.0.0.1:5199/ >/dev/null 2>&1; then echo "Source server still reachable"; exit 1; fi
+          test -s "$exchange/portable.ccproj" && test -s "$exchange/receipt.json"
+          test "$(find "$exchange" -maxdepth 1 -type f | wc -l)" -eq 2
+          env -i PATH="$PATH" HOME="$home_b" CC_BROWSER_EXECUTABLE="$chrome" PORTABLE_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" PORTABLE_ARTIFACT_DIR="$artifact" PORTABLE_EXCHANGE="$exchange" PORTABLE_PHASE=target VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/project-portability-qa.mjs
+      - name: Upload screenshots and receipts only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-profile-portability-qa
+          path: ${{ runner.temp }}/portability-artifacts
+          if-no-files-found: error
+          retention-days: 7
