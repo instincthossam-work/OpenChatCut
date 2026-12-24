@@ -25,6 +25,17 @@ export function scrubInternalPaths(message: string): string {
   out = out.replace(/(^|[\s"'(<])[A-Za-z]:\\(?:[^\\\s"']+\\)+([^\\\s"']+)/g, (_match, prefix: string, tail: string) => (
     `${prefix}…\\${tail}`
   ));
+  // Windows UNC shares (\\host\share\dir\file): the host and the share name are
+  // the leak, and the drive rule above never sees them because there is no
+  // drive letter. Same treatment — keep the leaf, drop the layout.
+  out = out.replace(/(^|[\s"'(<])\\\\(?:[^\\\s"']+\\)+([^\\\s"']+)/g, (_match, prefix: string, tail: string) => (
+    `${prefix}…\\${tail}`
+  ));
+  // Drive paths written with forward slashes (C:/Users/alice/x). Node reports
+  // these on Windows often enough that the backslash-only rule missed them.
+  out = out.replace(/(^|[\s"'(<])[A-Za-z]:\/(?:[^\/\s"']+\/)+([^\/\s"']+)/g, (_match, prefix: string, tail: string) => (
+    `${prefix}…/${tail}`
+  ));
   return out;
 }
 
