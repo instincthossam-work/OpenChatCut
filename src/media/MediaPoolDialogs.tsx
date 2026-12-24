@@ -1,5 +1,6 @@
 import type { FormEvent, MouseEvent } from 'react';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 
 export interface MediaPromptState {
   title: string;
@@ -73,7 +74,7 @@ function AssetDeleteDialog(props: Pick<MediaPoolDialogsProps,
   const stop = (event: MouseEvent) => event.stopPropagation();
   const detail = state.usedCount > 0
     ? t('将删除 {count} 个素材，并从所有时间线移除其中 {used} 个素材对应的片段。', { count: state.ids.length, used: state.usedCount })
-    : t('将从素材池删除 {count} 个素材。', { count: state.ids.length });
+    : tCount('将从素材池删除 {count} 个素材。', state.ids.length);
   return <div className="cc-modal-backdrop" role="dialog" aria-modal="true" aria-label={t('删除正在使用的素材')} onClick={props.onCloseAssetDelete}>
     <div className="cc-modal" onClick={stop}>
       <strong>{props.assetDeleteTitle}</strong>

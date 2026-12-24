@@ -6,6 +6,7 @@ import type { MediaAsset } from '../editor/types';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { fetchAgyImageRoute, type AgyImageRouteStatus } from '../generate/image';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { isolateRatios } from '../i18n/bidi';
 import type { ImageGeneration } from './useImageGeneration';
 import './generate-image.css';
@@ -184,7 +185,7 @@ export function GenerateImageDialog({ generation, selectedAssets, onClose }: Gen
           <input type="checkbox" checked={useReferences && references.length > 0} disabled={running || !references.length}
             onChange={(event) => setUseReferences(event.target.checked)} />
           <span>{references.length
-            ? t('使用所选的 {n} 张图片作为参考（编辑）', { n: references.length })
+            ? tCount('使用所选的 {n} 张图片作为参考（编辑）', references.length)
             : t('先在媒体池中选中图片，可将其作为参考进行编辑')}</span>
         </label>
         <Progress generation={generation} />

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { Icon } from '../components/icons';
 import { scanUnreferenced, deleteUploadFile, type UploadFileInfo } from '../persist/mediaCleanup';
 
@@ -67,7 +68,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
       else fail += 1;
     }
     setBusy(false);
-    setNote(fail ? t('已删 {ok} 个,{fail} 个失败', { ok, fail }) : t('已删 {n} 个文件', { n: ok }));
+    setNote(fail ? t('已删 {ok} 个,{fail} 个失败', { ok, fail }) : tCount('已删 {n} 个文件', ok));
     await rescan();
   };
 
