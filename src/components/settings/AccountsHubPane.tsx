@@ -3,6 +3,7 @@
 // controllers the vendor pages use; "connect" routes to the existing login
 // flow for that account — the hub never handles credentials itself.
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import { theme } from '../../theme';
 import {
   ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
@@ -88,7 +89,7 @@ export function AccountsHubPane({ ctx }: { ctx: FieldCtx }) {
       <div>
         <b style={{ fontSize: 13 }}>{t('我的账号')}</b>
         <span style={{ fontSize: 11, color: connected > 0 ? ON : theme.textDim, marginInlineStart: 8 }}>
-          {t('已连接 {n}/{total}', { n: connected, total: summaries.length })}
+          {tCount('已连接 {n}/{total}', connected, { total: summaries.length })}
         </span>
         <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3 }}>
           {t('用你自己的订阅登录，无需 API Key。登录由各厂商官方流程完成，OpenChatCut 不读取或保存你的凭据。')}

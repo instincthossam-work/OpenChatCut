@@ -1,4 +1,5 @@
 import { getLocale, useT } from '../i18n/locale';
+import { joinList } from '../i18n/listJoin';
 import { purgeProjectCascade } from '../persist/mediaCleanup';
 import {
   createProject,
@@ -48,7 +49,7 @@ async function importProject(t: Translate, file: File, refresh: () => Promise<vo
       ? t('已导入「{name}」;缺 {n} 个素材({list})', {
         name: result.meta.name,
         n: result.mediaMissing.length,
-        list: result.mediaMissing.map((source: string) => source.split('/').pop()).join('、'),
+        list: joinList(result.mediaMissing.map((source: string) => source.split('/').pop() ?? ''), getLocale()),
       })
       : t('已导入「{name}」(素材 {a}/{b})', {
         name: result.meta.name,

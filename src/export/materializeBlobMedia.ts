@@ -1,5 +1,6 @@
 import type { ProjectDoc, Timeline } from '../editor/types';
-import { t } from '../i18n/locale';
+import { getLocale, t } from '../i18n/locale';
+import { listSeparator } from '../i18n/listJoin';
 import { createExportFailure, ExportFailureError } from './exportFailure';
 import { collectExportMediaPlan, immutableExportSnapshot } from './exportMediaPlan';
 
@@ -192,7 +193,7 @@ export async function materializeBlobMedia<T extends object>(
   if (failed.length > 0) {
     const detail = failed
       .map((item) => `${item.name ? `${item.name} (${item.source})` : item.source}: ${item.message}`)
-      .join('、');
+      .join(listSeparator(getLocale()));
     throw new ExportFailureError(createExportFailure({
       stage: 'preflight',
       code: 'export_media_not_ready',

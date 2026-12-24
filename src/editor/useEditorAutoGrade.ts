@@ -119,7 +119,7 @@ function useAnalyzeSelectedColor(
       const failedCount = targets.length - result.recommendations.length;
       setSession({ recommendations: result.recommendations, failedCount });
       showAppToast(failedCount
-        ? t('已预览 {n} 个片段，{failed} 个分析失败', { n: result.recommendations.length, failed: failedCount })
+        ? tCount('已预览 {n} 个片段，{failed} 个分析失败', result.recommendations.length, { failed: failedCount })
         : t('自动校色预览已生成，可确认应用或取消'));
     } catch (error) {
       showAppToast(t('自动校色分析失败：{error}', {

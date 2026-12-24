@@ -1,8 +1,9 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
+import { joinList } from '../i18n/listJoin';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
   MAX_VIDEO_BITRATE_MBPS,
@@ -314,7 +315,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
               <br />
               <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{outcome.draftPath}</bdi></span>
               {outcome.warnings.length > 0 && (
-                <><br />{outcome.warnings.join('；')}</>
+                <><br />{joinList(outcome.warnings, getLocale())}</>
               )}
             </p>
           </div>

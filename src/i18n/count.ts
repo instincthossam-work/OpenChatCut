@@ -399,6 +399,55 @@ const AR_COUNTED: Record<string, PluralForms> = {
     many: 'MG الخط الزمني · {n} عنصرًا',
     other: 'MG الخط الزمني · {n} عنصر',
   },
+  '已导入「{name}」;缺 {n} 个素材({list})': {
+    one: 'استُورد «{name}»؛ أصل واحد مفقود ({list})',
+    two: 'استُورد «{name}»؛ أصلان مفقودان ({list})',
+    few: 'استُورد «{name}»؛ {n} أصول مفقودة ({list})',
+    many: 'استُورد «{name}»؛ {n} أصلًا مفقودًا ({list})',
+    other: 'استُورد «{name}»؛ {n} أصل مفقود ({list})',
+  },
+  '已导出「{name}」(含 {n} 个素材)': {
+    one: 'صُدّر «{name}» (بأصل واحد)',
+    two: 'صُدّر «{name}» (بأصلين)',
+    few: 'صُدّر «{name}» ({n} أصول)',
+    many: 'صُدّر «{name}» ({n} أصلًا)',
+    other: 'صُدّر «{name}» ({n} أصل)',
+  },
+  '已预览 {n} 个片段，{failed} 个分析失败': {
+    one: 'عوين مقطع واحد، وفشل تحليل {failed}',
+    two: 'عوين مقطعان، وفشل تحليل {failed}',
+    few: 'عوينت {n} مقاطع، وفشل تحليل {failed}',
+    many: 'عوين {n} مقطعًا، وفشل تحليل {failed}',
+    other: 'عوين {n} مقطع، وفشل تحليل {failed}',
+  },
+  '已重链 {n} 个素材；未找到匹配的文件：{list}': {
+    one: 'أُعيد ربط أصل واحد؛ لم تُعثر على ملفات مطابقة: {list}',
+    two: 'أُعيد ربط أصلين؛ لم تُعثر على ملفات مطابقة: {list}',
+    few: 'أُعيد ربط {n} أصول؛ لم تُعثر على ملفات مطابقة: {list}',
+    many: 'أُعيد ربط {n} أصلًا؛ لم تُعثر على ملفات مطابقة: {list}',
+    other: 'أُعيد ربط {n} أصل؛ لم تُعثر على ملفات مطابقة: {list}',
+  },
+  '本轮有 {n} 个工具调用失败，模型已据此作答：{details}': {
+    one: 'فشل استدعاء أداة واحد في هذه الجولة، وأجاب النموذج بناءً عليه: {details}',
+    two: 'فشل استدعاءا أداة في هذه الجولة، وأجاب النموذج بناءً عليهما: {details}',
+    few: 'فشلت {n} استدعاءات أدوات في هذه الجولة، وأجاب النموذج بناءً عليها: {details}',
+    many: 'فشل {n} استدعاء أداة في هذه الجولة، وأجاب النموذج بناءً عليه: {details}',
+    other: 'فشل {n} استدعاء أداة في هذه الجولة، وأجاب النموذج بناءً عليه: {details}',
+  },
+  '已连接 {n}/{total}': {
+    one: 'متصل: واحد من {total}',
+    two: 'متصل: اثنان من {total}',
+    few: 'متصل: {n} من {total}',
+    many: 'متصل: {n} من {total}',
+    other: 'متصل: {n} من {total}',
+  },
+  '已选 {n} 个 · {size}': {
+    one: 'حُدّد أصل واحد · {size}',
+    two: 'حُدّد أصلان · {size}',
+    few: 'حُدّدت {n} أصول · {size}',
+    many: 'حُدّد {n} أصلًا · {size}',
+    other: 'حُدّد {n} أصل · {size}',
+  },
 };
 
 /** Categories whose Arabic wording reads with the number in front of the noun. */
@@ -426,10 +475,15 @@ export function countedKeys(): string[] {
  * them; every other locale, and any key without forms, falls back to the
  * dictionary string with {n} filled in.
  */
-export function tCount(key: string, count: number): string {
+export function tCount(key: string, count: number, params: Record<string, string | number> = {}): string {
+  // A counted phrase may also carry other placeholders ({name}, {list}, {size}).
+  // They are filled after the count, so a form never has to repeat them.
+  const fillRest = (text: string) => text.replace(/\{(\w+)\}/g, (match, name: string) => (
+    name in params ? String(params[name]) : match
+  ));
   if (getLocale() === 'ar') {
     const forms = AR_COUNTED[key];
-    if (forms) return countPhrase(count, forms, 'ar');
+    if (forms) return fillRest(countPhrase(count, forms, 'ar'));
   }
-  return t(key, { n: count, count });
+  return fillRest(t(key, { n: count, count, ...params }));
 }

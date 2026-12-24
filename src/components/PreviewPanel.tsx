@@ -23,7 +23,8 @@ import {
 } from '../captions/captionStyleDrag';
 import { appendDroppedManualCaption } from '../captions/manualCaptions';
 import { Icon } from './icons';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { joinList } from '../i18n/listJoin';
 import { ReviewCommentsButton, type ReviewOpenRequest } from '../review/ReviewCommentsButton';
 import { usePreviewProjectDoc } from '../media/previewMedia';
 import {
@@ -404,7 +405,7 @@ export const PreviewPanel = memo(function PreviewPanel({
                 padding: '6px 10px', borderRadius: 6, background: themeAlpha.shadow(0.88),
                 border: `1px solid ${theme.accent}`, color: theme.text, fontSize: 11,
               }}>
-                {t('离线素材：{list}', { list: offlineNames.join('、') })}
+                {t('离线素材：{list}', { list: joinList(offlineNames, getLocale()) })}
               </div>
             )}
             {(pendingProxies > 0 || failedProxies.length > 0) && (

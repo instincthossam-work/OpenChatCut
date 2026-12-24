@@ -99,7 +99,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderTop: `0.5px solid ${theme.border}` }}>
           {note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{note}</span>}
           <span style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 12, flexShrink: 0 }}>
-            {t('已选 {n} 个 · {size}', { n: picked.size, size: isolateLtr(fmtBytes(pickedBytes)) })}
+            {tCount('已选 {n} 个 · {size}', picked.size, { size: isolateLtr(fmtBytes(pickedBytes)) })}
           </span>
           <button onClick={() => void removePicked()} disabled={busy || picked.size === 0} style={dangerBtn}>
             {busy ? t('删除中…') : t('删除所选')}
