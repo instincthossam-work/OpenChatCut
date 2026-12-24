@@ -118,13 +118,17 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
       <span style={{ width: 1, height: 20, background: theme.border, margin: '0 4px' }} />
 
       {/* center: project title (no collaboration on local single machine, no collaborator users icon)*/}
-      <div className="cc-topbar-title" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text }}>
+      {/* In flow, not absolute: an absolutely centered title can sit under the
+          action cluster once the Arabic labels widen it (seen at 950px). As a
+          flex item with min-width:0 it shrinks and ellipsizes instead of
+          overlapping, in both directions. */}
+      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 auto', minWidth: 0, display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
         {editing ? (
           <input autoFocus dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
             style={{ font: 'inherit', fontSize: 14, textAlign: 'center', background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.accent}`, borderRadius: 5, padding: '2px 8px', minWidth: 200 }} />
         ) : (
-          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext' }}><bdi>{projectName}</bdi></span>
+          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext', minWidth: 0 }}><bdi>{projectName}</bdi></span>
         )}
       </div>
 
