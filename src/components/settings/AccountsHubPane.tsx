@@ -5,8 +5,10 @@
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import {
-  ACCOUNT_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
-  type AccountDefinition, type AccountPower, type AccountState, type AccountSummary,
+  ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
+  deriveServiceSummaries,
+  type AccountDefinition, type AccountState, type AccountSummary,
+  type CostBadge, type ServiceDefinition, type ServiceGroup, type ServicePower, type ServiceState,
 } from '../../../shared/accounts-hub';
 import { VendorIcon } from './vendorIcons';
 import type { FieldCtx } from './settingsVendorPane';
@@ -22,11 +24,40 @@ const STATE_LABEL: Record<AccountState, string> = {
   error: '暂时不可用',
 };
 
-const POWER_LABEL: Record<AccountPower, string> = {
+const POWER_LABEL: Record<ServicePower, string> = {
   agent: '编辑 Agent',
   image: '生成图片',
   voice: '配音',
   text: '生成文案',
+  video: '生成视频',
+  music: '生成音乐',
+  publish: '发布',
+  storage: '存储',
+  dev: '开发',
+  research: '联网研究',
+};
+
+const GROUP_LABEL: Record<ServiceGroup, string> = {
+  ai: 'AI 订阅与模型',
+  media: '媒体生成',
+  publishing: '发布平台',
+  storage: '存储',
+  dev: '开发',
+};
+
+const COST_LABEL: Record<CostBadge, string> = {
+  subscription: '订阅',
+  free: '免费',
+  paid: '付费',
+  'paid-off': '付费 · 已关闭',
+  manual: '手动 / 未接入',
+};
+
+const SERVICE_STATE_LABEL: Record<ServiceState, string> = {
+  connected: '已连接',
+  'not-connected': '未连接',
+  manual: '未接入',
+  disabled: '已关闭',
 };
 
 export function AccountsHubPane({ ctx }: { ctx: FieldCtx }) {
@@ -68,6 +99,7 @@ export function AccountsHubPane({ ctx }: { ctx: FieldCtx }) {
           summary={summaries.find((s) => s.id === def.id)!}
           onConnect={() => ctx.openPage(def.settingsRoute)} />
       ))}
+      <ServiceSections ctx={ctx} />
       <div>
         <button type="button" onClick={refreshAll} style={ghostBtn}>{t('重新检测全部')}</button>
       </div>
@@ -114,6 +146,60 @@ function AccountCard({ def, summary, onConnect }: {
           {summary.state === 'connected' ? t('管理') : summary.state === 'needs-ack' ? t('去确认') : t('连接账号')}
         </button>
       </div>
+    </section>
+  );
+}
+
+function ServiceSections({ ctx }: { ctx: FieldCtx }) {
+  const t = useT();
+  const configured: Record<string, boolean> = {};
+  for (const [name, state] of Object.entries(ctx.status?.keys ?? {})) configured[name] = Boolean(state?.configured);
+  if (ctx.status?.models?.EDGE_TTS_RISK_ACK === '1') configured.EDGE_TTS_RISK_ACK = true;
+  const summaries = deriveServiceSummaries(configured, Boolean(ctx.copilot.status?.authenticated));
+  const groups: ServiceGroup[] = ['ai', 'media', 'publishing', 'storage', 'dev'];
+  return (
+    <>
+      {groups.map((group) => (
+        <div key={group} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <b style={{ fontSize: 12.5 }}>{t(GROUP_LABEL[group])}</b>
+          {SERVICE_DEFINITIONS.filter((d) => d.group === group).map((def) => (
+            <ServiceCard key={def.id} def={def}
+              state={summaries.find((x) => x.id === def.id)!.state}
+              onConnect={def.settingsRoute ? () => ctx.openPage(def.settingsRoute!) : undefined} />
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function ServiceCard({ def, state, onConnect }: {
+  def: ServiceDefinition; state: ServiceState; onConnect?: () => void;
+}) {
+  const t = useT();
+  const tone = state === 'connected' ? ON : theme.textDim;
+  return (
+    <section style={card} aria-live="polite">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <VendorIcon vendor={def.vendor as never} size={18} />
+        <b style={{ fontSize: 12.5, flex: 1 }}>{def.title}</b>
+        <span style={chip}>{t(COST_LABEL[def.cost])}</span>
+        <span aria-hidden style={{ width: 8, height: 8, borderRadius: '50%', background: tone }} />
+        <span style={{ fontSize: 11, color: tone }}>{t(SERVICE_STATE_LABEL[state])}</span>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        {def.powers.map((power) => (
+          <span key={power} style={chip}>{t(POWER_LABEL[power])}</span>
+        ))}
+      </div>
+      <div style={note}>{t(def.note)}</div>
+      {onConnect && (
+        <div>
+          <button type="button" onClick={onConnect} style={state === 'connected' ? ghostBtn : primaryBtn}>
+            {state === 'connected' ? t('管理') : t('连接账号')}
+          </button>
+        </div>
+      )}
     </section>
   );
 }
