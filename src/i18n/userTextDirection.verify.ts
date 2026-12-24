@@ -149,4 +149,9 @@ const physicalAlign = (() => {
 })().split('\n').filter((line) => line && !line.includes('.verify.'));
 assert.equal(physicalAlign.join('\n'), '', `physical text-align left in components:\n${physicalAlign.join('\n')}`);
 
+
+// The export destination is a filesystem path shown next to the export button.
+const destinationBar = readFileSync(new URL('../export/ExportDestinationBar.tsx', import.meta.url), 'utf8');
+assert.ok(/<strong dir=\{downloads \? undefined : 'ltr'\}/.test(destinationBar), 'export destination path is LTR');
+
 console.log(`userTextDirection.verify: ${USER_TEXT_FIELDS.length} user-text fields follow their own script`);
