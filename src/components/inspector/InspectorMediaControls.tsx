@@ -246,7 +246,7 @@ export function TextControl({ item, mixed, onPropChange }: { item: TimelineItem;
         <label style={{ fontSize: 11, color: theme.textDim }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
             <span>{t('行高')}</span>
-            <span style={{ opacity: 0.7 }}>{mixed?.('lineHeight') ? '—' : `${Number(p.lineHeight ?? 1.2).toFixed(2)}×`}</span>
+            <span dir="ltr" style={{ opacity: 0.7 }}>{mixed?.('lineHeight') ? '—' : `${Number(p.lineHeight ?? 1.2).toFixed(2)}×`}</span>
           </div>
           <input type="range" min={0.8} max={2.5} step={0.05} value={Number(p.lineHeight ?? 1.2)} onChange={(e) => onPropChange('lineHeight', Number(e.target.value))} style={{ width: '100%' }} />
         </label>
@@ -365,15 +365,15 @@ export function ZoomControl({ zoom, mixed, onChange, getLocalFrame, fps, onSetKe
             >
               <Icon name="diamond" size={12} />{t('关键帧')}
             </button>
-            <span className="cc-insp-muted">@ {(localFrame / fps).toFixed(2)}s</span>
+            <span className="cc-insp-muted" dir="ltr">@ {(localFrame / fps).toFixed(2)}s</span>
           </div>
           {(zoom.reframeCurve?.keyframes.length ?? 0) > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <div style={{ fontSize: 10.5, color: theme.textDim, opacity: 0.8 }}>{t('关键帧（覆盖曲线，逐帧插值）')}</div>
               {zoom.reframeCurve!.keyframes.map((k) => (
                 <div key={k.frame} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: theme.textDim }}>
-                  <span style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="diamond" size={11} />{(k.frame / fps).toFixed(2)}s</span>
-                  <span style={{ opacity: 0.8 }}>{k.magnification.toFixed(2)}× · ({Math.round(k.focalPointX * 100)},{Math.round(k.focalPointY * 100)})</span>
+                  <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icon name="diamond" size={11} />{(k.frame / fps).toFixed(2)}s</span>
+                  <span dir="ltr" style={{ opacity: 0.8 }}>{k.magnification.toFixed(2)}× · ({Math.round(k.focalPointX * 100)},{Math.round(k.focalPointY * 100)})</span>
                   <button onClick={() => onRemoveKeyframe(k.frame)} title={t('删除关键帧')} style={{ background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 12, marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center' }}><Icon name="x" size={12} /></button>
                 </div>
               ))}
@@ -431,7 +431,7 @@ export function TransitionControl({ transition, fps, onAdd, onSet, onRemove, aud
       {shown && (
         <>
           <label style={{ fontSize: 11, color: theme.textDim }}>
-            <div style={{ marginBottom: 4 }}>{t('时长')} <span style={{ opacity: 0.7 }}>{(shown.durationInFrames / fps).toFixed(1)}s</span></div>
+            <div style={{ marginBottom: 4 }}>{t('时长')} <span dir="ltr" style={{ opacity: 0.7 }}>{(shown.durationInFrames / fps).toFixed(1)}s</span></div>
             <input type="range" min={2} max={Math.max(4, fps * 2)} step={1} value={shown.durationInFrames} onChange={(e) => onSet({ durationInFrames: Number(e.target.value) })} style={{ width: '100%' }} />
           </label>
           {needsDir && !audioMode && (

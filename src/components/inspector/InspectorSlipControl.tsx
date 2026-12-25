@@ -44,10 +44,10 @@ export function InspectorSlipControl({ item, plan, onSlip }: InspectorSlipContro
     <div className="cc-insp-stack">
       <div className="cc-insp-row">
         <span className="cc-insp-label">{t(plan.sourceDomain === 'edited-stream' ? '编辑词流区间' : '源区间')}</span>
-        <span className="cc-insp-muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <span className="cc-insp-muted" dir="ltr" style={{ fontVariantNumeric: 'tabular-nums' }}>
           {sourceFrame(plan.sourceWindow.startFrame)}–{sourceFrame(sourceOutFrame)}f
         </span>
-        <span className="cc-insp-val">{displayedRate.toFixed(2)}×</span>
+        <span className="cc-insp-val" dir="ltr">{displayedRate.toFixed(2)}×</span>
       </div>
       <div className="cc-insp-row">
         <label className="cc-insp-label" htmlFor={`slip-step-${item.id}`}>{t('步长')}</label>
