@@ -125,7 +125,7 @@ const dialog = read('SettingsDialog.tsx');
 assert.match(dialog, /version: isolateLtr\(formatDisplayVersion\(CURRENT_APP_VERSION\)\)/, 'the app version is isolated inside its label');
 
 const edge = read('EdgeTtsVendorPane.tsx');
-assert.match(edge, /\{ voice: isolateLtr\(voiceId\), n: words \}/, 'the voice id is isolated inside the preview result');
+assert.match(edge, /tCount\('试听成功 · \{voice\} · \{n\} 个词时间戳', words, \{ voice: isolateLtr\(voiceId\) \}\)/, 'the voice preview counts its word timestamps and isolates the voice id');
 
 assert.match(vendorPane, /\{ name: isolateLtr\(effort\) \}/, 'the reasoning effort is isolated inside its label');
 
