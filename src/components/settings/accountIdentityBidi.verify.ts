@@ -118,4 +118,15 @@ const toggle = read('settingsVendorPane.tsx');
 assert.match(toggle, /insetInlineStart: on \? 15 : 2/, 'the switch knob travels along the reading direction');
 assert.match(toggle, /transition: 'inset-inline-start \.18s ease'/, 'the knob animates the property it moves');
 
+// Three more values that ride inside an Arabic sentence: the app version in the
+// dialog header, the voice id a preview names, and the reasoning effort a model
+// default names.
+const dialog = read('SettingsDialog.tsx');
+assert.match(dialog, /version: isolateLtr\(formatDisplayVersion\(CURRENT_APP_VERSION\)\)/, 'the app version is isolated inside its label');
+
+const edge = read('EdgeTtsVendorPane.tsx');
+assert.match(edge, /\{ voice: isolateLtr\(voiceId\), n: words \}/, 'the voice id is isolated inside the preview result');
+
+assert.match(vendorPane, /\{ name: isolateLtr\(effort\) \}/, 'the reasoning effort is isolated inside its label');
+
 console.log('accountIdentityBidi.verify: account values keep their order in Arabic');

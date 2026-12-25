@@ -1,6 +1,7 @@
 // Provider configuration page, field rendering, and connection tests.
 import { useState } from 'react';
 import { theme, themeAlpha } from '../../theme';
+import { isolateLtr } from '../../i18n/bidi';
 import { t, useT } from '../../i18n/locale';
 import { VendorIcon } from './vendorIcons';
 import { Icon } from '../icons';
@@ -295,7 +296,7 @@ export function FieldRow({ field, ctx }: { field: SettingsField; ctx: FieldCtx }
           : field.discoverableModel ? ctx.modelOptions[field.name] ?? [] : [];
   const options = field.name === 'CODEX_REASONING_EFFORT'
     ? codexReasoningOptions(ctx, (effort) => effort
-      ? t('模型默认（{name}）', { name: effort })
+      ? t('模型默认（{name}）', { name: isolateLtr(effort) })
       : t('模型默认'))
     : field.name === 'COPILOT_REASONING_EFFORT'
       ? copilotReasoningOptions(ctx, t('模型默认'))
