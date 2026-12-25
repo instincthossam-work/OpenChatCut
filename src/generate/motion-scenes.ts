@@ -179,3 +179,63 @@ export function redoMotionBulk(
 ): MotionSceneDraft[] | null {
   return undo && current === undo.before ? undo.after : null;
 }
+
+/**
+ * Multi-step undo/redo history over bulk rewrites (capped). `past` and
+ * `future` are stacks whose last entry is the next undo/redo. The same
+ * identity check applies per step: undo only while the scenes are
+ * exactly the top entry's result, redo only while they are exactly its
+ * original — a manual edit in between disables both, so history never
+ * clobbers later work. Applying a new rewrite clears the redo stack,
+ * and a rewrite whose starting point is not the previous entry's
+ * result (manual edits happened in between) drops the now-unreachable
+ * older entries instead of offering undo steps that cannot apply.
+ */
+export const MOTION_BULK_HISTORY_LIMIT = 20;
+export interface MotionBulkHistory {
+  past: MotionBulkUndo[];
+  future: MotionBulkUndo[];
+}
+
+export const emptyMotionBulkHistory: MotionBulkHistory = { past: [], future: [] };
+
+export function pushMotionBulkHistory(
+  history: MotionBulkHistory, kind: MotionBulkKind,
+  before: MotionSceneDraft[], after: MotionSceneDraft[],
+): MotionBulkHistory {
+  const entry = createMotionBulkUndo(kind, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && top.after === before ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_BULK_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionBulkHistoryStep {
+  scenes: MotionSceneDraft[];
+  history: MotionBulkHistory;
+  kind: MotionBulkKind;
+}
+
+export function undoMotionBulkHistory(
+  current: MotionSceneDraft[], history: MotionBulkHistory,
+): MotionBulkHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || current !== entry.after) return null;
+  return {
+    scenes: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+  };
+}
+
+export function redoMotionBulkHistory(
+  current: MotionSceneDraft[], history: MotionBulkHistory,
+): MotionBulkHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || current !== entry.before) return null;
+  return {
+    scenes: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+  };
+}

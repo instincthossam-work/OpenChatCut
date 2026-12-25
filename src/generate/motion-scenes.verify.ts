@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {
-  addScene, createMotionBulkUndo, distributeScript, duplicateScene,
-  fitScenesToAudio, motionDraftTotal, moveScene, redoMotionBulk, removeScene,
-  undoMotionBulk, updateScene, type MotionSceneDraft,
+  MOTION_BULK_HISTORY_LIMIT, addScene, createMotionBulkUndo, distributeScript,
+  duplicateScene, emptyMotionBulkHistory, fitScenesToAudio, motionDraftTotal,
+  moveScene, pushMotionBulkHistory, redoMotionBulk, redoMotionBulkHistory,
+  removeScene, undoMotionBulk, undoMotionBulkHistory, updateScene,
+  type MotionSceneDraft,
 } from './motion-scenes';
 
 let seq = 0;
@@ -134,5 +136,75 @@ assert.ok(lastUndo);
 assert.equal(undoMotionBulk(emptied, lastUndo), lastScene);
 assert.equal(createMotionBulkUndo('scene-delete', deleteBefore,
   removeScene(deleteBefore, 'missing')), null, 'deleting nothing = no undo');
+
+// Multi-step history: consecutive bulk rewrites undo/redo step by step
+// in order, each step reporting its own kind for the label.
+const h0 = bulkBefore;
+const h1 = distributeScript(h0, 'خطوة واحد\nخطوة واحد ب');
+const h2 = removeScene(h1, h1[1].id);
+const h3 = distributeScript(h2, 'خطوة تلاتة');
+let history = emptyMotionBulkHistory;
+history = pushMotionBulkHistory(history, 'script', h0, h1);
+history = pushMotionBulkHistory(history, 'scene-delete', h1, h2);
+history = pushMotionBulkHistory(history, 'script', h2, h3);
+assert.equal(history.past.length, 3);
+assert.equal(history.future.length, 0);
+// A no-op rewrite leaves the history untouched.
+assert.equal(pushMotionBulkHistory(history, 'script', h3, h3), history);
+
+let step = undoMotionBulkHistory(h3, history);
+assert.ok(step);
+assert.equal(step.scenes, h2);
+assert.equal(step.kind, 'script');
+step = undoMotionBulkHistory(step.scenes, step.history);
+assert.ok(step);
+assert.equal(step.scenes, h1);
+assert.equal(step.kind, 'scene-delete', 'deleted scene comes back mid-history');
+step = undoMotionBulkHistory(step.scenes, step.history);
+assert.ok(step);
+assert.equal(step.scenes, h0);
+assert.equal(step.history.past.length, 0);
+assert.equal(step.history.future.length, 3);
+assert.equal(undoMotionBulkHistory(h0, step.history), null, 'nothing left to undo');
+
+// Redo walks back up in the original order.
+let redoStep = redoMotionBulkHistory(h0, step.history);
+assert.ok(redoStep);
+assert.equal(redoStep.scenes, h1);
+assert.equal(redoStep.kind, 'script');
+redoStep = redoMotionBulkHistory(redoStep.scenes, redoStep.history);
+assert.ok(redoStep);
+assert.equal(redoStep.scenes, h2);
+assert.equal(redoStep.kind, 'scene-delete');
+
+// A manual edit disables both directions at any depth.
+const manualEdit = updateScene(h2, h2[0].id, { caption: 'يدوي' });
+assert.equal(undoMotionBulkHistory(manualEdit, redoStep.history), null);
+assert.equal(redoMotionBulkHistory(manualEdit, redoStep.history), null);
+
+// A new rewrite after undoing clears the redo stack…
+const branched = distributeScript(h2, 'فرع جديد');
+const branchHistory = pushMotionBulkHistory(redoStep.history, 'script', h2, branched);
+assert.equal(branchHistory.future.length, 0);
+assert.equal(branchHistory.past.length, 3);
+// …and a rewrite starting somewhere the history never produced (manual
+// edits in between) drops unreachable older steps instead of offering
+// undo that cannot apply.
+const stray = distributeScript(manualEdit, 'من مكان تاني');
+const strayHistory = pushMotionBulkHistory(branchHistory, 'script', manualEdit, stray);
+assert.equal(strayHistory.past.length, 1);
+assert.equal(undoMotionBulkHistory(stray, strayHistory)?.scenes, manualEdit);
+
+// The stack is capped, oldest steps falling off first.
+let capped = emptyMotionBulkHistory;
+let capScenes = h0;
+for (let i = 0; i < MOTION_BULK_HISTORY_LIMIT + 5; i++) {
+  const next = distributeScript(capScenes, `نسخة ${i}\nنسخة ${i} ب`);
+  capped = pushMotionBulkHistory(capped, 'script', capScenes, next);
+  capScenes = next;
+}
+assert.equal(capped.past.length, MOTION_BULK_HISTORY_LIMIT);
+assert.equal(undoMotionBulkHistory(capScenes, capped)?.scenes[0].caption,
+  `نسخة ${MOTION_BULK_HISTORY_LIMIT + 3}`);
 
 console.log('motion-scenes.verify: ok');
