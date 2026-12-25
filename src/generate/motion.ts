@@ -5,6 +5,7 @@ export type MotionRatio = '16:9' | '9:16' | '1:1';
 /** Burned-caption look: size, vertical position, boxed background. */
 export type MotionCaptionSize = 'small' | 'medium' | 'large';
 export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
+export type MotionCaptionColor = 'white' | 'yellow' | 'orange' | 'navy';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -35,6 +36,7 @@ export interface SubmitMotionVideoArgs {
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
+  captionColor?: MotionCaptionColor;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -66,6 +68,7 @@ export async function submitMotionVideo(
       captionSize: args.captionSize,
       captionPosition: args.captionPosition,
       captionBoxed: args.captionBoxed,
+      captionColor: args.captionColor,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

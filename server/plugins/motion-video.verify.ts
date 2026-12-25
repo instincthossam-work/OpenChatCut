@@ -19,6 +19,7 @@ assert.deepEqual(ok, {
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
+  captionColor: 'white',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -84,10 +85,12 @@ assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:01.75,0:00:05.50,Cap
 const styled = parseMotionVideoRequest({
   src: '/media/uploads/a.png', caption: 'عنوان',
   captionSize: 'large', captionPosition: 'top', captionBoxed: true,
+  captionColor: 'yellow',
 });
 assert.equal(styled.captionSize, 'large');
 assert.equal(styled.captionPosition, 'top');
 assert.equal(styled.captionBoxed, true);
+assert.equal(styled.captionColor, 'yellow');
 const assDefault = buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3] });
 assert.ok(assDefault?.includes('Style: Caption,Cairo,50,'), assDefault); // 720*0.07
 assert.ok(assDefault?.includes(',1,4,0,2,43,43,115,1'), assDefault);
@@ -103,6 +106,17 @@ const assMiddle = buildMotionAss({
 });
 assert.ok(assMiddle?.includes('Style: Caption,Cairo,36,'), assMiddle); // 720*0.05
 assert.ok(assMiddle?.includes(',1,3,0,5,43,43,0,1'), assMiddle);
+// Caption colour presets: ASS primary (BGR) + outline flip for navy.
+const assYellow = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionColor: 'yellow',
+});
+assert.ok(assYellow?.includes(',50,&H0000E6FF,&H000000FF,&H00000000,'), assYellow);
+const assNavyBoxed = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionColor: 'navy', captionBoxed: true,
+});
+assert.ok(assNavyBoxed?.includes(',50,&H003A1F0B,&H000000FF,&H00FFFFFF,'), assNavyBoxed);
+assert.ok(assDefault?.includes(',50,&H00FFFFFF,&H000000FF,&H00000000,'), assDefault);
 
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
@@ -126,6 +140,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
+  { src: '/media/uploads/hero.png', captionColor: 'pink' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
