@@ -287,7 +287,7 @@ export function TranscriptPanel({
               </p>
             ) : (
               <button type="button" onClick={() => void transcribeTrack()} disabled={busy} className="cc-tx-btn primary lg">
-                {busy ? (progressNote ?? t('转写中…')) : t('转写 {alias}（{n} 段）', { alias: activeTrack?.alias ?? '', n: clips.length })}
+                {busy ? (progressNote ?? t('转写中…')) : tCount('转写 {alias}（{n} 段）', clips.length, { alias: activeTrack?.alias ?? '' })}
               </button>
             )}
             {status === 'error' && <div className="cc-tx-error">{error}</div>}

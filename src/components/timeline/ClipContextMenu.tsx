@@ -8,6 +8,7 @@ import { TRANSITION_LABELS, ZOOM_SHAPE_LABELS, type TimelineItem, type TimelineS
 import { ALL_FX, LUT_EFFECTS } from '../../gl/fx/effects';
 import { Icon, type IconName } from '../icons';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
 import { tCount } from '../../i18n/count';
 import { contextReferenceItems } from './clipContextSelection';
 import { startBackgroundRemoval } from '../../background-removal/runBackgroundRemoval';
@@ -235,9 +236,8 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       )}
       {multicamGroup && (
         <div style={{ padding: '0 9px 6px', fontSize: 10.5, color: theme.textDim, lineHeight: 1.3 }}>
-          {t('多机位组 · {n} 机位 · {method}', {
-            n: multicamGroup.angles.length,
-            method: multicamGroup.syncMethod,
+          {tCount('多机位组 · {n} 机位 · {method}', multicamGroup.angles.length, {
+            method: isolateLtr(multicamGroup.syncMethod),
           })}
         </div>
       )}

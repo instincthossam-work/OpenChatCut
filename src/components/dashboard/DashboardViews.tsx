@@ -91,8 +91,8 @@ function ProjectToolbar({ projects, model }: { projects: ProjectMeta[]; model: D
         <input ref={model.transfer.fileRef} type="file" accept=".ccproj,.json,application/json,application/x-openchatcut-project" onChange={model.transfer.pickImport} style={{ display: 'none' }} />
         <span style={{ color: theme.textDim, fontSize: 12.5 }}>
           {model.normalizedQuery
-            ? t('{n} / {total} 个', { n: model.visibleProjects.length, total: projects.length })
-            : t('{n} 个', { n: projects.length })}
+            ? tCount('{n} / {total} 个', model.visibleProjects.length, { total: projects.length })
+            : tCount('{n} 个', projects.length)}
         </span>
       </span>
     </div>

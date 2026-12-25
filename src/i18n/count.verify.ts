@@ -175,4 +175,22 @@ setLocale('en');
 const english = tCount('已导出「{name}」(含 {n} 个素材)', 3, { name: 'Demo' });
 assert.ok(!english.includes('{'), `placeholders left unfilled: ${english}`);
 assert.ok(english.includes('Demo') && english.includes('3'), english);
+// Eighth batch: bare counts and counts that share their sentence with a method,
+// an alias or a total.
+setLocale('ar');
+assert.equal(tCount('{n} 个', 1), 'واحد');
+assert.equal(tCount('{n} 个', 3), '3 عناصر');
+assert.equal(tCount('{n} 个', 11), '11 عنصرًا');
+assert.equal(tCount('{n} / {total} 个', 1, { total: 5 }), 'واحد من 5');
+assert.equal(tCount('{n} / {total} 个', 4, { total: 9 }), '4 من 9');
+assert.equal(
+  tCount('多机位组 · {n} 机位 · {method}', 2, { method: 'audio' }),
+  'مجموعة كاميرات متعددة · كاميرتان · audio',
+);
+assert.equal(
+  tCount('多机位组 · {n} 机位 · {method}', 3, { method: 'timecode' }),
+  'مجموعة كاميرات متعددة · 3 كاميرات · timecode',
+);
+assert.equal(tCount('转写 {alias}（{n} 段）', 1, { alias: 'A1' }), 'تفريغ A1 (مقطع واحد)');
+assert.equal(tCount('转写 {alias}（{n} 段）', 5, { alias: 'A1' }), 'تفريغ A1 (5 مقاطع)');
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);
