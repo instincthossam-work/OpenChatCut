@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', transition: 'fade',
+  captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -142,6 +142,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { src: '/media/uploads/hero.png', captionColor: 'pink' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
+  { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -192,6 +193,28 @@ assert.ok(sf.includes('[3:a]') && sf.includes('atrim=0:11.000') && sf.includes('
 assert.equal(parseMotionVideoRequest({
   src: '/media/uploads/a.png', transition: 'fadeblack',
 }).transition, 'fadeblack');
+// Transition speed: parsed, overlap/total/filter/ASS timing follow it.
+const slowReq = parseMotionVideoRequest({
+  scenes: [{ src: '/media/uploads/a.png' }, { src: '/media/uploads/b.png' }],
+  durationSeconds: 2, transitionSpeed: 'slow',
+});
+assert.equal(slowReq.transitionSpeed, 'slow');
+assert.equal(slowReq.totalSeconds, 3.2); // 2+2-0.8
+assert.equal(motionTotalSeconds([2, 2], 0.2), 3.8);
+const slowFilter = motionSequenceFilter({
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 2 },
+    { motion: 'pan-left', durationSeconds: 2 },
+  ],
+  ratio: '9:16', hasAudio: true, transitionSpeed: 'slow',
+});
+assert.ok(slowFilter.includes('xfade=transition=fade:duration=0.8:offset=1.200'), slowFilter);
+assert.ok(slowFilter.includes('atrim=0:3.200'), slowFilter);
+const slowAss = buildMotionAss({
+  captions: ['أول', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2], transitionSeconds: 0.8,
+});
+assert.ok(slowAss && slowAss.includes('Dialogue: 0,0:00:00.00,0:00:01.60,Caption'), slowAss);
+assert.ok(slowAss.includes('Dialogue: 0,0:00:01.60,0:00:03.20,Caption'), slowAss);
 for (const transition of ['fadeblack', 'fadewhite', 'slideleft'] as const) {
   const tf = motionSequenceFilter({
     scenes: [
@@ -335,6 +358,19 @@ try {
     ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
     assert.ok(trDur > 3.3 && trDur < 3.7, `${transition} duration ${trDur}`);
   }
+  // Real slow-transition render: 2s+2s with a 0.8s overlap = 3.2s clip.
+  const slowOut = join(dir, 'slow.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: stills[0], motion: 'zoom-in', caption: 'أول' },
+      { inputPath: stills[2], motion: 'zoom-out', caption: 'تاني' },
+    ],
+    outputPath: slowOut, durationSeconds: 2, ratio: '9:16', transitionSpeed: 'slow',
+  });
+  const slowDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', slowOut,
+  ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+  assert.ok(slowDur > 3.0 && slowDur < 3.4, `slow transition duration ${slowDur}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

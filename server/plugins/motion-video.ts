@@ -43,6 +43,11 @@ export type MotionCaptionColor = (typeof MOTION_CAPTION_COLORS)[number];
 /** Scene-join look; every kind keeps the same crossfade overlap/timing. */
 export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
 export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
+/** Overlap seconds per transition speed; all stay under the 1s scene minimum. */
+export const MOTION_TRANSITION_SPEEDS = {
+  fast: 0.2, normal: MOTION_CROSSFADE_SECONDS, slow: 0.8,
+} as const;
+export type MotionTransitionSpeed = keyof typeof MOTION_TRANSITION_SPEEDS;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -80,25 +85,35 @@ export interface MotionVideoRequest {
   captionColor: MotionCaptionColor;
   /** How scenes join (default fade, the original crossfade). */
   transition: MotionTransition;
+  /** Join overlap speed (default normal = the original 0.5s). */
+  transitionSpeed: MotionTransitionSpeed;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
 
 /** Whole clip length: scenes back to back minus the crossfade overlaps. */
-export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number): number;
-export function motionTotalSeconds(sceneSeconds: number[]): number;
-export function motionTotalSeconds(a: number | number[], perSceneSeconds?: number): number {
+export function motionTotalSeconds(
+  sceneCount: number, perSceneSeconds: number, crossfadeSeconds?: number,
+): number;
+export function motionTotalSeconds(sceneSeconds: number[], crossfadeSeconds?: number): number;
+export function motionTotalSeconds(
+  a: number | number[], perSceneSeconds?: number, crossfadeSeconds = MOTION_CROSSFADE_SECONDS,
+): number {
+  // Array form passes the overlap as the second argument.
+  const overlap = Array.isArray(a) ? (perSceneSeconds ?? MOTION_CROSSFADE_SECONDS) : crossfadeSeconds;
   const durations = Array.isArray(a) ? a : Array.from({ length: a }, () => perSceneSeconds ?? 0);
   if (durations.length <= 1) return durations[0] ?? 0;
   return durations.reduce((sum, d) => sum + d, 0)
-    - (durations.length - 1) * MOTION_CROSSFADE_SECONDS;
+    - (durations.length - 1) * overlap;
 }
 
 /** Start time of each scene on the joined timeline (crossfades overlap). */
-export function motionSceneStarts(sceneSeconds: number[]): number[] {
+export function motionSceneStarts(
+  sceneSeconds: number[], crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
+): number[] {
   const starts: number[] = [];
   let t = 0;
-  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? MOTION_CROSSFADE_SECONDS : 0); });
+  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? crossfadeSeconds : 0); });
   return starts;
 }
 
@@ -137,18 +152,21 @@ export function buildMotionAss(args: {
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  /** Join overlap seconds (default the original 0.5s). */
+  transitionSeconds?: number;
 }): string | null {
   const { width, height } = MOTION_RATIOS[args.ratio];
-  const total = motionTotalSeconds(args.sceneSeconds);
-  const starts = motionSceneStarts(args.sceneSeconds);
+  const overlap = args.transitionSeconds ?? MOTION_CROSSFADE_SECONDS;
+  const total = motionTotalSeconds(args.sceneSeconds, overlap);
+  const starts = motionSceneStarts(args.sceneSeconds, overlap);
   const events: string[] = [];
   args.captions.forEach((caption, i) => {
     const text = caption ? escapeAssText(caption) : '';
     if (!text) return;
-    const start = starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
+    const start = starts[i] + (i === 0 ? 0 : overlap / 2);
     const end = i === args.captions.length - 1
       ? total
-      : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2;
+      : starts[i + 1] + overlap / 2;
     events.push(
       `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
   });
@@ -279,6 +297,15 @@ function parseTransition(value: unknown): MotionTransition {
   return transition;
 }
 
+function parseTransitionSpeed(value: unknown): MotionTransitionSpeed {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const speed = String(value) as MotionTransitionSpeed;
+  if (!(speed in MOTION_TRANSITION_SPEEDS)) {
+    throw new Error(`transitionSpeed must be one of ${Object.keys(MOTION_TRANSITION_SPEEDS).join(', ')}`);
+  }
+  return speed;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -315,7 +342,9 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const audioSrc = parseAudioSrc(b.audioSrc, 'audioSrc');
   const musicSrc = parseAudioSrc(b.musicSrc, 'musicSrc');
   const musicVolume = parseMusicVolume(b.musicVolume);
-  const totalSeconds = motionTotalSeconds(scenes.map((sc) => sc.durationSeconds));
+  const transitionSpeed = parseTransitionSpeed(b.transitionSpeed);
+  const totalSeconds = motionTotalSeconds(
+    scenes.map((sc) => sc.durationSeconds), MOTION_TRANSITION_SPEEDS[transitionSpeed]);
   if (totalSeconds > MOTION_MAX_TOTAL_SECONDS) {
     throw new Error(`whole clip must be at most ${MOTION_MAX_TOTAL_SECONDS} seconds`);
   }
@@ -329,6 +358,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
     captionColor: parseCaptionColor(b.captionColor),
     transition: parseTransition(b.transition),
+    transitionSpeed,
     totalSeconds,
   };
 }
@@ -386,22 +416,25 @@ export function motionSequenceFilter(args: {
   captionsFile?: string;
   /** Scene-join look (default fade). */
   transition?: MotionTransition;
+  /** Join overlap speed (default normal = 0.5s). */
+  transitionSpeed?: MotionTransitionSpeed;
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
   });
-  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
+  const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
+  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds), overlap);
   let current = 'v0';
   for (let i = 1; i < args.scenes.length; i++) {
     const out = i === args.scenes.length - 1 ? 'vout' : `vx${i}`;
-    parts.push(`[${current}][v${i}]xfade=transition=${args.transition ?? 'fade'}:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
+    parts.push(`[${current}][v${i}]xfade=transition=${args.transition ?? 'fade'}:duration=${overlap}:offset=${starts[i].toFixed(3)}[${out}]`);
     current = out;
   }
   if (args.scenes.length === 1) parts.push('[v0]null[vout]');
   if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
-  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
+  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds), overlap);
   const voiceIdx = args.scenes.length;
   const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
   if (args.hasAudio && !args.hasMusic) {
@@ -456,9 +489,11 @@ export async function renderMotionSequence(args: {
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
   transition?: MotionTransition;
+  transitionSpeed?: MotionTransitionSpeed;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
-  const total = motionTotalSeconds(sceneSeconds);
+  const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
+  const total = motionTotalSeconds(sceneSeconds, overlap);
   const ass = buildMotionAss({
     captions: args.scenes.map((s) => s.caption),
     ratio: args.ratio, sceneSeconds,
@@ -466,6 +501,7 @@ export async function renderMotionSequence(args: {
     captionPosition: args.captionPosition,
     captionBoxed: args.captionBoxed,
     captionColor: args.captionColor,
+    transitionSeconds: overlap,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -485,6 +521,7 @@ export async function renderMotionSequence(args: {
       musicVolume: args.musicVolume,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
+      transitionSpeed: args.transitionSpeed,
     }),
     '-map', ass ? '[vcap]' : '[vout]',
     ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
@@ -595,6 +632,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
             transition: request.transition,
+            transitionSpeed: request.transitionSpeed,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -611,6 +649,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
             transition: request.transition,
+            transitionSpeed: request.transitionSpeed,
             motion: request.motion,
             ratio: request.ratio,
           });
