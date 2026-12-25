@@ -10,7 +10,8 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition, type MotionTransition,
+  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
+  type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize,
   type MotionKind, type MotionRatio,
@@ -49,7 +50,8 @@ import {
   type StudioHistoryId,
 } from '../generate/studio-history-shortcut';
 import {
-  captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex,
+  captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText,
+  resolveCaptionPreviewSceneIndex,
   stepCaptionPreviewSceneIndex,
 } from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
@@ -98,6 +100,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionTransition>(initialDraft.transition);
   const [motionTransitionSpeed, setMotionTransitionSpeed] =
     useState<MotionTransitionSpeed>(initialDraft.transitionSpeed);
+  const [motionLogo, setMotionLogo] = useState(initialDraft.logoSrc);
+  const [logoPosition, setLogoPosition] =
+    useState<MotionLogoPosition>(initialDraft.logoPosition);
+  const [logoSize, setLogoSize] = useState<MotionLogoSize>(initialDraft.logoSize);
+  const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -110,11 +117,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+      logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
-    motionTransition, motionTransitionSpeed]);
+    motionTransition, motionTransitionSpeed,
+    motionLogo, logoPosition, logoSize, logoOpacity]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -125,6 +134,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
     setMotionTransition(draft.transition);
     setMotionTransitionSpeed(draft.transitionSpeed);
+    setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
+    setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -132,6 +143,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+    logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -481,6 +493,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+          logoSrc: motionLogo || undefined, logoPosition, logoSize,
+          logoOpacity: logoOpacity / 100,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -970,6 +984,49 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('字幕带背景框')}
             </label>
           </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频标志（可选）')}
+              <select value={motionLogo} onChange={(e) => setMotionLogo(e.target.value)}
+                aria-label={t('视频标志（可选）')} style={{ fontSize: 12 }}>
+                <option value="">{t('无标志')}</option>
+                {motionLogo && !poolImages.some((a) => a.src === motionLogo) && (
+                  <option value={motionLogo}>{motionLogo.split('/').pop()}</option>
+                )}
+                {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+              </select>
+            </label>
+            {motionLogo && (
+              <>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志位置')}
+                  <select value={logoPosition}
+                    onChange={(e) => setLogoPosition(e.target.value as MotionLogoPosition)}
+                    aria-label={t('标志位置')} style={{ fontSize: 12 }}>
+                    <option value="top-right">{t('右上角')}</option>
+                    <option value="top-left">{t('左上角')}</option>
+                    <option value="bottom-right">{t('右下角')}</option>
+                    <option value="bottom-left">{t('左下角')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志大小')}
+                  <select value={logoSize}
+                    onChange={(e) => setLogoSize(e.target.value as MotionLogoSize)}
+                    aria-label={t('标志大小')} style={{ fontSize: 12 }}>
+                    <option value="small">{t('小号')}</option>
+                    <option value="medium">{t('中号')}</option>
+                    <option value="large">{t('大号')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志不透明度 {n}%', { n: logoOpacity })}
+                  <input type="range" min={10} max={100} value={logoOpacity}
+                    onChange={(e) => setLogoOpacity(Number(e.target.value))} />
+                </label>
+              </>
+            )}
+          </div>
           {(() => {
             // Live preview of the burned-caption look on the chosen
             // scene still (or a neutral frame), mirroring the ASS
@@ -1039,6 +1096,23 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       height: '100%', objectFit: 'cover',
                     }} />
                   )}
+                  {motionLogo && (() => {
+                    const logo = logoPreviewStyle({ logoPosition, logoSize });
+                    return (
+                      <img src={motionLogo} alt=""
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        style={{
+                          position: 'absolute', width: `${logo.widthCqw}cqw`,
+                          opacity: logoOpacity / 100, pointerEvents: 'none',
+                          ...(logo.top
+                            ? { top: `${logo.insetCqw}cqw` }
+                            : { bottom: `${logo.insetCqw}cqw` }),
+                          ...(logo.right
+                            ? { right: `${logo.insetCqw}cqw` }
+                            : { left: `${logo.insetCqw}cqw` }),
+                        }} />
+                    );
+                  })()}
                   <div style={{
                     position: 'absolute', inset: 0, display: 'flex',
                     alignItems: preview.alignItems, justifyContent: 'center',
