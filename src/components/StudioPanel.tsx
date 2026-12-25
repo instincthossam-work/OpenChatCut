@@ -39,6 +39,10 @@ import {
   hasMotionCaptions,
   type MotionSrtImport,
 } from '../generate/motion-srt';
+import {
+  pickStudioHistory, resolveStudioHistoryShortcut, touchStudioHistoryOrder,
+  type StudioHistoryId,
+} from '../generate/studio-history-shortcut';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -99,6 +103,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     seconds: motionSeconds, script: motionScript,
   });
 
+  // Touch order across the three studio histories, so Ctrl+Z inside
+  // the panel answers with the most recent operation overall (see
+  // studio-history-shortcut). Marked only when a step really lands.
+  const [historyOrder, setHistoryOrder] = useState<StudioHistoryId[]>([]);
+  const markHistory = (id: StudioHistoryId) =>
+    setHistoryOrder((cur) => touchStudioHistoryOrder(cur, id));
+  const sectionRef = useRef<HTMLElement>(null);
+
   // Multi-step undo/redo history for whole-draft replacement (clear,
   // open a named draft, import a draft file): each step is kept until
   // the current draft changes any other way (deep equality check in
@@ -125,12 +137,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     },
   };
   const replaceDraft = (kind: MotionDraftUndoKind, draft: MotionDraft) => {
-    setDraftHistory((cur) => pushMotionDraftHistory(cur, kind, currentDraft(), draft));
+    const next = pushMotionDraftHistory(draftHistory, kind, currentDraft(), draft);
+    if (next !== draftHistory) markHistory('draft');
+    setDraftHistory(next);
     applyDraft(draft);
   };
   const undoDraftReplace = () => {
     const step = undoMotionDraftHistory(currentDraft(), draftHistory);
     if (!step) return;
+    markHistory('draft');
     setDraftHistory(step.history);
     applyDraft(step.draft);
     setMessage(t(DRAFT_UNDO_LABELS[step.kind].undone));
@@ -138,6 +153,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const redoDraftReplace = () => {
     const step = redoMotionDraftHistory(currentDraft(), draftHistory);
     if (!step) return;
+    markHistory('draft');
     setDraftHistory(step.history);
     applyDraft(step.draft);
     setMessage(t(DRAFT_UNDO_LABELS[step.kind].redone));
@@ -181,13 +197,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const applyLibraryChange = (
     kind: MotionDraftLibraryUndoKind, name: string, after: NamedMotionDraft[],
   ) => {
-    setLibraryHistory((cur) =>
-      pushMotionDraftLibraryHistory(cur, kind, name, draftLibrary, after));
+    const next = pushMotionDraftLibraryHistory(
+      libraryHistory, kind, name, draftLibrary, after);
+    if (next !== libraryHistory) markHistory('library');
+    setLibraryHistory(next);
     setDraftLibrary(after);
   };
   const undoLibraryChange = () => {
     const step = undoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
     if (!step) return;
+    markHistory('library');
     setLibraryHistory(step.history);
     setDraftLibrary(restoreMotionDraftLibrary(step.library));
     setMessage(t(LIBRARY_UNDO_LABELS[step.kind].undone, { name: step.name }));
@@ -195,6 +214,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const redoLibraryChange = () => {
     const step = redoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
     if (!step) return;
+    markHistory('library');
     setLibraryHistory(step.history);
     setDraftLibrary(restoreMotionDraftLibrary(step.library));
     setMessage(t(LIBRARY_UNDO_LABELS[step.kind].redone, { name: step.name }));
@@ -303,12 +323,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     },
   };
   const applyBulk = (kind: MotionBulkKind, after: MotionSceneDraft[]) => {
-    setBulkHistory((cur) => pushMotionBulkHistory(cur, kind, motionScenes, after));
+    const next = pushMotionBulkHistory(bulkHistory, kind, motionScenes, after);
+    if (next !== bulkHistory) markHistory('bulk');
+    setBulkHistory(next);
     setMotionScenes(after);
   };
   const undoBulk = () => {
     const step = undoMotionBulkHistory(motionScenes, bulkHistory);
     if (!step) return;
+    markHistory('bulk');
     setBulkHistory(step.history);
     setMotionScenes(step.scenes);
     setMessage(t(BULK_LABELS[step.kind].undone));
@@ -316,6 +339,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const redoBulk = () => {
     const step = redoMotionBulkHistory(motionScenes, bulkHistory);
     if (!step) return;
+    markHistory('bulk');
     setBulkHistory(step.history);
     setMotionScenes(step.scenes);
     setMessage(t(BULK_LABELS[step.kind].redone));
@@ -452,8 +476,55 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     } finally { setBusy(false); }
   };
 
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y inside the motion studio undo and
+  // redo studio operations (most recent first across scenes, draft
+  // and library) instead of the timeline. Text fields keep native
+  // text undo; outside the motion entry the chord is untouched, so
+  // the global timeline shortcut still works everywhere else. When
+  // nothing studio-side can apply the chord is still swallowed here
+  // rather than silently undoing the timeline behind the popover.
+  const onStudioKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!isMotion) return;
+    const target = event.target as HTMLElement;
+    const input = target.closest('input');
+    const typing = !!target.closest('textarea, [contenteditable="true"]')
+      || (!!input && !['checkbox', 'radio', 'range', 'file', 'button']
+        .includes(input.type));
+    const action = resolveStudioHistoryShortcut({
+      key: event.key, code: event.code, ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey, altKey: event.altKey,
+      shiftKey: event.shiftKey, typing,
+    });
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const available = action === 'undo' ? {
+      bulk: !!undoMotionBulkHistory(motionScenes, bulkHistory),
+      draft: !!undoMotionDraftHistory(currentDraft(), draftHistory),
+      library: !!undoMotionDraftLibraryHistory(draftLibrary, libraryHistory),
+    } : {
+      bulk: !!redoMotionBulkHistory(motionScenes, bulkHistory),
+      draft: !!redoMotionDraftHistory(currentDraft(), draftHistory),
+      library: !!redoMotionDraftLibraryHistory(draftLibrary, libraryHistory),
+    };
+    const picked = pickStudioHistory(historyOrder, available);
+    if (!picked) return;
+    if (action === 'undo') {
+      if (picked === 'bulk') undoBulk();
+      else if (picked === 'draft') undoDraftReplace();
+      else undoLibraryChange();
+    } else if (picked === 'bulk') redoBulk();
+    else if (picked === 'draft') redoDraftReplace();
+    else redoLibraryChange();
+    // The clicked/focused undo button may unmount after the step;
+    // keep focus in the panel so the next chord stays studio-scoped.
+    sectionRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <section aria-label={t('工作室')} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
+    <section ref={sectionRef} tabIndex={-1} onKeyDown={onStudioKeyDown}
+      aria-label={t('工作室')}
+      style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, outline: 'none' }}>
       <header style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{t('工作室')}</b>
         {KINDS.map(({ kind: k, labelKey }) => (
@@ -528,6 +599,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               </button>
             )}
           </div>
+          <small>{t('在工作室内按 Ctrl+Z 撤销、Ctrl+Shift+Z 重做（文本框内为文本撤销）')}</small>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <input type="text" maxLength={60} value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
