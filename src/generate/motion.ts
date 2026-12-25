@@ -10,6 +10,9 @@ export type MotionCaptionColor = 'white' | 'yellow' | 'orange' | 'navy';
 export type MotionTransition = 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft';
 /** How long scenes overlap while joining (fast 0.2s / normal 0.5s / slow 0.8s). */
 export type MotionTransitionSpeed = 'fast' | 'normal' | 'slow';
+/** Brand logo/watermark corner + size (width fraction of the frame). */
+export type MotionLogoPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+export type MotionLogoSize = 'small' | 'medium' | 'large';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -43,6 +46,12 @@ export interface SubmitMotionVideoArgs {
   captionColor?: MotionCaptionColor;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
+  /** Optional brand logo image from the pool, overlaid on every frame. */
+  logoSrc?: string;
+  logoPosition?: MotionLogoPosition;
+  logoSize?: MotionLogoSize;
+  /** Logo opacity 0–1 (lower = watermark). */
+  logoOpacity?: number;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -77,6 +86,10 @@ export async function submitMotionVideo(
       captionColor: args.captionColor,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
+      logoSrc: args.logoSrc || undefined,
+      logoPosition: args.logoPosition,
+      logoSize: args.logoSize,
+      logoOpacity: args.logoOpacity,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

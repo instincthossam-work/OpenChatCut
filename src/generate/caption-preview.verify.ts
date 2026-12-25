@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex, stepCaptionPreviewSceneIndex } from './caption-preview';
+import { captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex, stepCaptionPreviewSceneIndex } from './caption-preview';
 
 // Numbers pinned to buildMotionAss in server/plugins/motion-video.ts:
 // size factors 0.05/0.07/0.09 of width, marginH 6% width, marginV 9%
@@ -65,5 +65,12 @@ assert.equal(stepCaptionPreviewSceneIndex(1, 3, -1), 0);
 assert.equal(stepCaptionPreviewSceneIndex(9, 3, -1), 1, 'stale index resolves before stepping');
 assert.equal(stepCaptionPreviewSceneIndex(1, 0, 1), 0, 'no scenes stays on the neutral frame');
 assert.equal(stepCaptionPreviewSceneIndex(1, 3, Number.NaN), 0);
+
+// Logo preview mirrors MOTION_LOGO_SIZES/MARGIN on the server.
+assert.deepEqual(logoPreviewStyle({ logoPosition: 'top-right', logoSize: 'medium' }),
+  { widthCqw: 18, insetCqw: 4, top: true, right: true });
+assert.deepEqual(logoPreviewStyle({ logoPosition: 'bottom-left', logoSize: 'large' }),
+  { widthCqw: 25, insetCqw: 4, top: false, right: false });
+assert.equal(logoPreviewStyle({ logoPosition: 'top-left', logoSize: 'small' }).widthCqw, 12);
 
 console.log('caption-preview.verify: ok');

@@ -1,5 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
+  MotionLogoPosition, MotionLogoSize,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
 } from './motion';
 import {
@@ -32,6 +33,11 @@ export interface MotionDraft {
   captionColor: MotionCaptionColor;
   transition: MotionTransition;
   transitionSpeed: MotionTransitionSpeed;
+  logoSrc: string;
+  logoPosition: MotionLogoPosition;
+  logoSize: MotionLogoSize;
+  /** Logo opacity percent 10–100. */
+  logoOpacity: number;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -43,6 +49,8 @@ const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
 const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
 const TRANSITIONS: MotionTransition[] = ['fade', 'fadeblack', 'fadewhite', 'slideleft'];
 const TRANSITION_SPEEDS: MotionTransitionSpeed[] = ['fast', 'normal', 'slow'];
+const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
+const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -52,6 +60,7 @@ export function emptyMotionDraft(): MotionDraft {
     motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
+    logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
   };
 }
 
@@ -112,6 +121,13 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.transition as MotionTransition) : base.transition,
     transitionSpeed: TRANSITION_SPEEDS.includes(d.transitionSpeed as MotionTransitionSpeed)
       ? (d.transitionSpeed as MotionTransitionSpeed) : base.transitionSpeed,
+    logoSrc: isDurableSrc(d.logoSrc) ? d.logoSrc : '',
+    logoPosition: LOGO_POSITIONS.includes(d.logoPosition as MotionLogoPosition)
+      ? (d.logoPosition as MotionLogoPosition) : base.logoPosition,
+    logoSize: LOGO_SIZES.includes(d.logoSize as MotionLogoSize)
+      ? (d.logoSize as MotionLogoSize) : base.logoSize,
+    logoOpacity: typeof d.logoOpacity === 'number' && Number.isFinite(d.logoOpacity)
+      ? clamp(Math.round(d.logoOpacity), 10, 100) : base.logoOpacity,
   };
 }
 
@@ -140,6 +156,10 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     captionColor: draft.captionColor,
     transition: draft.transition,
     transitionSpeed: draft.transitionSpeed,
+    logoSrc: isDurableSrc(draft.logoSrc) ? draft.logoSrc : '',
+    logoPosition: draft.logoPosition,
+    logoSize: draft.logoSize,
+    logoOpacity: draft.logoOpacity,
   };
 }
 

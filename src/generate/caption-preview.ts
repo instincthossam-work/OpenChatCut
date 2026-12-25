@@ -1,5 +1,6 @@
 import type {
-  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionRatio,
+  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionLogoPosition,
+  MotionLogoSize, MotionRatio,
 } from './motion';
 
 /**
@@ -84,6 +85,32 @@ export function stepCaptionPreviewSceneIndex(
   return resolveCaptionPreviewSceneIndex(
     resolveCaptionPreviewSceneIndex(index, sceneCount) + Math.trunc(delta),
     sceneCount);
+}
+
+/**
+ * Logo placement for the preview frame, mirroring the server overlay
+ * (MOTION_LOGO_SIZES/MOTION_LOGO_MARGIN in motion-video.ts): width as
+ * % of frame width, 4%-of-width inset from the chosen corner. Vertical
+ * inset is expressed in frame-width units (cqw) like the caption margin.
+ */
+export interface LogoPreviewStyle {
+  widthCqw: number;
+  insetCqw: number;
+  top: boolean;
+  /** Physical side — the render is not mirrored by RTL. */
+  right: boolean;
+}
+
+export function logoPreviewStyle(args: {
+  logoPosition: MotionLogoPosition;
+  logoSize: MotionLogoSize;
+}): LogoPreviewStyle {
+  return {
+    widthCqw: { small: 12, medium: 18, large: 25 }[args.logoSize],
+    insetCqw: 4,
+    top: args.logoPosition.startsWith('top'),
+    right: args.logoPosition.endsWith('right'),
+  };
 }
 
 /** First real scene caption for the preview, else the sample text. */
