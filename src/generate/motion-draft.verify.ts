@@ -8,8 +8,10 @@ import {
   normalizeDraftName,
   parseMotionDraft, parseMotionDraftFile, parseMotionDraftLibrary,
   parseMotionDraftLibraryFile,
-  createMotionDraftUndo, redoMotionDraft, saveMotionDraft, saveNamedMotionDraft,
-  serializeMotionDraft, undoMotionDraft,
+  createMotionDraftLibraryUndo, createMotionDraftUndo, redoMotionDraft,
+  redoMotionDraftLibrary, restoreMotionDraftLibrary,
+  saveMotionDraft, saveNamedMotionDraft,
+  serializeMotionDraft, undoMotionDraft, undoMotionDraftLibrary,
   type MotionDraft,
 } from './motion-draft';
 
@@ -258,5 +260,40 @@ assert.equal(undoMotionDraft(draft, null), null);
 assert.equal(redoMotionDraft(draft, null), null);
 const importedUndo = createMotionDraftUndo('import', emptyMotionDraft(), draft);
 assert.deepEqual(undoMotionDraft(draft, importedUndo), emptyMotionDraft());
+
+
+// Library undo: delete/save/import restore, later change disables,
+// no-op change creates no undo, restore persists sanitized.
+const libMem = new Map<string, string>();
+const libStorage = {
+  getItem: (k: string) => libMem.get(k) ?? null,
+  setItem: (k: string, v: string) => { libMem.set(k, v); },
+  removeItem: (k: string) => { libMem.delete(k); },
+};
+saveNamedMotionDraft('أولى', draft, libStorage, 1);
+const libBefore = saveNamedMotionDraft('تانية', draft, libStorage, 2) ?? [];
+const libAfterDelete = deleteNamedMotionDraft('أولى', libStorage);
+const deleteUndo = createMotionDraftLibraryUndo('delete', 'أولى', libBefore, libAfterDelete);
+assert.ok(deleteUndo);
+assert.deepEqual(undoMotionDraftLibrary(libAfterDelete, deleteUndo), libBefore);
+assert.deepEqual(redoMotionDraftLibrary(libBefore, deleteUndo), libAfterDelete);
+assert.equal(undoMotionDraftLibrary(libBefore, deleteUndo), null,
+  'library changed since delete disables undo');
+assert.equal(redoMotionDraftLibrary(libAfterDelete, deleteUndo), null,
+  'library changed since undo disables redo');
+assert.equal(createMotionDraftLibraryUndo('delete', 'مش موجودة', libBefore, libBefore), null,
+  'deleting nothing is a no-op');
+assert.equal(undoMotionDraftLibrary(libAfterDelete, null), null);
+assert.equal(redoMotionDraftLibrary(libBefore, null), null);
+// Restoring the pre-delete library persists it, sanitized like storage.
+const restoredLib = restoreMotionDraftLibrary(libBefore, libStorage);
+assert.deepEqual(restoredLib, libBefore);
+assert.deepEqual(loadMotionDraftLibrary(libStorage), libBefore, 'restore persisted');
+// Save-overwrite and library-import kinds carry their snapshots too.
+const libOverwritten = saveNamedMotionDraft('أولى', { ...draft, script: 'جديد' }, libStorage, 3) ?? [];
+const saveUndo = createMotionDraftLibraryUndo('save', 'أولى', libBefore, libOverwritten);
+assert.deepEqual(undoMotionDraftLibrary(libOverwritten, saveUndo), libBefore);
+const importUndo = createMotionDraftLibraryUndo('library-import', '', libBefore, libAfterDelete);
+assert.deepEqual(undoMotionDraftLibrary(libAfterDelete, importUndo), libBefore);
 
 console.log('motion-draft.verify: ok');
