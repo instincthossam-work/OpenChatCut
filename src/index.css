@@ -2194,6 +2194,10 @@ button, input, select { font: inherit; }
 [dir="rtl"] svg[data-icon="prev"],
 [dir="rtl"] svg[data-icon="next"],
 [dir="rtl"] svg[data-icon="undo"],
+/* Undo and redo point along the text direction. Mirroring only redo left the
+   pair pointing the same way in Arabic - two buttons that look identical -
+   so both mirror and keep their opposite directions. */
+[dir="rtl"] svg[data-icon="undo"],
 [dir="rtl"] svg[data-icon="redo"] { transform: scaleX(-1); }
 
 /* Markdown inside chat: the list indent and the quote bar sit on the leading
