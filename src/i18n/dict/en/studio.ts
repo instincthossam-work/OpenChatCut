@@ -152,4 +152,8 @@ export default {
   '淡入黑场': 'Fade to black',
   '淡入白场': 'Fade to white',
   '滑动转场': 'Slide',
+  '转场速度': 'Transition speed',
+  '快速转场': 'Fast',
+  '正常转场': 'Normal',
+  '缓慢转场': 'Slow',
 };
