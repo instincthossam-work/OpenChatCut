@@ -18,6 +18,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
+  musicDucking: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -142,6 +143,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicVolume: -0.1 },
   { src: '/media/uploads/hero.png', voiceVolume: 1.6 },
   { src: '/media/uploads/hero.png', voiceVolume: -0.1 },
+  { src: '/media/uploads/hero.png', musicDucking: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
@@ -197,6 +199,26 @@ const voiceUnderMusic = motionSequenceFilter({
   hasAudio: true, hasMusic: true, musicVolume: 0.2, voiceVolume: 0.5,
 });
 assert.ok(voiceUnderMusic.includes('volume=0.500[voice]'), voiceUnderMusic);
+// Music ducking: parsed, sidechain chain only when asked and both
+// tracks exist; without it the mix is the original constant bed.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3',
+  musicSrc: '/media/uploads/bed.mp3', musicDucking: true,
+}).musicDucking, true);
+const duckFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicVolume: 0.5, musicDucking: true,
+});
+assert.ok(duckFilter.includes('asplit=2[voice][voicekey]'), duckFilter);
+assert.ok(duckFilter.includes('[music][voicekey]sidechaincompress='), duckFilter);
+assert.ok(duckFilter.includes('[voice][ducked]amix=inputs=2'), duckFilter);
+assert.ok(!musFilter.includes('sidechaincompress'), 'no ducking by default');
+const duckNoVoice = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicDucking: true,
+});
+assert.ok(!duckNoVoice.includes('sidechaincompress')
+  && duckNoVoice.includes('[music]anull[aout]'), duckNoVoice);
 
 // Brand logo: parsed + filter input index after scenes/voice/music,
 // scaled to a frame-width fraction, alpha scaled, corner overlay last.
@@ -490,6 +512,51 @@ try {
   assert.ok(fullPeak > 1000, `as-recorded voice peak ${fullPeak}`);
   assert.ok(quietPeak < fullPeak * 0.45,
     `25% voice peak ${quietPeak} vs as-recorded ${fullPeak}`);
+  // Real ducking render: 3s voice (440Hz) over a looped 1200Hz bed on
+  // a 6s clip. Goertzel at the bed frequency: while the voice sounds
+  // the ducked bed must sit far below the constant bed; after the
+  // voice ends it must recover to about the same level.
+  const voiceLong = join(dir, 'voice-long.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', voiceLong],
+    { stdio: 'ignore' });
+  const bedHigh = join(dir, 'bed-high.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'sine=frequency=1200:duration=1', bedHigh],
+    { stdio: 'ignore' });
+  const bedAmp = (file: string, t0: number, t1: number) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    const sr = 44100;
+    const from = Math.floor(t0 * sr); const to = Math.floor(t1 * sr);
+    let re = 0; let im = 0;
+    for (let i = from; i < to; i++) {
+      const x = pcm.readInt16LE(i * 2);
+      const phase = 2 * Math.PI * 1200 * i / sr;
+      re += x * Math.cos(phase); im += x * Math.sin(phase);
+    }
+    return 2 * Math.hypot(re, im) / (to - from);
+  };
+  const duckOut = join(dir, 'ducked.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: voiceLong, musicPath: bedHigh, musicVolume: 0.5, musicDucking: true,
+    outputPath: duckOut, durationSeconds: 6, ratio: '9:16',
+  });
+  const constOut = join(dir, 'constant-bed.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: voiceLong, musicPath: bedHigh, musicVolume: 0.5,
+    outputPath: constOut, durationSeconds: 6, ratio: '9:16',
+  });
+  const duckDuring = bedAmp(duckOut, 1.5, 2.8);
+  const constDuring = bedAmp(constOut, 1.5, 2.8);
+  const duckAfter = bedAmp(duckOut, 3.8, 4.8);
+  const constAfter = bedAmp(constOut, 3.8, 4.8);
+  assert.ok(constDuring > 500, `constant bed amp ${constDuring}`);
+  assert.ok(duckDuring < constDuring * 0.5,
+    `ducked bed during voice ${duckDuring} vs constant ${constDuring}`);
+  assert.ok(duckAfter > constAfter * 0.7,
+    `ducked bed after voice ${duckAfter} vs constant ${constAfter}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {

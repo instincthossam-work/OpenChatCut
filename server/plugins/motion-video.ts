@@ -106,6 +106,8 @@ export interface MotionVideoRequest {
   musicVolume: number;
   /** Voice gain 0–1.5 (default 1, as recorded). */
   voiceVolume: number;
+  /** Duck music under the voice via sidechain (default false). */
+  musicDucking: boolean;
   /** Seconds per scene. */
   durationSeconds: number;
   /** Default camera move for scenes that do not name their own. */
@@ -338,6 +340,12 @@ function parseCaptionPosition(value: unknown): MotionCaptionPosition {
   return position;
 }
 
+function parseMusicDucking(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('musicDucking must be a boolean');
+  return value;
+}
+
 function parseCaptionBoxed(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('captionBoxed must be a boolean');
@@ -472,6 +480,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
   return {
     src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, voiceVolume,
+    musicDucking: parseMusicDucking(b.musicDucking),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
@@ -574,6 +583,8 @@ export function motionSequenceFilter(args: {
   musicVolume?: number;
   /** Voice gain 0–1.5 (default 1). */
   voiceVolume?: number;
+  /** Duck music under the voice (sidechain); needs both tracks. */
+  musicDucking?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
   /** Scene-join look (default fade). */
@@ -654,8 +665,20 @@ export function motionSequenceFilter(args: {
     const fadeOutAt = Math.max(0, total - fade).toFixed(3);
     parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
     if (args.hasAudio) {
-      parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}[voice]`);
-      parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+      const voiceChain = `[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+      if (args.musicDucking) {
+        // Sidechain ducking: a copy of the voice keys a compressor on
+        // the music, so the bed drops while he speaks and recovers in
+        // the gaps; the voice itself is untouched. Threshold low
+        // enough for quiet TTS, release long enough to not pump
+        // between words.
+        parts.push(`${voiceChain},asplit=2[voice][voicekey]`);
+        parts.push('[music][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=350[ducked]');
+        parts.push('[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+      } else {
+        parts.push(`${voiceChain}[voice]`);
+        parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+      }
     } else {
       parts.push('[music]anull[aout]');
     }
@@ -687,6 +710,7 @@ export async function renderMotionSequence(args: {
   musicPath?: string;
   musicVolume?: number;
   voiceVolume?: number;
+  musicDucking?: boolean;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
@@ -735,6 +759,7 @@ export async function renderMotionSequence(args: {
       hasMusic: Boolean(args.musicPath),
       musicVolume: args.musicVolume,
       voiceVolume: args.voiceVolume,
+      musicDucking: args.musicDucking,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
@@ -850,7 +875,7 @@ export function motionVideoPlugin(): Plugin {
           await mkdir(dir, { recursive: true });
           await renderMotionSequence({
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
-            voiceVolume: request.voiceVolume,
+            voiceVolume: request.voiceVolume, musicDucking: request.musicDucking,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
             quality: request.quality,
@@ -876,6 +901,7 @@ export function motionVideoPlugin(): Plugin {
             scenes: request.scenes.length,
             hasAudio: Boolean(audioPath),
             hasMusic: Boolean(musicPath),
+            musicDucking: Boolean(audioPath && musicPath && request.musicDucking),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,

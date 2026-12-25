@@ -27,6 +27,8 @@ export interface MotionDraft {
   musicVolume: number;
   /** Voice volume percent 0–150 (100 = as recorded). */
   voiceVolume: number;
+  /** Duck music under the voice automatically. */
+  musicDucking: boolean;
   motion: MotionKind;
   ratio: MotionRatio;
   quality: MotionQuality;
@@ -67,6 +69,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
+    musicDucking: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -118,6 +121,7 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? clamp(Math.round(d.musicVolume), 0, 100) : base.musicVolume,
     voiceVolume: typeof d.voiceVolume === 'number' && Number.isFinite(d.voiceVolume)
       ? clamp(Math.round(d.voiceVolume), 0, 150) : base.voiceVolume,
+    musicDucking: d.musicDucking === true,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
     quality: QUALITIES.includes(d.quality as MotionQuality)
@@ -166,6 +170,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicSrc: isDurableSrc(draft.musicSrc) ? draft.musicSrc : '',
     musicVolume: draft.musicVolume,
     voiceVolume: draft.voiceVolume,
+    musicDucking: draft.musicDucking,
     motion: draft.motion,
     ratio: draft.ratio,
     quality: draft.quality,

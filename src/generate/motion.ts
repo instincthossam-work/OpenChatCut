@@ -44,6 +44,8 @@ export interface SubmitMotionVideoArgs {
   musicVolume?: number;
   /** Voice gain 0–1.5 (1 = as recorded; boosts quiet TTS). */
   voiceVolume?: number;
+  /** Duck the music under the voice automatically (sidechain). */
+  musicDucking?: boolean;
   name?: string;
   /** Seconds per scene. */
   durationSeconds?: number;
@@ -90,6 +92,7 @@ export async function submitMotionVideo(
       musicSrc: args.musicSrc || undefined,
       musicVolume: args.musicVolume,
       voiceVolume: args.voiceVolume,
+      musicDucking: args.musicDucking,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
