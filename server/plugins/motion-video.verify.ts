@@ -18,7 +18,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false,
+  musicDucking: false, voiceNormalize: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -144,6 +144,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceVolume: 1.6 },
   { src: '/media/uploads/hero.png', voiceVolume: -0.1 },
   { src: '/media/uploads/hero.png', musicDucking: 'yes' },
+  { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
@@ -219,6 +220,25 @@ const duckNoVoice = motionSequenceFilter({
 });
 assert.ok(!duckNoVoice.includes('sidechaincompress')
   && duckNoVoice.includes('[music]anull[aout]'), duckNoVoice);
+// Voice loudness evening: parsed, loudnorm sits on the voice chain
+// (alone and under music, before the manual gain), absent by default.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3',
+  voiceNormalize: true,
+}).voiceNormalize, true);
+const normOnly = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceNormalize: true,
+});
+assert.ok(normOnly.includes('loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,apad'), normOnly);
+assert.ok(normOnly.includes('volume=1.000[aout]'), normOnly);
+const normUnderMusic = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, voiceNormalize: true, musicDucking: true,
+});
+assert.ok(normUnderMusic.includes('loudnorm=') && normUnderMusic.includes('sidechaincompress'),
+  normUnderMusic);
+assert.ok(!voiceOnly.includes('loudnorm'), 'no loudnorm by default');
 
 // Brand logo: parsed + filter input index after scenes/voice/music,
 // scaled to a frame-width fraction, alpha scaled, corner overlay last.
@@ -557,6 +577,43 @@ try {
     `ducked bed during voice ${duckDuring} vs constant ${constDuring}`);
   assert.ok(duckAfter > constAfter * 0.7,
     `ducked bed after voice ${duckAfter} vs constant ${constAfter}`);
+  // Real loudness-evening render: voice is 3s quiet (0.4x) then 3s loud
+  // (7x) of the same tone on a 6s clip. Raw peaks differ >10x; with
+  // voiceNormalize they must land within 2x of each other.
+  const uneven = join(dir, 'voice-uneven.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
+    '-filter_complex', '[0:a]volume=0.4[q];[1:a]volume=7[l];[q][l]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', uneven], { stdio: 'ignore' });
+  const segPeak = (file: string, t0: number, t1: number) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    let pk = 0;
+    for (let i = Math.floor(t0 * 44100); i < Math.floor(t1 * 44100); i++) {
+      pk = Math.max(pk, Math.abs(pcm.readInt16LE(i * 2)));
+    }
+    return pk;
+  };
+  const normOut = join(dir, 'voice-normalized.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: uneven, voiceNormalize: true,
+    outputPath: normOut, durationSeconds: 6, ratio: '9:16',
+  });
+  const rawOut = join(dir, 'voice-raw.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: uneven,
+    outputPath: rawOut, durationSeconds: 6, ratio: '9:16',
+  });
+  const rawQuiet = segPeak(rawOut, 1, 2.5); const rawLoud = segPeak(rawOut, 4, 5.5);
+  const normQuiet = segPeak(normOut, 1, 2.5); const normLoud = segPeak(normOut, 4, 5.5);
+  assert.ok(rawLoud > rawQuiet * 8, `raw uneven ${rawQuiet}/${rawLoud}`);
+  assert.ok(normQuiet > rawQuiet * 2, `quiet lifted ${rawQuiet} -> ${normQuiet}`);
+  assert.ok(normLoud < normQuiet * 2 && normQuiet < normLoud * 2,
+    `evened peaks ${normQuiet}/${normLoud}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
