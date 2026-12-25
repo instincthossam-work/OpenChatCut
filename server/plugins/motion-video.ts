@@ -336,7 +336,9 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
-    child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-4000); });
+    // ffmpeg writes its progress line last and the reason it gave up earlier, so the
+    // whole tail is kept: reporting only the last three lines hid the cause on CI.
+    child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-12000); });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new Error('motion video render timed out'));
@@ -345,7 +347,7 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error(`ffmpeg motion render failed (${code}): ${stderr.split('\n').slice(-3).join(' ')}`));
+      else reject(new Error(`ffmpeg motion render failed (${code}):\n${stderr.trim() || '(ffmpeg wrote nothing)'}\ncommand: ${ffmpegBin()} ${ffmpegArgs.join(' ')}`));
     });
   });
 }
