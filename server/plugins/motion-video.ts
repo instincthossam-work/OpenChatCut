@@ -25,6 +25,18 @@ export const MOTION_RATIOS = {
   '1:1': { width: 1080, height: 1080 },
 } as const;
 export type MotionRatio = keyof typeof MOTION_RATIOS;
+/** Output resolution: standard (720p-class, the original) or high (1080p-class). */
+export const MOTION_QUALITIES = { standard: 1, high: 1.5 } as const;
+export type MotionQuality = keyof typeof MOTION_QUALITIES;
+
+/** Frame size for a ratio at a quality (high = 1080x1920 for 9:16 shorts). */
+export function motionDimensions(
+  ratio: MotionRatio, quality: MotionQuality = 'standard',
+): { width: number; height: number } {
+  const base = MOTION_RATIOS[ratio];
+  const scale = MOTION_QUALITIES[quality];
+  return { width: Math.round(base.width * scale), height: Math.round(base.height * scale) };
+}
 
 export const MOTION_MIN_SECONDS = 1;
 export const MOTION_MAX_SECONDS = 30;
@@ -85,6 +97,8 @@ export interface MotionVideoRequest {
   /** Default camera move for scenes that do not name their own. */
   motion: MotionKind;
   ratio: MotionRatio;
+  /** Output resolution (default standard, the original size). */
+  quality: MotionQuality;
   /** Burned-caption look (defaults reproduce the original style). */
   captionSize: MotionCaptionSize;
   captionPosition: MotionCaptionPosition;
@@ -167,8 +181,10 @@ export function buildMotionAss(args: {
   captionColor?: MotionCaptionColor;
   /** Join overlap seconds (default the original 0.5s). */
   transitionSeconds?: number;
+  /** Output resolution; caption metrics scale with the frame. */
+  quality?: MotionQuality;
 }): string | null {
-  const { width, height } = MOTION_RATIOS[args.ratio];
+  const { width, height } = motionDimensions(args.ratio, args.quality);
   const overlap = args.transitionSeconds ?? MOTION_CROSSFADE_SECONDS;
   const total = motionTotalSeconds(args.sceneSeconds, overlap);
   const starts = motionSceneStarts(args.sceneSeconds, overlap);
@@ -355,6 +371,15 @@ function parseLogoOpacity(value: unknown): number {
   return v;
 }
 
+function parseQuality(value: unknown): MotionQuality {
+  if (value === undefined || value === null || value === '') return 'standard';
+  const quality = String(value) as MotionQuality;
+  if (!(quality in MOTION_QUALITIES)) {
+    throw new Error(`quality must be one of ${Object.keys(MOTION_QUALITIES).join(', ')}`);
+  }
+  return quality;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -401,7 +426,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
   return {
     src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume,
-    durationSeconds, motion, ratio,
+    durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
@@ -432,8 +457,11 @@ function uploadNameFromSrc(src: string): string | null {
  * ffmpeg filter: cover-crop the still to 2x the output (headroom so zoompan
  * stays smooth), then animate zoom/pan over exactly duration*fps frames.
  */
-export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSeconds: number): string {
-  const { width, height } = MOTION_RATIOS[ratio];
+export function motionFilter(
+  motion: MotionKind, ratio: MotionRatio, durationSeconds: number,
+  quality: MotionQuality = 'standard',
+): string {
+  const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * MOTION_FPS));
   const zoomStep = (0.5 / frames).toFixed(6);
   const panStep = (0.2 / frames).toFixed(6);
@@ -461,6 +489,8 @@ export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSec
 export function motionSequenceFilter(args: {
   scenes: { motion: MotionKind; durationSeconds: number }[];
   ratio: MotionRatio;
+  /** Output resolution (default standard). */
+  quality?: MotionQuality;
   hasAudio: boolean;
   /** Background music input follows the voice input (or scenes if no voice). */
   hasMusic?: boolean;
@@ -479,7 +509,7 @@ export function motionSequenceFilter(args: {
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality)}`
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -501,7 +531,7 @@ export function motionSequenceFilter(args: {
     // fraction of frame width keeping its aspect, apply opacity to its
     // alpha (PNG transparency survives), overlay in the chosen corner
     // above the captions.
-    const { width } = MOTION_RATIOS[args.ratio];
+    const { width } = motionDimensions(args.ratio, args.quality);
     const logoIdx = args.scenes.length + (args.hasAudio ? 1 : 0) + (args.hasMusic ? 1 : 0);
     const logoWidth = Math.round(width * MOTION_LOGO_SIZES[args.logoSize ?? 'medium']);
     const margin = Math.round(width * MOTION_LOGO_MARGIN);
@@ -565,6 +595,7 @@ export async function renderMotionSequence(args: {
   /** Seconds per scene. */
   durationSeconds: number;
   ratio: MotionRatio;
+  quality?: MotionQuality;
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
@@ -581,7 +612,7 @@ export async function renderMotionSequence(args: {
   const total = motionTotalSeconds(sceneSeconds, overlap);
   const ass = buildMotionAss({
     captions: args.scenes.map((s) => s.caption),
-    ratio: args.ratio, sceneSeconds,
+    ratio: args.ratio, quality: args.quality, sceneSeconds,
     captionSize: args.captionSize,
     captionPosition: args.captionPosition,
     captionBoxed: args.captionBoxed,
@@ -601,7 +632,7 @@ export async function renderMotionSequence(args: {
   ffmpegArgs.push(
     '-filter_complex', motionSequenceFilter({
       scenes: args.scenes.map((s, i) => ({ motion: s.motion, durationSeconds: sceneSeconds[i] })),
-      ratio: args.ratio,
+      ratio: args.ratio, quality: args.quality,
       hasAudio: Boolean(args.audioPath),
       hasMusic: Boolean(args.musicPath),
       musicVolume: args.musicVolume,
@@ -719,6 +750,7 @@ export function motionVideoPlugin(): Plugin {
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
+            quality: request.quality,
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
@@ -752,6 +784,8 @@ export function motionVideoPlugin(): Plugin {
             logoOpacity: request.logoOpacity,
             motion: request.motion,
             ratio: request.ratio,
+            quality: request.quality,
+            ...motionDimensions(request.ratio, request.quality),
           });
         } catch (err) {
           await unlink(partPath).catch(() => undefined);

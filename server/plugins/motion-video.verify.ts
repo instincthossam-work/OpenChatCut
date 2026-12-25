@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
 import {
-  MOTION_FPS, buildMotionAss, escapeAssText, motionFilter, motionSequenceFilter,
+  MOTION_FPS, buildMotionAss, escapeAssText, motionDimensions, motionFilter,
+  motionSequenceFilter,
   motionTotalSeconds, parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
 } from './motion-video.ts';
 
@@ -17,7 +18,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
-  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16',
+  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
@@ -149,6 +150,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', logoPosition: 'center' },
   { src: '/media/uploads/hero.png', logoSize: 'huge' },
   { src: '/media/uploads/hero.png', logoOpacity: 2 },
+  { src: '/media/uploads/hero.png', quality: '4k' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -193,6 +195,24 @@ const logoFilter = motionSequenceFilter({
 });
 assert.ok(logoFilter.includes('[3:v]scale=180:-2,format=rgba,colorchannelmixer=aa=0.500[logo]'), logoFilter);
 assert.ok(logoFilter.includes('[vcap][logo]overlay=29:H-h-29[vlogo]'), logoFilter);
+
+// Quality: high is 1080p-class in every ratio, standard is the original.
+assert.deepEqual(motionDimensions('9:16'), { width: 720, height: 1280 });
+assert.deepEqual(motionDimensions('9:16', 'high'), { width: 1080, height: 1920 });
+assert.deepEqual(motionDimensions('16:9', 'high'), { width: 1920, height: 1080 });
+assert.deepEqual(motionDimensions('1:1', 'high'), { width: 1620, height: 1620 });
+assert.equal(parseMotionVideoRequest(
+  { src: '/media/uploads/a.png', quality: 'high' }).quality, 'high');
+const highFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  quality: 'high', hasAudio: false, hasLogo: true, logoSize: 'medium',
+});
+assert.ok(highFilter.includes('s=1080x1920'), highFilter);
+assert.ok(highFilter.includes('[1:v]scale=194:-2'), highFilter); // logo 18% of 1080
+const highAss = buildMotionAss({
+  captions: ['ترجمة'], ratio: '9:16', quality: 'high', sceneSeconds: [4],
+});
+assert.ok(highAss?.includes('PlayResX: 1080') && highAss.includes('PlayResY: 1920'));
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -417,6 +437,18 @@ try {
   };
   assert.ok(cornerMean(600) > 130, `logo corner mean ${cornerMean(600)}`);
   assert.ok(cornerMean(40) < 100, `plain corner mean ${cornerMean(40)}`);
+  // Real high-quality render: 9:16 must probe back at 1080x1920.
+  const highOut = join(dir, 'high.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in', caption: 'جودة عالية' }],
+    outputPath: highOut, durationSeconds: 2, ratio: '9:16', quality: 'high',
+  });
+  const highProbe = JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'stream=width,height', '-of', 'json', highOut,
+  ], { encoding: 'utf8' })) as { streams: { width: number; height: number }[] };
+  assert.deepEqual(
+    [highProbe.streams[0].width, highProbe.streams[0].height], [1080, 1920]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
