@@ -35,4 +35,9 @@ assert.match(source, /\{relativeProjectTime\(project\.updatedAt, t, tCount\)\}/,
 assert.match(source, /type="search"\s*\n\s*dir="auto"/, 'the project search field follows its own text');
 assert.match(source, /query: isolateAuto\(model\.query\.trim\(\)\)/, 'the empty-search message isolates what the user typed');
 
+// A project name is user text: the delete notice and the open tooltip keep its own
+// direction instead of letting the Arabic sentence decide for it.
+assert.match(source, /t\('已永久删除「\{name\}」', \{ name: isolateAuto\(project\.name\) \}\)/, 'the delete notice lets the project name follow its text');
+assert.match(source, /title=\{t\('打开 \{name\}', \{ name: isolateAuto\(project\.name\) \}\)\}/, 'the open tooltip lets the project name follow its text');
+
 console.log('dashboardArabic.verify: relative time is counted, the search field and query follow their text');

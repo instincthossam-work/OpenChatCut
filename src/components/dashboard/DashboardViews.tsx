@@ -123,7 +123,7 @@ function ProjectActions({ project, props, model }: { project: ProjectMeta; props
   if (model.rename.confirmId === project.id) {
     return <button
       onClick={() => {
-        void model.transfer.run(props.onDelete(project.id).then(() => t('已永久删除「{name}」', { name: project.name })));
+        void model.transfer.run(props.onDelete(project.id).then(() => t('已永久删除「{name}」', { name: isolateAuto(project.name) })));
         model.rename.setConfirmId(null);
       }}
       disabled={model.transfer.busy}
@@ -145,7 +145,7 @@ function ProjectCard({ project, props, model }: { project: ProjectMeta; props: D
   const t = useT();
   return (
     <div style={card}>
-      <button onClick={() => props.onOpen(project.id)} style={thumb} title={t('打开 {name}', { name: project.name })}>
+      <button onClick={() => props.onOpen(project.id)} style={thumb} title={t('打开 {name}', { name: isolateAuto(project.name) })}>
         {model.thumbs[project.id]
           ? <img src={model.thumbs[project.id]} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
           : <span style={{ color: theme.borderLight, display: 'inline-flex' }}><Icon name="play" size={26} /></span>}
