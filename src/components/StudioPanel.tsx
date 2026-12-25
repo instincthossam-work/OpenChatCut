@@ -89,6 +89,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
   const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
+  const [motionVoiceVolume, setMotionVoiceVolume] = useState(initialDraft.voiceVolume);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
   const [motionQuality, setMotionQuality] =
@@ -120,7 +121,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   useEffect(() => {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume,
+      motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
@@ -128,7 +130,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit,
     });
-  }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
+  }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
@@ -137,6 +139,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
+    setMotionVoiceVolume(draft.voiceVolume);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
@@ -150,7 +153,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume,
+    motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
@@ -501,6 +505,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           audioSrc: motionAudio || undefined,
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
+          voiceVolume: motionVoiceVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
@@ -898,6 +903,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
           </select>
           {motionAudio && <small>{t('音频将适配视频长度（裁剪或静音补齐）')}</small>}
+          {motionAudio && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              {t('人声音量 {n}%', { n: motionVoiceVolume })}
+              <input type="range" min={0} max={150} value={motionVoiceVolume}
+                onChange={(e) => setMotionVoiceVolume(Number(e.target.value))} />
+              <small>{t('超过100%可放大较轻的人声')}</small>
+            </label>
+          )}
           {motionAudio && audioSeconds > 0 && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <small>{tCount('音频时长约 {n} 秒', Math.round(audioSeconds * 10) / 10)}</small>

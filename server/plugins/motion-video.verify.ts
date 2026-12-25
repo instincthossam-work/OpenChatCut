@@ -17,7 +17,7 @@ const ok = parseMotionVideoRequest({ src: '/media/uploads/hero.png' });
 assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
-  audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
+  audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -140,6 +140,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicSrc: '/media/uploads/clip.mp4' },
   { src: '/media/uploads/hero.png', musicVolume: 2 },
   { src: '/media/uploads/hero.png', musicVolume: -0.1 },
+  { src: '/media/uploads/hero.png', voiceVolume: 1.6 },
+  { src: '/media/uploads/hero.png', voiceVolume: -0.1 },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
@@ -167,6 +169,11 @@ const mus = parseMotionVideoRequest({
 });
 assert.equal(mus.musicSrc, '/media/uploads/bed.mp3');
 assert.equal(mus.musicVolume, 0.2);
+assert.equal(mus.voiceVolume, 1, 'voice volume defaults to as-recorded');
+const boosted = parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceVolume: 1.5,
+});
+assert.equal(boosted.voiceVolume, 1.5);
 const musFilter = motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
   hasAudio: true, hasMusic: true, musicVolume: 0.2,
@@ -179,6 +186,17 @@ const musOnly = motionSequenceFilter({
   hasAudio: false, hasMusic: true,
 });
 assert.ok(musOnly.includes('[1:a]') && musOnly.includes('[music]anull[aout]'));
+// Voice gain lands on the voice chain with and without music under it.
+const voiceOnly = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceVolume: 1.5,
+});
+assert.ok(voiceOnly.includes('volume=1.500[aout]'), voiceOnly);
+const voiceUnderMusic = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicVolume: 0.2, voiceVolume: 0.5,
+});
+assert.ok(voiceUnderMusic.includes('volume=0.500[voice]'), voiceUnderMusic);
 
 // Brand logo: parsed + filter input index after scenes/voice/music,
 // scaled to a frame-width fraction, alpha scaled, corner overlay last.
@@ -450,6 +468,28 @@ try {
     peak = Math.max(peak, Math.abs(tail.readInt16LE(i)));
   }
   assert.ok(peak > 1000, `looped music tail peak ${peak} (voice ended at 1s)`);
+  // Real voice-gain render: same tone at 25% must peak far below the
+  // as-recorded render (seqOut) — proves volume= reaches the voice chain.
+  const peakOf = (file: string) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-t', '0.8',
+      '-vn', '-ac', '1', '-ar', '8000', '-f', 's16le', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let pk = 0;
+    for (let i = 0; i + 1 < pcm.length; i += 2) pk = Math.max(pk, Math.abs(pcm.readInt16LE(i)));
+    return pk;
+  };
+  const quietOut = join(dir, 'voice-quiet.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: tone, voiceVolume: 0.25,
+    outputPath: quietOut, durationSeconds: 2, ratio: '9:16',
+  });
+  const fullPeak = peakOf(seqOut);
+  const quietPeak = peakOf(quietOut);
+  assert.ok(fullPeak > 1000, `as-recorded voice peak ${fullPeak}`);
+  assert.ok(quietPeak < fullPeak * 0.45,
+    `25% voice peak ${quietPeak} vs as-recorded ${fullPeak}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {

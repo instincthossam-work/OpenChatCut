@@ -28,6 +28,7 @@ const draft: MotionDraft = {
   audioSrc: '/media/uploads/voice.wav',
   musicSrc: '/media/uploads/music.mp3',
   musicVolume: 20,
+  voiceVolume: 130,
   motion: 'zoom-out',
   ratio: '16:9',
   quality: 'high',
@@ -85,7 +86,7 @@ const hostile = parseMotionDraft(JSON.stringify({
     caption: 'ط'.repeat(500), motion: 'spin', seconds: 999,
   })),
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
-  musicVolume: 500, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
+  musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
@@ -99,6 +100,7 @@ assert.equal(hostile.scenes[0].seconds, 30, 'scene seconds clamped');
 assert.equal(hostile.audioSrc, '', 'path traversal rejected');
 assert.equal(hostile.musicSrc, '', 'remote music rejected');
 assert.equal(hostile.musicVolume, 100);
+assert.equal(hostile.voiceVolume, 150, 'voice volume clamped to 150');
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
 assert.equal(hostile.quality, 'standard', 'unknown quality falls back');
