@@ -1,6 +1,7 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
-  MotionRatio,
+  MotionLogoPosition, MotionLogoSize, MotionQuality,
+  MotionRatio, MotionTransition, MotionTransitionSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -24,30 +25,44 @@ export interface MotionDraft {
   musicVolume: number;
   motion: MotionKind;
   ratio: MotionRatio;
+  quality: MotionQuality;
   seconds: number;
   script: string;
   captionSize: MotionCaptionSize;
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
+  transition: MotionTransition;
+  transitionSpeed: MotionTransitionSpeed;
+  logoSrc: string;
+  logoPosition: MotionLogoPosition;
+  logoSize: MotionLogoSize;
+  /** Logo opacity percent 10–100. */
+  logoOpacity: number;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
 
 const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
+const QUALITIES: MotionQuality[] = ['standard', 'high'];
 const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
 const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
 const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
+const TRANSITIONS: MotionTransition[] = ['fade', 'fadeblack', 'fadewhite', 'slideleft'];
+const TRANSITION_SPEEDS: MotionTransitionSpeed[] = ['fast', 'normal', 'slow'];
+const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
+const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
-    motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
+    motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-    captionColor: 'white',
+    captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
+    logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
   };
 }
 
@@ -94,6 +109,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? clamp(Math.round(d.musicVolume), 0, 100) : base.musicVolume,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
+    quality: QUALITIES.includes(d.quality as MotionQuality)
+      ? (d.quality as MotionQuality) : base.quality,
     seconds: typeof d.seconds === 'number' && Number.isFinite(d.seconds)
       ? clamp(d.seconds, MOTION_SCENE_MIN_SECONDS, MOTION_SCENE_MAX_SECONDS) : base.seconds,
     script: typeof d.script === 'string' ? d.script.slice(0, SCRIPT_MAX) : '',
@@ -104,6 +121,17 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     captionBoxed: d.captionBoxed === true,
     captionColor: CAPTION_COLORS.includes(d.captionColor as MotionCaptionColor)
       ? (d.captionColor as MotionCaptionColor) : base.captionColor,
+    transition: TRANSITIONS.includes(d.transition as MotionTransition)
+      ? (d.transition as MotionTransition) : base.transition,
+    transitionSpeed: TRANSITION_SPEEDS.includes(d.transitionSpeed as MotionTransitionSpeed)
+      ? (d.transitionSpeed as MotionTransitionSpeed) : base.transitionSpeed,
+    logoSrc: isDurableSrc(d.logoSrc) ? d.logoSrc : '',
+    logoPosition: LOGO_POSITIONS.includes(d.logoPosition as MotionLogoPosition)
+      ? (d.logoPosition as MotionLogoPosition) : base.logoPosition,
+    logoSize: LOGO_SIZES.includes(d.logoSize as MotionLogoSize)
+      ? (d.logoSize as MotionLogoSize) : base.logoSize,
+    logoOpacity: typeof d.logoOpacity === 'number' && Number.isFinite(d.logoOpacity)
+      ? clamp(Math.round(d.logoOpacity), 10, 100) : base.logoOpacity,
   };
 }
 
@@ -124,12 +152,19 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicVolume: draft.musicVolume,
     motion: draft.motion,
     ratio: draft.ratio,
+    quality: draft.quality,
     seconds: draft.seconds,
     script: draft.script.slice(0, SCRIPT_MAX),
     captionSize: draft.captionSize,
     captionPosition: draft.captionPosition,
     captionBoxed: draft.captionBoxed,
     captionColor: draft.captionColor,
+    transition: draft.transition,
+    transitionSpeed: draft.transitionSpeed,
+    logoSrc: isDurableSrc(draft.logoSrc) ? draft.logoSrc : '',
+    logoPosition: draft.logoPosition,
+    logoSize: draft.logoSize,
+    logoOpacity: draft.logoOpacity,
   };
 }
 

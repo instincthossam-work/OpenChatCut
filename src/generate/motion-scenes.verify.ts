@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {
   MOTION_BULK_HISTORY_LIMIT, addScene, createMotionBulkUndo, distributeScript,
-  duplicateScene, emptyMotionBulkHistory, fitScenesToAudio, motionDraftTotal,
+  duplicateScene, emptyMotionBulkHistory, fitScenesToAudio, motionCrossfadeSeconds,
+  motionDraftTotal,
   moveScene, pushMotionBulkHistory, redoMotionBulk, redoMotionBulkHistory,
   removeScene, undoMotionBulk, undoMotionBulkHistory, updateScene,
   type MotionSceneDraft,
@@ -52,6 +53,14 @@ assert.equal(motionDraftTotal([], 5), 0);
 assert.equal(motionDraftTotal(scenes, 5), 9.5);
 assert.equal(motionDraftTotal(updateScene(scenes, scenes[0].id, { seconds: 2 }), 5), 6.5);
 
+// Transition speed: overlap seconds per speed, totals and audio fit follow.
+assert.equal(motionCrossfadeSeconds('fast'), 0.2);
+assert.equal(motionCrossfadeSeconds('normal'), 0.5);
+assert.equal(motionCrossfadeSeconds('slow'), 0.8);
+assert.equal(motionCrossfadeSeconds(), 0.5);
+assert.equal(motionDraftTotal(scenes, 5, motionCrossfadeSeconds('slow')), 9.2);
+assert.equal(motionDraftTotal(scenes, 5, motionCrossfadeSeconds('fast')), 9.8);
+
 // Fit to audio: exact audible length, caption-weighted.
 const voiced = distributeScript(
   addScene(addScene([], img, 'a.png', makeId), img, 'a.png', makeId),
@@ -93,6 +102,10 @@ assert.equal(fitScenesToAudio(voiced, Number.NaN), null);
 assert.equal(fitScenesToAudio(voiced, 1), null, 'shorter than scene minimums');
 assert.equal(fitScenesToAudio(voiced, 61), null, 'longer than 2 scenes can hold');
 assert.equal(fitScenesToAudio([], 10), null);
+const fittedSlow = fitScenesToAudio(voiced, 11.5, motionCrossfadeSeconds('slow'));
+assert.ok(fittedSlow);
+assert.ok(Math.abs(motionDraftTotal(fittedSlow, 5, 0.8) - 11.5) < 1e-9,
+  'audio fit compensates the slow overlap');
 assert.equal(fitScenesToAudio(many, 121), null, 'past whole-clip limit');
 
 

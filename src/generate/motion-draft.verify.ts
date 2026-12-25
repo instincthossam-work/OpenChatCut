@@ -30,12 +30,19 @@ const draft: MotionDraft = {
   musicVolume: 20,
   motion: 'zoom-out',
   ratio: '16:9',
+  quality: 'high',
   seconds: 4,
   script: 'سطر أول\nسطر تاني',
   captionSize: 'large',
   captionPosition: 'top',
   captionBoxed: true,
   captionColor: 'orange',
+  transition: 'fadeblack',
+  transitionSpeed: 'slow',
+  logoSrc: '/media/uploads/logo.png',
+  logoPosition: 'bottom-left',
+  logoSize: 'large',
+  logoOpacity: 60,
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -66,9 +73,11 @@ const hostile = parseMotionDraft(JSON.stringify({
     caption: 'ط'.repeat(500), motion: 'spin', seconds: 999,
   })),
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
-  musicVolume: 500, motion: 'spin', ratio: '4:3', seconds: -3, script: 'ن'.repeat(9000),
+  musicVolume: 500, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink',
+  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp',
+  logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
+  logoSize: 'huge', logoOpacity: 500,
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -80,12 +89,19 @@ assert.equal(hostile.musicSrc, '', 'remote music rejected');
 assert.equal(hostile.musicVolume, 100);
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
+assert.equal(hostile.quality, 'standard', 'unknown quality falls back');
 assert.equal(hostile.seconds, 1);
 assert.equal(hostile.script.length, 8000);
 assert.equal(hostile.captionSize, 'medium', 'unknown caption size falls back');
 assert.equal(hostile.captionPosition, 'bottom', 'unknown caption position falls back');
 assert.equal(hostile.captionBoxed, false, 'non-boolean boxed flag falls back');
 assert.equal(hostile.captionColor, 'white', 'unknown caption color falls back');
+assert.equal(hostile.transition, 'fade', 'unknown transition falls back');
+assert.equal(hostile.transitionSpeed, 'normal', 'unknown transition speed falls back');
+assert.equal(hostile.logoSrc, '', 'remote logo rejected');
+assert.equal(hostile.logoPosition, 'top-right', 'unknown logo position falls back');
+assert.equal(hostile.logoSize, 'medium', 'unknown logo size falls back');
+assert.equal(hostile.logoOpacity, 100, 'logo opacity clamped');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({

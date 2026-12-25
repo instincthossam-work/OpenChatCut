@@ -11,13 +11,15 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionCaptionSize,
+  type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
+  type MotionTransitionSpeed,
+  type MotionCaptionSize, type MotionQuality,
   type MotionKind, type MotionRatio,
 } from '../generate/motion';
 import {
   MOTION_SCENE_LIMIT, addScene,
   distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
-  fitScenesToAudio, motionDraftTotal, moveScene, pushMotionBulkHistory,
+  fitScenesToAudio, motionCrossfadeSeconds, motionDraftTotal, moveScene, pushMotionBulkHistory,
   redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
   type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
@@ -45,6 +47,15 @@ import {
 } from '../generate/motion-srt';
 import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
+import {
+  pickStudioHistory, resolveStudioHistoryShortcut, touchStudioHistoryOrder,
+  type StudioHistoryId,
+} from '../generate/studio-history-shortcut';
+import {
+  captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText,
+  resolveCaptionPreviewSceneIndex,
+  stepCaptionPreviewSceneIndex,
+} from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -79,6 +90,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
+  const [motionQuality, setMotionQuality] =
+    useState<MotionQuality>(initialDraft.quality);
   const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
   const [motionScript, setMotionScript] = useState(initialDraft.script);
   const [captionSize, setCaptionSize] = useState<MotionCaptionSize>(initialDraft.captionSize);
@@ -87,6 +100,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
   const [captionColor, setCaptionColor] =
     useState<MotionCaptionColor>(initialDraft.captionColor);
+  const [motionTransition, setMotionTransition] =
+    useState<MotionTransition>(initialDraft.transition);
+  const [motionTransitionSpeed, setMotionTransitionSpeed] =
+    useState<MotionTransitionSpeed>(initialDraft.transitionSpeed);
+  const [motionLogo, setMotionLogo] = useState(initialDraft.logoSrc);
+  const [logoPosition, setLogoPosition] =
+    useState<MotionLogoPosition>(initialDraft.logoPosition);
+  const [logoSize, setLogoSize] = useState<MotionLogoSize>(initialDraft.logoSize);
+  const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
+  const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
+  const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -94,26 +118,39 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
+      transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+      logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
-    motionKind, motionRatio, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor]);
+    motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
+    captionSize, captionPosition, captionBoxed, captionColor,
+    motionTransition, motionTransitionSpeed,
+    motionLogo, logoPosition, logoSize, logoOpacity]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
+    setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
+    setMotionTransition(draft.transition);
+    setMotionTransitionSpeed(draft.transitionSpeed);
+    setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
+    setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
+    transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+    logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
   });
 
   // Multi-step undo/redo history for whole-draft replacement (clear,
@@ -246,14 +283,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // Sidecar SRT with the exact burned-caption timing, for upload as a
   // real subtitle track. BOM helps Windows players read Arabic UTF-8.
   const downloadSrtFile = () => {
-    const srt = buildMotionSrt(motionScenes, motionSeconds);
+    const srt = buildMotionSrt(motionScenes, motionSeconds, crossfadeSeconds);
     if (!srt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
   };
   // Same cues/timing as WebVTT for web players/platforms that prefer it.
   const downloadVttFile = () => {
-    const vtt = buildMotionVtt(motionScenes, motionSeconds);
+    const vtt = buildMotionVtt(motionScenes, motionSeconds, crossfadeSeconds);
     if (!vtt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.vtt`, vtt, 'text/vtt;charset=utf-8');
@@ -275,7 +312,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
       ? await file.text().catch(() => null) : null;
     const applied = applyMotionSrt(motionScenes, motionSeconds, raw,
-      { fitDurations: srtFitDurations });
+      { fitDurations: srtFitDurations, crossfadeSeconds });
     if (!applied) {
       setSrtPreview(null);
       setMessage(t('SRT 文件无效，未导入任何内容'));
@@ -391,14 +428,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
   const newSceneId = () => crypto.randomUUID?.()
     ?? `scene_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const motionTotal = motionDraftTotal(motionScenes, motionSeconds);
+  const motionTotal = motionDraftTotal(motionScenes, motionSeconds, crossfadeSeconds);
   const selectedAudio = poolAudio.find((a) => a.src === motionAudio);
   const audioSeconds = selectedAudio && state?.fps
     ? selectedAudio.durationInFrames / state.fps : 0;
   // Spread the voice track over the scenes (caption-weighted) so the clip
   // ends with the audio instead of trimming or padding it.
   const fitToAudio = () => {
-    const fitted = fitScenesToAudio(motionScenes, audioSeconds);
+    const fitted = fitScenesToAudio(motionScenes, audioSeconds, crossfadeSeconds);
     if (fitted) { applyBulk('audio-fit', fitted); setMessage(''); }
     else setMessage(t('音频太短或太长，无法分配到这些场景'));
   };
@@ -441,7 +478,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
+          quality: motionQuality,
           captionSize, captionPosition, captionBoxed, captionColor,
+          transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+          logoSrc: motionLogo || undefined, logoPosition, logoSize,
+          logoOpacity: logoOpacity / 100,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -817,6 +858,36 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频画质')}
+              <select value={motionQuality}
+                onChange={(e) => setMotionQuality(e.target.value as MotionQuality)}
+                aria-label={t('视频画质')} style={{ fontSize: 12 }}>
+                <option value="standard">{t('标准画质')}</option>
+                <option value="high">{t('高清画质')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('场景转场')}
+              <select value={motionTransition}
+                onChange={(e) => setMotionTransition(e.target.value as MotionTransition)}
+                aria-label={t('场景转场')} style={{ fontSize: 12 }}>
+                <option value="fade">{t('淡入淡出')}</option>
+                <option value="fadeblack">{t('淡入黑场')}</option>
+                <option value="fadewhite">{t('淡入白场')}</option>
+                <option value="slideleft">{t('滑动转场')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('转场速度')}
+              <select value={motionTransitionSpeed}
+                onChange={(e) => setMotionTransitionSpeed(e.target.value as MotionTransitionSpeed)}
+                aria-label={t('转场速度')} style={{ fontSize: 12 }}>
+                <option value="fast">{t('快速转场')}</option>
+                <option value="normal">{t('正常转场')}</option>
+                <option value="slow">{t('缓慢转场')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -862,6 +933,167 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('字幕带背景框')}
             </label>
           </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频标志（可选）')}
+              <select value={motionLogo} onChange={(e) => setMotionLogo(e.target.value)}
+                aria-label={t('视频标志（可选）')} style={{ fontSize: 12 }}>
+                <option value="">{t('无标志')}</option>
+                {motionLogo && !poolImages.some((a) => a.src === motionLogo) && (
+                  <option value={motionLogo}>{motionLogo.split('/').pop()}</option>
+                )}
+                {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+              </select>
+            </label>
+            {motionLogo && (
+              <>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志位置')}
+                  <select value={logoPosition}
+                    onChange={(e) => setLogoPosition(e.target.value as MotionLogoPosition)}
+                    aria-label={t('标志位置')} style={{ fontSize: 12 }}>
+                    <option value="top-right">{t('右上角')}</option>
+                    <option value="top-left">{t('左上角')}</option>
+                    <option value="bottom-right">{t('右下角')}</option>
+                    <option value="bottom-left">{t('左下角')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志大小')}
+                  <select value={logoSize}
+                    onChange={(e) => setLogoSize(e.target.value as MotionLogoSize)}
+                    aria-label={t('标志大小')} style={{ fontSize: 12 }}>
+                    <option value="small">{t('小号')}</option>
+                    <option value="medium">{t('中号')}</option>
+                    <option value="large">{t('大号')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志不透明度 {n}%', { n: logoOpacity })}
+                  <input type="range" min={10} max={100} value={logoOpacity}
+                    onChange={(e) => setLogoOpacity(Number(e.target.value))} />
+                </label>
+              </>
+            )}
+          </div>
+          {(() => {
+            // Live preview of the burned-caption look on the chosen
+            // scene still (or a neutral frame), mirroring the ASS
+            // style the server renders — see caption-preview.ts.
+            const preview = captionPreviewStyle({
+              ratio: motionRatio, captionSize, captionPosition,
+              captionBoxed, captionColor,
+            });
+            const previewIndex = resolveCaptionPreviewSceneIndex(
+              previewSceneIndex, motionScenes.length);
+            const previewScene = motionScenes[previewIndex];
+            const previewText = pickCaptionPreviewText(
+              [previewScene?.caption], t('字幕预览示例'));
+            const outline = preview.outlineColor;
+            return (
+              <div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <small>{t('字幕预览')}</small>
+                  {motionScenes.length > 1 && (
+                    <>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex <= 0}
+                        aria-label={t('上一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, -1))}>
+                        {t('上一个预览场景')}
+                      </button>
+                      <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                        {t('预览场景')}
+                        <select value={previewIndex}
+                          onChange={(e) => setPreviewSceneIndex(Number(e.target.value))}
+                          aria-label={t('预览场景')} style={{ fontSize: 12 }}>
+                          {motionScenes.map((scene, i) => (
+                            <option key={scene.id} value={i}>{t('场景 {n}', { n: i + 1 })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <span dir="ltr" style={{ fontSize: 12 }}>
+                        {previewIndex + 1}/{motionScenes.length}
+                      </span>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex >= motionScenes.length - 1}
+                        aria-label={t('下一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, 1))}>
+                        {t('下一个预览场景')}
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div role="img" aria-label={t('字幕预览')} style={{
+                  position: 'relative', overflow: 'hidden', borderRadius: 8,
+                  width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
+                  aspectRatio: preview.aspectRatio,
+                  containerType: 'inline-size',
+                  background: 'linear-gradient(160deg, #334155, #0f172a)',
+                  margin: '4px auto 0',
+                }}>
+                  {previewScene?.src && (
+                    <img key={`${previewIndex}-${previewScene.src}`}
+                      src={previewScene.src} alt=""
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      style={{
+                      position: 'absolute', inset: 0, width: '100%',
+                      height: '100%', objectFit: 'cover',
+                    }} />
+                  )}
+                  {motionLogo && (() => {
+                    const logo = logoPreviewStyle({ logoPosition, logoSize });
+                    return (
+                      <img src={motionLogo} alt=""
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        style={{
+                          position: 'absolute', width: `${logo.widthCqw}cqw`,
+                          opacity: logoOpacity / 100, pointerEvents: 'none',
+                          ...(logo.top
+                            ? { top: `${logo.insetCqw}cqw` }
+                            : { bottom: `${logo.insetCqw}cqw` }),
+                          ...(logo.right
+                            ? { right: `${logo.insetCqw}cqw` }
+                            : { left: `${logo.insetCqw}cqw` }),
+                        }} />
+                    );
+                  })()}
+                  <div style={{
+                    position: 'absolute', inset: 0, display: 'flex',
+                    alignItems: preview.alignItems, justifyContent: 'center',
+                    paddingBlock: `${preview.marginVCqw}cqw`,
+                    paddingInline: `${preview.marginHCqw}cqw`,
+                    boxSizing: 'border-box',
+                  }}>
+                    <span style={{
+                      fontSize: `${preview.fontSizeCqw}cqw`, fontWeight: 700,
+                      lineHeight: 1.3, textAlign: 'center',
+                      color: preview.color, whiteSpace: 'pre-wrap',
+                      ...(preview.boxColor
+                        ? {
+                          background: preview.boxColor,
+                          padding: '0.1em 0.35em',
+                          boxDecorationBreak: 'clone',
+                          WebkitBoxDecorationBreak: 'clone',
+                        }
+                        : {
+                          textShadow: [
+                            `0.05em 0 0 ${outline}`, `-0.05em 0 0 ${outline}`,
+                            `0 0.05em 0 ${outline}`, `0 -0.05em 0 ${outline}`,
+                            `0.04em 0.04em 0 ${outline}`, `-0.04em 0.04em 0 ${outline}`,
+                            `0.04em -0.04em 0 ${outline}`, `-0.04em -0.04em 0 ${outline}`,
+                          ].join(', '),
+                        }),
+                    }}>{previewText}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

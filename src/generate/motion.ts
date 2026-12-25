@@ -2,10 +2,19 @@ import type { MediaAsset, TimelineState } from '../editor/types';
 
 export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
 export type MotionRatio = '16:9' | '9:16' | '1:1';
+/** Output resolution: standard 720p-class or high 1080p-class (1080x1920 shorts). */
+export type MotionQuality = 'standard' | 'high';
 /** Burned-caption look: size, vertical position, boxed background. */
 export type MotionCaptionSize = 'small' | 'medium' | 'large';
 export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
 export type MotionCaptionColor = 'white' | 'yellow' | 'orange' | 'navy';
+/** How scenes join; same overlap/timing for every kind. */
+export type MotionTransition = 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft';
+/** How long scenes overlap while joining (fast 0.2s / normal 0.5s / slow 0.8s). */
+export type MotionTransitionSpeed = 'fast' | 'normal' | 'slow';
+/** Brand logo/watermark corner + size (width fraction of the frame). */
+export type MotionLogoPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bottom-left';
+export type MotionLogoSize = 'small' | 'medium' | 'large';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -33,10 +42,19 @@ export interface SubmitMotionVideoArgs {
   durationSeconds?: number;
   motion?: MotionKind;
   ratio?: MotionRatio;
+  quality?: MotionQuality;
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  transition?: MotionTransition;
+  transitionSpeed?: MotionTransitionSpeed;
+  /** Optional brand logo image from the pool, overlaid on every frame. */
+  logoSrc?: string;
+  logoPosition?: MotionLogoPosition;
+  logoSize?: MotionLogoSize;
+  /** Logo opacity 0–1 (lower = watermark). */
+  logoOpacity?: number;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -65,10 +83,17 @@ export async function submitMotionVideo(
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
+      quality: args.quality,
       captionSize: args.captionSize,
       captionPosition: args.captionPosition,
       captionBoxed: args.captionBoxed,
       captionColor: args.captionColor,
+      transition: args.transition,
+      transitionSpeed: args.transitionSpeed,
+      logoSrc: args.logoSrc || undefined,
+      logoPosition: args.logoPosition,
+      logoSize: args.logoSize,
+      logoOpacity: args.logoOpacity,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

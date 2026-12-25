@@ -28,6 +28,7 @@ export interface MotionCaptionCue { start: number; end: number; text: string }
 /** Caption cues with the burned-track timing; empty scenes keep their slot. */
 export function motionCaptionCues(
   scenes: MotionSceneDraft[], defaultSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): MotionCaptionCue[] {
   if (scenes.length === 0) return [];
   const durations = scenes.map((s) => s.seconds || defaultSeconds);
@@ -35,19 +36,19 @@ export function motionCaptionCues(
   let t = 0;
   durations.forEach((d, i) => {
     starts.push(t);
-    t += d - (i < durations.length - 1 ? MOTION_CROSSFADE_SECONDS : 0);
+    t += d - (i < durations.length - 1 ? crossfadeSeconds : 0);
   });
-  const total = motionDraftTotal(scenes, defaultSeconds);
+  const total = motionDraftTotal(scenes, defaultSeconds, crossfadeSeconds);
   const cues: MotionCaptionCue[] = [];
   scenes.forEach((scene, i) => {
     const text = scene.caption.split(/\r?\n/)
       .map((line) => line.trim()).filter(Boolean).join('\n');
     if (!text) return;
     cues.push({
-      start: starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2),
+      start: starts[i] + (i === 0 ? 0 : crossfadeSeconds / 2),
       end: i === scenes.length - 1
         ? total
-        : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2,
+        : starts[i + 1] + crossfadeSeconds / 2,
       text,
     });
   });
@@ -57,8 +58,9 @@ export function motionCaptionCues(
 /** Build the SRT text; null when no scene carries a caption. */
 export function buildMotionSrt(
   scenes: MotionSceneDraft[], defaultSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): string | null {
-  const cues = motionCaptionCues(scenes, defaultSeconds);
+  const cues = motionCaptionCues(scenes, defaultSeconds, crossfadeSeconds);
   if (cues.length === 0) return null;
   return `${cues.map((cue, i) =>
     `${i + 1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}`).join('\n\n')}\n`;
@@ -76,8 +78,9 @@ export function vttTime(seconds: number): string {
  */
 export function buildMotionVtt(
   scenes: MotionSceneDraft[], defaultSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): string | null {
-  const cues = motionCaptionCues(scenes, defaultSeconds);
+  const cues = motionCaptionCues(scenes, defaultSeconds, crossfadeSeconds);
   if (cues.length === 0) return null;
   const escape = (text: string) => text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -164,6 +167,7 @@ export interface MotionSrtImport {
  */
 function fitDurationsToCues(
   scenes: MotionSceneDraft[], cues: MotionSrtCue[],
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): MotionSrtImport | null {
   const n = scenes.length;
   if (cues.length < n) return null;
@@ -174,25 +178,25 @@ function fitDurationsToCues(
     groups.push(cues.slice(at, at + size));
     at += size;
   }
-  const starts = groups.map((g, i) => (i === 0 ? 0 : g[0].start - MOTION_CROSSFADE_SECONDS / 2));
+  const starts = groups.map((g, i) => (i === 0 ? 0 : g[0].start - crossfadeSeconds / 2));
   const end = cues[cues.length - 1].end;
   const durations = starts.map((start, i) => {
     const raw = i === n - 1
       ? end - start
-      : starts[i + 1] - start + MOTION_CROSSFADE_SECONDS;
+      : starts[i + 1] - start + crossfadeSeconds;
     return Math.round(raw * 10) / 10;
   });
   // Tenths for a readable UI, with rounding drift corrected on the
   // longest scene so the clip still ends exactly with the last cue.
   const drift = Math.round(
-    (end + (n - 1) * MOTION_CROSSFADE_SECONDS
+    (end + (n - 1) * crossfadeSeconds
       - durations.reduce((a, d) => a + d, 0)) * 10) / 10;
   if (drift !== 0) {
     const at = durations.indexOf(Math.max(...durations));
     durations[at] = Math.round((durations[at] + drift) * 10) / 10;
   }
   if (durations.some((d) => d < MOTION_SCENE_MIN_SECONDS || d > MOTION_SCENE_MAX_SECONDS)) return null;
-  const total = durations.reduce((a, d) => a + d, 0) - (n - 1) * MOTION_CROSSFADE_SECONDS;
+  const total = durations.reduce((a, d) => a + d, 0) - (n - 1) * crossfadeSeconds;
   if (total > MOTION_MAX_TOTAL_SECONDS) return null;
   return {
     scenes: scenes.map((scene, i) => ({
@@ -218,12 +222,13 @@ function fitDurationsToCues(
  */
 export function applyMotionSrt(
   scenes: MotionSceneDraft[], defaultSeconds: number, raw: string | null,
-  options?: { fitDurations?: boolean },
+  options?: { fitDurations?: boolean; crossfadeSeconds?: number },
 ): MotionSrtImport | null {
+  const crossfadeSeconds = options?.crossfadeSeconds ?? MOTION_CROSSFADE_SECONDS;
   const cues = parseMotionSrt(raw);
   if (scenes.length === 0 || cues.length === 0) return null;
   if (options?.fitDurations) {
-    const fitted = fitDurationsToCues(scenes, cues);
+    const fitted = fitDurationsToCues(scenes, cues, crossfadeSeconds);
     if (fitted) return fitted;
     // Cannot fit: fall through to timing-only import; durationsFitted
     // stays false so the UI can say the durations were not changed.
@@ -236,14 +241,14 @@ export function applyMotionSrt(
   let t = 0;
   durations.forEach((d, i) => {
     starts.push(t);
-    t += d - (i < durations.length - 1 ? MOTION_CROSSFADE_SECONDS : 0);
+    t += d - (i < durations.length - 1 ? crossfadeSeconds : 0);
   });
-  const total = motionDraftTotal(scenes, defaultSeconds);
+  const total = motionDraftTotal(scenes, defaultSeconds, crossfadeSeconds);
   for (const cue of cues) {
     if (cue.start >= total) { skipped += 1; continue; }
     let at = scenes.length - 1;
     for (let i = 0; i < scenes.length - 1; i += 1) {
-      if (cue.start < starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2) { at = i; break; }
+      if (cue.start < starts[i + 1] + crossfadeSeconds / 2) { at = i; break; }
     }
     texts[at].push(cue.text);
     applied += 1;
