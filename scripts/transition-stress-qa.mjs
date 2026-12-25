@@ -253,6 +253,7 @@ try {
   let clips=await eventually(async()=>{const a=await timelineClips();return a.length===2&&a.every(c=>c.frames===60&&c.w>45)?a:null},'both 60-frame clips visible',15000);
   report('Real timeline clips '+JSON.stringify(clips));
   const totalFrames=clips.reduce((a,c)=>a+c.frames,0);
+  await delay(5000); report('Import settle control: waited 5000ms before edit');
   const selectClip=async(c)=>clickPoint({x:c.x+c.w/2,y:c.y+c.h/2});
   await selectClip(clips[0]);
   const mid=await evaluate('(() => {const r=document.querySelector(".cc-timeline-ruler").getBoundingClientRect();return {x:'+(clips[0].x+clips[0].w/2)+',y:r.top+r.height/2};})()');
@@ -347,7 +348,13 @@ try {
   }
   report('12-clip workload added 10 clips in '+(Date.now()-addStart)+'ms, per-add wall times '+JSON.stringify(addTimes));
   await clickMatching('.cc-timeline-toolbar button',/fit|适配/i,'stress-fit');
-  await evaluate("(()=>{const s=document.querySelector('.cc-aspect-select select');if(!s)throw Error('aspect control missing');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'9:16');s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  report('Native aspect options '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector(".cc-aspect-select select");return {value:s.value,options:[...s.options].map(o=>({v:o.value,t:o.text}))}})()')));
+  await click('.cc-aspect-select select');
+  await press('Home','Home',36);
+  await press('ArrowDown','ArrowDown',40);
+  await press('Enter','Enter',13);
+  await delay(500);
+  report('Aspect after native key selection '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector(".cc-aspect-select select");return {value:s.value,active:document.activeElement?.tagName}})()')));
   await eventually(()=>evaluate('document.querySelector(".cc-aspect-select select")?.value==="9:16"'),'9:16 vertical project',10000);
   let stressClips=await timelineClips();
   report('Stress timeline '+JSON.stringify(stressClips));
