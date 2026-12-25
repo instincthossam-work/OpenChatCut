@@ -49,6 +49,8 @@ function tokenToKey(tok: string): string {
   if (t === 'delete') return 'delete';
   if (t === 'enter') return 'enter';
   if (t === 'tab') return 'tab';
+  if (t === 'slash') return '/';
+  if (t === 'plus') return '+';
   if (t === 'mod' || t === 'cmd' || t === 'command' || t === 'meta' || t === 'ctrl' || t === 'control' || t === 'alt' || t === 'option' || t === 'shift') {
     return ''; // modifiers handled separately
   }
@@ -57,7 +59,10 @@ function tokenToKey(tok: string): string {
 
 /** Parse one chord like "Mod + Alt + V" or "K + J". */
 export function parseChord(raw: string): ParsedChord | null {
-  const parts = raw.split('+').map((p) => p.trim()).filter(Boolean);
+  // A terminal '+' is a key, not a separator (e.g. Mod + + or +).
+  const literalPlus = raw.trim().endsWith('+');
+  const parts = (literalPlus ? raw.trim().slice(0, -1) : raw).split('+').map((p) => p.trim()).filter(Boolean);
+  if (literalPlus) parts.push('Plus');
   if (!parts.length) return null;
   let mod = false;
   let alt = false;
@@ -84,8 +89,13 @@ export function parseChord(raw: string): ParsedChord | null {
 /** Split "A / B / C" into alternative chords. */
 export function parseBindingAlts(keys: string): ParsedChord[] {
   if (!keys.trim()) return [];
-  return keys
-    .split('/')
+  // '/' itself is a valid key. Only slash between alternatives is a separator.
+  // Keep compact A/B legacy bindings as well, without splitting a terminal slash key.
+  const input = keys.trim();
+  const alternatives = /\s\/\s/.test(input)
+    ? input.split(/\s+\/\s+/)
+    : input.endsWith('/') ? [input] : input.split('/');
+  return alternatives
     .map((s) => parseChord(s.trim()))
     .filter((c): c is ParsedChord => !!c);
 }
@@ -161,7 +171,9 @@ export function matchShortcut(
         if (!isMac && e.ctrlKey) continue;
       }
       if (chord.alt !== e.altKey) continue;
-      if (chord.shift !== e.shiftKey) continue;
+      // On standard keyboards '+' requires Shift; numpad '+' does not.
+      // A literal '+' binding (without explicit Shift) accepts both forms.
+      if (chord.shift !== e.shiftKey && !(chord.key === '+' && !chord.shift && e.shiftKey)) continue;
       if (chord.withKey) {
         const need = normalizeKey(chord.withKey);
         if (!ctx.held.has(need) && need !== key) continue;
