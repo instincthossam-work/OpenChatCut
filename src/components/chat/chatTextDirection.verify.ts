@@ -43,4 +43,12 @@ assert.match(inspector, /<span style=\{metric\}[^>]*><span style=\{\{ color: the
 const status = source('./ChatRunStatus.tsx');
 assert.match(status, /<span dir="ltr" style=\{\{ fontVariantNumeric: 'tabular-nums', opacity: 0\.75, flexShrink: 0 \}\}>\{seconds\.toFixed\(1\)\}s<\/span>/, 'the elapsed run timer keeps its s on the right');
 
+// A tool name is a machine id (probe_media, edit_item); a reference or a widget
+// option is a name the user or the model chose. The first keeps its order, the
+// second follows its own text.
+assert.match(source('./ChatMessage.tsx'), /<span dir="ltr" style=\{\{ fontFamily: 'Geist Mono/, 'a tool name in the transcript keeps its order');
+assert.match(source('./ChatRunStatus.tsx'), /<span dir="ltr" style=\{\{ fontFamily: 'Geist Mono/, 'the live tool name keeps its order');
+assert.match(source('./ChatComposer.tsx'), /<span dir="auto" style=\{\{ fontSize: 12\.5, whiteSpace: 'nowrap'/, 'a reference name in the composer follows its text');
+assert.match(source('./WidgetCard.tsx'), /<span className="cc-widget-visual-name" dir="auto">\{o\.name\}<\/span>/, 'a widget option name follows its text');
+
 console.log('chatTextDirection.verify: bubbles, composer, proposals and code blocks each keep their own direction');

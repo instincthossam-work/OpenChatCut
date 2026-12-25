@@ -182,7 +182,7 @@ export function ChatComposer(props: ChatComposerProps) {
       onMouseEnter={(e) => { e.currentTarget.style.background = theme.panel; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}>
       <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name={REF_ICON[r.kind]} size={15} /></span>
-      <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+      <span dir="auto" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
     </button>
   );
 
