@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade,
+  type MotionClipFade, type MotionImageFit,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -111,6 +111,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [logoSize, setLogoSize] = useState<MotionLogoSize>(initialDraft.logoSize);
   const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
   const [clipFade, setClipFade] = useState<MotionClipFade>(initialDraft.clipFade);
+  const [imageFit, setImageFit] = useState<MotionImageFit>(initialDraft.imageFit);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -125,12 +126,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
+      imageFit,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
-    motionLogo, logoPosition, logoSize, logoOpacity, clipFade]);
+    motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -144,7 +146,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionTransitionSpeed(draft.transitionSpeed);
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
     setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
-    setClipFade(draft.clipFade);
+    setClipFade(draft.clipFade); setImageFit(draft.imageFit);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -154,6 +156,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
+    imageFit,
   });
 
   // Multi-step undo/redo history for whole-draft replacement (clear,
@@ -485,7 +488,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -907,6 +910,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="white">{t('白场淡入淡出')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('图片适配')}
+              <select value={imageFit}
+                onChange={(e) => setImageFit(e.target.value as MotionImageFit)}
+                aria-label={t('图片适配')} style={{ fontSize: 12 }}>
+                <option value="crop">{t('裁剪填满')}</option>
+                <option value="blur">{t('模糊背景')}</option>
+                <option value="bars">{t('黑边')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1052,16 +1065,30 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
                   aspectRatio: preview.aspectRatio,
                   containerType: 'inline-size',
-                  background: 'linear-gradient(160deg, #334155, #0f172a)',
+                  background: imageFit === 'bars' && previewScene?.src
+                    ? '#000'
+                    : 'linear-gradient(160deg, #334155, #0f172a)',
                   margin: '4px auto 0',
                 }}>
+                  {previewScene?.src && imageFit === 'blur' && (
+                    <img key={`blur-${previewIndex}-${previewScene.src}`}
+                      src={previewScene.src} alt=""
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      style={{
+                        position: 'absolute', inset: 0, width: '100%',
+                        height: '100%', objectFit: 'cover',
+                        filter: 'blur(18px) brightness(0.92)',
+                        transform: 'scale(1.15)',
+                      }} />
+                  )}
                   {previewScene?.src && (
                     <img key={`${previewIndex}-${previewScene.src}`}
                       src={previewScene.src} alt=""
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       style={{
                       position: 'absolute', inset: 0, width: '100%',
-                      height: '100%', objectFit: 'cover',
+                      height: '100%',
+                      objectFit: imageFit === 'crop' ? 'cover' : 'contain',
                     }} />
                   )}
                   {motionLogo && (() => {
