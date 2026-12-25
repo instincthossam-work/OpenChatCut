@@ -298,9 +298,6 @@ export function motionSequenceFilter(args: {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
-      // settb=AVTB resets the stream's declared rate, and ffmpeg 7 refuses to feed a
-      // rate of 1/0 into xfade ("The inputs needs to be a constant frame rate").
-      // Declaring the rate again after the timebase keeps the join on every build.
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB,fps=${MOTION_FPS}[v${i}]`;
   });
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
@@ -339,8 +336,6 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
-    // ffmpeg writes its progress line last and the reason it gave up earlier, so the
-    // whole tail is kept: reporting only the last three lines hid the cause on CI.
     child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-12000); });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
