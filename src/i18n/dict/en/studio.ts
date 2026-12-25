@@ -138,5 +138,10 @@ export default {
   '底部': 'Bottom',
   '中间': 'Middle',
   '顶部': 'Top',
-  '字幕带背景框': 'Dark box behind captions',
+  '字幕带背景框': 'Box behind captions',
+  '字幕颜色': 'Caption colour',
+  '白色': 'White',
+  '黄色': 'Yellow',
+  '橙色': 'Orange',
+  '深蓝色': 'Navy',
 };
