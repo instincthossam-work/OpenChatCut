@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white',
+  captionColor: 'white', transition: 'fade',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -141,6 +141,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { src: '/media/uploads/hero.png', captionColor: 'pink' },
+  { src: '/media/uploads/hero.png', transition: 'spin' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -185,6 +186,22 @@ assert.ok(sf.includes('[0:v]') && sf.includes('[1:v]') && sf.includes('[2:v]'));
 assert.ok(sf.includes('xfade=transition=fade:duration=0.5:offset=3.500'));
 assert.ok(sf.includes('xfade=transition=fade:duration=0.5:offset=7.000'));
 assert.ok(sf.includes('[3:a]') && sf.includes('atrim=0:11.000') && sf.includes('[aout]'));
+
+// Transition look: parsed, and every kind keeps the same xfade
+// duration/offset so caption/audio timing never moves.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', transition: 'fadeblack',
+}).transition, 'fadeblack');
+for (const transition of ['fadeblack', 'fadewhite', 'slideleft'] as const) {
+  const tf = motionSequenceFilter({
+    scenes: [
+      { motion: 'zoom-in', durationSeconds: 4 },
+      { motion: 'pan-left', durationSeconds: 4 },
+    ],
+    ratio: '9:16', hasAudio: false, transition,
+  });
+  assert.ok(tf.includes(`xfade=transition=${transition}:duration=0.5:offset=3.500`), tf);
+}
 
 // Real render: generated still -> 2s vertical zoom-in clip.
 const dir = mkdtempSync(join(tmpdir(), 'occ-motion-'));
@@ -302,6 +319,22 @@ try {
     peak = Math.max(peak, Math.abs(tail.readInt16LE(i)));
   }
   assert.ok(peak > 1000, `looped music tail peak ${peak} (voice ended at 1s)`);
+  // Real transition renders: fade-to-black and slide join the same
+  // 2s+2s scenes into the same 3.5s clip (timing unchanged).
+  for (const transition of ['fadeblack', 'slideleft'] as const) {
+    const trOut = join(dir, `${transition}.mp4`);
+    await renderMotionSequence({
+      scenes: [
+        { inputPath: stills[0], motion: 'zoom-in' },
+        { inputPath: stills[2], motion: 'zoom-out' },
+      ],
+      outputPath: trOut, durationSeconds: 2, ratio: '9:16', transition,
+    });
+    const trDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+      '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', trOut,
+    ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+    assert.ok(trDur > 3.3 && trDur < 3.7, `${transition} duration ${trDur}`);
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

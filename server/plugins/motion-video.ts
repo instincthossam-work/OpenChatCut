@@ -40,6 +40,9 @@ export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
 export type MotionCaptionPosition = (typeof MOTION_CAPTION_POSITIONS)[number];
 export const MOTION_CAPTION_COLORS = ['white', 'yellow', 'orange', 'navy'] as const;
 export type MotionCaptionColor = (typeof MOTION_CAPTION_COLORS)[number];
+/** Scene-join look; every kind keeps the same crossfade overlap/timing. */
+export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
+export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -75,6 +78,8 @@ export interface MotionVideoRequest {
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
+  /** How scenes join (default fade, the original crossfade). */
+  transition: MotionTransition;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -265,6 +270,15 @@ function parseCaptionBoxed(value: unknown): boolean {
   return value;
 }
 
+function parseTransition(value: unknown): MotionTransition {
+  if (value === undefined || value === null || value === '') return 'fade';
+  const transition = String(value) as MotionTransition;
+  if (!MOTION_TRANSITIONS.includes(transition)) {
+    throw new Error(`transition must be one of ${MOTION_TRANSITIONS.join(', ')}`);
+  }
+  return transition;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -314,6 +328,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionPosition: parseCaptionPosition(b.captionPosition),
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
     captionColor: parseCaptionColor(b.captionColor),
+    transition: parseTransition(b.transition),
     totalSeconds,
   };
 }
@@ -369,6 +384,8 @@ export function motionSequenceFilter(args: {
   musicVolume?: number;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
+  /** Scene-join look (default fade). */
+  transition?: MotionTransition;
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
@@ -379,7 +396,7 @@ export function motionSequenceFilter(args: {
   let current = 'v0';
   for (let i = 1; i < args.scenes.length; i++) {
     const out = i === args.scenes.length - 1 ? 'vout' : `vx${i}`;
-    parts.push(`[${current}][v${i}]xfade=transition=fade:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
+    parts.push(`[${current}][v${i}]xfade=transition=${args.transition ?? 'fade'}:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
     current = out;
   }
   if (args.scenes.length === 1) parts.push('[v0]null[vout]');
@@ -438,6 +455,7 @@ export async function renderMotionSequence(args: {
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  transition?: MotionTransition;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const total = motionTotalSeconds(sceneSeconds);
@@ -466,6 +484,7 @@ export async function renderMotionSequence(args: {
       hasMusic: Boolean(args.musicPath),
       musicVolume: args.musicVolume,
       captionsFile: ass ? 'captions.ass' : undefined,
+      transition: args.transition,
     }),
     '-map', ass ? '[vcap]' : '[vout]',
     ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
@@ -575,6 +594,7 @@ export function motionVideoPlugin(): Plugin {
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
+            transition: request.transition,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -590,6 +610,7 @@ export function motionVideoPlugin(): Plugin {
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
+            transition: request.transition,
             motion: request.motion,
             ratio: request.ratio,
           });
