@@ -53,7 +53,12 @@ export const chevronBox: CSSProperties = {
   display: 'inline-flex', color: theme.textDim, transition: 'transform 0.15s', flex: '0 0 auto',
 };
 export const navLabel: CSSProperties = {
-  flex: 1, textAlign: 'start', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+  flex: 1, textAlign: 'start', overflow: 'hidden',
+  // Two lines, not one: the category titles carry vendor lists in parentheses and
+  // a single clamped line cut them to "…(…" next to the counter, which read as
+  // broken rather than short. Two lines keep the part that tells them apart.
+  display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+  lineHeight: 1.35, overflowWrap: 'anywhere',
   // Latin vendor names must clip at their end in RTL, not lose their first letters.
   unicodeBidi: 'plaintext',
 };
