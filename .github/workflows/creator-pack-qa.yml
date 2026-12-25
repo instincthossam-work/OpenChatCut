@@ -1,0 +1,27 @@
+name: Creator pack GPU QA (isolated)
+on:
+  push:
+    branches:
+      - 'dot/shortform-creator-qa-20261225'
+permissions:
+  contents: read
+jobs:
+  creator-pack-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error
+        env:
+          ONNXRUNTIME_NODE_INSTALL: 'skip'
+      - name: Prove product SHA and QA-only delta
+        run: |
+          test "$(git rev-parse HEAD^) " = "44632223b09c57edb6b21996ff7e10b551a4ef33 "
+          git diff --name-only HEAD^ HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/creator-pack-qa.yml"
+      - name: Compile and pixel-test extension packs
+        run: ./node_modules/.bin/tsx scripts/extensions/verify-extension-packs.ts
