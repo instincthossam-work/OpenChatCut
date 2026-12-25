@@ -435,3 +435,118 @@ export function restoreMotionDraftLibrary(
   persistLibrary(clean, storage);
   return clean;
 }
+
+/**
+ * Multi-step undo/redo histories over whole-draft replacements and
+ * library changes (capped), mirroring the bulk scene history. `past`
+ * and `future` are stacks whose last entry is the next undo/redo.
+ * The same deep-equality check applies per step: undo only while the
+ * current draft/library is exactly the top entry's result, redo only
+ * while it is exactly its original — a manual edit in between disables
+ * both, so history never clobbers later work. Applying a new change
+ * clears the redo stack, and a change whose starting point is not the
+ * previous entry's result (manual edits happened in between) drops the
+ * now-unreachable older entries instead of offering undo steps that
+ * cannot apply. A change that alters nothing leaves history untouched.
+ */
+export const MOTION_DRAFT_HISTORY_LIMIT = 20;
+
+export interface MotionDraftHistory {
+  past: MotionDraftUndo[];
+  future: MotionDraftUndo[];
+}
+
+export const emptyMotionDraftHistory: MotionDraftHistory = { past: [], future: [] };
+
+export function pushMotionDraftHistory(
+  history: MotionDraftHistory, kind: MotionDraftUndoKind,
+  before: MotionDraft, after: MotionDraft,
+): MotionDraftHistory {
+  const entry = createMotionDraftUndo(kind, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameDraft(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftHistoryStep {
+  draft: MotionDraft;
+  history: MotionDraftHistory;
+  kind: MotionDraftUndoKind;
+}
+
+export function undoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameDraft(current, entry.after)) return null;
+  return {
+    draft: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+  };
+}
+
+export function redoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameDraft(current, entry.before)) return null;
+  return {
+    draft: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+  };
+}
+
+export interface MotionDraftLibraryHistory {
+  past: MotionDraftLibraryUndo[];
+  future: MotionDraftLibraryUndo[];
+}
+
+export const emptyMotionDraftLibraryHistory: MotionDraftLibraryHistory =
+  { past: [], future: [] };
+
+export function pushMotionDraftLibraryHistory(
+  history: MotionDraftLibraryHistory, kind: MotionDraftLibraryUndoKind,
+  name: string, before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryHistory {
+  const entry = createMotionDraftLibraryUndo(kind, name, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameLibrary(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftLibraryHistoryStep {
+  library: NamedMotionDraft[];
+  history: MotionDraftLibraryHistory;
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+}
+
+export function undoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameLibrary(current, entry.after)) return null;
+  return {
+    library: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+    name: entry.name,
+  };
+}
+
+export function redoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameLibrary(current, entry.before)) return null;
+  return {
+    library: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+    name: entry.name,
+  };
+}
