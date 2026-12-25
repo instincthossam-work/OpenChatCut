@@ -6,6 +6,8 @@ import { saveVersion } from '../persist/versionStore';
 import type { TimelineShortcutApi } from './timelineApi';
 import type { ActionBindings } from './useActionBindings';
 import { useActionBindings } from './useActionBindings';
+import { t } from '../i18n/locale';
+import { documentLocaleTag } from '../i18n/documentLocaleTag';
 import { useShortcutDispatcher } from './useShortcutDispatcher';
 
 interface EditorActionDeps {
@@ -150,7 +152,9 @@ export function useEditorActions(deps: EditorActionDeps): void {
     ...navigationActions(deps),
     ...viewActions(deps),
     'save-version': () => {
-      const name = `版本 ${new Date().toLocaleString('zh-CN', {
+      // The version name is user-visible history: its prefix follows the UI
+      // language and the date follows the same language's format, not zh-CN.
+      const name = `${t('版本')} ${new Date().toLocaleString(documentLocaleTag(), {
         month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
       })}`;
       void saveVersion(deps.projectId, name, deps.docRef.current).then(deps.openHistory);
