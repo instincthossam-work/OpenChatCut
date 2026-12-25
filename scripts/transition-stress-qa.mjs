@@ -216,6 +216,7 @@ try {
   report('Actual new project control opened editor on current main');
 
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:initialLocaleScript.identifier});
+  await evaluate("window.__qaKeys=[];window.addEventListener('keydown',e=>{const rec={key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,target:e.target?.tagName,cls:e.target?.className};window.__qaKeys.push(rec);queueMicrotask(()=>{rec.prevented=e.defaultPrevented})},true)");
   const started=Date.now();
   async function clickMatching(selector,regex,label,twice=false) {
     await eventually(()=>evaluate('(() => {const r=new RegExp('+JSON.stringify(regex.source)+','+JSON.stringify(regex.flags)+');const n=[...document.querySelectorAll('+JSON.stringify(selector)+')].find(b=>r.test((b.getAttribute("aria-label")??"")+" "+(b.textContent??"")+" "+(b.getAttribute("data-tip")??"")+" "+(b.title??""))&&!b.disabled&&b.getAttribute("aria-disabled")!=="true");if(!n)return false;n.scrollIntoView({block:"nearest",inline:"nearest"});n.setAttribute("data-dot-qa-match",'+JSON.stringify(label)+');return true;})()'),label,15000);
@@ -270,6 +271,7 @@ try {
   await press('z','KeyZ',90,2);
   await delay(900);
   report('Timeline after second Ctrl-Z '+JSON.stringify(await timelineClips()));
+  report('Actual key events '+JSON.stringify(await evaluate('window.__qaKeys')));
   if((await timelineClips()).length!==2){
     report('Keyboard undo after redo did not restore 2 clips; trying actual toolbar as independent path');
     await clickMatching('.cc-topbar button',/undo|撤销/i,'toolbar-undo');
@@ -297,7 +299,9 @@ try {
   const route=await evaluate('location.hash');
   const downloadDir=join(profile,'exports');await mkdir(downloadDir,{recursive:true});
   await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloadDir,eventsEnabled:true});
-  await clickMatching('.cc-topbar button',/Export/i,'export');
+  await eventually(()=>evaluate("(()=>{const b=[...document.querySelectorAll('.cc-topbar button')].find(b=>b.textContent.trim()==='Export');if(!b||b.disabled)return false;b.setAttribute('data-dot-qa-export','true');return true})()"),'exact Export button',15000);
+  report('Actual Export control '+await evaluate("document.querySelector('[data-dot-qa-export]').outerHTML.slice(0,300)"));
+  await click('[data-dot-qa-export]');
   await eventually(()=>evaluate('!!document.querySelector(".cc-export-panel .cc-export-cta:not(:disabled)")'),'actual export dialog',20000);
   const checkbox=await evaluate('document.querySelector(".cc-export-qa-toggle input")?.checked');
   if(checkbox===true)await click('.cc-export-qa-toggle input');
