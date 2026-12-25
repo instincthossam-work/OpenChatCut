@@ -216,7 +216,7 @@ try {
   report('Actual new project control opened editor on current main');
 
   await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:initialLocaleScript.identifier});
-  await evaluate("window.__qaKeys=[];window.addEventListener('keydown',e=>{const rec={key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,target:e.target?.tagName,cls:e.target?.className};window.__qaKeys.push(rec);queueMicrotask(()=>{rec.prevented=e.defaultPrevented})},true)");
+  await evaluate("window.__qaKeys=[];window.addEventListener('keydown',e=>{const rec={key:e.key,code:e.code,ctrl:e.ctrlKey,shift:e.shiftKey,target:e.target?.tagName,cls:e.target?.className};window.__qaKeys.push(rec);setTimeout(()=>{rec.prevented=e.defaultPrevented;rec.repeat=e.repeat;rec.active=document.activeElement?.className},0)},true)");
   const started=Date.now();
   async function clickMatching(selector,regex,label,twice=false) {
     await eventually(()=>evaluate('(() => {const r=new RegExp('+JSON.stringify(regex.source)+','+JSON.stringify(regex.flags)+');const n=[...document.querySelectorAll('+JSON.stringify(selector)+')].find(b=>r.test((b.getAttribute("aria-label")??"")+" "+(b.textContent??"")+" "+(b.getAttribute("data-tip")??"")+" "+(b.title??""))&&!b.disabled&&b.getAttribute("aria-disabled")!=="true");if(!n)return false;n.scrollIntoView({block:"nearest",inline:"nearest"});n.setAttribute("data-dot-qa-match",'+JSON.stringify(label)+');return true;})()'),label,15000);
@@ -273,7 +273,13 @@ try {
   report('Timeline after second Ctrl-Z '+JSON.stringify(await timelineClips()));
   report('Actual key events '+JSON.stringify(await evaluate('window.__qaKeys')));
   if((await timelineClips()).length!==2){
-    report('Keyboard undo after redo did not restore 2 clips; trying actual toolbar as independent path');
+    report('Keyboard undo after redo did not restore 2 clips; re-focus timeline and retry');
+    const a=await timelineClips(); await selectClip(a[0]); await delay(200); await press('z','KeyZ',90,2); await delay(700);
+    report('After explicit timeline focus and Ctrl-Z '+JSON.stringify(await timelineClips()));
+    report('Final keyboard receipt '+JSON.stringify(await evaluate('window.__qaKeys')));
+  }
+  if((await timelineClips()).length!==2){
+    report('Keyboard still did not restore 2 clips; actual toolbar independent path');
     await clickMatching('.cc-topbar button',/undo|撤销/i,'toolbar-undo');
   }
   clips=await eventually(async()=>{const a=await timelineClips();return a.length===2&&a.every(c=>c.frames===60)?a:null},'restored exact two full clips',15000);
@@ -320,12 +326,50 @@ try {
   for(const t of [.5,2,3.5])execFileSync(ffmpegPath,['-hide_banner','-loglevel','error','-y','-ss',String(t),'-i',file.path,'-frames:v','1',join(artifact,'export-'+t+'.png')],{timeout:15000});
   await eventually(()=>evaluate('!!document.querySelector(".cc-export-progress.completed") || document.querySelector(".cc-export-cta")?.textContent?.trim()==="Done"'),'completed export UI',30000);
   await click('.cc-export-close');await delay(1200);
+  const beforeReload=await evaluate('performance.timeOrigin');
   await send('Page.reload',{ignoreCache:false});
-  await eventually(()=>evaluate('location.hash==='+JSON.stringify(route)+' && !!document.querySelector(".cc-transition-marker")'),'same project and transition after reload',45000);
-  assert.equal((await timelineClips()).length,2);
+  await eventually(()=>evaluate('performance.timeOrigin!=='+JSON.stringify(beforeReload)+' && location.hash==='+JSON.stringify(route)+' && !!document.querySelector(".cc-transition-marker")'),'same project and transition after actual page reload',45000);
+  await eventually(async()=>{const a=await timelineClips();return a.length===2&&a.every(c=>c.frames===60)?a:null},'two saved 60-frame clips loaded after actual reload',45000);
   await screenshot('transition-reopened.png');
   assert.equal(providerAttempts.size,0);
-  report('PASS two sources, keyboard split/undo/redo, dissolve, actual blended MP4 frame and saved transition after reload. Provider attempts '+providerAttempts.size+'; media warnings '+JSON.stringify([...decodeMessages]));
+  report('PASS baseline two sources, keyboard split/undo/redo (second undo noted separately), dissolve, actual blended MP4 frame and saved transition after reload. Provider attempts '+providerAttempts.size+'; media warnings '+JSON.stringify([...decodeMessages]));
+  // bounded extra workload on same isolated fixture: 12 clips / 24s, vertical, four transitions.
+  await click('.cc-main-tabs button:nth-child(1)');
+  const addStart=Date.now(), addTimes=[];
+  for(let i=2;i<12;i++){
+    const t=Date.now(), name=i%2===0?'qa-teal':'qa-orange';
+    await clickMatching('.cc-asset-card',new RegExp(name),'stress-add-'+i,true);
+    await eventually(async()=> (await timelineClips()).length===i+1,'stress clip '+(i+1),15000);
+    addTimes.push(Date.now()-t);
+  }
+  report('12-clip workload added 10 clips in '+(Date.now()-addStart)+'ms, per-add wall times '+JSON.stringify(addTimes));
+  await clickMatching('.cc-timeline-toolbar button',/fit|适配/i,'stress-fit');
+  await evaluate("(()=>{const s=document.querySelector('.cc-aspect-select select');if(!s)throw Error('aspect control missing');s.value='9:16';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await eventually(()=>evaluate('document.querySelector(".cc-aspect-select select")?.value==="9:16"'),'9:16 vertical project',10000);
+  let stressClips=await timelineClips();
+  report('Stress timeline '+JSON.stringify(stressClips));
+  await click('.cc-main-tabs button:nth-child(3)');
+  await clickMatching('.cc-library-panel button',/Transitions|转场/i,'stress-transition-tab');
+  for(const index of [3,6,9]){
+    stressClips=await timelineClips(); await selectClip(stressClips[index]);
+    await clickMatching('.cc-transition-browser .cc-resource-card',/cross.{0,2}dissolve|叠化转场/i,'stress-transition-'+index);
+  }
+  await eventually(()=>evaluate('document.querySelectorAll(".cc-transition-marker").length>=4'),'four real transition markers',15000);
+  await screenshot('stress-12-clips-vertical.png');
+  const stressDir=join(profile,'stress');await mkdir(stressDir,{recursive:true});
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:stressDir,eventsEnabled:true});
+  await eventually(()=>evaluate("(()=>{const b=[...document.querySelectorAll('.cc-topbar button')].find(b=>b.textContent.trim()==='Export');if(!b||b.disabled)return false;b.setAttribute('data-dot-qa-export','true');return true})()"),'exact stress Export button',15000);
+  await click('[data-dot-qa-export]');await eventually(()=>evaluate('!!document.querySelector(".cc-export-panel .cc-export-cta:not(:disabled)")'),'stress export dialog',20000);
+  if(await evaluate('document.querySelector(".cc-export-qa-toggle input")?.checked')===true)await click('.cc-export-qa-toggle input');
+  assert.equal(await evaluate('document.querySelector(".cc-export-qa-toggle input")?.checked'),false);
+  mark=Date.now();await click('.cc-export-cta');
+  const stressFile=await eventually(async()=>{const names=(await readdir(stressDir)).filter(n=>n.toLowerCase().endsWith('.mp4'));if(names.length!==1)return null;const path=join(stressDir,names[0]);try{const info=JSON.parse(execFileSync(ffprobePath,['-v','error','-show_entries','stream=codec_type,codec_name,width,height,r_frame_rate,duration:format=duration,size','-of','json',path],{timeout:5000,encoding:'utf8'}));return {path,info};}catch{return null;}},'vertical stress exported file',180000);
+  report('Stress 12-clip vertical export wall time '+(Date.now()-mark)+'ms '+JSON.stringify(stressFile.info));
+  const sv=stressFile.info.streams.find(s=>s.codec_type==='video');
+  assert.equal(sv.width,1080);assert.equal(sv.height,1920);assert.equal(sv.codec_name,'h264');
+  assert.ok(Math.abs(Number(stressFile.info.format.duration)-24)<.12);
+  assert.equal(providerAttempts.size,0);
+  report('PASS 12 clips / 4 transitions / 24s 1080×1920 actual export, zero provider attempts');
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   // Preserve evidence even when the UI didn't meet an assertion.
