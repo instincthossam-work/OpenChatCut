@@ -148,6 +148,8 @@ export default {
   '字幕预览示例': 'This is how the caption will look',
   '预览场景': 'Preview scene',
   '场景 {n}': 'Scene {n}',
+  '上一个预览场景': 'Previous preview scene',
+  '下一个预览场景': 'Next preview scene',
   '场景转场': 'Scene transition',
   '淡入黑场': 'Fade to black',
   '淡入白场': 'Fade to white',
