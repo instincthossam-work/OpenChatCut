@@ -37,4 +37,14 @@ for (const entry of entries) {
     }
   }
 }
+
+// Both places that render the table must resolve it through t(). The header was
+// fixed first and the tab strip was not, which is how the same 剪映 stayed on
+// screen after the dictionary already had the entry.
+for (const file of ['ExportDialogMain.tsx', 'ExportDialogShell.tsx']) {
+  const src = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+  const bare = /\{\s*(?:entry|activeTab|tab)\.(?:label|summary)\s*\}/.exec(src);
+  assert.equal(bare, null, `${file} renders ${bare?.[0]} without t() — a Chinese table value reaches the screen`);
+}
+
 console.log(`exportTabs.verify: ${entries.length} export tabs, no Chinese left in any label or summary`);
