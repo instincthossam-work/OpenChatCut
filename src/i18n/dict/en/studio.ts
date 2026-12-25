@@ -59,6 +59,8 @@ export default {
   '人声音量 {n}%': 'Voice volume {n}%',
   '超过100%可放大较轻的人声': 'Above 100% boosts a quiet voice',
   '音乐将循环并淡入淡出，位于人声之下': 'Music loops with fade in/out under the voice',
+  '人声时自动降低音乐': 'Lower music automatically under the voice',
+  '音乐会在你说话时自动变轻，停下后恢复': 'Music dips while you speak and comes back in the gaps',
   '草稿会自动保存在本机': 'Draft autosaves on this device',
   '清空草稿': 'Clear draft',
   '草稿名称（例如：产品短片）': 'Draft name (e.g. product short)',
