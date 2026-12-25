@@ -117,4 +117,22 @@ const fitUndo = createMotionBulkUndo('audio-fit', voiced, fitted);
 assert.ok(fitUndo);
 assert.equal(undoMotionBulk(fitted, fitUndo), voiced);
 
+// Scene deletion is reversible too, including deleting the last scene:
+// undo restores the scene with its caption/motion/duration, redo
+// deletes it again, and a later manual edit disables both.
+const deleteBefore = updateScene(bulkBefore, bulkBefore[0].id,
+  { motion: 'pan-left', seconds: 3.5 });
+const deleteAfter = removeScene(deleteBefore, deleteBefore[0].id);
+const deleteUndo = createMotionBulkUndo('scene-delete', deleteBefore, deleteAfter);
+assert.ok(deleteUndo);
+assert.equal(undoMotionBulk(deleteAfter, deleteUndo), deleteBefore);
+assert.equal(redoMotionBulk(deleteBefore, deleteUndo), deleteAfter);
+const lastScene = [deleteBefore[0]];
+const emptied = removeScene(lastScene, lastScene[0].id);
+const lastUndo = createMotionBulkUndo('scene-delete', lastScene, emptied);
+assert.ok(lastUndo);
+assert.equal(undoMotionBulk(emptied, lastUndo), lastScene);
+assert.equal(createMotionBulkUndo('scene-delete', deleteBefore,
+  removeScene(deleteBefore, 'missing')), null, 'deleting nothing = no undo');
+
 console.log('motion-scenes.verify: ok');
