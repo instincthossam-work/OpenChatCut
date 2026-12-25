@@ -140,12 +140,12 @@ export function fitScenesToAudio(
 
 /**
  * Undo/redo snapshot for a bulk scene rewrite (script distribution,
- * audio-duration fit, SRT import). Identity-checked: undo only applies
+ * audio-duration fit, SRT import, scene deletion). Identity-checked: undo only applies
  * while the scenes are exactly the rewrite's result, and redo only
  * while they are exactly the restored original — any manual edit in
  * between makes both no-ops, so undo never clobbers later work.
  */
-export type MotionBulkKind = 'script' | 'audio-fit' | 'srt';
+export type MotionBulkKind = 'script' | 'audio-fit' | 'srt' | 'scene-delete';
 export interface MotionBulkUndo {
   kind: MotionBulkKind;
   before: MotionSceneDraft[];
