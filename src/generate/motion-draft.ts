@@ -341,3 +341,212 @@ export function mergeMotionDraftLibrary(
     importedCount: library.filter((e) => names.has(e.name)).length,
   };
 }
+
+/**
+ * Undo/redo for whole-draft replacement (clear, open a named draft,
+ * import a draft file): those replace scenes/script/settings at once,
+ * so the previous draft is kept until the current one changes any
+ * other way. Validity is a deep equality check against the snapshot,
+ * so a later manual edit disables undo instead of being clobbered.
+ * A replacement that changes nothing creates no undo.
+ */
+export type MotionDraftUndoKind = 'clear' | 'open' | 'import';
+
+export interface MotionDraftUndo {
+  kind: MotionDraftUndoKind;
+  before: MotionDraft;
+  after: MotionDraft;
+}
+
+const sameDraft = (a: MotionDraft, b: MotionDraft): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftUndo(
+  kind: MotionDraftUndoKind, before: MotionDraft, after: MotionDraft,
+): MotionDraftUndo | null {
+  return sameDraft(before, after) ? null : { kind, before, after };
+}
+
+/** The draft to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.after) ? undo.before : null;
+}
+
+/** The draft to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.before) ? undo.after : null;
+}
+
+/**
+ * Undo/redo for draft-library changes (delete a saved draft, save over
+ * a same-named draft, import a whole library file): those rewrite the
+ * on-device library at once, so the previous library is kept until it
+ * changes any other way. Validity is a deep equality check against the
+ * snapshot, so a later library change disables undo instead of being
+ * clobbered. A change that alters nothing creates no undo. Restoring
+ * goes through the same sanitization as storage before persisting.
+ */
+export type MotionDraftLibraryUndoKind = 'delete' | 'save' | 'library-import';
+
+export interface MotionDraftLibraryUndo {
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+  before: NamedMotionDraft[];
+  after: NamedMotionDraft[];
+}
+
+const sameLibrary = (a: NamedMotionDraft[], b: NamedMotionDraft[]): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftLibraryUndo(
+  kind: MotionDraftLibraryUndoKind, name: string,
+  before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryUndo | null {
+  return sameLibrary(before, after) ? null : { kind, name, before, after };
+}
+
+/** The library to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.after) ? undo.before : null;
+}
+
+/** The library to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.before) ? undo.after : null;
+}
+
+/** Persist a restored library (sanitized like storage) and return it. */
+export function restoreMotionDraftLibrary(
+  library: NamedMotionDraft[],
+  storage: DraftStorage | undefined = defaultStorage(),
+): NamedMotionDraft[] {
+  const clean = parseMotionDraftLibrary(JSON.stringify({
+    version: 1,
+    drafts: library.map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+  }));
+  persistLibrary(clean, storage);
+  return clean;
+}
+
+/**
+ * Multi-step undo/redo histories over whole-draft replacements and
+ * library changes (capped), mirroring the bulk scene history. `past`
+ * and `future` are stacks whose last entry is the next undo/redo.
+ * The same deep-equality check applies per step: undo only while the
+ * current draft/library is exactly the top entry's result, redo only
+ * while it is exactly its original — a manual edit in between disables
+ * both, so history never clobbers later work. Applying a new change
+ * clears the redo stack, and a change whose starting point is not the
+ * previous entry's result (manual edits happened in between) drops the
+ * now-unreachable older entries instead of offering undo steps that
+ * cannot apply. A change that alters nothing leaves history untouched.
+ */
+export const MOTION_DRAFT_HISTORY_LIMIT = 20;
+
+export interface MotionDraftHistory {
+  past: MotionDraftUndo[];
+  future: MotionDraftUndo[];
+}
+
+export const emptyMotionDraftHistory: MotionDraftHistory = { past: [], future: [] };
+
+export function pushMotionDraftHistory(
+  history: MotionDraftHistory, kind: MotionDraftUndoKind,
+  before: MotionDraft, after: MotionDraft,
+): MotionDraftHistory {
+  const entry = createMotionDraftUndo(kind, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameDraft(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftHistoryStep {
+  draft: MotionDraft;
+  history: MotionDraftHistory;
+  kind: MotionDraftUndoKind;
+}
+
+export function undoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameDraft(current, entry.after)) return null;
+  return {
+    draft: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+  };
+}
+
+export function redoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameDraft(current, entry.before)) return null;
+  return {
+    draft: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+  };
+}
+
+export interface MotionDraftLibraryHistory {
+  past: MotionDraftLibraryUndo[];
+  future: MotionDraftLibraryUndo[];
+}
+
+export const emptyMotionDraftLibraryHistory: MotionDraftLibraryHistory =
+  { past: [], future: [] };
+
+export function pushMotionDraftLibraryHistory(
+  history: MotionDraftLibraryHistory, kind: MotionDraftLibraryUndoKind,
+  name: string, before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryHistory {
+  const entry = createMotionDraftLibraryUndo(kind, name, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameLibrary(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftLibraryHistoryStep {
+  library: NamedMotionDraft[];
+  history: MotionDraftLibraryHistory;
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+}
+
+export function undoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameLibrary(current, entry.after)) return null;
+  return {
+    library: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+    name: entry.name,
+  };
+}
+
+export function redoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameLibrary(current, entry.before)) return null;
+  return {
+    library: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+    name: entry.name,
+  };
+}

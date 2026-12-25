@@ -23,11 +23,13 @@ export function srtTime(seconds: number): string {
     + `${String(s).padStart(2, '0')},${String(milli).padStart(3, '0')}`;
 }
 
-/** Build the SRT text; null when no scene carries a caption. */
-export function buildMotionSrt(
+export interface MotionCaptionCue { start: number; end: number; text: string }
+
+/** Caption cues with the burned-track timing; empty scenes keep their slot. */
+export function motionCaptionCues(
   scenes: MotionSceneDraft[], defaultSeconds: number,
-): string | null {
-  if (scenes.length === 0) return null;
+): MotionCaptionCue[] {
+  if (scenes.length === 0) return [];
   const durations = scenes.map((s) => s.seconds || defaultSeconds);
   const starts: number[] = [];
   let t = 0;
@@ -36,18 +38,51 @@ export function buildMotionSrt(
     t += d - (i < durations.length - 1 ? MOTION_CROSSFADE_SECONDS : 0);
   });
   const total = motionDraftTotal(scenes, defaultSeconds);
-  const cues: string[] = [];
+  const cues: MotionCaptionCue[] = [];
   scenes.forEach((scene, i) => {
     const text = scene.caption.split(/\r?\n/)
       .map((line) => line.trim()).filter(Boolean).join('\n');
     if (!text) return;
-    const start = starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
-    const end = i === scenes.length - 1
-      ? total
-      : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2;
-    cues.push(`${cues.length + 1}\n${srtTime(start)} --> ${srtTime(end)}\n${text}`);
+    cues.push({
+      start: starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2),
+      end: i === scenes.length - 1
+        ? total
+        : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2,
+      text,
+    });
   });
-  return cues.length > 0 ? `${cues.join('\n\n')}\n` : null;
+  return cues;
+}
+
+/** Build the SRT text; null when no scene carries a caption. */
+export function buildMotionSrt(
+  scenes: MotionSceneDraft[], defaultSeconds: number,
+): string | null {
+  const cues = motionCaptionCues(scenes, defaultSeconds);
+  if (cues.length === 0) return null;
+  return `${cues.map((cue, i) =>
+    `${i + 1}\n${srtTime(cue.start)} --> ${srtTime(cue.end)}\n${cue.text}`).join('\n\n')}\n`;
+}
+
+export function vttTime(seconds: number): string {
+  return srtTime(seconds).replace(',', '.');
+}
+
+/**
+ * Build the WebVTT text (same cues/timing as the SRT) for web players
+ * and platforms that prefer VTT; null when no scene carries a caption.
+ * Cue text escapes &, <, > per spec — which also keeps a literal
+ * "-->" in a caption from breaking the cue.
+ */
+export function buildMotionVtt(
+  scenes: MotionSceneDraft[], defaultSeconds: number,
+): string | null {
+  const cues = motionCaptionCues(scenes, defaultSeconds);
+  if (cues.length === 0) return null;
+  const escape = (text: string) => text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return `WEBVTT\n\n${cues.map((cue, i) =>
+    `${i + 1}\n${vttTime(cue.start)} --> ${vttTime(cue.end)}\n${escape(cue.text)}`).join('\n\n')}\n`;
 }
 
 /** True when at least one scene caption would land in the SRT. */
@@ -76,9 +111,12 @@ function parseSrtTime(raw: string): number | null {
 }
 
 /**
- * Parse an SRT file (ours, YouTube's, another editor's). Tolerant of BOM,
- * CRLF, missing cue numbers, dot milliseconds and inline <i>/ASS tags;
- * blocks without a valid timing line or text are dropped, never guessed.
+ * Parse an SRT or WebVTT file (ours, YouTube's, another editor's).
+ * Tolerant of BOM, CRLF, missing cue numbers/identifiers, dot or comma
+ * milliseconds, cue settings after the end time and inline <i>/ASS
+ * tags; WebVTT header/NOTE/STYLE/REGION blocks are skipped and HTML
+ * entities decoded. Blocks without a valid timing line or text are
+ * dropped, never guessed.
  */
 export function parseMotionSrt(raw: string | null): MotionSrtCue[] {
   if (!raw) return [];
@@ -86,6 +124,7 @@ export function parseMotionSrt(raw: string | null): MotionSrtCue[] {
   for (const block of raw.replace(/^\uFEFF/, '').split(/\r?\n\s*\r?\n/)) {
     if (cues.length >= MOTION_SRT_CUE_LIMIT) break;
     const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (/^(WEBVTT|NOTE|STYLE|REGION)(\s|$)/.test(lines[0] ?? '')) continue;
     const at = lines.findIndex((l) => l.includes('-->'));
     if (at < 0) continue;
     const [startRaw, endRaw] = lines[at].split('-->');
@@ -95,6 +134,8 @@ export function parseMotionSrt(raw: string | null): MotionSrtCue[] {
     if (start === null || end === null || end <= start) continue;
     const text = lines.slice(at + 1).join('\n')
       .replace(/\{[^}]*\}/g, '').replace(/<[^>]*>/g, '')
+      .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
       .split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
     if (text) cues.push({ start, end, text });
   }

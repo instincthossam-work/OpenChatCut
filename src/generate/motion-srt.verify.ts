@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {
-  applyMotionSrt, buildMotionSrt, hasMotionCaptions, parseMotionSrt, srtTime,
+  applyMotionSrt, buildMotionSrt, buildMotionVtt, hasMotionCaptions,
+  parseMotionSrt, srtTime, vttTime,
 } from './motion-srt';
 import type { MotionSceneDraft } from './motion-scenes';
 
@@ -144,5 +145,49 @@ assert.equal(applyMotionSrt([], 5, buildMotionSrt([scene('أ')], 5)), null);
   assert.equal(huge?.scenes[0].caption, 'طويلة');
 }
 
+
+// WebVTT export: same cues/timing as SRT, dot milliseconds, WEBVTT
+// header, and &, <, > escaped so a literal --> cannot break a cue.
+assert.equal(vttTime(65.25), '00:01:05.250');
+assert.equal(buildMotionVtt([], 5), null);
+assert.equal(buildMotionVtt([scene(''), scene('  ')], 5), null);
+assert.equal(
+  buildMotionVtt([scene('الأولى', 2), scene('التانية', 4)], 5),
+  'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.750\nالأولى\n'
+  + '\n2\n00:00:01.750 --> 00:00:05.500\nالتانية\n',
+);
+assert.equal(
+  buildMotionVtt([scene('أ & ب <ج> --> د')], 3),
+  'WEBVTT\n\n1\n00:00:00.000 --> 00:00:03.000\nأ &amp; ب &lt;ج&gt; --&gt; د\n',
+);
+
+// WebVTT import: header/NOTE/STYLE skipped, cue identifiers and
+// settings tolerated, MM:SS.mmm times, entities decoded back.
+assert.deepEqual(
+  parseMotionSrt('WEBVTT - عنوان\n\nNOTE تعليق\n00:00:00.000 --> 00:00:01.000\nمش ترجمة\n\n'
+    + 'STYLE\n::cue { color: red }\n\n'
+    + 'cue-1\n00:00.500 --> 00:02.000 align:start position:0%\nأهلًا &amp; &lt;بالعالم&gt;\n\n'
+    + '00:03.000 --> 00:04.500\nالتانية\n'),
+  [
+    { start: 0.5, end: 2, text: 'أهلًا & <بالعالم>' },
+    { start: 3, end: 4.5, text: 'التانية' },
+  ],
+);
+
+// Round-trip: our own VTT re-imports onto the same scenes (incl. the
+// uncaptioned middle scene), and fit-durations works from VTT too.
+{
+  const original = [scene('واحد', 2), scene('', 2), scene('تلاتة', 2)];
+  const back = applyMotionSrt(
+    [scene('قديمة', 2), scene('قديمة', 2), scene('قديمة', 2)],
+    5, buildMotionVtt(original, 5),
+  );
+  assert.deepEqual(back?.scenes.map((s) => s.caption), ['واحد', '', 'تلاتة']);
+  const fitted = applyMotionSrt([scene('', 9), scene('', 9)], 5,
+    buildMotionVtt([scene('الأولى', 2), scene('التانية', 4)], 5),
+    { fitDurations: true });
+  assert.deepEqual(fitted?.scenes.map((x) => x.seconds), [2, 4]);
+  assert.equal(fitted?.durationsFitted, true);
+}
 
 console.log('motion-srt.verify: ok');
