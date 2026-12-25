@@ -18,6 +18,7 @@ import {
 } from './ResourcePreviewContext';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
 import { LIBRARY_CARD_GRID_METRICS } from './libraryCardGrid';
+import { filterTransitionResources } from './transitionSearch';
 
 // Generic resource-library category browser (Transition/Special Effects/Scale/LUT).
 // `layout="grid"` uses cards with a thumbnail and label;
@@ -43,6 +44,8 @@ interface ResourceBrowserProps {
   /** what this category applies to, e.g. "Click to apply to the selected fragment" */
   hint: string;
   items: ResourceItem[];
+  /** Opt-in search for the large visual transition library. */
+  searchable?: boolean;
   onApply: (id: string) => void;
   /** is the current selection a valid target? */
   applicable: boolean;
@@ -248,12 +251,20 @@ function usePreviewCleanupRegistration(scope: LibraryDragKind | undefined): Regi
 }
 
 export function ResourceBrowser({
-  hint, items, onApply, applicable, disabledNote, thumb, renderThumb, layout = 'list', dragKind,
+  hint, items, onApply, applicable, disabledNote, thumb, renderThumb, layout = 'list', dragKind, searchable = false,
 }: ResourceBrowserProps) {
   const t = useT();
   const registerCleanup = usePreviewCleanupRegistration(dragKind);
   const { activeId, setPointerId, setFocusId } = useActivePreview(dragKind);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const visibleItems = searchable ? filterTransitionResources(items, query, t) : items;
+  const changeQuery = (value: string) => {
+    setPointerId(null);
+    setFocusId(null);
+    setQuery(value);
+  };
   const clickable = applicable && !disabledNote;
   const canDrag = !!dragKind && !disabledNote;
   const hintText = disabledNote
@@ -276,12 +287,36 @@ export function ResourceBrowser({
           style={{ color: disabledNote ? theme.accent : theme.textDim }}>
           {hintText}
         </div>
-        {layout === 'grid' ? (
-          <ResourceGrid items={items} activeId={activeId} draggedId={draggedId}
+        {searchable && (
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBlock: 6 }}>
+            <input
+              ref={searchRef}
+              type="search"
+              dir="auto"
+              aria-label={t('搜索')}
+              placeholder={t('搜索')}
+              value={query}
+              onChange={(event) => changeQuery(event.target.value)}
+              style={{ flex: '1 1 0', minWidth: 0, padding: '7px 9px', border: `1px solid ${theme.border}`, borderRadius: 6, color: theme.text, background: theme.inset }}
+            />
+            {query && (
+              <button type="button" onClick={() => { changeQuery(''); searchRef.current?.focus(); }}
+                aria-label={t('清除搜索')}
+                style={{ flexShrink: 0, padding: '7px 9px', color: theme.text, background: theme.panelAlt, border: `1px solid ${theme.border}`, borderRadius: 6, cursor: 'pointer' }}>
+                {t('清除搜索')}
+              </button>
+            )}
+            <span role="status" style={{ color: theme.textDim, fontSize: 11, flexShrink: 0 }} dir="ltr">{visibleItems.length} / {items.length}</span>
+          </div>
+        )}
+        {searchable && visibleItems.length === 0 ? (
+          <div style={{ padding: '12px 4px', color: theme.textDim }}>{t('未找到')}</div>
+        ) : layout === 'grid' ? (
+          <ResourceGrid items={visibleItems} activeId={activeId} draggedId={draggedId}
             clickable={clickable} canDrag={canDrag} renderThumb={renderThumb} thumb={thumb}
             onApply={onApply} onDragStart={onDragStart} onDragChange={setDraggedId}
             onPointerChange={setPointerId} onFocusChange={setFocusId} t={t} />
-        ) : items.map((item) => (
+        ) : visibleItems.map((item) => (
           <ResourceListItem key={item.id} item={item} clickable={clickable} canDrag={canDrag}
             thumb={thumb} onApply={onApply} onDragStart={onDragStart} onDragChange={setDraggedId} t={t} />
         ))}
