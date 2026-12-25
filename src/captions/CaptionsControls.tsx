@@ -153,7 +153,7 @@ export function CaptionsControls({
                 );
               })}
             </div>
-            {style && <p className="cc-cap-hint">{t(style.labelZh)}：{t(style.hint)} · {t('可拖到预览画面任意位置新建并编辑字幕')}</p>}
+            {style && <p className="cc-cap-hint">{t(style.labelZh)}: {t(style.hint)} · {t('可拖到预览画面任意位置新建并编辑字幕')}</p>}
           </div>
 
           {/* Rhythm*/}
