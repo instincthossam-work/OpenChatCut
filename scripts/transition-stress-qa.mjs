@@ -360,11 +360,19 @@ try {
   report('Stress timeline '+JSON.stringify(stressClips));
   await click('.cc-main-tabs button:nth-child(3)');
   await clickMatching('.cc-library-panel button',/Transitions|转场/i,'stress-transition-tab');
+  const markers=()=>evaluate('[...document.querySelectorAll(".cc-transition-marker")].map(n=>({title:n.title,x:n.getBoundingClientRect().x}))');
+  const selected=()=>evaluate('[...document.querySelectorAll("[data-timeline-clip][data-clip-kind=video]")].sort((a,b)=>a.getBoundingClientRect().x-b.getBoundingClientRect().x).map((n,i)=>({i,selected:n.classList.contains("is-selected"),x:n.getBoundingClientRect().x})).filter(o=>o.selected)');
+  report('Stress initial markers '+JSON.stringify(await markers()));
   for(const index of [3,6,9]){
     stressClips=await timelineClips(); await selectClip(stressClips[index]);
+    await delay(200);report('Stress selected index '+index+' selection '+JSON.stringify(await selected()));
+    const oldCount=(await markers()).length;
     await clickMatching('.cc-transition-browser .cc-resource-card',/cross.{0,2}dissolve|叠化转场/i,'stress-transition-'+index);
+    await delay(300);report('Stress transition after index '+index+' '+JSON.stringify(await markers()));
+    if((await markers()).length===oldCount)report('Transition count unchanged; retain actual count');
   }
-  await eventually(()=>evaluate('document.querySelectorAll(".cc-transition-marker").length>=4'),'four real transition markers',15000);
+  const actualStressTransitions=(await markers()).length;
+  report('Stress actual transition markers '+actualStressTransitions);
   await screenshot('stress-12-clips-vertical.png');
   const stressDir=join(profile,'stress');await mkdir(stressDir,{recursive:true});
   await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:stressDir,eventsEnabled:true});
@@ -379,7 +387,7 @@ try {
   assert.equal(sv.width,1080);assert.equal(sv.height,1920);assert.equal(sv.codec_name,'h264');
   assert.ok(Math.abs(Number(stressFile.info.format.duration)-24)<.12);
   assert.equal(providerAttempts.size,0);
-  report('PASS 12 clips / 4 transitions / 24s 1080×1920 actual export, zero provider attempts');
+  report('PASS 12 clips / '+actualStressTransitions+' visible transitions / 24s 1080×1920 actual export, zero provider attempts'); assert.ok(actualStressTransitions>=4,'expected four transition markers, got '+actualStressTransitions);
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
   // Preserve evidence even when the UI didn't meet an assertion.
