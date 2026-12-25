@@ -300,6 +300,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
               layout="grid"
               dragKind="transition"
               hint="悬停预览 · 点击应用到选中画面片段（入场，需前一个相邻同轨片段）"
+              searchable
               items={transitionItems}
               applicable={selectedItem != null && selKind !== 'audio'}
               onApply={applyTransitionById}
