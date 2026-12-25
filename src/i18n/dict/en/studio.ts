@@ -144,4 +144,6 @@ export default {
   '黄色': 'Yellow',
   '橙色': 'Orange',
   '深蓝色': 'Navy',
+  '字幕预览': 'Caption preview before rendering',
+  '字幕预览示例': 'This is how the caption will look',
 };
