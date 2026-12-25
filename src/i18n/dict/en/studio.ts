@@ -167,4 +167,7 @@ export default {
   '左下角': 'Bottom left',
   '标志大小': 'Logo size',
   '标志不透明度 {n}%': 'Logo opacity {n}%',
+  '视频画质': 'Video quality',
+  '标准画质': 'Standard 720',
+  '高清画质': 'High 1080',
 };
