@@ -341,3 +341,42 @@ export function mergeMotionDraftLibrary(
     importedCount: library.filter((e) => names.has(e.name)).length,
   };
 }
+
+/**
+ * Undo/redo for whole-draft replacement (clear, open a named draft,
+ * import a draft file): those replace scenes/script/settings at once,
+ * so the previous draft is kept until the current one changes any
+ * other way. Validity is a deep equality check against the snapshot,
+ * so a later manual edit disables undo instead of being clobbered.
+ * A replacement that changes nothing creates no undo.
+ */
+export type MotionDraftUndoKind = 'clear' | 'open' | 'import';
+
+export interface MotionDraftUndo {
+  kind: MotionDraftUndoKind;
+  before: MotionDraft;
+  after: MotionDraft;
+}
+
+const sameDraft = (a: MotionDraft, b: MotionDraft): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftUndo(
+  kind: MotionDraftUndoKind, before: MotionDraft, after: MotionDraft,
+): MotionDraftUndo | null {
+  return sameDraft(before, after) ? null : { kind, before, after };
+}
+
+/** The draft to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.after) ? undo.before : null;
+}
+
+/** The draft to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.before) ? undo.after : null;
+}
