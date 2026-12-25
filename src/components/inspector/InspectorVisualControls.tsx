@@ -5,6 +5,7 @@ import type { ClipEffect, ClipEffectValue, ClipFilters, TimelineItem } from '../
 import { ALL_FX as FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import type { SelectedPreviewStatus } from '../../gl/previewAdapter';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
 import { tCount } from '../../i18n/count';
 import { ColorParamInput, SliderRow } from './InspectorKeyframeControls';
 import type { AutoGradeControlProps } from './InspectorTypes';
@@ -80,8 +81,8 @@ export function FilterControl({ item, mixed, onChange, autoGrade }: {
                 {autoGrade.failedCount > 0 && <span>{tCount(' · {n} 个失败', autoGrade.failedCount)}</span>}
                 {autoGrade.selectedPreview && (
                   <span>
-                    {` · ${autoGrade.selectedPreview.bitDepth}-bit${autoGrade.selectedPreview.hdr ? ' HDR' : ' SDR'}`}
-                    {` · ${Math.round(autoGrade.selectedPreview.filters.brightness * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.contrast * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.saturate * 100)}%`}
+                    {` · ${isolateLtr(`${autoGrade.selectedPreview.bitDepth}-bit${autoGrade.selectedPreview.hdr ? ' HDR' : ' SDR'}`)}`}
+                    {` · ${isolateLtr(`${Math.round(autoGrade.selectedPreview.filters.brightness * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.contrast * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.saturate * 100)}%`)}`}
                   </span>
                 )}
               </div>
@@ -166,7 +167,7 @@ export function EffectsControl({ item, onChange, previewStatus }: { item: Timeli
               const value = typeof raw === 'number' ? raw : p.default;
               return (
                 <label key={p.key} style={{ display: 'block', fontSize: 11, color: theme.textDim }}>
-                  <div style={{ marginBottom: 4 }}>{t(p.label)} <span style={{ opacity: 0.7 }}>{fmt(p.step, value)}</span></div>
+                  <div style={{ marginBottom: 4 }}>{t(p.label)} <span dir="ltr" style={{ opacity: 0.7 }}>{fmt(p.step, value)}</span></div>
                   <input type="range" min={p.min} max={p.max} step={p.step ?? 0.01} value={value} onChange={(e) => setParam(effect, p.key, Number(e.target.value))} style={{ width: '100%' }} />
                 </label>
               );

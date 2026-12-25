@@ -26,4 +26,12 @@ assert.match(media, /<span dir="ltr" style=\{\{ fontVariantNumeric: 'tabular-num
 assert.match(media, /<span dir="ltr" style=\{\{ opacity: 0\.8 \}\}>\{k\.magnification\.toFixed\(2\)\}×/, 'a magnification and its focal point keep their order');
 assert.match(media, /\{t\('时长'\)\} <span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>/, 'a duration value keeps its order beside its Arabic label');
 
+// The auto-grade result line appends a bit depth with its range and three filter
+// percentages. "10-bit" has a hyphen between a digit and a letter, and the three
+// percentages are separated by slashes; both reorder inside an Arabic line.
+const visual = read('InspectorVisualControls.tsx');
+assert.match(visual, /isolateLtr\(`\$\{autoGrade\.selectedPreview\.bitDepth\}-bit/, 'the bit depth and its range are isolated');
+assert.match(visual, /isolateLtr\(`\$\{Math\.round\(autoGrade\.selectedPreview\.filters\.brightness/, 'the filter percentages are isolated as one value');
+assert.match(visual, /\{t\(p\.label\)\} <span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>\{fmt\(p\.step, value\)\}<\/span>/, 'an effect parameter value keeps its order beside its Arabic label');
+
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');
