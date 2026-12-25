@@ -1,11 +1,12 @@
 import { useEffect, useState, type RefObject } from 'react';
 import type { PlayerRef } from '@remotion/player';
 import type { TimelineItem, TrackId } from '../editor/types';
-import { useT } from '../i18n/locale';
+import { documentDirection, useT } from '../i18n/locale';
 import { trackTitle, type TranscriptTrackOption } from '../transcript/trackOptions';
 import { msToFrame } from '../transcript/types';
 import { CaptionsControls } from './CaptionsControls';
 import { newManualCaptions } from './manualCaptions';
+import { defaultCaptionTemplate } from './styles';
 import { buildTranslation } from './translate';
 import type { CaptionsData } from './types';
 
@@ -33,7 +34,7 @@ export function CaptionsPanel(props: Props) {
       <div className="cc-captions-context">
         <CaptionTrackBar options={captionTracks} track={captionTrack} onChange={setCaptionTrack} />
       </div>
-      <CaptionsControls captionTrackId={captionTrack ?? undefined} captions={captions} sourceVariants={(captions?.sourceItemId ? items.find((item) => item.id === captions.sourceItemId)?.variants : undefined) ?? []} items={items} fps={fps} onSeekMs={(ms) => playerRef.current?.seekTo(msToFrame(ms, fps))} onCreateManual={() => set(newManualCaptions())} getPlayheadMs={() => ((playerRef.current?.getCurrentFrame() ?? 0) / fps) * 1000} onUpdate={update} onRemove={() => set(null)} onTranslate={translation.run} translating={translation.running} translateError={translation.error} />
+      <CaptionsControls captionTrackId={captionTrack ?? undefined} captions={captions} sourceVariants={(captions?.sourceItemId ? items.find((item) => item.id === captions.sourceItemId)?.variants : undefined) ?? []} items={items} fps={fps} onSeekMs={(ms) => playerRef.current?.seekTo(msToFrame(ms, fps))} onCreateManual={() => set(newManualCaptions(defaultCaptionTemplate(documentDirection())))} getPlayheadMs={() => ((playerRef.current?.getCurrentFrame() ?? 0) / fps) * 1000} onUpdate={update} onRemove={() => set(null)} onTranslate={translation.run} translating={translation.running} translateError={translation.error} />
     </div>
   );
 }
