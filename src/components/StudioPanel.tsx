@@ -50,6 +50,7 @@ import {
 } from '../generate/studio-history-shortcut';
 import {
   captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex,
+  stepCaptionPreviewSceneIndex,
 } from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
 
@@ -988,16 +989,37 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                   <small>{t('字幕预览')}</small>
                   {motionScenes.length > 1 && (
-                    <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
-                      {t('预览场景')}
-                      <select value={previewIndex}
-                        onChange={(e) => setPreviewSceneIndex(Number(e.target.value))}
-                        aria-label={t('预览场景')} style={{ fontSize: 12 }}>
-                        {motionScenes.map((scene, i) => (
-                          <option key={scene.id} value={i}>{t('场景 {n}', { n: i + 1 })}</option>
-                        ))}
-                      </select>
-                    </label>
+                    <>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex <= 0}
+                        aria-label={t('上一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, -1))}>
+                        {t('上一个预览场景')}
+                      </button>
+                      <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                        {t('预览场景')}
+                        <select value={previewIndex}
+                          onChange={(e) => setPreviewSceneIndex(Number(e.target.value))}
+                          aria-label={t('预览场景')} style={{ fontSize: 12 }}>
+                          {motionScenes.map((scene, i) => (
+                            <option key={scene.id} value={i}>{t('场景 {n}', { n: i + 1 })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <span dir="ltr" style={{ fontSize: 12 }}>
+                        {previewIndex + 1}/{motionScenes.length}
+                      </span>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex >= motionScenes.length - 1}
+                        aria-label={t('下一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, 1))}>
+                        {t('下一个预览场景')}
+                      </button>
+                    </>
                   )}
                 </div>
                 <div role="img" aria-label={t('字幕预览')} style={{
