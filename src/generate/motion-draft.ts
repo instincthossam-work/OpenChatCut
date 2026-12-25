@@ -380,3 +380,58 @@ export function redoMotionDraft(
 ): MotionDraft | null {
   return undo && sameDraft(current, undo.before) ? undo.after : null;
 }
+
+/**
+ * Undo/redo for draft-library changes (delete a saved draft, save over
+ * a same-named draft, import a whole library file): those rewrite the
+ * on-device library at once, so the previous library is kept until it
+ * changes any other way. Validity is a deep equality check against the
+ * snapshot, so a later library change disables undo instead of being
+ * clobbered. A change that alters nothing creates no undo. Restoring
+ * goes through the same sanitization as storage before persisting.
+ */
+export type MotionDraftLibraryUndoKind = 'delete' | 'save' | 'library-import';
+
+export interface MotionDraftLibraryUndo {
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+  before: NamedMotionDraft[];
+  after: NamedMotionDraft[];
+}
+
+const sameLibrary = (a: NamedMotionDraft[], b: NamedMotionDraft[]): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftLibraryUndo(
+  kind: MotionDraftLibraryUndoKind, name: string,
+  before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryUndo | null {
+  return sameLibrary(before, after) ? null : { kind, name, before, after };
+}
+
+/** The library to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.after) ? undo.before : null;
+}
+
+/** The library to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.before) ? undo.after : null;
+}
+
+/** Persist a restored library (sanitized like storage) and return it. */
+export function restoreMotionDraftLibrary(
+  library: NamedMotionDraft[],
+  storage: DraftStorage | undefined = defaultStorage(),
+): NamedMotionDraft[] {
+  const clean = parseMotionDraftLibrary(JSON.stringify({
+    version: 1,
+    drafts: library.map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+  }));
+  persistLibrary(clean, storage);
+  return clean;
+}
