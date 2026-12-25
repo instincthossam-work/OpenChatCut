@@ -42,8 +42,8 @@ function SourceFrame({ src, frame, fps, label, audio }: SourceFrameProps) {
       </div>
       <figcaption>
         <span>{label}</span>
-        <b>{frame.toFixed(Number.isInteger(frame) ? 0 : 2)}f</b>
-        <small>{(frame / Math.max(1, fps)).toFixed(2)}s</small>
+        <b dir="ltr">{frame.toFixed(Number.isInteger(frame) ? 0 : 2)}f</b>
+        <small dir="ltr">{(frame / Math.max(1, fps)).toFixed(2)}s</small>
       </figcaption>
     </figure>
   );

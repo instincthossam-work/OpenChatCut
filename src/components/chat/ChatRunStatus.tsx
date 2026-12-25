@@ -12,7 +12,7 @@ function ElapsedTimer({ startedAt }: { startedAt: number }) {
     return () => window.clearInterval(id);
   }, []);
   const seconds = elapsedRunSeconds(startedAt, now);
-  return <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.75, flexShrink: 0 }}>{seconds.toFixed(1)}s</span>;
+  return <span dir="ltr" style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.75, flexShrink: 0 }}>{seconds.toFixed(1)}s</span>;
 }
 
 export function ChatRunStatus({

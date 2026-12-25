@@ -126,7 +126,7 @@ export function SpeedControl({ item, mixed, onChange }: { item: TimelineItem; mi
             }}
             onClick={() => onChange(s)}
           >
-            {s}×
+            <span dir="ltr">{s}×</span>
           </button>
         ))}
       </div>
@@ -239,7 +239,7 @@ export function TextControl({ item, mixed, onPropChange }: { item: TimelineItem;
         <label style={{ fontSize: 11, color: theme.textDim }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
             <span>{t('字间距')}</span>
-            <span style={{ opacity: 0.7 }}>{mixed?.('letterSpacing') ? '—' : `${p.letterSpacing ?? 0}px`}</span>
+            <span dir="ltr" style={{ opacity: 0.7 }}>{mixed?.('letterSpacing') ? '—' : `${p.letterSpacing ?? 0}px`}</span>
           </div>
           <input type="range" min={-2} max={24} step={0.5} value={Number(p.letterSpacing ?? 0)} onChange={(e) => onPropChange('letterSpacing', Number(e.target.value))} style={{ width: '100%' }} />
         </label>

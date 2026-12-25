@@ -29,6 +29,7 @@ import {
   type MotionSrtImport,
 } from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -605,7 +606,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           </select>
           {motionMusic && (
             <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-              {t('音乐音量 {n}%', { n: motionMusicVolume })}
+              {t('音乐音量 {n}%', { n: isolateLtr(String(motionMusicVolume)) })}
               <input type="range" min={0} max={100} value={motionMusicVolume}
                 onChange={(e) => setMotionMusicVolume(Number(e.target.value))} />
               <small>{t('音乐将循环并淡入淡出，位于人声之下')}</small>

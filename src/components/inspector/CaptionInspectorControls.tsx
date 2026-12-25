@@ -42,7 +42,7 @@ function RangeRow({ label, value, min, max, step, display, onChange }: {
       <span className="cc-insp-label">{label}</span>
       <input className="cc-insp-range" type="range" aria-label={label} min={min} max={max} step={step}
         value={value} onChange={(event) => onChange(Number(event.target.value))} {...gesture} />
-      <span className="cc-insp-val">{display}</span>
+      <span className="cc-insp-val" dir="ltr">{display}</span>
     </label>
   );
 }

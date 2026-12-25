@@ -34,4 +34,20 @@ assert.match(visual, /isolateLtr\(`\$\{autoGrade\.selectedPreview\.bitDepth\}-bi
 assert.match(visual, /isolateLtr\(`\$\{Math\.round\(autoGrade\.selectedPreview\.filters\.brightness/, 'the filter percentages are isolated as one value');
 assert.match(visual, /\{t\(p\.label\)\} <span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>\{fmt\(p\.step, value\)\}<\/span>/, 'an effect parameter value keeps its order beside its Arabic label');
 
+// The caption style rows all print their value through one element: a
+// letter-spacing in px, a size in %, an opacity in %, a line height with ×.
+const captions = read('CaptionInspectorControls.tsx');
+assert.match(captions, /<span className="cc-insp-val" dir="ltr">\{display\}<\/span>/, 'every caption style value reads left to right');
+
+// Two more value spans beside an Arabic label, and a rate chip in a row of them.
+assert.match(media, /<span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>\{mixed\?\.\('letterSpacing'\)/, 'a letter spacing keeps its px on the right');
+assert.match(media, /<span dir="ltr">\{s\}×<\/span>/, 'a rate chip keeps its × on the right');
+
+const background = read('BackgroundFillControl.tsx');
+assert.match(background, /<small>\{translate\(label\)\} <span dir="ltr">\{value\}%<\/span><\/small>/, 'a background strength keeps its % on the right');
+
+const slipPreview = readFileSync(new URL('../SlipTwoUpPreview.tsx', import.meta.url), 'utf8');
+assert.match(slipPreview, /<b dir="ltr">\{frame\.toFixed/, 'a frame number reads left to right');
+assert.match(slipPreview, /<small dir="ltr">\{\(frame \/ Math\.max\(1, fps\)\)\.toFixed\(2\)\}s<\/small>/, 'a slip preview time keeps its s on the right');
+
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');
