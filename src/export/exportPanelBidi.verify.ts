@@ -44,4 +44,9 @@ assert.match(model, /isolateLtr\(`\$\{video\.dimensions\.width\}×\$\{video\.dim
 assert.match(model, /isolateLtr\(`\$\{video\.fps\} fps`\)/, 'a frame rate keeps its order');
 assert.match(model, /isolateAuto\(rateLabel\)/, 'a translated rate word follows its own text');
 
+// The destination bar shows a folder path, which is a value: a path laid out by
+// the paragraph's direction reads backwards, and a reader copies it wrong.
+const destinationBar = read('ExportDestinationBar.tsx');
+assert.match(destinationBar, /<span dir="ltr">\{destination\.label\}<\/span>/, 'the chosen folder path keeps its order');
+
 console.log('exportPanelBidi.verify: export values keep their order in Arabic');
