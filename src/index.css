@@ -733,6 +733,15 @@ button, input, select { font: inherit; }
 .cc-asset-menu-destination-buttons button { min-width:0; justify-content:center; gap:5px; padding-inline:5px; }
 .cc-media-menu-item-icon { display:grid; place-items:center; }
 .cc-media-menu-item-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The two destination buttons share one row of a narrow menu. In Arabic the
+   labels are long - "محادثة الذكاء الاصطناعي" and "الخط الزمني" - so half a row
+   left "محا…" and "الخ…", which name nothing. RTL stacks them, so each label
+   gets the whole width and starts at the reading edge. */
+[dir="rtl"] .cc-asset-menu-destination-buttons { grid-template-columns:1fr; }
+[dir="rtl"] .cc-asset-menu-destination-buttons button { justify-content:flex-start; }
+/* Stacking alone still cut the longest label ("محادثة الذكاء الاصطناعي" became
+   "محادثة الذكاء الا…"), so in RTL the label wraps instead of trimming. */
+[dir="rtl"] .cc-asset-menu-destination-buttons .cc-media-menu-item-label { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.35; }
 .cc-media-grid.list .cc-asset-card { height:28px; flex:0 0 28px; display:flex; align-items:center; gap:6px; border-radius:4px; }
 .cc-media-grid.list .cc-asset-card:hover { background:var(--cc-hover); }
 .cc-media-grid.list .cc-asset-thumb-wrap { width:20px; height:20px; flex:0 0 20px; margin:0; overflow:visible; border:0; border-radius:0; background:transparent; }
