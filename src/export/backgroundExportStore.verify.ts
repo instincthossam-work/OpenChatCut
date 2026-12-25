@@ -159,6 +159,7 @@ function startArtifactExport(
         setBusy: setters.setBusy,
         setProgress: setters.setProgress,
         t: (key) => key,
+        tCount: (key) => key,
       });
       const idle = async () => undefined;
       const operations: WorkflowOperations = {

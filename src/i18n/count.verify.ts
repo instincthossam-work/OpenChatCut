@@ -223,4 +223,13 @@ assert.equal(
   tCount('试听成功 · {voice} · {n} 个词时间戳', 1, { voice: 'ar-EG-SalmaNeural' }),
   'نجحت المعاينة · ar-EG-SalmaNeural · توقيت كلمة واحدة',
 );
+// Eleventh batch: the export's failed dynamic layers.
+assert.equal(
+  tCount('{n} 个动态图层渲染失败，XML 已保留占位', 2),
+  'فشل رسم طبقتين ديناميكيتين، وبقي العنصر النائب في XML',
+);
+assert.equal(
+  tCount('{n} 个动态图层渲染失败，XML 已保留占位', 5),
+  'فشل رسم 5 طبقات ديناميكية، وبقيت العناصر النائبة في XML',
+);
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);

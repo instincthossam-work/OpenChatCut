@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { loadExportAutoQaPreference, saveExportAutoQaPreference } from './autoQa';
 import { createArtifactExporters } from './artifactExportOperations';
 import {
@@ -74,7 +75,7 @@ function createWorkflowOperations(
     verifyCompletedExport,
     ...setters,
   });
-  const artifacts = createArtifactExporters({ destination, options, t, ...setters });
+  const artifacts = createArtifactExporters({ destination, options, t, tCount, ...setters });
   const exportVideo = createVideoExporter({
     autoQaEnabled,
     browserAbortRef,
