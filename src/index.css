@@ -2247,6 +2247,17 @@ button, input, select { font: inherit; }
    document the cue starts at the reading edge instead, and `plaintext` keeps a
    Latin label left-aligned in the same lane. */
 [dir="rtl"] .cc-caption-track-cue { justify-content: flex-start; }
+/* The track name is the one label that says what a lane holds, and Arabic
+   names it in more letters than Chinese does: «الترجمة المرئية» clipped to
+   «الترجمة الـ…» inside the 72px pill. Arabic track names take a second line
+   instead of an ellipsis; the pill keeps its width, so the controls stay put. */
+[dir="rtl"] .cc-track-name-title {
+  white-space:normal;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-height:1.15;
+}
 [dir="rtl"] .cc-caption-track-cue > span { text-align: start; unicode-bidi: plaintext; }
 /* The Latin brand lockup must never mirror or clip inside the RTL topbar. */
 [dir="rtl"] .cc-chat-brand-copy { direction: ltr; }
