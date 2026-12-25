@@ -45,7 +45,7 @@ export interface MotionDraft {
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
 
-const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
+const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
 const QUALITIES: MotionQuality[] = ['standard', 'high'];
 const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];

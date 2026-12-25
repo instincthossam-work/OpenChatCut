@@ -49,6 +49,16 @@ const draft: MotionDraft = {
 // Round-trip keeps everything, including a repeated image as two scenes.
 assert.deepEqual(parseMotionDraft(serializeMotionDraft(draft)), draft);
 
+// Vertical pans + static survive draft sanitize (general and per-scene).
+for (const motion of ['pan-up', 'pan-down', 'static'] as const) {
+  const restoredMotion = parseMotionDraft(serializeMotionDraft({
+    ...draft, motion,
+    scenes: [{ ...draft.scenes[0], motion }],
+  }));
+  assert.equal(restoredMotion?.motion, motion);
+  assert.equal(restoredMotion?.scenes[0].motion, motion);
+}
+
 // Transient blob:/data: srcs are never persisted (dead after reload).
 const withBlob: MotionDraft = {
   ...draft,
