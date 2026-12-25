@@ -123,6 +123,8 @@ for (const isMac of [true, false]) {
   assert.equal(matchShortcut(keyN({ key: 'b' }), catalog, ctx), 'interaction-mode-blade');
   assert.equal(matchShortcut(keyN({ key: 'Backspace', shiftKey: true }), catalog, ctx), 'delete');
   assert.equal(matchShortcut(keyN({ key: 'Delete', shiftKey: true }), catalog, ctx), 'delete');
+  assert.equal(matchShortcut(keyN({ key: 'd', shiftKey: true, ...mod }), catalog, ctx), 'delete');
+  assert.equal(matchShortcut(keyN({ key: 'd', ...mod }), catalog, ctx), 'duplicate');
   for (const event of [keyN({ key: '/' }), keyN({ key: 'b', ...mod }), keyN({ key: 'Backspace', shiftKey: true })]) {
     const typing = { ...event, target: { tagName: 'INPUT' } } as unknown as KeyboardEvent;
     assert.equal(matchShortcut(typing, catalog, ctx), null, 'editor chord must not steal input');
