@@ -10,7 +10,7 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
+  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition, type MotionTransition,
   type MotionCaptionSize,
   type MotionKind, type MotionRatio,
 } from '../generate/motion';
@@ -92,6 +92,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
   const [captionColor, setCaptionColor] =
     useState<MotionCaptionColor>(initialDraft.captionColor);
+  const [motionTransition, setMotionTransition] =
+    useState<MotionTransition>(initialDraft.transition);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -102,10 +104,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
+      transition: motionTransition,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor]);
+    captionSize, captionPosition, captionBoxed, captionColor,
+    motionTransition]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -114,12 +118,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
+    setMotionTransition(draft.transition);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
+    transition: motionTransition,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -468,6 +474,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           captionSize, captionPosition, captionBoxed, captionColor,
+          transition: motionTransition,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -891,6 +898,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('场景转场')}
+              <select value={motionTransition}
+                onChange={(e) => setMotionTransition(e.target.value as MotionTransition)}
+                aria-label={t('场景转场')} style={{ fontSize: 12 }}>
+                <option value="fade">{t('淡入淡出')}</option>
+                <option value="fadeblack">{t('淡入黑场')}</option>
+                <option value="fadewhite">{t('淡入白场')}</option>
+                <option value="slideleft">{t('滑动转场')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
