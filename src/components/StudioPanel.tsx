@@ -10,7 +10,8 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, type MotionCaptionPosition, type MotionCaptionSize,
+  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
+  type MotionCaptionSize,
   type MotionKind, type MotionRatio,
 } from '../generate/motion';
 import {
@@ -86,6 +87,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [captionPosition, setCaptionPosition] =
     useState<MotionCaptionPosition>(initialDraft.captionPosition);
   const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
+  const [captionColor, setCaptionColor] =
+    useState<MotionCaptionColor>(initialDraft.captionColor);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -94,11 +97,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
       seconds: motionSeconds, script: motionScript,
-      captionSize, captionPosition, captionBoxed,
+      captionSize, captionPosition, captionBoxed, captionColor,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed]);
+    captionSize, captionPosition, captionBoxed, captionColor]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -106,13 +109,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
-    setCaptionBoxed(draft.captionBoxed);
+    setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
-    captionSize, captionPosition, captionBoxed,
+    captionSize, captionPosition, captionBoxed, captionColor,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -460,7 +463,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
-          captionSize, captionPosition, captionBoxed,
+          captionSize, captionPosition, captionBoxed, captionColor,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -910,6 +913,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="bottom">{t('底部')}</option>
                 <option value="middle">{t('中间')}</option>
                 <option value="top">{t('顶部')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕颜色')}
+              <select value={captionColor}
+                onChange={(e) => setCaptionColor(e.target.value as MotionCaptionColor)}
+                aria-label={t('字幕颜色')} style={{ fontSize: 12 }}>
+                <option value="white">{t('白色')}</option>
+                <option value="yellow">{t('黄色')}</option>
+                <option value="orange">{t('橙色')}</option>
+                <option value="navy">{t('深蓝色')}</option>
               </select>
             </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
