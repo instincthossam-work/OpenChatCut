@@ -76,6 +76,16 @@ export function resolveCaptionPreviewSceneIndex(index: number, sceneCount: numbe
   return Math.min(sceneCount - 1, Math.max(0, Math.trunc(index)));
 }
 
+/** Step the preview scene by delta, clamped at both ends (no wrap). */
+export function stepCaptionPreviewSceneIndex(
+  index: number, sceneCount: number, delta: number,
+): number {
+  if (!Number.isFinite(delta) || sceneCount <= 0) return 0;
+  return resolveCaptionPreviewSceneIndex(
+    resolveCaptionPreviewSceneIndex(index, sceneCount) + Math.trunc(delta),
+    sceneCount);
+}
+
 /** First real scene caption for the preview, else the sample text. */
 export function pickCaptionPreviewText(
   captions: readonly (string | undefined)[], sample: string,
