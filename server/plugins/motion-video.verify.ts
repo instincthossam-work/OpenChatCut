@@ -7,9 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
 import {
-  MOTION_FPS, buildMotionAss, escapeAssText, motionDimensions, motionFilter,
-  motionSequenceFilter,
-  motionTotalSeconds, parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
+  MOTION_FPS, MOTION_INTENSITIES, buildMotionAss, escapeAssText, motionDimensions,
+  motionFilter, motionSequenceFilter, motionTotalSeconds, parseMotionIntensity,
+  parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
 } from './motion-video.ts';
 
 // Validation: defaults + rejections (traversal, non-image, bad enums/range).
@@ -23,7 +23,7 @@ assert.deepEqual(ok, {
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
-  clipFade: 'none', imageFit: 'crop',
+  clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -160,6 +160,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', quality: '4k' },
   { src: '/media/uploads/hero.png', clipFade: 'pink' },
   { src: '/media/uploads/hero.png', imageFit: 'stretch' },
+  { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -359,6 +360,73 @@ const barsFilter = motionFilter('static', '9:16', 2, 'standard', 'bars');
 assert.ok(barsFilter.includes('force_original_aspect_ratio=decrease'), barsFilter);
 assert.ok(barsFilter.includes('pad=1440:2560:(ow-iw)/2:(oh-ih)/2:color=black'), barsFilter);
 assert.ok(!motionFilter('static', '9:16', 2).includes('pad='), 'crop stays the original');
+
+// Motion intensity: parsed (missing/empty -> normal, bogus rejected),
+// normal reproduces the original zoom/pan expressions byte for byte,
+// subtle/strong scale the zoom endpoint, pan travel and pan zoom, and
+// static never moves at any strength.
+assert.equal(parseMotionIntensity(undefined), 'normal');
+assert.equal(parseMotionIntensity(null), 'normal');
+assert.equal(parseMotionIntensity(''), 'normal');
+assert.throws(() => parseMotionIntensity('warp'));
+assert.deepEqual(MOTION_INTENSITIES, {
+  subtle: { zoom: 0.25, panTravel: 0.1, panZoom: 1.1 },
+  normal: { zoom: 0.5, panTravel: 0.2, panZoom: 1.2 },
+  strong: { zoom: 0.8, panTravel: 0.35, panZoom: 1.35 },
+});
+for (const motionIntensity of ['subtle', 'normal', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', motionIntensity,
+  }).motionIntensity, motionIntensity);
+}
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', motionIntensity: '',
+}).motionIntensity, 'normal');
+// 4s = 120 frames: zoom step = total/120, pan step = travel/120.
+assert.ok(motionFilter('zoom-in', '9:16', 4)
+  .includes("z='min(1+0.004167*on,1.5)'"), 'normal zoom-in is the original');
+assert.equal(
+  motionFilter('zoom-in', '9:16', 4),
+  motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal'),
+  'explicit normal equals the default filter');
+assert.ok(motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'subtle')
+  .includes("z='min(1+0.002083*on,1.25)'"), 'subtle zoom-in ends at 1.25');
+assert.ok(motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'strong')
+  .includes("z='min(1+0.006667*on,1.8)'"), 'strong zoom-in ends at 1.8');
+assert.ok(motionFilter('zoom-out', '9:16', 4, 'standard', 'crop', 0, 'subtle')
+  .includes("z='max(1.25-0.002083*on,1)'"), 'subtle zoom-out starts at 1.25');
+assert.ok(motionFilter('zoom-out', '9:16', 4, 'standard', 'crop', 0, 'strong')
+  .includes("z='max(1.8-0.006667*on,1)'"), 'strong zoom-out starts at 1.8');
+assert.ok(motionFilter('pan-left', '9:16', 4)
+  .includes("z='1.2':x='(iw-iw/zoom)*(0.5+0.001667*on)'"), 'normal pan is the original');
+assert.ok(motionFilter('pan-left', '9:16', 4, 'standard', 'crop', 0, 'subtle')
+  .includes("z='1.1':x='(iw-iw/zoom)*(0.5+0.000833*on)'"), 'subtle pan');
+assert.ok(motionFilter('pan-down', '9:16', 4, 'standard', 'crop', 0, 'strong')
+  .includes("z='1.35':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*(0.5-0.002917*on)'"),
+  'strong pan');
+assert.equal(
+  motionFilter('static', '9:16', 4, 'standard', 'crop', 0, 'strong'),
+  motionFilter('static', '9:16', 4),
+  'static is unaffected by intensity');
+const strongSeqFilter = motionSequenceFilter({
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 4 },
+    { motion: 'pan-left', durationSeconds: 4 },
+  ],
+  ratio: '9:16', hasAudio: false, motionIntensity: 'strong',
+});
+assert.ok(strongSeqFilter.includes("z='min(1+0.006667*on,1.8)'"), strongSeqFilter);
+assert.ok(strongSeqFilter.includes("z='1.35'"), strongSeqFilter);
+assert.equal(
+  motionSequenceFilter({
+    scenes: [{ motion: 'zoom-in', durationSeconds: 4 }],
+    ratio: '9:16', hasAudio: false,
+  }),
+  motionSequenceFilter({
+    scenes: [{ motion: 'zoom-in', durationSeconds: 4 }],
+    ratio: '9:16', hasAudio: false, motionIntensity: 'normal',
+  }),
+  'sequence default equals explicit normal');
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -773,6 +841,40 @@ try {
   });
   assert.ok(Math.abs(topBandMean(staticOut, '1.9') - topBandMean(staticOut, '0')) < 5,
     'static frame must not move');
+  // Real motion-intensity renders: zoom-in on a white centre square over
+  // black. The square's area (so the frame mean) grows with zoom^2, so
+  // the strong end frame must brighten far more from its start than the
+  // subtle one (1.8^2 vs 1.25^2), from identical start frames.
+  const centreImg = join(dir, 'centre.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=black:size=800x800',
+    '-vf', 'drawbox=x=300:y=300:w=200:h=200:color=white:t=fill',
+    '-frames:v', '1', centreImg], { stdio: 'ignore' });
+  const frameMeanAt = (file: string, at: string) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', file, '-frames:v', '1',
+      '-vf', 'format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    return raw.reduce((sum, px) => sum + px, 0) / raw.length;
+  };
+  const intensityMeans: Record<string, { start: number; end: number }> = {};
+  for (const motionIntensity of ['subtle', 'strong'] as const) {
+    const intensityOut = join(dir, `intensity-${motionIntensity}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: centreImg, motion: 'zoom-in' }],
+      outputPath: intensityOut, durationSeconds: 2, ratio: '9:16', motionIntensity,
+    });
+    intensityMeans[motionIntensity] = {
+      start: frameMeanAt(intensityOut, '0'),
+      end: frameMeanAt(intensityOut, '1.9'),
+    };
+  }
+  const subtleGain = intensityMeans.subtle.end - intensityMeans.subtle.start;
+  const strongGain = intensityMeans.strong.end - intensityMeans.strong.start;
+  assert.ok(Math.abs(intensityMeans.strong.start - intensityMeans.subtle.start) < 5,
+    `intensity start frames match ${intensityMeans.subtle.start}/${intensityMeans.strong.start}`);
+  assert.ok(subtleGain > 5, `subtle zoom still moves (gain ${subtleGain})`);
+  assert.ok(strongGain > subtleGain * 1.8,
+    `strong gain ${strongGain} vs subtle gain ${subtleGain}`);
   // Real image-fit renders: a wide red still (1600x400) in a 9:16 frame.
   // bars -> top band black, centre red; blur -> top band darkened red
   // (not black), centre red; two blur scenes prove split labels.
