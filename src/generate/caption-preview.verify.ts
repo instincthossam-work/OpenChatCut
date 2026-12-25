@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { captionPreviewStyle, pickCaptionPreviewText } from './caption-preview';
+import { captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex } from './caption-preview';
 
 // Numbers pinned to buildMotionAss in server/plugins/motion-video.ts:
 // size factors 0.05/0.07/0.09 of width, marginH 6% width, marginV 9%
@@ -49,5 +49,13 @@ assert.equal(captionPreviewStyle({
 assert.equal(pickCaptionPreviewText(['', '  ', 'أول ترجمة', 'تانية'], 'مثال'), 'أول ترجمة');
 assert.equal(pickCaptionPreviewText([], 'مثال'), 'مثال');
 assert.equal(pickCaptionPreviewText([undefined, ''], 'مثال'), 'مثال');
+
+assert.equal(resolveCaptionPreviewSceneIndex(0, 3), 0);
+assert.equal(resolveCaptionPreviewSceneIndex(2, 3), 2);
+assert.equal(resolveCaptionPreviewSceneIndex(9, 3), 2, 'deleted scenes clamp to the last one');
+assert.equal(resolveCaptionPreviewSceneIndex(-1, 3), 0);
+assert.equal(resolveCaptionPreviewSceneIndex(1.9, 3), 1);
+assert.equal(resolveCaptionPreviewSceneIndex(2, 0), 0, 'no scenes previews the neutral frame');
+assert.equal(resolveCaptionPreviewSceneIndex(Number.NaN, 3), 0);
 
 console.log('caption-preview.verify: ok');

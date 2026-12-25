@@ -70,6 +70,12 @@ export function captionPreviewStyle(args: {
   };
 }
 
+/** Clamp a chosen preview-scene index to the scenes that exist. */
+export function resolveCaptionPreviewSceneIndex(index: number, sceneCount: number): number {
+  if (!Number.isFinite(index) || sceneCount <= 0) return 0;
+  return Math.min(sceneCount - 1, Math.max(0, Math.trunc(index)));
+}
+
 /** First real scene caption for the preview, else the sample text. */
 export function pickCaptionPreviewText(
   captions: readonly (string | undefined)[], sample: string,
