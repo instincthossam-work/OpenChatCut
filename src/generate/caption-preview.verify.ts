@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex, stepCaptionPreviewSceneIndex } from './caption-preview';
+
+// Numbers pinned to buildMotionAss in server/plugins/motion-video.ts:
+// size factors 0.05/0.07/0.09 of width, marginH 6% width, marginV 9%
+// height, navy flips outline/box to white, boxed uses the outline colour.
+const base = captionPreviewStyle({
+  ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
+  captionBoxed: false, captionColor: 'white',
+});
+assert.equal(base.aspectRatio, '720 / 1280');
+assert.equal(base.fontSizeCqw, 7, 'medium = 7% of frame width');
+assert.equal(base.color, '#FFFFFF');
+assert.equal(base.outlineColor, '#000000');
+assert.equal(base.boxColor, null, 'unboxed keeps outline-only look');
+assert.equal(base.alignItems, 'flex-end');
+assert.equal(base.marginHCqw, 6);
+assert.equal(base.marginVCqw, 16, '9% of 1280 height = 16% of 720 width');
+
+assert.equal(captionPreviewStyle({
+  ratio: '16:9', captionSize: 'small', captionPosition: 'top',
+  captionBoxed: true, captionColor: 'orange',
+}).fontSizeCqw, 5);
+const large = captionPreviewStyle({
+  ratio: '16:9', captionSize: 'large', captionPosition: 'top',
+  captionBoxed: true, captionColor: 'orange',
+});
+assert.equal(large.fontSizeCqw, 9);
+assert.equal(large.alignItems, 'flex-start');
+assert.equal(large.color, '#FF7A1A');
+assert.equal(large.boxColor, '#000000', 'boxed background is the outline colour');
+assert.equal(large.marginVCqw, 5.0625, '9% of 720 height in 1280-width units');
+
+const navy = captionPreviewStyle({
+  ratio: '1:1', captionSize: 'medium', captionPosition: 'middle',
+  captionBoxed: true, captionColor: 'navy',
+});
+assert.equal(navy.color, '#0B1F3A');
+assert.equal(navy.outlineColor, '#FFFFFF', 'navy flips outline to white');
+assert.equal(navy.boxColor, '#FFFFFF');
+assert.equal(navy.alignItems, 'center');
+assert.equal(navy.marginVCqw, 0, 'centred captions have no vertical margin');
+
+assert.equal(captionPreviewStyle({
+  ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
+  captionBoxed: false, captionColor: 'yellow',
+}).color, '#FFE600');
+
+assert.equal(pickCaptionPreviewText(['', '  ', 'أول ترجمة', 'تانية'], 'مثال'), 'أول ترجمة');
+assert.equal(pickCaptionPreviewText([], 'مثال'), 'مثال');
+assert.equal(pickCaptionPreviewText([undefined, ''], 'مثال'), 'مثال');
+
+assert.equal(resolveCaptionPreviewSceneIndex(0, 3), 0);
+assert.equal(resolveCaptionPreviewSceneIndex(2, 3), 2);
+assert.equal(resolveCaptionPreviewSceneIndex(9, 3), 2, 'deleted scenes clamp to the last one');
+assert.equal(resolveCaptionPreviewSceneIndex(-1, 3), 0);
+assert.equal(resolveCaptionPreviewSceneIndex(1.9, 3), 1);
+assert.equal(resolveCaptionPreviewSceneIndex(2, 0), 0, 'no scenes previews the neutral frame');
+assert.equal(resolveCaptionPreviewSceneIndex(Number.NaN, 3), 0);
+
+assert.equal(stepCaptionPreviewSceneIndex(0, 3, 1), 1);
+assert.equal(stepCaptionPreviewSceneIndex(2, 3, 1), 2, 'next clamps at the last scene, no wrap');
+assert.equal(stepCaptionPreviewSceneIndex(0, 3, -1), 0, 'previous clamps at the first scene');
+assert.equal(stepCaptionPreviewSceneIndex(1, 3, -1), 0);
+assert.equal(stepCaptionPreviewSceneIndex(9, 3, -1), 1, 'stale index resolves before stepping');
+assert.equal(stepCaptionPreviewSceneIndex(1, 0, 1), 0, 'no scenes stays on the neutral frame');
+assert.equal(stepCaptionPreviewSceneIndex(1, 3, Number.NaN), 0);
+
+// Logo preview mirrors MOTION_LOGO_SIZES/MARGIN on the server.
+assert.deepEqual(logoPreviewStyle({ logoPosition: 'top-right', logoSize: 'medium' }),
+  { widthCqw: 18, insetCqw: 4, top: true, right: true });
+assert.deepEqual(logoPreviewStyle({ logoPosition: 'bottom-left', logoSize: 'large' }),
+  { widthCqw: 25, insetCqw: 4, top: false, right: false });
+assert.equal(logoPreviewStyle({ logoPosition: 'top-left', logoSize: 'small' }).widthCqw, 12);
+
+console.log('caption-preview.verify: ok');

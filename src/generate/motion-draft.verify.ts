@@ -8,7 +8,15 @@ import {
   normalizeDraftName,
   parseMotionDraft, parseMotionDraftFile, parseMotionDraftLibrary,
   parseMotionDraftLibraryFile,
-  saveMotionDraft, saveNamedMotionDraft, serializeMotionDraft,
+  createMotionDraftLibraryUndo, createMotionDraftUndo,
+  emptyMotionDraftHistory, emptyMotionDraftLibraryHistory,
+  pushMotionDraftHistory, pushMotionDraftLibraryHistory,
+  redoMotionDraft, redoMotionDraftHistory,
+  redoMotionDraftLibrary, redoMotionDraftLibraryHistory,
+  restoreMotionDraftLibrary,
+  saveMotionDraft, saveNamedMotionDraft,
+  serializeMotionDraft, undoMotionDraft, undoMotionDraftHistory,
+  undoMotionDraftLibrary, undoMotionDraftLibraryHistory,
   type MotionDraft,
 } from './motion-draft';
 
@@ -22,8 +30,19 @@ const draft: MotionDraft = {
   musicVolume: 20,
   motion: 'zoom-out',
   ratio: '16:9',
+  quality: 'high',
   seconds: 4,
   script: 'سطر أول\nسطر تاني',
+  captionSize: 'large',
+  captionPosition: 'top',
+  captionBoxed: true,
+  captionColor: 'orange',
+  transition: 'fadeblack',
+  transitionSpeed: 'slow',
+  logoSrc: '/media/uploads/logo.png',
+  logoPosition: 'bottom-left',
+  logoSize: 'large',
+  logoOpacity: 60,
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -54,7 +73,11 @@ const hostile = parseMotionDraft(JSON.stringify({
     caption: 'ط'.repeat(500), motion: 'spin', seconds: 999,
   })),
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
-  musicVolume: 500, motion: 'spin', ratio: '4:3', seconds: -3, script: 'ن'.repeat(9000),
+  musicVolume: 500, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
+  captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
+  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp',
+  logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
+  logoSize: 'huge', logoOpacity: 500,
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -66,8 +89,19 @@ assert.equal(hostile.musicSrc, '', 'remote music rejected');
 assert.equal(hostile.musicVolume, 100);
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
+assert.equal(hostile.quality, 'standard', 'unknown quality falls back');
 assert.equal(hostile.seconds, 1);
 assert.equal(hostile.script.length, 8000);
+assert.equal(hostile.captionSize, 'medium', 'unknown caption size falls back');
+assert.equal(hostile.captionPosition, 'bottom', 'unknown caption position falls back');
+assert.equal(hostile.captionBoxed, false, 'non-boolean boxed flag falls back');
+assert.equal(hostile.captionColor, 'white', 'unknown caption color falls back');
+assert.equal(hostile.transition, 'fade', 'unknown transition falls back');
+assert.equal(hostile.transitionSpeed, 'normal', 'unknown transition speed falls back');
+assert.equal(hostile.logoSrc, '', 'remote logo rejected');
+assert.equal(hostile.logoPosition, 'top-right', 'unknown logo position falls back');
+assert.equal(hostile.logoSize, 'medium', 'unknown logo size falls back');
+assert.equal(hostile.logoOpacity, 100, 'logo opacity clamped');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({
@@ -239,5 +273,133 @@ assert.deepEqual(merged.library.map((e) => e.name),
   ['شورتس المنتج', 'شورتس تاني', 'محلية بس']);
 assert.equal(merged.library[0].draft.script, draft.script, 'imported wins clash');
 assert.deepEqual(loadMotionDraftLibrary(mergeStorage), merged.library, 'merge persisted');
+
+
+// Whole-draft undo: clear/open/import restore, manual edit disables,
+// no-op replacement creates no undo.
+const cleared = createMotionDraftUndo('clear', draft, emptyMotionDraft());
+assert.ok(cleared);
+assert.deepEqual(undoMotionDraft(emptyMotionDraft(), cleared), draft);
+assert.deepEqual(redoMotionDraft(draft, cleared), emptyMotionDraft());
+assert.equal(undoMotionDraft({ ...emptyMotionDraft(), script: 'تعديل يدوي' }, cleared), null,
+  'manual edit after clear disables undo');
+assert.equal(redoMotionDraft({ ...draft, script: 'تعديل يدوي' }, cleared), null,
+  'manual edit after undo disables redo');
+assert.equal(createMotionDraftUndo('open', draft, { ...draft }), null,
+  'opening an identical draft is a no-op');
+assert.equal(undoMotionDraft(draft, null), null);
+assert.equal(redoMotionDraft(draft, null), null);
+const importedUndo = createMotionDraftUndo('import', emptyMotionDraft(), draft);
+assert.deepEqual(undoMotionDraft(draft, importedUndo), emptyMotionDraft());
+
+
+// Library undo: delete/save/import restore, later change disables,
+// no-op change creates no undo, restore persists sanitized.
+const libMem = new Map<string, string>();
+const libStorage = {
+  getItem: (k: string) => libMem.get(k) ?? null,
+  setItem: (k: string, v: string) => { libMem.set(k, v); },
+  removeItem: (k: string) => { libMem.delete(k); },
+};
+saveNamedMotionDraft('أولى', draft, libStorage, 1);
+const libBefore = saveNamedMotionDraft('تانية', draft, libStorage, 2) ?? [];
+const libAfterDelete = deleteNamedMotionDraft('أولى', libStorage);
+const deleteUndo = createMotionDraftLibraryUndo('delete', 'أولى', libBefore, libAfterDelete);
+assert.ok(deleteUndo);
+assert.deepEqual(undoMotionDraftLibrary(libAfterDelete, deleteUndo), libBefore);
+assert.deepEqual(redoMotionDraftLibrary(libBefore, deleteUndo), libAfterDelete);
+assert.equal(undoMotionDraftLibrary(libBefore, deleteUndo), null,
+  'library changed since delete disables undo');
+assert.equal(redoMotionDraftLibrary(libAfterDelete, deleteUndo), null,
+  'library changed since undo disables redo');
+assert.equal(createMotionDraftLibraryUndo('delete', 'مش موجودة', libBefore, libBefore), null,
+  'deleting nothing is a no-op');
+assert.equal(undoMotionDraftLibrary(libAfterDelete, null), null);
+assert.equal(redoMotionDraftLibrary(libBefore, null), null);
+// Restoring the pre-delete library persists it, sanitized like storage.
+const restoredLib = restoreMotionDraftLibrary(libBefore, libStorage);
+assert.deepEqual(restoredLib, libBefore);
+assert.deepEqual(loadMotionDraftLibrary(libStorage), libBefore, 'restore persisted');
+// Save-overwrite and library-import kinds carry their snapshots too.
+const libOverwritten = saveNamedMotionDraft('أولى', { ...draft, script: 'جديد' }, libStorage, 3) ?? [];
+const saveUndo = createMotionDraftLibraryUndo('save', 'أولى', libBefore, libOverwritten);
+assert.deepEqual(undoMotionDraftLibrary(libOverwritten, saveUndo), libBefore);
+const importUndo = createMotionDraftLibraryUndo('library-import', '', libBefore, libAfterDelete);
+assert.deepEqual(undoMotionDraftLibrary(libAfterDelete, importUndo), libBefore);
+
+// Multi-step draft history: clear -> open -> clear steps back one at a
+// time with each step's kind, redo reapplies, a manual edit disables
+// both, a new branch clears redo, a foreign start drops unreachable
+// steps, a no-op keeps history, and the cap drops the oldest.
+const draftB = { ...draft, script: 'مسودة تانية' };
+let draftHistory = emptyMotionDraftHistory;
+draftHistory = pushMotionDraftHistory(draftHistory, 'clear', draft, emptyMotionDraft());
+draftHistory = pushMotionDraftHistory(draftHistory, 'open', emptyMotionDraft(), draftB);
+draftHistory = pushMotionDraftHistory(draftHistory, 'clear', draftB, emptyMotionDraft());
+assert.equal(draftHistory.past.length, 3);
+assert.equal(pushMotionDraftHistory(draftHistory, 'open', emptyMotionDraft(), emptyMotionDraft()),
+  draftHistory, 'no-op replacement keeps history');
+let draftStep = undoMotionDraftHistory(emptyMotionDraft(), draftHistory);
+assert.equal(draftStep?.kind, 'clear');
+assert.deepEqual(draftStep?.draft, draftB);
+draftHistory = draftStep!.history;
+draftStep = undoMotionDraftHistory(draftB, draftHistory);
+assert.equal(draftStep?.kind, 'open');
+assert.deepEqual(draftStep?.draft, emptyMotionDraft());
+draftHistory = draftStep!.history;
+assert.equal(undoMotionDraftHistory({ ...emptyMotionDraft(), script: 'يدوي' }, draftHistory), null,
+  'manual edit disables draft-history undo');
+draftStep = redoMotionDraftHistory(emptyMotionDraft(), draftHistory);
+assert.equal(draftStep?.kind, 'open');
+assert.deepEqual(draftStep?.draft, draftB);
+draftHistory = draftStep!.history;
+assert.equal(draftHistory.future.length, 1);
+draftHistory = pushMotionDraftHistory(draftHistory, 'import', draftB, draft);
+assert.equal(draftHistory.future.length, 0, 'new branch clears redo');
+assert.equal(redoMotionDraftHistory(draft, draftHistory), null);
+const foreignDraft = pushMotionDraftHistory(draftHistory, 'clear',
+  { ...draft, script: 'تعديل يدوي بين العمليات' }, emptyMotionDraft());
+assert.equal(foreignDraft.past.length, 1, 'foreign start drops unreachable steps');
+let cappedDraft = emptyMotionDraftHistory;
+for (let i = 0; i < 25; i += 1) {
+  cappedDraft = pushMotionDraftHistory(cappedDraft, 'import',
+    { ...draft, script: `s${i}` }, { ...draft, script: `s${i + 1}` });
+}
+assert.equal(cappedDraft.past.length, 20, 'draft history capped at 20');
+assert.equal(cappedDraft.past[0].before.script, 's5', 'oldest steps drop first');
+
+// Multi-step library history: delete -> delete steps back one at a
+// time (names carried), redo reapplies, a later change disables both,
+// a foreign start drops unreachable steps, a no-op keeps history.
+const libOnlySecond = libAfterDelete; // only 'تانية' left
+const libEmpty: typeof libBefore = [];
+let libraryHistory = emptyMotionDraftLibraryHistory;
+libraryHistory = pushMotionDraftLibraryHistory(
+  libraryHistory, 'delete', 'أولى', libBefore, libOnlySecond);
+libraryHistory = pushMotionDraftLibraryHistory(
+  libraryHistory, 'delete', 'تانية', libOnlySecond, libEmpty);
+assert.equal(libraryHistory.past.length, 2);
+assert.equal(pushMotionDraftLibraryHistory(
+  libraryHistory, 'delete', 'مش موجودة', libEmpty, libEmpty),
+  libraryHistory, 'no-op library change keeps history');
+let libraryStep = undoMotionDraftLibraryHistory(libEmpty, libraryHistory);
+assert.equal(libraryStep?.name, 'تانية');
+assert.deepEqual(libraryStep?.library, libOnlySecond);
+libraryHistory = libraryStep!.history;
+libraryStep = undoMotionDraftLibraryHistory(libOnlySecond, libraryHistory);
+assert.equal(libraryStep?.name, 'أولى');
+assert.deepEqual(libraryStep?.library, libBefore);
+libraryHistory = libraryStep!.history;
+assert.equal(undoMotionDraftLibraryHistory(libOnlySecond, libraryHistory), null,
+  'library changed since undo disables further undo');
+libraryStep = redoMotionDraftLibraryHistory(libBefore, libraryHistory);
+assert.equal(libraryStep?.name, 'أولى');
+assert.deepEqual(libraryStep?.library, libOnlySecond);
+libraryHistory = libraryStep!.history;
+const foreignLibrary = pushMotionDraftLibraryHistory(
+  libraryHistory, 'save', 'جديدة', libBefore, libOnlySecond);
+assert.equal(foreignLibrary.past.length, 1, 'foreign start drops unreachable library steps');
+assert.equal(foreignLibrary.future.length, 0, 'new library branch clears redo');
+
 
 console.log('motion-draft.verify: ok');

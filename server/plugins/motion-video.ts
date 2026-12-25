@@ -25,6 +25,18 @@ export const MOTION_RATIOS = {
   '1:1': { width: 1080, height: 1080 },
 } as const;
 export type MotionRatio = keyof typeof MOTION_RATIOS;
+/** Output resolution: standard (720p-class, the original) or high (1080p-class). */
+export const MOTION_QUALITIES = { standard: 1, high: 1.5 } as const;
+export type MotionQuality = keyof typeof MOTION_QUALITIES;
+
+/** Frame size for a ratio at a quality (high = 1080x1920 for 9:16 shorts). */
+export function motionDimensions(
+  ratio: MotionRatio, quality: MotionQuality = 'standard',
+): { width: number; height: number } {
+  const base = MOTION_RATIOS[ratio];
+  const scale = MOTION_QUALITIES[quality];
+  return { width: Math.round(base.width * scale), height: Math.round(base.height * scale) };
+}
 
 export const MOTION_MIN_SECONDS = 1;
 export const MOTION_MAX_SECONDS = 30;
@@ -34,6 +46,27 @@ export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
 export const MOTION_MAX_CAPTION_CHARS = 280;
 export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
+export const MOTION_CAPTION_SIZES = ['small', 'medium', 'large'] as const;
+export type MotionCaptionSize = (typeof MOTION_CAPTION_SIZES)[number];
+export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
+export type MotionCaptionPosition = (typeof MOTION_CAPTION_POSITIONS)[number];
+export const MOTION_CAPTION_COLORS = ['white', 'yellow', 'orange', 'navy'] as const;
+export type MotionCaptionColor = (typeof MOTION_CAPTION_COLORS)[number];
+/** Scene-join look; every kind keeps the same crossfade overlap/timing. */
+export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
+export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
+/** Overlap seconds per transition speed; all stay under the 1s scene minimum. */
+export const MOTION_TRANSITION_SPEEDS = {
+  fast: 0.2, normal: MOTION_CROSSFADE_SECONDS, slow: 0.8,
+} as const;
+export type MotionTransitionSpeed = keyof typeof MOTION_TRANSITION_SPEEDS;
+/** Brand logo/watermark corner + width as a fraction of frame width. */
+export const MOTION_LOGO_POSITIONS = ['top-right', 'top-left', 'bottom-right', 'bottom-left'] as const;
+export type MotionLogoPosition = (typeof MOTION_LOGO_POSITIONS)[number];
+export const MOTION_LOGO_SIZES = { small: 0.12, medium: 0.18, large: 0.25 } as const;
+export type MotionLogoSize = keyof typeof MOTION_LOGO_SIZES;
+/** Logo inset from the frame edges, fraction of frame width. */
+export const MOTION_LOGO_MARGIN = 0.04;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -64,25 +97,50 @@ export interface MotionVideoRequest {
   /** Default camera move for scenes that do not name their own. */
   motion: MotionKind;
   ratio: MotionRatio;
+  /** Output resolution (default standard, the original size). */
+  quality: MotionQuality;
+  /** Burned-caption look (defaults reproduce the original style). */
+  captionSize: MotionCaptionSize;
+  captionPosition: MotionCaptionPosition;
+  captionBoxed: boolean;
+  captionColor: MotionCaptionColor;
+  /** How scenes join (default fade, the original crossfade). */
+  transition: MotionTransition;
+  /** Join overlap speed (default normal = the original 0.5s). */
+  transitionSpeed: MotionTransitionSpeed;
+  /** Optional brand logo image from the pool, overlaid on every frame. */
+  logoSrc?: string;
+  logoPosition: MotionLogoPosition;
+  logoSize: MotionLogoSize;
+  /** Logo opacity 0–1 (1 = as-is, lower = watermark). */
+  logoOpacity: number;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
 
 /** Whole clip length: scenes back to back minus the crossfade overlaps. */
-export function motionTotalSeconds(sceneCount: number, perSceneSeconds: number): number;
-export function motionTotalSeconds(sceneSeconds: number[]): number;
-export function motionTotalSeconds(a: number | number[], perSceneSeconds?: number): number {
+export function motionTotalSeconds(
+  sceneCount: number, perSceneSeconds: number, crossfadeSeconds?: number,
+): number;
+export function motionTotalSeconds(sceneSeconds: number[], crossfadeSeconds?: number): number;
+export function motionTotalSeconds(
+  a: number | number[], perSceneSeconds?: number, crossfadeSeconds = MOTION_CROSSFADE_SECONDS,
+): number {
+  // Array form passes the overlap as the second argument.
+  const overlap = Array.isArray(a) ? (perSceneSeconds ?? MOTION_CROSSFADE_SECONDS) : crossfadeSeconds;
   const durations = Array.isArray(a) ? a : Array.from({ length: a }, () => perSceneSeconds ?? 0);
   if (durations.length <= 1) return durations[0] ?? 0;
   return durations.reduce((sum, d) => sum + d, 0)
-    - (durations.length - 1) * MOTION_CROSSFADE_SECONDS;
+    - (durations.length - 1) * overlap;
 }
 
 /** Start time of each scene on the joined timeline (crossfades overlap). */
-export function motionSceneStarts(sceneSeconds: number[]): number[] {
+export function motionSceneStarts(
+  sceneSeconds: number[], crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
+): number[] {
   const starts: number[] = [];
   let t = 0;
-  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? MOTION_CROSSFADE_SECONDS : 0); });
+  sceneSeconds.forEach((d, i) => { starts.push(t); t += d - (i < sceneSeconds.length - 1 ? crossfadeSeconds : 0); });
   return starts;
 }
 
@@ -117,25 +175,53 @@ export function buildMotionAss(args: {
   ratio: MotionRatio;
   /** Seconds per scene, same order as captions. */
   sceneSeconds: number[];
+  captionSize?: MotionCaptionSize;
+  captionPosition?: MotionCaptionPosition;
+  captionBoxed?: boolean;
+  captionColor?: MotionCaptionColor;
+  /** Join overlap seconds (default the original 0.5s). */
+  transitionSeconds?: number;
+  /** Output resolution; caption metrics scale with the frame. */
+  quality?: MotionQuality;
 }): string | null {
-  const { width, height } = MOTION_RATIOS[args.ratio];
-  const total = motionTotalSeconds(args.sceneSeconds);
-  const starts = motionSceneStarts(args.sceneSeconds);
+  const { width, height } = motionDimensions(args.ratio, args.quality);
+  const overlap = args.transitionSeconds ?? MOTION_CROSSFADE_SECONDS;
+  const total = motionTotalSeconds(args.sceneSeconds, overlap);
+  const starts = motionSceneStarts(args.sceneSeconds, overlap);
   const events: string[] = [];
   args.captions.forEach((caption, i) => {
     const text = caption ? escapeAssText(caption) : '';
     if (!text) return;
-    const start = starts[i] + (i === 0 ? 0 : MOTION_CROSSFADE_SECONDS / 2);
+    const start = starts[i] + (i === 0 ? 0 : overlap / 2);
     const end = i === args.captions.length - 1
       ? total
-      : starts[i + 1] + MOTION_CROSSFADE_SECONDS / 2;
+      : starts[i + 1] + overlap / 2;
     events.push(
       `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
   });
   if (events.length === 0) return null;
-  const fontSize = Math.round(width * 0.07);
-  const marginV = Math.round(height * 0.09);
+  const sizeFactor = { small: 0.05, medium: 0.07, large: 0.09 }[args.captionSize ?? 'medium'];
+  const fontSize = Math.round(width * sizeFactor);
+  const position = args.captionPosition ?? 'bottom';
+  const alignment = { bottom: 2, middle: 5, top: 8 }[position];
+  const marginV = position === 'middle' ? 0 : Math.round(height * 0.09);
   const marginH = Math.round(width * 0.06);
+  // Boxed: BorderStyle 3 draws an opaque box (OutlineColour; opaque so
+  // wrapped lines' boxes overlap invisibly) padded
+  // by the Outline width; plain keeps the original outline-only look.
+  const boxed = args.captionBoxed === true;
+  // ASS colours are &HAABBGGRR. Navy text flips to a white outline/box so
+  // it stays readable on light stills; the rest keep the black outline.
+  const { primary, outlineColour } = {
+    white: { primary: '&H00FFFFFF', outlineColour: '&H00000000' },
+    yellow: { primary: '&H0000E6FF', outlineColour: '&H00000000' },
+    orange: { primary: '&H001A7AFF', outlineColour: '&H00000000' },
+    navy: { primary: '&H003A1F0B', outlineColour: '&H00FFFFFF' },
+  }[args.captionColor ?? 'white'];
+  const borderStyle = boxed ? 3 : 1;
+  const outline = boxed
+    ? Math.max(4, Math.round(fontSize / 8))
+    : Math.max(2, Math.round(fontSize / 12));
   return [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -145,7 +231,7 @@ export function buildMotionAss(args: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(fontSize / 12))},0,2,${marginH},${marginH},${marginV},1`,
+    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -207,6 +293,102 @@ function parseMusicVolume(value: unknown): number {
   return v;
 }
 
+function parseCaptionSize(value: unknown): MotionCaptionSize {
+  if (value === undefined || value === null || value === '') return 'medium';
+  const size = String(value) as MotionCaptionSize;
+  if (!MOTION_CAPTION_SIZES.includes(size)) {
+    throw new Error(`captionSize must be one of ${MOTION_CAPTION_SIZES.join(', ')}`);
+  }
+  return size;
+}
+
+function parseCaptionPosition(value: unknown): MotionCaptionPosition {
+  if (value === undefined || value === null || value === '') return 'bottom';
+  const position = String(value) as MotionCaptionPosition;
+  if (!MOTION_CAPTION_POSITIONS.includes(position)) {
+    throw new Error(`captionPosition must be one of ${MOTION_CAPTION_POSITIONS.join(', ')}`);
+  }
+  return position;
+}
+
+function parseCaptionBoxed(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('captionBoxed must be a boolean');
+  return value;
+}
+
+function parseTransition(value: unknown): MotionTransition {
+  if (value === undefined || value === null || value === '') return 'fade';
+  const transition = String(value) as MotionTransition;
+  if (!MOTION_TRANSITIONS.includes(transition)) {
+    throw new Error(`transition must be one of ${MOTION_TRANSITIONS.join(', ')}`);
+  }
+  return transition;
+}
+
+function parseTransitionSpeed(value: unknown): MotionTransitionSpeed {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const speed = String(value) as MotionTransitionSpeed;
+  if (!(speed in MOTION_TRANSITION_SPEEDS)) {
+    throw new Error(`transitionSpeed must be one of ${Object.keys(MOTION_TRANSITION_SPEEDS).join(', ')}`);
+  }
+  return speed;
+}
+
+function parseLogoSrc(value: unknown): string | undefined {
+  if (value === undefined || String(value).trim() === '') return undefined;
+  const src = String(value).trim();
+  const name = uploadNameFromSrc(src);
+  if (!name) throw new Error('logoSrc must be /media/uploads/<safe-name>');
+  if (!IMAGE_EXTS.has(extname(name).toLowerCase())) {
+    throw new Error('logoSrc must be a still image (png/jpg/webp)');
+  }
+  return src;
+}
+
+function parseLogoPosition(value: unknown): MotionLogoPosition {
+  if (value === undefined || value === null || value === '') return 'top-right';
+  const position = String(value) as MotionLogoPosition;
+  if (!MOTION_LOGO_POSITIONS.includes(position)) {
+    throw new Error(`logoPosition must be one of ${MOTION_LOGO_POSITIONS.join(', ')}`);
+  }
+  return position;
+}
+
+function parseLogoSize(value: unknown): MotionLogoSize {
+  if (value === undefined || value === null || value === '') return 'medium';
+  const size = String(value) as MotionLogoSize;
+  if (!(size in MOTION_LOGO_SIZES)) {
+    throw new Error(`logoSize must be one of ${Object.keys(MOTION_LOGO_SIZES).join(', ')}`);
+  }
+  return size;
+}
+
+function parseLogoOpacity(value: unknown): number {
+  if (value === undefined || value === null || value === '') return 1;
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0 || v > 1) throw new Error('logoOpacity must be 0–1');
+  return v;
+}
+
+function parseQuality(value: unknown): MotionQuality {
+  if (value === undefined || value === null || value === '') return 'standard';
+  const quality = String(value) as MotionQuality;
+  if (!(quality in MOTION_QUALITIES)) {
+    throw new Error(`quality must be one of ${Object.keys(MOTION_QUALITIES).join(', ')}`);
+  }
+  return quality;
+}
+
+function parseCaptionColor(value: unknown): MotionCaptionColor {
+  if (value === undefined || value === null || value === '') return 'white';
+  const color = String(value) as MotionCaptionColor;
+  if (!MOTION_CAPTION_COLORS.includes(color)) {
+    throw new Error(`captionColor must be one of ${MOTION_CAPTION_COLORS.join(', ')}`);
+  }
+  return color;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -234,13 +416,29 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const audioSrc = parseAudioSrc(b.audioSrc, 'audioSrc');
   const musicSrc = parseAudioSrc(b.musicSrc, 'musicSrc');
   const musicVolume = parseMusicVolume(b.musicVolume);
-  const totalSeconds = motionTotalSeconds(scenes.map((sc) => sc.durationSeconds));
+  const transitionSpeed = parseTransitionSpeed(b.transitionSpeed);
+  const totalSeconds = motionTotalSeconds(
+    scenes.map((sc) => sc.durationSeconds), MOTION_TRANSITION_SPEEDS[transitionSpeed]);
   if (totalSeconds > MOTION_MAX_TOTAL_SECONDS) {
     throw new Error(`whole clip must be at most ${MOTION_MAX_TOTAL_SECONDS} seconds`);
   }
   const ratio = String(b.ratio ?? '9:16') as MotionRatio;
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
-  return { src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, durationSeconds, motion, ratio, totalSeconds };
+  return {
+    src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume,
+    durationSeconds, motion, ratio, quality: parseQuality(b.quality),
+    captionSize: parseCaptionSize(b.captionSize),
+    captionPosition: parseCaptionPosition(b.captionPosition),
+    captionBoxed: parseCaptionBoxed(b.captionBoxed),
+    captionColor: parseCaptionColor(b.captionColor),
+    transition: parseTransition(b.transition),
+    transitionSpeed,
+    logoSrc: parseLogoSrc(b.logoSrc),
+    logoPosition: parseLogoPosition(b.logoPosition),
+    logoSize: parseLogoSize(b.logoSize),
+    logoOpacity: parseLogoOpacity(b.logoOpacity),
+    totalSeconds,
+  };
 }
 
 function uploadNameFromSrc(src: string): string | null {
@@ -259,8 +457,11 @@ function uploadNameFromSrc(src: string): string | null {
  * ffmpeg filter: cover-crop the still to 2x the output (headroom so zoompan
  * stays smooth), then animate zoom/pan over exactly duration*fps frames.
  */
-export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSeconds: number): string {
-  const { width, height } = MOTION_RATIOS[ratio];
+export function motionFilter(
+  motion: MotionKind, ratio: MotionRatio, durationSeconds: number,
+  quality: MotionQuality = 'standard',
+): string {
+  const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * MOTION_FPS));
   const zoomStep = (0.5 / frames).toFixed(6);
   const panStep = (0.2 / frames).toFixed(6);
@@ -288,28 +489,63 @@ export function motionFilter(motion: MotionKind, ratio: MotionRatio, durationSec
 export function motionSequenceFilter(args: {
   scenes: { motion: MotionKind; durationSeconds: number }[];
   ratio: MotionRatio;
+  /** Output resolution (default standard). */
+  quality?: MotionQuality;
   hasAudio: boolean;
   /** Background music input follows the voice input (or scenes if no voice). */
   hasMusic?: boolean;
   musicVolume?: number;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
+  /** Scene-join look (default fade). */
+  transition?: MotionTransition;
+  /** Join overlap speed (default normal = 0.5s). */
+  transitionSpeed?: MotionTransitionSpeed;
+  /** Brand logo input follows scenes/voice/music; overlaid last. */
+  hasLogo?: boolean;
+  logoPosition?: MotionLogoPosition;
+  logoSize?: MotionLogoSize;
+  logoOpacity?: number;
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality)}`
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
   });
-  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds));
+  const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
+  const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds), overlap);
   let current = 'v0';
   for (let i = 1; i < args.scenes.length; i++) {
     const out = i === args.scenes.length - 1 ? 'vout' : `vx${i}`;
-    parts.push(`[${current}][v${i}]xfade=transition=fade:duration=${MOTION_CROSSFADE_SECONDS}:offset=${starts[i].toFixed(3)}[${out}]`);
+    parts.push(`[${current}][v${i}]xfade=transition=${args.transition ?? 'fade'}:duration=${overlap}:offset=${starts[i].toFixed(3)}[${out}]`);
     current = out;
   }
   if (args.scenes.length === 1) parts.push('[v0]null[vout]');
-  if (args.captionsFile) parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
-  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds));
+  let videoLabel = 'vout';
+  if (args.captionsFile) {
+    parts.push(`[vout]ass=filename='${args.captionsFile}'[vcap]`);
+    videoLabel = 'vcap';
+  }
+  if (args.hasLogo) {
+    // Logo input is last (after scenes, voice, music). Scale to a
+    // fraction of frame width keeping its aspect, apply opacity to its
+    // alpha (PNG transparency survives), overlay in the chosen corner
+    // above the captions.
+    const { width } = motionDimensions(args.ratio, args.quality);
+    const logoIdx = args.scenes.length + (args.hasAudio ? 1 : 0) + (args.hasMusic ? 1 : 0);
+    const logoWidth = Math.round(width * MOTION_LOGO_SIZES[args.logoSize ?? 'medium']);
+    const margin = Math.round(width * MOTION_LOGO_MARGIN);
+    const opacity = (args.logoOpacity ?? 1).toFixed(3);
+    const xy = {
+      'top-right': `W-w-${margin}:${margin}`,
+      'top-left': `${margin}:${margin}`,
+      'bottom-right': `W-w-${margin}:H-h-${margin}`,
+      'bottom-left': `${margin}:H-h-${margin}`,
+    }[args.logoPosition ?? 'top-right'];
+    parts.push(`[${logoIdx}:v]scale=${logoWidth}:-2,format=rgba,colorchannelmixer=aa=${opacity}[logo]`);
+    parts.push(`[${videoLabel}][logo]overlay=${xy}[vlogo]`);
+  }
+  const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds), overlap);
   const voiceIdx = args.scenes.length;
   const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
   if (args.hasAudio && !args.hasMusic) {
@@ -359,12 +595,29 @@ export async function renderMotionSequence(args: {
   /** Seconds per scene. */
   durationSeconds: number;
   ratio: MotionRatio;
+  quality?: MotionQuality;
+  captionSize?: MotionCaptionSize;
+  captionPosition?: MotionCaptionPosition;
+  captionBoxed?: boolean;
+  captionColor?: MotionCaptionColor;
+  transition?: MotionTransition;
+  transitionSpeed?: MotionTransitionSpeed;
+  logoPath?: string;
+  logoPosition?: MotionLogoPosition;
+  logoSize?: MotionLogoSize;
+  logoOpacity?: number;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
-  const total = motionTotalSeconds(sceneSeconds);
+  const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
+  const total = motionTotalSeconds(sceneSeconds, overlap);
   const ass = buildMotionAss({
     captions: args.scenes.map((s) => s.caption),
-    ratio: args.ratio, sceneSeconds,
+    ratio: args.ratio, quality: args.quality, sceneSeconds,
+    captionSize: args.captionSize,
+    captionPosition: args.captionPosition,
+    captionBoxed: args.captionBoxed,
+    captionColor: args.captionColor,
+    transitionSeconds: overlap,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -375,16 +628,23 @@ export async function renderMotionSequence(args: {
   for (const scene of args.scenes) ffmpegArgs.push('-loop', '1', '-i', scene.inputPath);
   if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
   if (args.musicPath) ffmpegArgs.push('-stream_loop', '-1', '-i', args.musicPath);
+  if (args.logoPath) ffmpegArgs.push('-loop', '1', '-i', args.logoPath);
   ffmpegArgs.push(
     '-filter_complex', motionSequenceFilter({
       scenes: args.scenes.map((s, i) => ({ motion: s.motion, durationSeconds: sceneSeconds[i] })),
-      ratio: args.ratio,
+      ratio: args.ratio, quality: args.quality,
       hasAudio: Boolean(args.audioPath),
       hasMusic: Boolean(args.musicPath),
       musicVolume: args.musicVolume,
       captionsFile: ass ? 'captions.ass' : undefined,
+      transition: args.transition,
+      transitionSpeed: args.transitionSpeed,
+      hasLogo: Boolean(args.logoPath),
+      logoPosition: args.logoPosition,
+      logoSize: args.logoSize,
+      logoOpacity: args.logoOpacity,
     }),
-    '-map', ass ? '[vcap]' : '[vout]',
+    '-map', args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
     ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-t', total.toFixed(3),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
@@ -463,9 +723,11 @@ export function motionVideoPlugin(): Plugin {
         }
         let audioPath: string | undefined;
         let musicPath: string | undefined;
+        let logoPath: string | undefined;
         for (const [src, assign] of [
           [request.audioSrc, (v: string) => { audioPath = v; }],
           [request.musicSrc, (v: string) => { musicPath = v; }],
+          [request.logoSrc, (v: string) => { logoPath = v; }],
         ] as const) {
           if (!src) continue;
           const name = uploadNameFromSrc(src) as string;
@@ -488,6 +750,17 @@ export function motionVideoPlugin(): Plugin {
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
+            quality: request.quality,
+            captionSize: request.captionSize,
+            captionPosition: request.captionPosition,
+            captionBoxed: request.captionBoxed,
+            captionColor: request.captionColor,
+            transition: request.transition,
+            transitionSpeed: request.transitionSpeed,
+            logoPath,
+            logoPosition: request.logoPosition,
+            logoSize: request.logoSize,
+            logoOpacity: request.logoOpacity,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -499,8 +772,20 @@ export function motionVideoPlugin(): Plugin {
             hasAudio: Boolean(audioPath),
             hasMusic: Boolean(musicPath),
             hasCaptions: request.scenes.some((s) => s.caption),
+            captionSize: request.captionSize,
+            captionPosition: request.captionPosition,
+            captionBoxed: request.captionBoxed,
+            captionColor: request.captionColor,
+            transition: request.transition,
+            transitionSpeed: request.transitionSpeed,
+            hasLogo: Boolean(logoPath),
+            logoPosition: request.logoPosition,
+            logoSize: request.logoSize,
+            logoOpacity: request.logoOpacity,
             motion: request.motion,
             ratio: request.ratio,
+            quality: request.quality,
+            ...motionDimensions(request.ratio, request.quality),
           });
         } catch (err) {
           await unlink(partPath).catch(() => undefined);

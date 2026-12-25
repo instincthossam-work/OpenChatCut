@@ -1,4 +1,4 @@
-import type { MotionKind } from './motion';
+import type { MotionKind, MotionTransitionSpeed } from './motion';
 
 /**
  * One scene instance in the local motion-video sequence. Scenes are
@@ -20,6 +20,13 @@ export const MOTION_SCENE_LIMIT = 12;
 export const MOTION_SCENE_MIN_SECONDS = 1;
 export const MOTION_SCENE_MAX_SECONDS = 30;
 export const MOTION_CROSSFADE_SECONDS = 0.5;
+/** Overlap seconds per transition speed; all stay under the 1s scene minimum. */
+export const MOTION_TRANSITION_SPEED_SECONDS: Record<MotionTransitionSpeed, number> = {
+  fast: 0.2, normal: MOTION_CROSSFADE_SECONDS, slow: 0.8,
+};
+export function motionCrossfadeSeconds(speed?: MotionTransitionSpeed): number {
+  return MOTION_TRANSITION_SPEED_SECONDS[speed ?? 'normal'];
+}
 export const MOTION_MAX_TOTAL_SECONDS = 120;
 
 export function addScene(
@@ -70,10 +77,13 @@ export function distributeScript(
   return scenes.map((s, i) => (parts[i] ? { ...s, caption: parts[i].slice(0, 280) } : s));
 }
 
-export function motionDraftTotal(scenes: MotionSceneDraft[], defaultSeconds: number): number {
+export function motionDraftTotal(
+  scenes: MotionSceneDraft[], defaultSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
+): number {
   if (scenes.length === 0) return 0;
   const sum = scenes.reduce((acc, s) => acc + (s.seconds || defaultSeconds), 0);
-  return sum - (scenes.length - 1) * MOTION_CROSSFADE_SECONDS;
+  return sum - (scenes.length - 1) * crossfadeSeconds;
 }
 
 /**
@@ -85,13 +95,14 @@ export function motionDraftTotal(scenes: MotionSceneDraft[], defaultSeconds: num
  */
 export function fitScenesToAudio(
   scenes: MotionSceneDraft[], audioSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): MotionSceneDraft[] | null {
   const n = scenes.length;
   if (n === 0 || !Number.isFinite(audioSeconds) || audioSeconds <= 0) return null;
   if (audioSeconds > MOTION_MAX_TOTAL_SECONDS) return null;
   // Scene durations overlap by the crossfade, so they must sum to more
   // than the audible length.
-  const target = audioSeconds + (n - 1) * MOTION_CROSSFADE_SECONDS;
+  const target = audioSeconds + (n - 1) * crossfadeSeconds;
   if (target < n * MOTION_SCENE_MIN_SECONDS || target > n * MOTION_SCENE_MAX_SECONDS) return null;
 
   const weights = scenes.map((s) => Math.max(8, s.caption.trim().length));
@@ -136,4 +147,106 @@ export function fitScenesToAudio(
   }
   if (drift !== 0) return null;
   return scenes.map((s, i) => ({ ...s, seconds: rounded[i] }));
+}
+
+/**
+ * Undo/redo snapshot for a bulk scene rewrite (script distribution,
+ * audio-duration fit, SRT import, scene deletion). Identity-checked: undo only applies
+ * while the scenes are exactly the rewrite's result, and redo only
+ * while they are exactly the restored original — any manual edit in
+ * between makes both no-ops, so undo never clobbers later work.
+ */
+export type MotionBulkKind = 'script' | 'audio-fit' | 'srt' | 'scene-delete';
+export interface MotionBulkUndo {
+  kind: MotionBulkKind;
+  before: MotionSceneDraft[];
+  after: MotionSceneDraft[];
+}
+
+function sameScenes(a: MotionSceneDraft[], b: MotionSceneDraft[]): boolean {
+  return a.length === b.length && a.every((s, i) => {
+    const o = b[i];
+    return s.id === o.id && s.src === o.src && s.name === o.name
+      && s.caption === o.caption && s.motion === o.motion && s.seconds === o.seconds;
+  });
+}
+
+/** Null when the rewrite changed nothing (no undo button to offer). */
+export function createMotionBulkUndo(
+  kind: MotionBulkKind, before: MotionSceneDraft[], after: MotionSceneDraft[],
+): MotionBulkUndo | null {
+  if (before === after || sameScenes(before, after)) return null;
+  return { kind, before, after };
+}
+
+export function undoMotionBulk(
+  current: MotionSceneDraft[], undo: MotionBulkUndo | null,
+): MotionSceneDraft[] | null {
+  return undo && current === undo.after ? undo.before : null;
+}
+
+export function redoMotionBulk(
+  current: MotionSceneDraft[], undo: MotionBulkUndo | null,
+): MotionSceneDraft[] | null {
+  return undo && current === undo.before ? undo.after : null;
+}
+
+/**
+ * Multi-step undo/redo history over bulk rewrites (capped). `past` and
+ * `future` are stacks whose last entry is the next undo/redo. The same
+ * identity check applies per step: undo only while the scenes are
+ * exactly the top entry's result, redo only while they are exactly its
+ * original — a manual edit in between disables both, so history never
+ * clobbers later work. Applying a new rewrite clears the redo stack,
+ * and a rewrite whose starting point is not the previous entry's
+ * result (manual edits happened in between) drops the now-unreachable
+ * older entries instead of offering undo steps that cannot apply.
+ */
+export const MOTION_BULK_HISTORY_LIMIT = 20;
+export interface MotionBulkHistory {
+  past: MotionBulkUndo[];
+  future: MotionBulkUndo[];
+}
+
+export const emptyMotionBulkHistory: MotionBulkHistory = { past: [], future: [] };
+
+export function pushMotionBulkHistory(
+  history: MotionBulkHistory, kind: MotionBulkKind,
+  before: MotionSceneDraft[], after: MotionSceneDraft[],
+): MotionBulkHistory {
+  const entry = createMotionBulkUndo(kind, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && top.after === before ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_BULK_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionBulkHistoryStep {
+  scenes: MotionSceneDraft[];
+  history: MotionBulkHistory;
+  kind: MotionBulkKind;
+}
+
+export function undoMotionBulkHistory(
+  current: MotionSceneDraft[], history: MotionBulkHistory,
+): MotionBulkHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || current !== entry.after) return null;
+  return {
+    scenes: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+  };
+}
+
+export function redoMotionBulkHistory(
+  current: MotionSceneDraft[], history: MotionBulkHistory,
+): MotionBulkHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || current !== entry.before) return null;
+  return {
+    scenes: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+  };
 }

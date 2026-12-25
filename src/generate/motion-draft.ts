@@ -1,4 +1,8 @@
-import type { MotionKind, MotionRatio } from './motion';
+import type {
+  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
+  MotionLogoPosition, MotionLogoSize, MotionQuality,
+  MotionRatio, MotionTransition, MotionTransitionSpeed,
+} from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
   type MotionSceneDraft,
@@ -21,21 +25,44 @@ export interface MotionDraft {
   musicVolume: number;
   motion: MotionKind;
   ratio: MotionRatio;
+  quality: MotionQuality;
   seconds: number;
   script: string;
+  captionSize: MotionCaptionSize;
+  captionPosition: MotionCaptionPosition;
+  captionBoxed: boolean;
+  captionColor: MotionCaptionColor;
+  transition: MotionTransition;
+  transitionSpeed: MotionTransitionSpeed;
+  logoSrc: string;
+  logoPosition: MotionLogoPosition;
+  logoSize: MotionLogoSize;
+  /** Logo opacity percent 10–100. */
+  logoOpacity: number;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
 
 const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
+const QUALITIES: MotionQuality[] = ['standard', 'high'];
+const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
+const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
+const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
+const TRANSITIONS: MotionTransition[] = ['fade', 'fadeblack', 'fadewhite', 'slideleft'];
+const TRANSITION_SPEEDS: MotionTransitionSpeed[] = ['fast', 'normal', 'slow'];
+const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
+const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
-    motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
+    motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
+    captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
+    captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
+    logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
   };
 }
 
@@ -82,9 +109,29 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? clamp(Math.round(d.musicVolume), 0, 100) : base.musicVolume,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
+    quality: QUALITIES.includes(d.quality as MotionQuality)
+      ? (d.quality as MotionQuality) : base.quality,
     seconds: typeof d.seconds === 'number' && Number.isFinite(d.seconds)
       ? clamp(d.seconds, MOTION_SCENE_MIN_SECONDS, MOTION_SCENE_MAX_SECONDS) : base.seconds,
     script: typeof d.script === 'string' ? d.script.slice(0, SCRIPT_MAX) : '',
+    captionSize: CAPTION_SIZES.includes(d.captionSize as MotionCaptionSize)
+      ? (d.captionSize as MotionCaptionSize) : base.captionSize,
+    captionPosition: CAPTION_POSITIONS.includes(d.captionPosition as MotionCaptionPosition)
+      ? (d.captionPosition as MotionCaptionPosition) : base.captionPosition,
+    captionBoxed: d.captionBoxed === true,
+    captionColor: CAPTION_COLORS.includes(d.captionColor as MotionCaptionColor)
+      ? (d.captionColor as MotionCaptionColor) : base.captionColor,
+    transition: TRANSITIONS.includes(d.transition as MotionTransition)
+      ? (d.transition as MotionTransition) : base.transition,
+    transitionSpeed: TRANSITION_SPEEDS.includes(d.transitionSpeed as MotionTransitionSpeed)
+      ? (d.transitionSpeed as MotionTransitionSpeed) : base.transitionSpeed,
+    logoSrc: isDurableSrc(d.logoSrc) ? d.logoSrc : '',
+    logoPosition: LOGO_POSITIONS.includes(d.logoPosition as MotionLogoPosition)
+      ? (d.logoPosition as MotionLogoPosition) : base.logoPosition,
+    logoSize: LOGO_SIZES.includes(d.logoSize as MotionLogoSize)
+      ? (d.logoSize as MotionLogoSize) : base.logoSize,
+    logoOpacity: typeof d.logoOpacity === 'number' && Number.isFinite(d.logoOpacity)
+      ? clamp(Math.round(d.logoOpacity), 10, 100) : base.logoOpacity,
   };
 }
 
@@ -105,8 +152,19 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicVolume: draft.musicVolume,
     motion: draft.motion,
     ratio: draft.ratio,
+    quality: draft.quality,
     seconds: draft.seconds,
     script: draft.script.slice(0, SCRIPT_MAX),
+    captionSize: draft.captionSize,
+    captionPosition: draft.captionPosition,
+    captionBoxed: draft.captionBoxed,
+    captionColor: draft.captionColor,
+    transition: draft.transition,
+    transitionSpeed: draft.transitionSpeed,
+    logoSrc: isDurableSrc(draft.logoSrc) ? draft.logoSrc : '',
+    logoPosition: draft.logoPosition,
+    logoSize: draft.logoSize,
+    logoOpacity: draft.logoOpacity,
   };
 }
 
@@ -339,5 +397,214 @@ export function mergeMotionDraftLibrary(
   return {
     library,
     importedCount: library.filter((e) => names.has(e.name)).length,
+  };
+}
+
+/**
+ * Undo/redo for whole-draft replacement (clear, open a named draft,
+ * import a draft file): those replace scenes/script/settings at once,
+ * so the previous draft is kept until the current one changes any
+ * other way. Validity is a deep equality check against the snapshot,
+ * so a later manual edit disables undo instead of being clobbered.
+ * A replacement that changes nothing creates no undo.
+ */
+export type MotionDraftUndoKind = 'clear' | 'open' | 'import';
+
+export interface MotionDraftUndo {
+  kind: MotionDraftUndoKind;
+  before: MotionDraft;
+  after: MotionDraft;
+}
+
+const sameDraft = (a: MotionDraft, b: MotionDraft): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftUndo(
+  kind: MotionDraftUndoKind, before: MotionDraft, after: MotionDraft,
+): MotionDraftUndo | null {
+  return sameDraft(before, after) ? null : { kind, before, after };
+}
+
+/** The draft to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.after) ? undo.before : null;
+}
+
+/** The draft to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraft(
+  current: MotionDraft, undo: MotionDraftUndo | null,
+): MotionDraft | null {
+  return undo && sameDraft(current, undo.before) ? undo.after : null;
+}
+
+/**
+ * Undo/redo for draft-library changes (delete a saved draft, save over
+ * a same-named draft, import a whole library file): those rewrite the
+ * on-device library at once, so the previous library is kept until it
+ * changes any other way. Validity is a deep equality check against the
+ * snapshot, so a later library change disables undo instead of being
+ * clobbered. A change that alters nothing creates no undo. Restoring
+ * goes through the same sanitization as storage before persisting.
+ */
+export type MotionDraftLibraryUndoKind = 'delete' | 'save' | 'library-import';
+
+export interface MotionDraftLibraryUndo {
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+  before: NamedMotionDraft[];
+  after: NamedMotionDraft[];
+}
+
+const sameLibrary = (a: NamedMotionDraft[], b: NamedMotionDraft[]): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+export function createMotionDraftLibraryUndo(
+  kind: MotionDraftLibraryUndoKind, name: string,
+  before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryUndo | null {
+  return sameLibrary(before, after) ? null : { kind, name, before, after };
+}
+
+/** The library to restore on undo, or null when undo no longer applies. */
+export function undoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.after) ? undo.before : null;
+}
+
+/** The library to reapply on redo, or null when redo no longer applies. */
+export function redoMotionDraftLibrary(
+  current: NamedMotionDraft[], undo: MotionDraftLibraryUndo | null,
+): NamedMotionDraft[] | null {
+  return undo && sameLibrary(current, undo.before) ? undo.after : null;
+}
+
+/** Persist a restored library (sanitized like storage) and return it. */
+export function restoreMotionDraftLibrary(
+  library: NamedMotionDraft[],
+  storage: DraftStorage | undefined = defaultStorage(),
+): NamedMotionDraft[] {
+  const clean = parseMotionDraftLibrary(JSON.stringify({
+    version: 1,
+    drafts: library.map((e) => ({ name: e.name, savedAt: e.savedAt, draft: storedDraft(e.draft) })),
+  }));
+  persistLibrary(clean, storage);
+  return clean;
+}
+
+/**
+ * Multi-step undo/redo histories over whole-draft replacements and
+ * library changes (capped), mirroring the bulk scene history. `past`
+ * and `future` are stacks whose last entry is the next undo/redo.
+ * The same deep-equality check applies per step: undo only while the
+ * current draft/library is exactly the top entry's result, redo only
+ * while it is exactly its original — a manual edit in between disables
+ * both, so history never clobbers later work. Applying a new change
+ * clears the redo stack, and a change whose starting point is not the
+ * previous entry's result (manual edits happened in between) drops the
+ * now-unreachable older entries instead of offering undo steps that
+ * cannot apply. A change that alters nothing leaves history untouched.
+ */
+export const MOTION_DRAFT_HISTORY_LIMIT = 20;
+
+export interface MotionDraftHistory {
+  past: MotionDraftUndo[];
+  future: MotionDraftUndo[];
+}
+
+export const emptyMotionDraftHistory: MotionDraftHistory = { past: [], future: [] };
+
+export function pushMotionDraftHistory(
+  history: MotionDraftHistory, kind: MotionDraftUndoKind,
+  before: MotionDraft, after: MotionDraft,
+): MotionDraftHistory {
+  const entry = createMotionDraftUndo(kind, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameDraft(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftHistoryStep {
+  draft: MotionDraft;
+  history: MotionDraftHistory;
+  kind: MotionDraftUndoKind;
+}
+
+export function undoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameDraft(current, entry.after)) return null;
+  return {
+    draft: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+  };
+}
+
+export function redoMotionDraftHistory(
+  current: MotionDraft, history: MotionDraftHistory,
+): MotionDraftHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameDraft(current, entry.before)) return null;
+  return {
+    draft: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+  };
+}
+
+export interface MotionDraftLibraryHistory {
+  past: MotionDraftLibraryUndo[];
+  future: MotionDraftLibraryUndo[];
+}
+
+export const emptyMotionDraftLibraryHistory: MotionDraftLibraryHistory =
+  { past: [], future: [] };
+
+export function pushMotionDraftLibraryHistory(
+  history: MotionDraftLibraryHistory, kind: MotionDraftLibraryUndoKind,
+  name: string, before: NamedMotionDraft[], after: NamedMotionDraft[],
+): MotionDraftLibraryHistory {
+  const entry = createMotionDraftLibraryUndo(kind, name, before, after);
+  if (!entry) return history;
+  const top = history.past[history.past.length - 1];
+  const past = top && sameLibrary(top.after, before) ? [...history.past, entry] : [entry];
+  return { past: past.slice(-MOTION_DRAFT_HISTORY_LIMIT), future: [] };
+}
+
+export interface MotionDraftLibraryHistoryStep {
+  library: NamedMotionDraft[];
+  history: MotionDraftLibraryHistory;
+  kind: MotionDraftLibraryUndoKind;
+  name: string;
+}
+
+export function undoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.past[history.past.length - 1];
+  if (!entry || !sameLibrary(current, entry.after)) return null;
+  return {
+    library: entry.before,
+    history: { past: history.past.slice(0, -1), future: [...history.future, entry] },
+    kind: entry.kind,
+    name: entry.name,
+  };
+}
+
+export function redoMotionDraftLibraryHistory(
+  current: NamedMotionDraft[], history: MotionDraftLibraryHistory,
+): MotionDraftLibraryHistoryStep | null {
+  const entry = history.future[history.future.length - 1];
+  if (!entry || !sameLibrary(current, entry.before)) return null;
+  return {
+    library: entry.after,
+    history: { past: [...history.past, entry], future: history.future.slice(0, -1) },
+    kind: entry.kind,
+    name: entry.name,
   };
 }

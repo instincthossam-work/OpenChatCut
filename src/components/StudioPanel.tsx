@@ -9,22 +9,51 @@ import type { MobileUploadRecord } from '../media/mobileUploadApi';
 import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
-import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
 import {
-  MOTION_SCENE_LIMIT, addScene, distributeScript as spreadScript, duplicateScene,
-  fitScenesToAudio, motionDraftTotal, moveScene, removeScene, updateScene,
-  type MotionSceneDraft,
+  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
+  type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
+  type MotionTransitionSpeed,
+  type MotionCaptionSize, type MotionQuality,
+  type MotionKind, type MotionRatio,
+} from '../generate/motion';
+import {
+  MOTION_SCENE_LIMIT, addScene,
+  distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
+  fitScenesToAudio, motionCrossfadeSeconds, motionDraftTotal, moveScene, pushMotionBulkHistory,
+  redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
+  type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
-  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  emptyMotionDraft, emptyMotionDraftHistory, emptyMotionDraftLibraryHistory,
+  exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
   parseMotionDraftFile, parseMotionDraftLibraryFile,
+  pushMotionDraftHistory, pushMotionDraftLibraryHistory,
+  redoMotionDraftHistory, redoMotionDraftLibraryHistory,
+  restoreMotionDraftLibrary,
   saveMotionDraft, saveNamedMotionDraft,
-  type MotionDraft, type NamedMotionDraft,
+  undoMotionDraftHistory, undoMotionDraftLibraryHistory,
+  type MotionDraft, type MotionDraftHistory,
+  type MotionDraftLibraryHistory, type MotionDraftLibraryUndoKind,
+  type MotionDraftUndoKind,
+  type NamedMotionDraft,
 } from '../generate/motion-draft';
-import { buildMotionSrt, hasMotionCaptions } from '../generate/motion-srt';
+import {
+  MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, buildMotionVtt,
+  hasMotionCaptions,
+  type MotionSrtImport,
+} from '../generate/motion-srt';
+import {
+  pickStudioHistory, resolveStudioHistoryShortcut, touchStudioHistoryOrder,
+  type StudioHistoryId,
+} from '../generate/studio-history-shortcut';
+import {
+  captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText,
+  resolveCaptionPreviewSceneIndex,
+  stepCaptionPreviewSceneIndex,
+} from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -59,8 +88,27 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
+  const [motionQuality, setMotionQuality] =
+    useState<MotionQuality>(initialDraft.quality);
   const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
   const [motionScript, setMotionScript] = useState(initialDraft.script);
+  const [captionSize, setCaptionSize] = useState<MotionCaptionSize>(initialDraft.captionSize);
+  const [captionPosition, setCaptionPosition] =
+    useState<MotionCaptionPosition>(initialDraft.captionPosition);
+  const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
+  const [captionColor, setCaptionColor] =
+    useState<MotionCaptionColor>(initialDraft.captionColor);
+  const [motionTransition, setMotionTransition] =
+    useState<MotionTransition>(initialDraft.transition);
+  const [motionTransitionSpeed, setMotionTransitionSpeed] =
+    useState<MotionTransitionSpeed>(initialDraft.transitionSpeed);
+  const [motionLogo, setMotionLogo] = useState(initialDraft.logoSrc);
+  const [logoPosition, setLogoPosition] =
+    useState<MotionLogoPosition>(initialDraft.logoPosition);
+  const [logoSize, setLogoSize] = useState<MotionLogoSize>(initialDraft.logoSize);
+  const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
+  const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
+  const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -68,36 +116,162 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
+      captionSize, captionPosition, captionBoxed, captionColor,
+      transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+      logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
-    motionKind, motionRatio, motionSeconds, motionScript]);
+    motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
+    captionSize, captionPosition, captionBoxed, captionColor,
+    motionTransition, motionTransitionSpeed,
+    motionLogo, logoPosition, logoSize, logoOpacity]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
+    setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
+    setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
+    setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
+    setMotionTransition(draft.transition);
+    setMotionTransitionSpeed(draft.transitionSpeed);
+    setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
+    setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
+  };
+  const currentDraft = (): MotionDraft => ({
+    scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    quality: motionQuality,
+    seconds: motionSeconds, script: motionScript,
+    captionSize, captionPosition, captionBoxed, captionColor,
+    transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+    logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
+  });
+
+  // Touch order across the three studio histories, so Ctrl+Z inside
+  // the panel answers with the most recent operation overall (see
+  // studio-history-shortcut). Marked only when a step really lands.
+  const [historyOrder, setHistoryOrder] = useState<StudioHistoryId[]>([]);
+  const markHistory = (id: StudioHistoryId) =>
+    setHistoryOrder((cur) => touchStudioHistoryOrder(cur, id));
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // Multi-step undo/redo history for whole-draft replacement (clear,
+  // open a named draft, import a draft file): each step is kept until
+  // the current draft changes any other way (deep equality check in
+  // motion-draft), so undo can never clobber a later manual edit, and
+  // consecutive replacements step back one at a time.
+  const [draftHistory, setDraftHistory] =
+    useState<MotionDraftHistory>(emptyMotionDraftHistory);
+  const draftUndoTop = draftHistory.past[draftHistory.past.length - 1];
+  const draftRedoTop = draftHistory.future[draftHistory.future.length - 1];
+  const DRAFT_UNDO_LABELS: Record<MotionDraftUndoKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    clear: {
+      undo: '撤销清空草稿', redo: '重做清空草稿',
+      undone: '已撤销清空，之前的草稿已恢复', redone: '已重做清空草稿',
+    },
+    open: {
+      undo: '撤销打开草稿', redo: '重做打开草稿',
+      undone: '已撤销打开草稿，之前的草稿已恢复', redone: '已重做打开草稿',
+    },
+    import: {
+      undo: '撤销导入草稿', redo: '重做导入草稿',
+      undone: '已撤销导入草稿，之前的草稿已恢复', redone: '已重做导入草稿',
+    },
+  };
+  const replaceDraft = (kind: MotionDraftUndoKind, draft: MotionDraft) => {
+    const next = pushMotionDraftHistory(draftHistory, kind, currentDraft(), draft);
+    if (next !== draftHistory) markHistory('draft');
+    setDraftHistory(next);
+    applyDraft(draft);
+  };
+  const undoDraftReplace = () => {
+    const step = undoMotionDraftHistory(currentDraft(), draftHistory);
+    if (!step) return;
+    markHistory('draft');
+    setDraftHistory(step.history);
+    applyDraft(step.draft);
+    setMessage(t(DRAFT_UNDO_LABELS[step.kind].undone));
+  };
+  const redoDraftReplace = () => {
+    const step = redoMotionDraftHistory(currentDraft(), draftHistory);
+    if (!step) return;
+    markHistory('draft');
+    setDraftHistory(step.history);
+    applyDraft(step.draft);
+    setMessage(t(DRAFT_UNDO_LABELS[step.kind].redone));
   };
 
   const clearDraft = () => {
     clearMotionDraft();
-    applyDraft(emptyMotionDraft());
+    replaceDraft('clear', emptyMotionDraft());
   };
 
   // Named drafts on this device, so several shorts sequences can coexist
   // instead of the single autosave being overwritten by the next idea.
   const [draftLibrary, setDraftLibrary] = useState<NamedMotionDraft[]>(loadMotionDraftLibrary);
   const [draftName, setDraftName] = useState('');
+  // Multi-step undo/redo history for library changes (delete, save
+  // over a name, import a library file): each step is kept until the
+  // library changes any other way (deep equality check in
+  // motion-draft), so undo can never clobber a later save/delete, and
+  // consecutive changes step back one at a time. Shown even when the
+  // library is empty (deleting the last draft must still be undoable).
+  const [libraryHistory, setLibraryHistory] =
+    useState<MotionDraftLibraryHistory>(emptyMotionDraftLibraryHistory);
+  const libraryUndoTop = libraryHistory.past[libraryHistory.past.length - 1];
+  const libraryRedoTop = libraryHistory.future[libraryHistory.future.length - 1];
+  const LIBRARY_UNDO_LABELS: Record<MotionDraftLibraryUndoKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    delete: {
+      undo: '撤销删除草稿', redo: '重做删除草稿',
+      undone: '已撤销删除，草稿「{name}」已恢复', redone: '已重做删除草稿「{name}」',
+    },
+    save: {
+      undo: '撤销保存草稿', redo: '重做保存草稿',
+      undone: '已撤销保存草稿「{name}」，草稿库已恢复', redone: '已重做保存草稿「{name}」',
+    },
+    'library-import': {
+      undo: '撤销导入草稿库', redo: '重做导入草稿库',
+      undone: '已撤销导入草稿库，草稿库已恢复', redone: '已重做导入草稿库',
+    },
+  };
+  const applyLibraryChange = (
+    kind: MotionDraftLibraryUndoKind, name: string, after: NamedMotionDraft[],
+  ) => {
+    const next = pushMotionDraftLibraryHistory(
+      libraryHistory, kind, name, draftLibrary, after);
+    if (next !== libraryHistory) markHistory('library');
+    setLibraryHistory(next);
+    setDraftLibrary(after);
+  };
+  const undoLibraryChange = () => {
+    const step = undoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
+    if (!step) return;
+    markHistory('library');
+    setLibraryHistory(step.history);
+    setDraftLibrary(restoreMotionDraftLibrary(step.library));
+    setMessage(t(LIBRARY_UNDO_LABELS[step.kind].undone, { name: step.name }));
+  };
+  const redoLibraryChange = () => {
+    const step = redoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
+    if (!step) return;
+    markHistory('library');
+    setLibraryHistory(step.history);
+    setDraftLibrary(restoreMotionDraftLibrary(step.library));
+    setMessage(t(LIBRARY_UNDO_LABELS[step.kind].redone, { name: step.name }));
+  };
   const importInputRef = useRef<HTMLInputElement>(null);
   const saveNamedDraft = () => {
-    const library = saveNamedMotionDraft(draftName, {
-      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
-      seconds: motionSeconds, script: motionScript,
-    });
+    const library = saveNamedMotionDraft(draftName, currentDraft());
     if (library) {
-      setDraftLibrary(library);
+      applyLibraryChange('save', library[0].name, library);
       setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
       setDraftName('');
     }
@@ -105,11 +279,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
   // Draft file export/import moves a sequence between devices as JSON.
   // The file holds /media/ paths only, not the image/audio bytes.
-  const currentDraft = (): MotionDraft => ({
-    scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
-    seconds: motionSeconds, script: motionScript,
-  });
   const downloadText = (fileName: string, text: string, type: string) => {
     const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
@@ -128,10 +297,114 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // Sidecar SRT with the exact burned-caption timing, for upload as a
   // real subtitle track. BOM helps Windows players read Arabic UTF-8.
   const downloadSrtFile = () => {
-    const srt = buildMotionSrt(motionScenes, motionSeconds);
+    const srt = buildMotionSrt(motionScenes, motionSeconds, crossfadeSeconds);
     if (!srt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
+  };
+  // Same cues/timing as WebVTT for web players/platforms that prefer it.
+  const downloadVttFile = () => {
+    const vtt = buildMotionVtt(motionScenes, motionSeconds, crossfadeSeconds);
+    if (!vtt) return;
+    const base = motionDraftFileName(draftName).replace(/\.json$/, '');
+    downloadText(`${base}.vtt`, vtt, 'text/vtt;charset=utf-8');
+  };
+  // SRT import spreads an external subtitle file over the scenes,
+  // replacing current captions; durations stay as they are.
+  const srtInputRef = useRef<HTMLInputElement>(null);
+  const [srtFitDurations, setSrtFitDurations] = useState(false);
+  // Import is previewed first: choosing a file only computes the
+  // result against the current scenes; nothing changes until the
+  // user applies it. Editing scenes meanwhile invalidates the
+  // preview (base identity check) instead of clobbering the edit.
+  const [srtPreview, setSrtPreview] = useState<{
+    base: MotionSceneDraft[]; fileName: string;
+    fitDurations: boolean; result: MotionSrtImport;
+  } | null>(null);
+  const importSrtFile = async (file: File | undefined) => {
+    if (!file) return;
+    const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
+      ? await file.text().catch(() => null) : null;
+    const applied = applyMotionSrt(motionScenes, motionSeconds, raw,
+      { fitDurations: srtFitDurations, crossfadeSeconds });
+    if (!applied) {
+      setSrtPreview(null);
+      setMessage(t('SRT 文件无效，未导入任何内容'));
+      return;
+    }
+    setSrtPreview({
+      base: motionScenes, fileName: file.name,
+      fitDurations: srtFitDurations, result: applied,
+    });
+  };
+  // Multi-step undo/redo history for bulk scene rewrites (SRT import,
+  // script spread, audio-duration fit, scene deletion): each step is
+  // identity-checked (same as the SRT preview), so undo can never
+  // clobber a later manual edit, and consecutive rewrites step back
+  // one at a time instead of only the latest being reversible.
+  const [bulkHistory, setBulkHistory] =
+    useState<MotionBulkHistory>(emptyMotionBulkHistory);
+  const bulkUndoTop = bulkHistory.past[bulkHistory.past.length - 1];
+  const bulkRedoTop = bulkHistory.future[bulkHistory.future.length - 1];
+  const BULK_LABELS: Record<MotionBulkKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    srt: {
+      undo: '撤销 SRT 导入', redo: '重做 SRT 导入',
+      undone: '已撤销 SRT 导入，场景字幕与时长已恢复', redone: '已重做 SRT 导入',
+    },
+    script: {
+      undo: '撤销脚本分配', redo: '重做脚本分配',
+      undone: '已撤销脚本分配，场景字幕已恢复', redone: '已重做脚本分配',
+    },
+    'audio-fit': {
+      undo: '撤销按音频调整时长', redo: '重做按音频调整时长',
+      undone: '已撤销按音频调整时长，场景时长已恢复', redone: '已重做按音频调整时长',
+    },
+    'scene-delete': {
+      undo: '撤销删除场景', redo: '重做删除场景',
+      undone: '已撤销删除，场景已恢复', redone: '已重做删除场景',
+    },
+  };
+  const applyBulk = (kind: MotionBulkKind, after: MotionSceneDraft[]) => {
+    const next = pushMotionBulkHistory(bulkHistory, kind, motionScenes, after);
+    if (next !== bulkHistory) markHistory('bulk');
+    setBulkHistory(next);
+    setMotionScenes(after);
+  };
+  const undoBulk = () => {
+    const step = undoMotionBulkHistory(motionScenes, bulkHistory);
+    if (!step) return;
+    markHistory('bulk');
+    setBulkHistory(step.history);
+    setMotionScenes(step.scenes);
+    setMessage(t(BULK_LABELS[step.kind].undone));
+  };
+  const redoBulk = () => {
+    const step = redoMotionBulkHistory(motionScenes, bulkHistory);
+    if (!step) return;
+    markHistory('bulk');
+    setBulkHistory(step.history);
+    setMotionScenes(step.scenes);
+    setMessage(t(BULK_LABELS[step.kind].redone));
+  };
+  const applySrtPreview = () => {
+    if (!srtPreview || srtPreview.base !== motionScenes) return;
+    const applied = srtPreview.result;
+    const fitDurations = srtPreview.fitDurations;
+    setSrtPreview(null);
+    applyBulk('srt', applied.scenes);
+    if (fitDurations) {
+      setMessage(applied.durationsFitted
+        ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
+        : t('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
+          { n: applied.appliedCues }));
+      return;
+    }
+    setMessage(applied.skippedCues > 0
+      ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
+        { n: applied.appliedCues, m: applied.skippedCues })
+      : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
   };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
@@ -140,7 +413,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const libraryFile = parseMotionDraftLibraryFile(raw);
     if (libraryFile) {
       const merged = mergeMotionDraftLibrary(libraryFile);
-      setDraftLibrary(merged.library);
+      applyLibraryChange('library-import', '', merged.library);
       setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
       return;
     }
@@ -149,10 +422,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       setMessage(t('草稿文件无效，未导入任何内容'));
       return;
     }
-    applyDraft(imported.draft);
+    replaceDraft('import', imported.draft);
     if (imported.name) {
       const library = saveNamedMotionDraft(imported.name, imported.draft);
-      if (library) setDraftLibrary(library);
+      if (library) applyLibraryChange('save', imported.name, library);
       setMessage(t('已导入草稿「{name}」', { name: imported.name }));
     } else {
       setMessage(t('已导入草稿'));
@@ -173,15 +446,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
   const newSceneId = () => crypto.randomUUID?.()
     ?? `scene_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const motionTotal = motionDraftTotal(motionScenes, motionSeconds);
+  const motionTotal = motionDraftTotal(motionScenes, motionSeconds, crossfadeSeconds);
   const selectedAudio = poolAudio.find((a) => a.src === motionAudio);
   const audioSeconds = selectedAudio && state?.fps
     ? selectedAudio.durationInFrames / state.fps : 0;
   // Spread the voice track over the scenes (caption-weighted) so the clip
   // ends with the audio instead of trimming or padding it.
   const fitToAudio = () => {
-    const fitted = fitScenesToAudio(motionScenes, audioSeconds);
-    if (fitted) { setMotionScenes(fitted); setMessage(''); }
+    const fitted = fitScenesToAudio(motionScenes, audioSeconds, crossfadeSeconds);
+    if (fitted) { applyBulk('audio-fit', fitted); setMessage(''); }
     else setMessage(t('音频太短或太长，无法分配到这些场景'));
   };
 
@@ -223,6 +496,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
+          quality: motionQuality,
+          captionSize, captionPosition, captionBoxed, captionColor,
+          transition: motionTransition, transitionSpeed: motionTransitionSpeed,
+          logoSrc: motionLogo || undefined, logoPosition, logoSize,
+          logoOpacity: logoOpacity / 100,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -247,8 +525,55 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     } finally { setBusy(false); }
   };
 
+  // Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y inside the motion studio undo and
+  // redo studio operations (most recent first across scenes, draft
+  // and library) instead of the timeline. Text fields keep native
+  // text undo; outside the motion entry the chord is untouched, so
+  // the global timeline shortcut still works everywhere else. When
+  // nothing studio-side can apply the chord is still swallowed here
+  // rather than silently undoing the timeline behind the popover.
+  const onStudioKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (!isMotion) return;
+    const target = event.target as HTMLElement;
+    const input = target.closest('input');
+    const typing = !!target.closest('textarea, [contenteditable="true"]')
+      || (!!input && !['checkbox', 'radio', 'range', 'file', 'button']
+        .includes(input.type));
+    const action = resolveStudioHistoryShortcut({
+      key: event.key, code: event.code, ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey, altKey: event.altKey,
+      shiftKey: event.shiftKey, typing,
+    });
+    if (!action) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const available = action === 'undo' ? {
+      bulk: !!undoMotionBulkHistory(motionScenes, bulkHistory),
+      draft: !!undoMotionDraftHistory(currentDraft(), draftHistory),
+      library: !!undoMotionDraftLibraryHistory(draftLibrary, libraryHistory),
+    } : {
+      bulk: !!redoMotionBulkHistory(motionScenes, bulkHistory),
+      draft: !!redoMotionDraftHistory(currentDraft(), draftHistory),
+      library: !!redoMotionDraftLibraryHistory(draftLibrary, libraryHistory),
+    };
+    const picked = pickStudioHistory(historyOrder, available);
+    if (!picked) return;
+    if (action === 'undo') {
+      if (picked === 'bulk') undoBulk();
+      else if (picked === 'draft') undoDraftReplace();
+      else undoLibraryChange();
+    } else if (picked === 'bulk') redoBulk();
+    else if (picked === 'draft') redoDraftReplace();
+    else redoLibraryChange();
+    // The clicked/focused undo button may unmount after the step;
+    // keep focus in the panel so the next chord stays studio-scoped.
+    sectionRef.current?.focus({ preventScroll: true });
+  };
+
   return (
-    <section aria-label={t('工作室')} style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12 }}>
+    <section ref={sectionRef} tabIndex={-1} onKeyDown={onStudioKeyDown}
+      aria-label={t('工作室')}
+      style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 12, outline: 'none' }}>
       <header style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <b>{t('工作室')}</b>
         {KINDS.map(({ kind: k, labelKey }) => (
@@ -305,12 +630,25 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           <small>{t('选择一张或多张图片（按顺序），将在本地用相机运动和柔和转场制成视频，完全免费')}</small>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <small>{t('草稿会自动保存在本机')}</small>
+            {draftUndoTop && undoMotionDraftHistory(currentDraft(), draftHistory) && (
+              <button type="button" onClick={undoDraftReplace} style={{ fontSize: 12 }}>
+                {t(DRAFT_UNDO_LABELS[draftUndoTop.kind].undo)}
+                {draftHistory.past.length > 1 ? ` (${draftHistory.past.length})` : ''}
+              </button>
+            )}
+            {draftRedoTop && redoMotionDraftHistory(currentDraft(), draftHistory) && (
+              <button type="button" onClick={redoDraftReplace} style={{ fontSize: 12 }}>
+                {t(DRAFT_UNDO_LABELS[draftRedoTop.kind].redo)}
+                {draftHistory.future.length > 1 ? ` (${draftHistory.future.length})` : ''}
+              </button>
+            )}
             {(motionScenes.length > 0 || motionScript) && (
               <button type="button" onClick={clearDraft} style={{ fontSize: 12, marginInlineStart: 'auto' }}>
                 {t('清空草稿')}
               </button>
             )}
           </div>
+          <small>{t('在工作室内按 Ctrl+Z 撤销、Ctrl+Shift+Z 重做（文本框内为文本撤销）')}</small>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <input type="text" maxLength={60} value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
@@ -338,17 +676,35 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               onChange={(e) => { void importDraftFile(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
           <small>{t('草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件')}</small>
-          {draftLibrary.length > 0 && (
+          {(draftLibrary.length > 0
+            || undoMotionDraftLibraryHistory(draftLibrary, libraryHistory)
+            || redoMotionDraftLibraryHistory(draftLibrary, libraryHistory)) && (
             <div role="group" aria-label={t('已保存的草稿')}
               style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
-              <small>{t('已保存的草稿')}</small>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <small>{t('已保存的草稿')}</small>
+                {libraryUndoTop
+                  && undoMotionDraftLibraryHistory(draftLibrary, libraryHistory) && (
+                  <button type="button" onClick={undoLibraryChange} style={{ fontSize: 12 }}>
+                    {t(LIBRARY_UNDO_LABELS[libraryUndoTop.kind].undo)}
+                    {libraryHistory.past.length > 1 ? ` (${libraryHistory.past.length})` : ''}
+                  </button>
+                )}
+                {libraryRedoTop
+                  && redoMotionDraftLibraryHistory(draftLibrary, libraryHistory) && (
+                  <button type="button" onClick={redoLibraryChange} style={{ fontSize: 12 }}>
+                    {t(LIBRARY_UNDO_LABELS[libraryRedoTop.kind].redo)}
+                    {libraryHistory.future.length > 1 ? ` (${libraryHistory.future.length})` : ''}
+                  </button>
+                )}
+              </div>
               {draftLibrary.map((entry) => (
                 <div key={entry.name} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{entry.name}</bdi></span>
                   <small>{t('已选 {n} 个场景', { n: entry.draft.scenes.length })}</small>
                   <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 2 }}>
                     <button type="button" style={{ fontSize: 12 }}
-                      onClick={() => { applyDraft(entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
+                      onClick={() => { replaceDraft('open', entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
                       {t('打开')}
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
@@ -358,7 +714,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
                       aria-label={t('删除草稿「{name}」', { name: entry.name })}
-                      onClick={() => setDraftLibrary(deleteNamedMotionDraft(entry.name))}>
+                      onClick={() => applyLibraryChange('delete', entry.name, deleteNamedMotionDraft(entry.name))}>
                       {t('删除')}
                     </button>
                   </span>
@@ -403,7 +759,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         {t('复制')}
                       </button>
                       <button type="button" aria-label={t('删除场景 {n}', { n: order + 1 })}
-                        onClick={() => setMotionScenes((cur) => removeScene(cur, scene.id))}>
+                        onClick={() => applyBulk('scene-delete', removeScene(motionScenes, scene.id))}>
                         {t('删除')}
                       </button>
                     </span>
@@ -438,6 +794,23 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               ))}
             </ol>
           )}
+          {((bulkUndoTop && motionScenes === bulkUndoTop.after)
+            || (bulkRedoTop && motionScenes === bulkRedoTop.before)) && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {bulkUndoTop && motionScenes === bulkUndoTop.after && (
+                <button type="button" onClick={undoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS[bulkUndoTop.kind].undo)}
+                  {bulkHistory.past.length > 1 ? ` (${bulkHistory.past.length})` : ''}
+                </button>
+              )}
+              {bulkRedoTop && motionScenes === bulkRedoTop.before && (
+                <button type="button" onClick={redoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS[bulkRedoTop.kind].redo)}
+                  {bulkHistory.future.length > 1 ? ` (${bulkHistory.future.length})` : ''}
+                </button>
+              )}
+            </div>
+          )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
           {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
           {motionScenes.length > 0 && (
@@ -445,7 +818,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <textarea dir="auto" value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
                 placeholder={t('在此粘贴脚本，每行一个场景')}
                 aria-label={t('在此粘贴脚本，每行一个场景')} style={{ fontSize: 12 }} />
-              <button type="button" disabled={!motionScript.trim()} onClick={() => setMotionScenes((cur) => spreadScript(cur, motionScript))}
+              <button type="button" disabled={!motionScript.trim()}
+                onClick={() => applyBulk('script', spreadScript(motionScenes, motionScript))}
                 style={{ fontSize: 12, alignSelf: 'flex-start' }}>
                 {t('将脚本分配到场景')}
               </button>
@@ -454,8 +828,58 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   style={{ fontSize: 12 }}>
                   {t('导出字幕 SRT')}
                 </button>
+                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={downloadVttFile}
+                  style={{ fontSize: 12 }}>
+                  {t('导出字幕 WebVTT')}
+                </button>
+                <button type="button" onClick={() => srtInputRef.current?.click()}
+                  style={{ fontSize: 12 }}>
+                  {t('导入字幕 SRT/WebVTT')}
+                </button>
+                <input ref={srtInputRef} type="file" accept=".srt,.vtt,text/plain,text/vtt" hidden
+                  aria-label={t('导入字幕 SRT/WebVTT')}
+                  onChange={(e) => { void importSrtFile(e.target.files?.[0]); e.target.value = ''; }} />
                 <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
+                <small>{t('导入的 SRT 将替换当前场景字幕（时长不变）')}</small>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <input type="checkbox" checked={srtFitDurations}
+                    onChange={(e) => setSrtFitDurations(e.target.checked)} />
+                  {t('按 SRT 时间调整场景时长')}
+                </label>
               </div>
+              {srtPreview && srtPreview.base === motionScenes && (
+                <div style={{
+                  display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12,
+                  border: '1px solid currentColor', borderRadius: 6, padding: 8,
+                }}>
+                  <strong>{t('SRT 导入预览：{name}', { name: srtPreview.fileName })}</strong>
+                  <small>
+                    {t('将导入 {n} 条字幕', { n: srtPreview.result.appliedCues })}
+                    {srtPreview.result.skippedCues > 0
+                      && ` — ${t('{m} 条超出视频时长将被跳过', { m: srtPreview.result.skippedCues })}`}
+                    {srtPreview.fitDurations && !srtPreview.result.durationsFitted
+                      && ` — ${t('无法按其时间调整时长，时长将保持不变')}`}
+                  </small>
+                  {srtPreview.result.scenes.map((scene, i) => (
+                    <small key={scene.id} style={{ whiteSpace: 'pre-line' }}>
+                      {i + 1}. {scene.caption || t('（无字幕）')}
+                      {srtPreview.result.durationsFitted
+                        && ` — ${t('{a} 秒 → {b} 秒', {
+                          a: motionScenes[i].seconds || motionSeconds,
+                          b: scene.seconds,
+                        })}`}
+                    </small>
+                  ))}
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button type="button" onClick={applySrtPreview} style={{ fontSize: 12 }}>
+                      {t('应用导入')}
+                    </button>
+                    <button type="button" onClick={() => setSrtPreview(null)} style={{ fontSize: 12 }}>
+                      {t('取消')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
@@ -500,6 +924,36 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频画质')}
+              <select value={motionQuality}
+                onChange={(e) => setMotionQuality(e.target.value as MotionQuality)}
+                aria-label={t('视频画质')} style={{ fontSize: 12 }}>
+                <option value="standard">{t('标准画质')}</option>
+                <option value="high">{t('高清画质')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('场景转场')}
+              <select value={motionTransition}
+                onChange={(e) => setMotionTransition(e.target.value as MotionTransition)}
+                aria-label={t('场景转场')} style={{ fontSize: 12 }}>
+                <option value="fade">{t('淡入淡出')}</option>
+                <option value="fadeblack">{t('淡入黑场')}</option>
+                <option value="fadewhite">{t('淡入白场')}</option>
+                <option value="slideleft">{t('滑动转场')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('转场速度')}
+              <select value={motionTransitionSpeed}
+                onChange={(e) => setMotionTransitionSpeed(e.target.value as MotionTransitionSpeed)}
+                aria-label={t('转场速度')} style={{ fontSize: 12 }}>
+                <option value="fast">{t('快速转场')}</option>
+                <option value="normal">{t('正常转场')}</option>
+                <option value="slow">{t('缓慢转场')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -507,6 +961,205 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 style={{ width: 56, marginInlineStart: 4 }} />
             </label>
           </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕大小')}
+              <select value={captionSize}
+                onChange={(e) => setCaptionSize(e.target.value as MotionCaptionSize)}
+                aria-label={t('字幕大小')} style={{ fontSize: 12 }}>
+                <option value="small">{t('小号')}</option>
+                <option value="medium">{t('中号')}</option>
+                <option value="large">{t('大号')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕位置')}
+              <select value={captionPosition}
+                onChange={(e) => setCaptionPosition(e.target.value as MotionCaptionPosition)}
+                aria-label={t('字幕位置')} style={{ fontSize: 12 }}>
+                <option value="bottom">{t('底部')}</option>
+                <option value="middle">{t('中间')}</option>
+                <option value="top">{t('顶部')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕颜色')}
+              <select value={captionColor}
+                onChange={(e) => setCaptionColor(e.target.value as MotionCaptionColor)}
+                aria-label={t('字幕颜色')} style={{ fontSize: 12 }}>
+                <option value="white">{t('白色')}</option>
+                <option value="yellow">{t('黄色')}</option>
+                <option value="orange">{t('橙色')}</option>
+                <option value="navy">{t('深蓝色')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              <input type="checkbox" checked={captionBoxed}
+                onChange={(e) => setCaptionBoxed(e.target.checked)} />
+              {t('字幕带背景框')}
+            </label>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频标志（可选）')}
+              <select value={motionLogo} onChange={(e) => setMotionLogo(e.target.value)}
+                aria-label={t('视频标志（可选）')} style={{ fontSize: 12 }}>
+                <option value="">{t('无标志')}</option>
+                {motionLogo && !poolImages.some((a) => a.src === motionLogo) && (
+                  <option value={motionLogo}>{motionLogo.split('/').pop()}</option>
+                )}
+                {poolImages.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
+              </select>
+            </label>
+            {motionLogo && (
+              <>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志位置')}
+                  <select value={logoPosition}
+                    onChange={(e) => setLogoPosition(e.target.value as MotionLogoPosition)}
+                    aria-label={t('标志位置')} style={{ fontSize: 12 }}>
+                    <option value="top-right">{t('右上角')}</option>
+                    <option value="top-left">{t('左上角')}</option>
+                    <option value="bottom-right">{t('右下角')}</option>
+                    <option value="bottom-left">{t('左下角')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志大小')}
+                  <select value={logoSize}
+                    onChange={(e) => setLogoSize(e.target.value as MotionLogoSize)}
+                    aria-label={t('标志大小')} style={{ fontSize: 12 }}>
+                    <option value="small">{t('小号')}</option>
+                    <option value="medium">{t('中号')}</option>
+                    <option value="large">{t('大号')}</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                  {t('标志不透明度 {n}%', { n: logoOpacity })}
+                  <input type="range" min={10} max={100} value={logoOpacity}
+                    onChange={(e) => setLogoOpacity(Number(e.target.value))} />
+                </label>
+              </>
+            )}
+          </div>
+          {(() => {
+            // Live preview of the burned-caption look on the chosen
+            // scene still (or a neutral frame), mirroring the ASS
+            // style the server renders — see caption-preview.ts.
+            const preview = captionPreviewStyle({
+              ratio: motionRatio, captionSize, captionPosition,
+              captionBoxed, captionColor,
+            });
+            const previewIndex = resolveCaptionPreviewSceneIndex(
+              previewSceneIndex, motionScenes.length);
+            const previewScene = motionScenes[previewIndex];
+            const previewText = pickCaptionPreviewText(
+              [previewScene?.caption], t('字幕预览示例'));
+            const outline = preview.outlineColor;
+            return (
+              <div>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <small>{t('字幕预览')}</small>
+                  {motionScenes.length > 1 && (
+                    <>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex <= 0}
+                        aria-label={t('上一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, -1))}>
+                        {t('上一个预览场景')}
+                      </button>
+                      <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                        {t('预览场景')}
+                        <select value={previewIndex}
+                          onChange={(e) => setPreviewSceneIndex(Number(e.target.value))}
+                          aria-label={t('预览场景')} style={{ fontSize: 12 }}>
+                          {motionScenes.map((scene, i) => (
+                            <option key={scene.id} value={i}>{t('场景 {n}', { n: i + 1 })}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <span dir="ltr" style={{ fontSize: 12 }}>
+                        {previewIndex + 1}/{motionScenes.length}
+                      </span>
+                      <button type="button" style={{ fontSize: 12 }}
+                        disabled={previewIndex >= motionScenes.length - 1}
+                        aria-label={t('下一个预览场景')}
+                        onClick={() => setPreviewSceneIndex(
+                          stepCaptionPreviewSceneIndex(
+                            previewIndex, motionScenes.length, 1))}>
+                        {t('下一个预览场景')}
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div role="img" aria-label={t('字幕预览')} style={{
+                  position: 'relative', overflow: 'hidden', borderRadius: 8,
+                  width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
+                  aspectRatio: preview.aspectRatio,
+                  containerType: 'inline-size',
+                  background: 'linear-gradient(160deg, #334155, #0f172a)',
+                  margin: '4px auto 0',
+                }}>
+                  {previewScene?.src && (
+                    <img key={`${previewIndex}-${previewScene.src}`}
+                      src={previewScene.src} alt=""
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      style={{
+                      position: 'absolute', inset: 0, width: '100%',
+                      height: '100%', objectFit: 'cover',
+                    }} />
+                  )}
+                  {motionLogo && (() => {
+                    const logo = logoPreviewStyle({ logoPosition, logoSize });
+                    return (
+                      <img src={motionLogo} alt=""
+                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                        style={{
+                          position: 'absolute', width: `${logo.widthCqw}cqw`,
+                          opacity: logoOpacity / 100, pointerEvents: 'none',
+                          ...(logo.top
+                            ? { top: `${logo.insetCqw}cqw` }
+                            : { bottom: `${logo.insetCqw}cqw` }),
+                          ...(logo.right
+                            ? { right: `${logo.insetCqw}cqw` }
+                            : { left: `${logo.insetCqw}cqw` }),
+                        }} />
+                    );
+                  })()}
+                  <div style={{
+                    position: 'absolute', inset: 0, display: 'flex',
+                    alignItems: preview.alignItems, justifyContent: 'center',
+                    paddingBlock: `${preview.marginVCqw}cqw`,
+                    paddingInline: `${preview.marginHCqw}cqw`,
+                    boxSizing: 'border-box',
+                  }}>
+                    <span style={{
+                      fontSize: `${preview.fontSizeCqw}cqw`, fontWeight: 700,
+                      lineHeight: 1.3, textAlign: 'center',
+                      color: preview.color, whiteSpace: 'pre-wrap',
+                      ...(preview.boxColor
+                        ? {
+                          background: preview.boxColor,
+                          padding: '0.1em 0.35em',
+                          boxDecorationBreak: 'clone',
+                          WebkitBoxDecorationBreak: 'clone',
+                        }
+                        : {
+                          textShadow: [
+                            `0.05em 0 0 ${outline}`, `-0.05em 0 0 ${outline}`,
+                            `0 0.05em 0 ${outline}`, `0 -0.05em 0 ${outline}`,
+                            `0.04em 0.04em 0 ${outline}`, `-0.04em 0.04em 0 ${outline}`,
+                            `0.04em -0.04em 0 ${outline}`, `-0.04em -0.04em 0 ${outline}`,
+                          ].join(', '),
+                        }),
+                    }}>{previewText}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 

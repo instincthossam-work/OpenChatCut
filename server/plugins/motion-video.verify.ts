@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
 import {
-  MOTION_FPS, buildMotionAss, escapeAssText, motionFilter, motionSequenceFilter,
+  MOTION_FPS, buildMotionAss, escapeAssText, motionDimensions, motionFilter,
+  motionSequenceFilter,
   motionTotalSeconds, parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
 } from './motion-video.ts';
 
@@ -17,7 +18,11 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
-  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', totalSeconds: 5,
+  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
+  captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
+  captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
+  logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
+  totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
 const seq = parseMotionVideoRequest({
@@ -77,6 +82,44 @@ assert.equal(escapeAssText('a{b}\\c'), 'abc');
 const assVaried = buildMotionAss({ captions: ['أول', 'تاني'], ratio: '9:16', sceneSeconds: [2, 4] });
 assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:00.00,0:00:01.75,Caption,,0,0,0,,أول'), assVaried);
 assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:01.75,0:00:05.50,Caption,,0,0,0,,تاني'), assVaried);
+// Caption style: parsed, defaults reproduce the original look, ASS
+// size/alignment/box follow the choice.
+const styled = parseMotionVideoRequest({
+  src: '/media/uploads/a.png', caption: 'عنوان',
+  captionSize: 'large', captionPosition: 'top', captionBoxed: true,
+  captionColor: 'yellow',
+});
+assert.equal(styled.captionSize, 'large');
+assert.equal(styled.captionPosition, 'top');
+assert.equal(styled.captionBoxed, true);
+assert.equal(styled.captionColor, 'yellow');
+const assDefault = buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3] });
+assert.ok(assDefault?.includes('Style: Caption,Cairo,50,'), assDefault); // 720*0.07
+assert.ok(assDefault?.includes(',1,4,0,2,43,43,115,1'), assDefault);
+const assStyled = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionSize: 'large', captionPosition: 'top', captionBoxed: true,
+});
+assert.ok(assStyled?.includes('Style: Caption,Cairo,65,'), assStyled); // 720*0.09
+assert.ok(assStyled?.includes('&H00000000,&H80000000,-1,0,0,0,100,100,0,0,3,8,0,8,43,43,115,1'), assStyled);
+const assMiddle = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionSize: 'small', captionPosition: 'middle',
+});
+assert.ok(assMiddle?.includes('Style: Caption,Cairo,36,'), assMiddle); // 720*0.05
+assert.ok(assMiddle?.includes(',1,3,0,5,43,43,0,1'), assMiddle);
+// Caption colour presets: ASS primary (BGR) + outline flip for navy.
+const assYellow = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionColor: 'yellow',
+});
+assert.ok(assYellow?.includes(',50,&H0000E6FF,&H000000FF,&H00000000,'), assYellow);
+const assNavyBoxed = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionColor: 'navy', captionBoxed: true,
+});
+assert.ok(assNavyBoxed?.includes(',50,&H003A1F0B,&H000000FF,&H00FFFFFF,'), assNavyBoxed);
+assert.ok(assDefault?.includes(',50,&H00FFFFFF,&H000000FF,&H00000000,'), assDefault);
+
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
   { src: 'https://example.com/x.png' },
@@ -96,6 +139,18 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicSrc: '/media/uploads/clip.mp4' },
   { src: '/media/uploads/hero.png', musicVolume: 2 },
   { src: '/media/uploads/hero.png', musicVolume: -0.1 },
+  { src: '/media/uploads/hero.png', captionSize: 'huge' },
+  { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
+  { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
+  { src: '/media/uploads/hero.png', captionColor: 'pink' },
+  { src: '/media/uploads/hero.png', transition: 'spin' },
+  { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
+  { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
+  { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/../secret.png' },
+  { src: '/media/uploads/hero.png', logoPosition: 'center' },
+  { src: '/media/uploads/hero.png', logoSize: 'huge' },
+  { src: '/media/uploads/hero.png', logoOpacity: 2 },
+  { src: '/media/uploads/hero.png', quality: '4k' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -122,6 +177,43 @@ const musOnly = motionSequenceFilter({
 });
 assert.ok(musOnly.includes('[1:a]') && musOnly.includes('[music]anull[aout]'));
 
+// Brand logo: parsed + filter input index after scenes/voice/music,
+// scaled to a frame-width fraction, alpha scaled, corner overlay last.
+const logoReq = parseMotionVideoRequest({
+  src: '/media/uploads/a.png', logoSrc: '/media/uploads/logo.png',
+  logoPosition: 'bottom-left', logoSize: 'large', logoOpacity: 0.5,
+});
+assert.equal(logoReq.logoSrc, '/media/uploads/logo.png');
+assert.equal(logoReq.logoPosition, 'bottom-left');
+assert.equal(logoReq.logoSize, 'large');
+assert.equal(logoReq.logoOpacity, 0.5);
+const logoFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, hasLogo: true,
+  logoPosition: 'bottom-left', logoSize: 'large', logoOpacity: 0.5,
+  captionsFile: 'captions.ass',
+});
+assert.ok(logoFilter.includes('[3:v]scale=180:-2,format=rgba,colorchannelmixer=aa=0.500[logo]'), logoFilter);
+assert.ok(logoFilter.includes('[vcap][logo]overlay=29:H-h-29[vlogo]'), logoFilter);
+
+// Quality: high is 1080p-class in every ratio, standard is the original.
+assert.deepEqual(motionDimensions('9:16'), { width: 720, height: 1280 });
+assert.deepEqual(motionDimensions('9:16', 'high'), { width: 1080, height: 1920 });
+assert.deepEqual(motionDimensions('16:9', 'high'), { width: 1920, height: 1080 });
+assert.deepEqual(motionDimensions('1:1', 'high'), { width: 1620, height: 1620 });
+assert.equal(parseMotionVideoRequest(
+  { src: '/media/uploads/a.png', quality: 'high' }).quality, 'high');
+const highFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  quality: 'high', hasAudio: false, hasLogo: true, logoSize: 'medium',
+});
+assert.ok(highFilter.includes('s=1080x1920'), highFilter);
+assert.ok(highFilter.includes('[1:v]scale=194:-2'), highFilter); // logo 18% of 1080
+const highAss = buildMotionAss({
+  captions: ['ترجمة'], ratio: '9:16', quality: 'high', sceneSeconds: [4],
+});
+assert.ok(highAss?.includes('PlayResX: 1080') && highAss.includes('PlayResY: 1920'));
+
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
 assert.ok(f.includes('scale=2560:1440') && f.includes('crop=2560:1440'));
@@ -140,6 +232,44 @@ assert.ok(sf.includes('[0:v]') && sf.includes('[1:v]') && sf.includes('[2:v]'));
 assert.ok(sf.includes('xfade=transition=fade:duration=0.5:offset=3.500'));
 assert.ok(sf.includes('xfade=transition=fade:duration=0.5:offset=7.000'));
 assert.ok(sf.includes('[3:a]') && sf.includes('atrim=0:11.000') && sf.includes('[aout]'));
+
+// Transition look: parsed, and every kind keeps the same xfade
+// duration/offset so caption/audio timing never moves.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', transition: 'fadeblack',
+}).transition, 'fadeblack');
+// Transition speed: parsed, overlap/total/filter/ASS timing follow it.
+const slowReq = parseMotionVideoRequest({
+  scenes: [{ src: '/media/uploads/a.png' }, { src: '/media/uploads/b.png' }],
+  durationSeconds: 2, transitionSpeed: 'slow',
+});
+assert.equal(slowReq.transitionSpeed, 'slow');
+assert.equal(slowReq.totalSeconds, 3.2); // 2+2-0.8
+assert.equal(motionTotalSeconds([2, 2], 0.2), 3.8);
+const slowFilter = motionSequenceFilter({
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 2 },
+    { motion: 'pan-left', durationSeconds: 2 },
+  ],
+  ratio: '9:16', hasAudio: true, transitionSpeed: 'slow',
+});
+assert.ok(slowFilter.includes('xfade=transition=fade:duration=0.8:offset=1.200'), slowFilter);
+assert.ok(slowFilter.includes('atrim=0:3.200'), slowFilter);
+const slowAss = buildMotionAss({
+  captions: ['أول', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2], transitionSeconds: 0.8,
+});
+assert.ok(slowAss && slowAss.includes('Dialogue: 0,0:00:00.00,0:00:01.60,Caption'), slowAss);
+assert.ok(slowAss.includes('Dialogue: 0,0:00:01.60,0:00:03.20,Caption'), slowAss);
+for (const transition of ['fadeblack', 'fadewhite', 'slideleft'] as const) {
+  const tf = motionSequenceFilter({
+    scenes: [
+      { motion: 'zoom-in', durationSeconds: 4 },
+      { motion: 'pan-left', durationSeconds: 4 },
+    ],
+    ratio: '9:16', hasAudio: false, transition,
+  });
+  assert.ok(tf.includes(`xfade=transition=${transition}:duration=0.5:offset=3.500`), tf);
+}
 
 // Real render: generated still -> 2s vertical zoom-in clip.
 const dir = mkdtempSync(join(tmpdir(), 'occ-motion-'));
@@ -257,6 +387,68 @@ try {
     peak = Math.max(peak, Math.abs(tail.readInt16LE(i)));
   }
   assert.ok(peak > 1000, `looped music tail peak ${peak} (voice ended at 1s)`);
+  // Real transition renders: fade-to-black and slide join the same
+  // 2s+2s scenes into the same 3.5s clip (timing unchanged).
+  for (const transition of ['fadeblack', 'slideleft'] as const) {
+    const trOut = join(dir, `${transition}.mp4`);
+    await renderMotionSequence({
+      scenes: [
+        { inputPath: stills[0], motion: 'zoom-in' },
+        { inputPath: stills[2], motion: 'zoom-out' },
+      ],
+      outputPath: trOut, durationSeconds: 2, ratio: '9:16', transition,
+    });
+    const trDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+      '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', trOut,
+    ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+    assert.ok(trDur > 3.3 && trDur < 3.7, `${transition} duration ${trDur}`);
+  }
+  // Real slow-transition render: 2s+2s with a 0.8s overlap = 3.2s clip.
+  const slowOut = join(dir, 'slow.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: stills[0], motion: 'zoom-in', caption: 'أول' },
+      { inputPath: stills[2], motion: 'zoom-out', caption: 'تاني' },
+    ],
+    outputPath: slowOut, durationSeconds: 2, ratio: '9:16', transitionSpeed: 'slow',
+  });
+  const slowDur = Number((JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-show_entries', 'format=duration', '-of', 'json', slowOut,
+  ], { encoding: 'utf8' })) as { format: { duration: string } }).format.duration);
+  assert.ok(slowDur > 3.0 && slowDur < 3.4, `slow transition duration ${slowDur}`);
+  // Real logo render: white logo at 50% opacity, top-right, over a red
+  // still — the top-right corner must brighten well past plain red
+  // (gray ~76) while the opposite corner stays red.
+  const logoImg = join(dir, 'logo.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=white:size=200x200',
+    '-frames:v', '1', logoImg], { stdio: 'ignore' });
+  const logoOut = join(dir, 'logo.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in', caption: 'شورتس' }],
+    outputPath: logoOut, durationSeconds: 2, ratio: '9:16',
+    logoPath: logoImg, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 0.5,
+  });
+  const cornerMean = (x: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '1', '-i', logoOut, '-frames:v', '1',
+      '-vf', `crop=80:80:${x}:40,format=gray`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    return raw.reduce((sum, px) => sum + px, 0) / raw.length;
+  };
+  assert.ok(cornerMean(600) > 130, `logo corner mean ${cornerMean(600)}`);
+  assert.ok(cornerMean(40) < 100, `plain corner mean ${cornerMean(40)}`);
+  // Real high-quality render: 9:16 must probe back at 1080x1920.
+  const highOut = join(dir, 'high.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in', caption: 'جودة عالية' }],
+    outputPath: highOut, durationSeconds: 2, ratio: '9:16', quality: 'high',
+  });
+  const highProbe = JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'stream=width,height', '-of', 'json', highOut,
+  ], { encoding: 'utf8' })) as { streams: { width: number; height: number }[] };
+  assert.deepEqual(
+    [highProbe.streams[0].width, highProbe.streams[0].height], [1080, 1920]);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
