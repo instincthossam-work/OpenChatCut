@@ -1,0 +1,76 @@
+name: Upstream exact-control QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/upstream-control-qa.yml'
+      - 'scripts/upstream-control-qa.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: upstream-control-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.head_ref == 'dot/upstream-control-20261225' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: original-0.2.17
+            sha: 72ddb3300cda4ed31cbd0bccbfc94fb29b8cffca
+          - label: original-main
+            sha: bc6aaaf4f94914d997b1c20452a11bba00301091
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: qa
+      - uses: actions/checkout@v7
+        with:
+          repository: 0xsline/OpenChatCut
+          persist-credentials: false
+          ref: ${{ matrix.sha }}
+          path: upstream
+      - name: Check exact source and clean tree
+        working-directory: upstream
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.sha }}"
+          git status --short
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+      - run: npm ci --loglevel=error --ignore-scripts
+        working-directory: upstream
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run same exact-current-main synthetic UI harness on unmodified original
+        working-directory: upstream
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          ffmpeg="$(command -v ffmpeg)"
+          ffprobe="$(command -v ffprobe)"
+          test -x "$ffmpeg" && test -x "$ffprobe"
+          "$ffmpeg" -version | head -1
+          "$ffprobe" -version | head -1
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/upstream-control-artifacts"
+          mkdir -p "$artifact"
+          echo "Exact upstream: $(git rev-parse HEAD)"
+          env -i PATH="$PATH" HOME="$home" LANG=C.UTF-8 LC_ALL=C.UTF-8 CC_BROWSER_EXECUTABLE="$chrome" DASHBOARD_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DASHBOARD_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 8m node "$GITHUB_WORKSPACE/qa/scripts/upstream-control-qa.mjs"
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-control-${{ matrix.label }}
+          path: ${{ runner.temp }}/upstream-control-artifacts
+          if-no-files-found: warn
+          retention-days: 7
