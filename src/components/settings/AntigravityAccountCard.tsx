@@ -98,7 +98,7 @@ export function AntigravityAccountCard({
         )}
       </div>
       {(controller.error ?? status?.error) && (
-        <div role="alert" dir="auto" style={errorText}>{controller.error ?? status?.error}</div>}
+        <div role="alert" dir="auto" style={errorText}>{controller.error ?? status?.error}</div>
       )}
       {controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
