@@ -339,12 +339,15 @@ try {
   for(let i=2;i<12;i++){
     const t=Date.now(), name=i%2===0?'qa-teal':'qa-orange';
     await clickMatching('.cc-asset-card',new RegExp(name),'stress-add-'+i,true);
+    await clickMatching('.cc-timeline-toolbar button',/fit|适配/i,'stress-fit-'+i);
+    await delay(200);
+    report('Stress after adding '+name+' '+JSON.stringify({clips:await timelineClips(),timecode:await evaluate('document.querySelector(".cc-timeline-timecode")?.textContent')}));
     await eventually(async()=> (await timelineClips()).length===i+1,'stress clip '+(i+1),15000);
     addTimes.push(Date.now()-t);
   }
   report('12-clip workload added 10 clips in '+(Date.now()-addStart)+'ms, per-add wall times '+JSON.stringify(addTimes));
   await clickMatching('.cc-timeline-toolbar button',/fit|适配/i,'stress-fit');
-  await evaluate("(()=>{const s=document.querySelector('.cc-aspect-select select');if(!s)throw Error('aspect control missing');s.value='9:16';s.dispatchEvent(new Event('change',{bubbles:true}));})()");
+  await evaluate("(()=>{const s=document.querySelector('.cc-aspect-select select');if(!s)throw Error('aspect control missing');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,'9:16');s.dispatchEvent(new Event('change',{bubbles:true}));})()");
   await eventually(()=>evaluate('document.querySelector(".cc-aspect-select select")?.value==="9:16"'),'9:16 vertical project',10000);
   let stressClips=await timelineClips();
   report('Stress timeline '+JSON.stringify(stressClips));
