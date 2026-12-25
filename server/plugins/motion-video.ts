@@ -46,6 +46,9 @@ export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
 export const MOTION_MAX_CAPTION_CHARS = 280;
 export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
+/** Voice gain: 1 = as recorded (original); up to 1.5 boosts quiet TTS. */
+export const MOTION_DEFAULT_VOICE_VOLUME = 1;
+export const MOTION_MAX_VOICE_VOLUME = 1.5;
 export const MOTION_CAPTION_SIZES = ['small', 'medium', 'large'] as const;
 export type MotionCaptionSize = (typeof MOTION_CAPTION_SIZES)[number];
 export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
@@ -101,6 +104,8 @@ export interface MotionVideoRequest {
   musicSrc?: string;
   /** Background-music gain 0–1 (default MOTION_DEFAULT_MUSIC_VOLUME). */
   musicVolume: number;
+  /** Voice gain 0–1.5 (default 1, as recorded). */
+  voiceVolume: number;
   /** Seconds per scene. */
   durationSeconds: number;
   /** Default camera move for scenes that do not name their own. */
@@ -306,6 +311,15 @@ function parseMusicVolume(value: unknown): number {
   return v;
 }
 
+function parseVoiceVolume(value: unknown): number {
+  if (value === undefined || value === null || value === '') return MOTION_DEFAULT_VOICE_VOLUME;
+  const v = Number(value);
+  if (!Number.isFinite(v) || v < 0 || v > MOTION_MAX_VOICE_VOLUME) {
+    throw new Error(`voiceVolume must be 0–${MOTION_MAX_VOICE_VOLUME}`);
+  }
+  return v;
+}
+
 function parseCaptionSize(value: unknown): MotionCaptionSize {
   if (value === undefined || value === null || value === '') return 'medium';
   const size = String(value) as MotionCaptionSize;
@@ -447,6 +461,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const audioSrc = parseAudioSrc(b.audioSrc, 'audioSrc');
   const musicSrc = parseAudioSrc(b.musicSrc, 'musicSrc');
   const musicVolume = parseMusicVolume(b.musicVolume);
+  const voiceVolume = parseVoiceVolume(b.voiceVolume);
   const transitionSpeed = parseTransitionSpeed(b.transitionSpeed);
   const totalSeconds = motionTotalSeconds(
     scenes.map((sc) => sc.durationSeconds), MOTION_TRANSITION_SPEEDS[transitionSpeed]);
@@ -456,7 +471,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const ratio = String(b.ratio ?? '9:16') as MotionRatio;
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
   return {
-    src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume,
+    src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, voiceVolume,
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
@@ -557,6 +572,8 @@ export function motionSequenceFilter(args: {
   /** Background music input follows the voice input (or scenes if no voice). */
   hasMusic?: boolean;
   musicVolume?: number;
+  /** Voice gain 0–1.5 (default 1). */
+  voiceVolume?: number;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
   /** Scene-join look (default fade). */
@@ -624,8 +641,9 @@ export function motionSequenceFilter(args: {
   const total = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds), overlap);
   const voiceIdx = args.scenes.length;
   const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
+  const voiceVol = (args.voiceVolume ?? MOTION_DEFAULT_VOICE_VOLUME).toFixed(3);
   if (args.hasAudio && !args.hasMusic) {
-    parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[aout]`);
+    parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}[aout]`);
   }
   if (args.hasMusic) {
     // Music input is fed with -stream_loop -1, so it never runs out:
@@ -635,7 +653,7 @@ export function motionSequenceFilter(args: {
     const fadeOutAt = Math.max(0, total - fade).toFixed(3);
     parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
     if (args.hasAudio) {
-      parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB[voice]`);
+      parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}[voice]`);
       parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
     } else {
       parts.push('[music]anull[aout]');
@@ -667,6 +685,7 @@ export async function renderMotionSequence(args: {
   audioPath?: string;
   musicPath?: string;
   musicVolume?: number;
+  voiceVolume?: number;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
@@ -714,6 +733,7 @@ export async function renderMotionSequence(args: {
       hasAudio: Boolean(args.audioPath),
       hasMusic: Boolean(args.musicPath),
       musicVolume: args.musicVolume,
+      voiceVolume: args.voiceVolume,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
@@ -829,6 +849,7 @@ export function motionVideoPlugin(): Plugin {
           await mkdir(dir, { recursive: true });
           await renderMotionSequence({
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
+            voiceVolume: request.voiceVolume,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
             quality: request.quality,
