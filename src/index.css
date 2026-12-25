@@ -2220,5 +2220,12 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-media-menu-item-label,
 [dir="rtl"] .cc-export-tab strong,
 [dir="rtl"] .cc-export-tab small { unicode-bidi: plaintext; }
+/* A caption cue centres its label. Centred, a label wider than the cue lost its
+   beginning - the words that name the cue - and kept the tail, so an Arabic cue
+   read "… المنتج الجديد" and every cue in the lane looked the same. In an RTL
+   document the cue starts at the reading edge instead, and `plaintext` keeps a
+   Latin label left-aligned in the same lane. */
+[dir="rtl"] .cc-caption-track-cue { justify-content: flex-start; }
+[dir="rtl"] .cc-caption-track-cue > span { text-align: start; unicode-bidi: plaintext; }
 /* The Latin brand lockup must never mirror or clip inside the RTL topbar. */
 [dir="rtl"] .cc-chat-brand-copy { direction: ltr; }
