@@ -189,4 +189,8 @@ export default {
   '黑场淡入淡出': 'Fade to black',
   '白场淡入淡出': 'Fade to white',
   '高清画质': 'High 1080',
+  '相机运动强度': 'Camera move strength',
+  '轻微运动': 'Subtle',
+  '正常运动': 'Normal',
+  '强烈运动': 'Strong',
 };
