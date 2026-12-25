@@ -69,7 +69,12 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
       else fail += 1;
     }
     setBusy(false);
-    setNote(fail ? t('已删 {ok} 个,{fail} 个失败', { ok, fail }) : tCount('已删 {n} 个文件', ok));
+    // Two counts in one sentence: tCount takes one, so both numbers are isolated
+    // instead - a bare number in an Arabic sentence can pick up the paragraph's
+    // direction, and a deleted count beside a failed count must not swap.
+    setNote(fail
+      ? t('已删 {ok} 个,{fail} 个失败', { ok: isolateLtr(String(ok)), fail: isolateLtr(String(fail)) })
+      : tCount('已删 {n} 个文件', ok));
     await rescan();
   };
 

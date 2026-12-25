@@ -50,4 +50,9 @@ const slipPreview = readFileSync(new URL('../SlipTwoUpPreview.tsx', import.meta.
 assert.match(slipPreview, /<b dir="ltr">\{frame\.toFixed/, 'a frame number reads left to right');
 assert.match(slipPreview, /<small dir="ltr">\{\(frame \/ Math\.max\(1, fps\)\)\.toFixed\(2\)\}s<\/small>/, 'a slip preview time keeps its s on the right');
 
+// The cleanup dialog reports two counts in one sentence; tCount takes one, so
+// both numbers are isolated rather than left to the paragraph's direction.
+const cleanup = readFileSync(new URL('../../media/MediaCleanupDialog.tsx', import.meta.url), 'utf8');
+assert.match(cleanup, /t\('已删 \{ok\} 个,\{fail\} 个失败', \{ ok: isolateLtr\(String\(ok\)\), fail: isolateLtr\(String\(fail\)\) \}\)/, 'the deleted and failed counts keep their places');
+
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');
