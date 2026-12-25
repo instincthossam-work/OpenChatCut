@@ -36,6 +36,8 @@ export function useShortcutDispatcher(
       if (id === 'ask-ai' && isTypingTarget(e.target)) return;
 
       const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+      // A held edit key must not create multiple cuts or ripple-delete more clips.
+      if (e.repeat && (id === 'split' || id === 'delete')) { e.preventDefault(); return; }
       const handled = invokeAction(id, {
         shift: e.shiftKey,
         alt: e.altKey,

@@ -83,6 +83,7 @@ export function resetAllBindings(): void {
 const DISPLAY: Record<string, string> = {
   space: 'Space', arrowleft: '←', arrowright: '→', arrowup: '↑', arrowdown: '↓',
   backspace: 'Backspace', delete: 'Delete', enter: 'Enter', tab: 'Tab',
+  '/': 'Slash', '+': 'Plus',
 };
 
 function isMacPlatform(): boolean {
@@ -102,7 +103,8 @@ export function chordFromEvent(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlK
   if (mac ? e.metaKey : e.ctrlKey) parts.push('Mod');
   if (mac && e.ctrlKey) parts.push('Ctrl');
   if (e.altKey) parts.push('Alt');
-  if (e.shiftKey) parts.push('Shift');
+  // Shift is part of typing '+' on common layouts; the plus key also exists unshifted on numpads.
+  if (e.shiftKey && key !== '+') parts.push('Shift');
   parts.push(key in DISPLAY ? DISPLAY[key]! : (key.length === 1 ? key.toUpperCase() : key));
   return parts.join(' + ');
 }

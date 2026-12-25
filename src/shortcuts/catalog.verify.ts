@@ -107,4 +107,25 @@ for (const isMac of [true, false]) {
   }
 }
 
+// Explicit regression cases: the advertised punctuation used to parse to nothing.
+assert.deepStrictEqual(parseBindingAlts('/').map(c => c.key), ['/']);
+assert.deepStrictEqual(parseBindingAlts('Mod + +').map(c => c.key), ['+']);
+assert.deepStrictEqual(parseBindingAlts('Mod + /').map(c => c.key), ['/']);
+assert.deepStrictEqual(parseBindingAlts('A/B').map(c => c.key), ['a', 'b']);
+assert.deepStrictEqual(parseBindingAlts('Slash / Plus').map(c => c.key), ['/', '+']);
+for (const isMac of [true, false]) {
+  const mod = isMac ? { metaKey: true } : { ctrlKey: true };
+  const ctx = { isMac, held: new Set<string>() };
+  assert.equal(matchShortcut(keyN({ key: '/' }), catalog, ctx), 'zone-clip');
+  assert.equal(matchShortcut(keyN({ key: '+', ...mod }), catalog, ctx), 'zoom-in');
+  assert.equal(matchShortcut(keyN({ key: '+', shiftKey: true, ...mod }), catalog, ctx), 'zoom-in');
+  assert.equal(matchShortcut(keyN({ key: 'b', ...mod }), catalog, ctx), 'split');
+  assert.equal(matchShortcut(keyN({ key: 'b' }), catalog, ctx), 'interaction-mode-blade');
+  assert.equal(matchShortcut(keyN({ key: 'Backspace', shiftKey: true }), catalog, ctx), 'delete');
+  assert.equal(matchShortcut(keyN({ key: 'Delete', shiftKey: true }), catalog, ctx), 'delete');
+  for (const event of [keyN({ key: '/' }), keyN({ key: 'b', ...mod }), keyN({ key: 'Backspace', shiftKey: true })]) {
+    const typing = { ...event, target: { tagName: 'INPUT' } } as unknown as KeyboardEvent;
+    assert.equal(matchShortcut(typing, catalog, ctx), null, 'editor chord must not steal input');
+  }
+}
 console.log('shortcuts catalog.verify: ok');

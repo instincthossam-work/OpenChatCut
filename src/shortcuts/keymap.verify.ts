@@ -41,6 +41,9 @@ assert.equal(macChord({ key: 'ArrowLeft' }), '←', 'arrow');
 assert.equal(macChord({ key: 'Shift', shiftKey: true }), null, 'bare modifier → null');
 assert.equal(macChord({ key: 'Escape' }), null, 'escape → null');
 
+assert.equal(chordFromEvent(ev({ key: '/', ctrlKey: true }), false), 'Mod + Slash');
+assert.equal(chordFromEvent(ev({ key: '+', ctrlKey: true, shiftKey: true }), false), 'Mod + Plus');
+
 // ── conflict detection: another action bound to undo's chord conflicts with undo ──
 const conflicts = findConflicts(SHORTCUT_CATALOG, 'play-pause', SHORTCUT_CATALOG.find((a) => a.id === 'undo')!.keys);
 assert.ok(conflicts.some((c) => c.id === 'undo'), 'Mod+Z conflicts with undo');
