@@ -18,16 +18,20 @@ import {
   type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
-  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, createMotionDraftLibraryUndo,
-  createMotionDraftUndo, deleteNamedMotionDraft,
-  emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
+  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  emptyMotionDraft, emptyMotionDraftHistory, emptyMotionDraftLibraryHistory,
+  exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
-  parseMotionDraftFile, parseMotionDraftLibraryFile, redoMotionDraft,
-  redoMotionDraftLibrary, restoreMotionDraftLibrary,
-  saveMotionDraft, saveNamedMotionDraft, undoMotionDraft, undoMotionDraftLibrary,
-  type MotionDraft, type MotionDraftLibraryUndo, type MotionDraftLibraryUndoKind,
-  type MotionDraftUndo, type MotionDraftUndoKind,
+  parseMotionDraftFile, parseMotionDraftLibraryFile,
+  pushMotionDraftHistory, pushMotionDraftLibraryHistory,
+  redoMotionDraftHistory, redoMotionDraftLibraryHistory,
+  restoreMotionDraftLibrary,
+  saveMotionDraft, saveNamedMotionDraft,
+  undoMotionDraftHistory, undoMotionDraftLibraryHistory,
+  type MotionDraft, type MotionDraftHistory,
+  type MotionDraftLibraryHistory, type MotionDraftLibraryUndoKind,
+  type MotionDraftUndoKind,
   type NamedMotionDraft,
 } from '../generate/motion-draft';
 import {
@@ -95,11 +99,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     seconds: motionSeconds, script: motionScript,
   });
 
-  // Undo/redo for whole-draft replacement (clear, open a named draft,
-  // import a draft file): the previous draft is kept until the current
-  // one changes any other way (deep equality check in motion-draft),
-  // so undo can never clobber a later manual edit.
-  const [draftUndo, setDraftUndo] = useState<MotionDraftUndo | null>(null);
+  // Multi-step undo/redo history for whole-draft replacement (clear,
+  // open a named draft, import a draft file): each step is kept until
+  // the current draft changes any other way (deep equality check in
+  // motion-draft), so undo can never clobber a later manual edit, and
+  // consecutive replacements step back one at a time.
+  const [draftHistory, setDraftHistory] =
+    useState<MotionDraftHistory>(emptyMotionDraftHistory);
+  const draftUndoTop = draftHistory.past[draftHistory.past.length - 1];
+  const draftRedoTop = draftHistory.future[draftHistory.future.length - 1];
   const DRAFT_UNDO_LABELS: Record<MotionDraftUndoKind, {
     undo: string; redo: string; undone: string; redone: string;
   }> = {
@@ -117,20 +125,22 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     },
   };
   const replaceDraft = (kind: MotionDraftUndoKind, draft: MotionDraft) => {
-    setDraftUndo(createMotionDraftUndo(kind, currentDraft(), draft));
+    setDraftHistory((cur) => pushMotionDraftHistory(cur, kind, currentDraft(), draft));
     applyDraft(draft);
   };
   const undoDraftReplace = () => {
-    const restored = undoMotionDraft(currentDraft(), draftUndo);
-    if (!restored || !draftUndo) return;
-    applyDraft(restored);
-    setMessage(t(DRAFT_UNDO_LABELS[draftUndo.kind].undone));
+    const step = undoMotionDraftHistory(currentDraft(), draftHistory);
+    if (!step) return;
+    setDraftHistory(step.history);
+    applyDraft(step.draft);
+    setMessage(t(DRAFT_UNDO_LABELS[step.kind].undone));
   };
   const redoDraftReplace = () => {
-    const reapplied = redoMotionDraft(currentDraft(), draftUndo);
-    if (!reapplied || !draftUndo) return;
-    applyDraft(reapplied);
-    setMessage(t(DRAFT_UNDO_LABELS[draftUndo.kind].redone));
+    const step = redoMotionDraftHistory(currentDraft(), draftHistory);
+    if (!step) return;
+    setDraftHistory(step.history);
+    applyDraft(step.draft);
+    setMessage(t(DRAFT_UNDO_LABELS[step.kind].redone));
   };
 
   const clearDraft = () => {
@@ -142,12 +152,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // instead of the single autosave being overwritten by the next idea.
   const [draftLibrary, setDraftLibrary] = useState<NamedMotionDraft[]>(loadMotionDraftLibrary);
   const [draftName, setDraftName] = useState('');
-  // Undo/redo for library changes (delete, save over a name, import a
-  // library file): the previous library is kept until it changes any
-  // other way (deep equality check in motion-draft), so undo can never
-  // clobber a later save/delete. Shown even when the library is empty
-  // (deleting the last draft must still be undoable).
-  const [libraryUndo, setLibraryUndo] = useState<MotionDraftLibraryUndo | null>(null);
+  // Multi-step undo/redo history for library changes (delete, save
+  // over a name, import a library file): each step is kept until the
+  // library changes any other way (deep equality check in
+  // motion-draft), so undo can never clobber a later save/delete, and
+  // consecutive changes step back one at a time. Shown even when the
+  // library is empty (deleting the last draft must still be undoable).
+  const [libraryHistory, setLibraryHistory] =
+    useState<MotionDraftLibraryHistory>(emptyMotionDraftLibraryHistory);
+  const libraryUndoTop = libraryHistory.past[libraryHistory.past.length - 1];
+  const libraryRedoTop = libraryHistory.future[libraryHistory.future.length - 1];
   const LIBRARY_UNDO_LABELS: Record<MotionDraftLibraryUndoKind, {
     undo: string; redo: string; undone: string; redone: string;
   }> = {
@@ -167,20 +181,23 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const applyLibraryChange = (
     kind: MotionDraftLibraryUndoKind, name: string, after: NamedMotionDraft[],
   ) => {
-    setLibraryUndo(createMotionDraftLibraryUndo(kind, name, draftLibrary, after));
+    setLibraryHistory((cur) =>
+      pushMotionDraftLibraryHistory(cur, kind, name, draftLibrary, after));
     setDraftLibrary(after);
   };
   const undoLibraryChange = () => {
-    const restored = undoMotionDraftLibrary(draftLibrary, libraryUndo);
-    if (!restored || !libraryUndo) return;
-    setDraftLibrary(restoreMotionDraftLibrary(restored));
-    setMessage(t(LIBRARY_UNDO_LABELS[libraryUndo.kind].undone, { name: libraryUndo.name }));
+    const step = undoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
+    if (!step) return;
+    setLibraryHistory(step.history);
+    setDraftLibrary(restoreMotionDraftLibrary(step.library));
+    setMessage(t(LIBRARY_UNDO_LABELS[step.kind].undone, { name: step.name }));
   };
   const redoLibraryChange = () => {
-    const reapplied = redoMotionDraftLibrary(draftLibrary, libraryUndo);
-    if (!reapplied || !libraryUndo) return;
-    setDraftLibrary(restoreMotionDraftLibrary(reapplied));
-    setMessage(t(LIBRARY_UNDO_LABELS[libraryUndo.kind].redone, { name: libraryUndo.name }));
+    const step = redoMotionDraftLibraryHistory(draftLibrary, libraryHistory);
+    if (!step) return;
+    setLibraryHistory(step.history);
+    setDraftLibrary(restoreMotionDraftLibrary(step.library));
+    setMessage(t(LIBRARY_UNDO_LABELS[step.kind].redone, { name: step.name }));
   };
   const importInputRef = useRef<HTMLInputElement>(null);
   const saveNamedDraft = () => {
@@ -493,14 +510,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           <small>{t('选择一张或多张图片（按顺序），将在本地用相机运动和柔和转场制成视频，完全免费')}</small>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <small>{t('草稿会自动保存在本机')}</small>
-            {draftUndo && undoMotionDraft(currentDraft(), draftUndo) && (
+            {draftUndoTop && undoMotionDraftHistory(currentDraft(), draftHistory) && (
               <button type="button" onClick={undoDraftReplace} style={{ fontSize: 12 }}>
-                {t(DRAFT_UNDO_LABELS[draftUndo.kind].undo)}
+                {t(DRAFT_UNDO_LABELS[draftUndoTop.kind].undo)}
+                {draftHistory.past.length > 1 ? ` (${draftHistory.past.length})` : ''}
               </button>
             )}
-            {draftUndo && redoMotionDraft(currentDraft(), draftUndo) && (
+            {draftRedoTop && redoMotionDraftHistory(currentDraft(), draftHistory) && (
               <button type="button" onClick={redoDraftReplace} style={{ fontSize: 12 }}>
-                {t(DRAFT_UNDO_LABELS[draftUndo.kind].redo)}
+                {t(DRAFT_UNDO_LABELS[draftRedoTop.kind].redo)}
+                {draftHistory.future.length > 1 ? ` (${draftHistory.future.length})` : ''}
               </button>
             )}
             {(motionScenes.length > 0 || motionScript) && (
@@ -537,20 +556,24 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           </div>
           <small>{t('草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件')}</small>
           {(draftLibrary.length > 0
-            || (libraryUndo && (undoMotionDraftLibrary(draftLibrary, libraryUndo)
-              || redoMotionDraftLibrary(draftLibrary, libraryUndo)))) && (
+            || undoMotionDraftLibraryHistory(draftLibrary, libraryHistory)
+            || redoMotionDraftLibraryHistory(draftLibrary, libraryHistory)) && (
             <div role="group" aria-label={t('已保存的草稿')}
               style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <small>{t('已保存的草稿')}</small>
-                {libraryUndo && undoMotionDraftLibrary(draftLibrary, libraryUndo) && (
+                {libraryUndoTop
+                  && undoMotionDraftLibraryHistory(draftLibrary, libraryHistory) && (
                   <button type="button" onClick={undoLibraryChange} style={{ fontSize: 12 }}>
-                    {t(LIBRARY_UNDO_LABELS[libraryUndo.kind].undo)}
+                    {t(LIBRARY_UNDO_LABELS[libraryUndoTop.kind].undo)}
+                    {libraryHistory.past.length > 1 ? ` (${libraryHistory.past.length})` : ''}
                   </button>
                 )}
-                {libraryUndo && redoMotionDraftLibrary(draftLibrary, libraryUndo) && (
+                {libraryRedoTop
+                  && redoMotionDraftLibraryHistory(draftLibrary, libraryHistory) && (
                   <button type="button" onClick={redoLibraryChange} style={{ fontSize: 12 }}>
-                    {t(LIBRARY_UNDO_LABELS[libraryUndo.kind].redo)}
+                    {t(LIBRARY_UNDO_LABELS[libraryRedoTop.kind].redo)}
+                    {libraryHistory.future.length > 1 ? ` (${libraryHistory.future.length})` : ''}
                   </button>
                 )}
               </div>
