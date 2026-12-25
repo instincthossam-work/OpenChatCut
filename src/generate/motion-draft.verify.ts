@@ -36,6 +36,7 @@ const draft: MotionDraft = {
   captionPosition: 'top',
   captionBoxed: true,
   captionColor: 'orange',
+  transition: 'fadeblack',
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -68,7 +69,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, motion: 'spin', ratio: '4:3', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink',
+  captionColor: 'pink', transition: 'spin',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -86,6 +87,7 @@ assert.equal(hostile.captionSize, 'medium', 'unknown caption size falls back');
 assert.equal(hostile.captionPosition, 'bottom', 'unknown caption position falls back');
 assert.equal(hostile.captionBoxed, false, 'non-boolean boxed flag falls back');
 assert.equal(hostile.captionColor, 'white', 'unknown caption color falls back');
+assert.equal(hostile.transition, 'fade', 'unknown transition falls back');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({
