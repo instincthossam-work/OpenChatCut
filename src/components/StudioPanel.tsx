@@ -257,7 +257,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     });
   };
   // Undo/redo for bulk scene rewrites (SRT import, script spread,
-  // audio-duration fit): the pre-rewrite scenes are kept until the
+  // audio-duration fit, scene deletion): the pre-rewrite scenes are kept until the
   // scenes change any other way (identity check, same as the SRT
   // preview), so undo can never clobber a later manual edit.
   const [bulkUndo, setBulkUndo] = useState<MotionBulkUndo | null>(null);
@@ -275,6 +275,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     'audio-fit': {
       undo: '撤销按音频调整时长', redo: '重做按音频调整时长',
       undone: '已撤销按音频调整时长，场景时长已恢复', redone: '已重做按音频调整时长',
+    },
+    'scene-delete': {
+      undo: '撤销删除场景', redo: '重做删除场景',
+      undone: '已撤销删除，场景已恢复', redone: '已重做删除场景',
     },
   };
   const applyBulk = (kind: MotionBulkKind, after: MotionSceneDraft[]) => {
@@ -605,7 +609,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         {t('复制')}
                       </button>
                       <button type="button" aria-label={t('删除场景 {n}', { n: order + 1 })}
-                        onClick={() => setMotionScenes((cur) => removeScene(cur, scene.id))}>
+                        onClick={() => applyBulk('scene-delete', removeScene(motionScenes, scene.id))}>
                         {t('删除')}
                       </button>
                     </span>
@@ -639,6 +643,18 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 </li>
               ))}
             </ol>
+          )}
+          {bulkUndo && motionScenes === bulkUndo.after && (
+            <button type="button" onClick={undoBulk}
+              style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+              {t(BULK_LABELS[bulkUndo.kind].undo)}
+            </button>
+          )}
+          {bulkUndo && motionScenes === bulkUndo.before && (
+            <button type="button" onClick={redoBulk}
+              style={{ fontSize: 12, alignSelf: 'flex-start' }}>
+              {t(BULK_LABELS[bulkUndo.kind].redo)}
+            </button>
           )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
           {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
@@ -709,18 +725,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   </div>
                 </div>
               )}
-              {bulkUndo && motionScenes === bulkUndo.after && (
-                <button type="button" onClick={undoBulk}
-                  style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-                  {t(BULK_LABELS[bulkUndo.kind].undo)}
-                </button>
-              )}
-              {bulkUndo && motionScenes === bulkUndo.before && (
-                <button type="button" onClick={redoBulk}
-                  style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-                  {t(BULK_LABELS[bulkUndo.kind].redo)}
-                </button>
-              )}
             </div>
           )}
           <select value={motionAudio} onChange={(e) => setMotionAudio(e.target.value)}
@@ -736,16 +740,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 style={{ fontSize: 12 }}>
                 {t('按音频时长分配场景')}
               </button>
-              {bulkUndo?.kind === 'audio-fit' && motionScenes === bulkUndo.after && (
-                <button type="button" onClick={undoBulk} style={{ fontSize: 12 }}>
-                  {t(BULK_LABELS['audio-fit'].undo)}
-                </button>
-              )}
-              {bulkUndo?.kind === 'audio-fit' && motionScenes === bulkUndo.before && (
-                <button type="button" onClick={redoBulk} style={{ fontSize: 12 }}>
-                  {t(BULK_LABELS['audio-fit'].redo)}
-                </button>
-              )}
             </div>
           )}
           <select value={motionMusic} onChange={(e) => setMotionMusic(e.target.value)}
