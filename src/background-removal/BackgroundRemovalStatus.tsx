@@ -35,7 +35,10 @@ export function BackgroundRemovalStatus() {
   const percent = Math.round(job.progress * 100);
   return (
     <div role="status" aria-live="polite" style={{
-      position: 'fixed', right: 16, bottom: 16, zIndex: 1000, width: 300, padding: '10px 12px',
+      // Bottom-center, like the app's other status toast. Anchored to a physical
+      // right edge it landed in the corner the chat panel occupies in Arabic and
+      // covered the composer while a removal job ran; a screenshot showed it.
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 1000, width: 300, padding: '10px 12px',
       background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.borderLight}`,
       borderRadius: 6, boxShadow: `0 12px 36px ${themeAlpha.shadow(0.55)}`, fontSize: 12,
     }}>
