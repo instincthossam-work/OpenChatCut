@@ -18,14 +18,16 @@ import {
   type MotionBulkKind, type MotionBulkUndo, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
-  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, createMotionDraftUndo,
-  deleteNamedMotionDraft,
+  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, createMotionDraftLibraryUndo,
+  createMotionDraftUndo, deleteNamedMotionDraft,
   emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
   parseMotionDraftFile, parseMotionDraftLibraryFile, redoMotionDraft,
-  saveMotionDraft, saveNamedMotionDraft, undoMotionDraft,
-  type MotionDraft, type MotionDraftUndo, type MotionDraftUndoKind,
+  redoMotionDraftLibrary, restoreMotionDraftLibrary,
+  saveMotionDraft, saveNamedMotionDraft, undoMotionDraft, undoMotionDraftLibrary,
+  type MotionDraft, type MotionDraftLibraryUndo, type MotionDraftLibraryUndoKind,
+  type MotionDraftUndo, type MotionDraftUndoKind,
   type NamedMotionDraft,
 } from '../generate/motion-draft';
 import {
@@ -139,6 +141,46 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // instead of the single autosave being overwritten by the next idea.
   const [draftLibrary, setDraftLibrary] = useState<NamedMotionDraft[]>(loadMotionDraftLibrary);
   const [draftName, setDraftName] = useState('');
+  // Undo/redo for library changes (delete, save over a name, import a
+  // library file): the previous library is kept until it changes any
+  // other way (deep equality check in motion-draft), so undo can never
+  // clobber a later save/delete. Shown even when the library is empty
+  // (deleting the last draft must still be undoable).
+  const [libraryUndo, setLibraryUndo] = useState<MotionDraftLibraryUndo | null>(null);
+  const LIBRARY_UNDO_LABELS: Record<MotionDraftLibraryUndoKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    delete: {
+      undo: '撤销删除草稿', redo: '重做删除草稿',
+      undone: '已撤销删除，草稿「{name}」已恢复', redone: '已重做删除草稿「{name}」',
+    },
+    save: {
+      undo: '撤销保存草稿', redo: '重做保存草稿',
+      undone: '已撤销保存草稿「{name}」，草稿库已恢复', redone: '已重做保存草稿「{name}」',
+    },
+    'library-import': {
+      undo: '撤销导入草稿库', redo: '重做导入草稿库',
+      undone: '已撤销导入草稿库，草稿库已恢复', redone: '已重做导入草稿库',
+    },
+  };
+  const applyLibraryChange = (
+    kind: MotionDraftLibraryUndoKind, name: string, after: NamedMotionDraft[],
+  ) => {
+    setLibraryUndo(createMotionDraftLibraryUndo(kind, name, draftLibrary, after));
+    setDraftLibrary(after);
+  };
+  const undoLibraryChange = () => {
+    const restored = undoMotionDraftLibrary(draftLibrary, libraryUndo);
+    if (!restored || !libraryUndo) return;
+    setDraftLibrary(restoreMotionDraftLibrary(restored));
+    setMessage(t(LIBRARY_UNDO_LABELS[libraryUndo.kind].undone, { name: libraryUndo.name }));
+  };
+  const redoLibraryChange = () => {
+    const reapplied = redoMotionDraftLibrary(draftLibrary, libraryUndo);
+    if (!reapplied || !libraryUndo) return;
+    setDraftLibrary(restoreMotionDraftLibrary(reapplied));
+    setMessage(t(LIBRARY_UNDO_LABELS[libraryUndo.kind].redone, { name: libraryUndo.name }));
+  };
   const importInputRef = useRef<HTMLInputElement>(null);
   const saveNamedDraft = () => {
     const library = saveNamedMotionDraft(draftName, {
@@ -147,7 +189,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       seconds: motionSeconds, script: motionScript,
     });
     if (library) {
-      setDraftLibrary(library);
+      applyLibraryChange('save', library[0].name, library);
       setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
       setDraftName('');
     }
@@ -268,7 +310,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const libraryFile = parseMotionDraftLibraryFile(raw);
     if (libraryFile) {
       const merged = mergeMotionDraftLibrary(libraryFile);
-      setDraftLibrary(merged.library);
+      applyLibraryChange('library-import', '', merged.library);
       setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
       return;
     }
@@ -280,7 +322,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     replaceDraft('import', imported.draft);
     if (imported.name) {
       const library = saveNamedMotionDraft(imported.name, imported.draft);
-      if (library) setDraftLibrary(library);
+      if (library) applyLibraryChange('save', imported.name, library);
       setMessage(t('已导入草稿「{name}」', { name: imported.name }));
     } else {
       setMessage(t('已导入草稿'));
@@ -476,10 +518,24 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               onChange={(e) => { void importDraftFile(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
           <small>{t('草稿文件不包含图片和音频本身，只包含其路径——另一台设备上需要有相同文件')}</small>
-          {draftLibrary.length > 0 && (
+          {(draftLibrary.length > 0
+            || (libraryUndo && (undoMotionDraftLibrary(draftLibrary, libraryUndo)
+              || redoMotionDraftLibrary(draftLibrary, libraryUndo)))) && (
             <div role="group" aria-label={t('已保存的草稿')}
               style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 110, overflowY: 'auto' }}>
-              <small>{t('已保存的草稿')}</small>
+              <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                <small>{t('已保存的草稿')}</small>
+                {libraryUndo && undoMotionDraftLibrary(draftLibrary, libraryUndo) && (
+                  <button type="button" onClick={undoLibraryChange} style={{ fontSize: 12 }}>
+                    {t(LIBRARY_UNDO_LABELS[libraryUndo.kind].undo)}
+                  </button>
+                )}
+                {libraryUndo && redoMotionDraftLibrary(draftLibrary, libraryUndo) && (
+                  <button type="button" onClick={redoLibraryChange} style={{ fontSize: 12 }}>
+                    {t(LIBRARY_UNDO_LABELS[libraryUndo.kind].redo)}
+                  </button>
+                )}
+              </div>
               {draftLibrary.map((entry) => (
                 <div key={entry.name} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{entry.name}</bdi></span>
@@ -496,7 +552,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
                       aria-label={t('删除草稿「{name}」', { name: entry.name })}
-                      onClick={() => setDraftLibrary(deleteNamedMotionDraft(entry.name))}>
+                      onClick={() => applyLibraryChange('delete', entry.name, deleteNamedMotionDraft(entry.name))}>
                       {t('删除')}
                     </button>
                   </span>
