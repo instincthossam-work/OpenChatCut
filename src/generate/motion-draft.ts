@@ -1,4 +1,6 @@
-import type { MotionKind, MotionRatio } from './motion';
+import type {
+  MotionCaptionPosition, MotionCaptionSize, MotionKind, MotionRatio,
+} from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
   type MotionSceneDraft,
@@ -23,12 +25,17 @@ export interface MotionDraft {
   ratio: MotionRatio;
   seconds: number;
   script: string;
+  captionSize: MotionCaptionSize;
+  captionPosition: MotionCaptionPosition;
+  captionBoxed: boolean;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
 
 const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
+const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
+const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -36,6 +43,7 @@ export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
     motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
+    captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   };
 }
 
@@ -85,6 +93,11 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     seconds: typeof d.seconds === 'number' && Number.isFinite(d.seconds)
       ? clamp(d.seconds, MOTION_SCENE_MIN_SECONDS, MOTION_SCENE_MAX_SECONDS) : base.seconds,
     script: typeof d.script === 'string' ? d.script.slice(0, SCRIPT_MAX) : '',
+    captionSize: CAPTION_SIZES.includes(d.captionSize as MotionCaptionSize)
+      ? (d.captionSize as MotionCaptionSize) : base.captionSize,
+    captionPosition: CAPTION_POSITIONS.includes(d.captionPosition as MotionCaptionPosition)
+      ? (d.captionPosition as MotionCaptionPosition) : base.captionPosition,
+    captionBoxed: d.captionBoxed === true,
   };
 }
 
@@ -107,6 +120,9 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     ratio: draft.ratio,
     seconds: draft.seconds,
     script: draft.script.slice(0, SCRIPT_MAX),
+    captionSize: draft.captionSize,
+    captionPosition: draft.captionPosition,
+    captionBoxed: draft.captionBoxed,
   };
 }
 

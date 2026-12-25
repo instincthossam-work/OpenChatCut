@@ -32,6 +32,9 @@ const draft: MotionDraft = {
   ratio: '16:9',
   seconds: 4,
   script: 'سطر أول\nسطر تاني',
+  captionSize: 'large',
+  captionPosition: 'top',
+  captionBoxed: true,
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -63,6 +66,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   })),
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, motion: 'spin', ratio: '4:3', seconds: -3, script: 'ن'.repeat(9000),
+  captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -76,6 +80,9 @@ assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
 assert.equal(hostile.seconds, 1);
 assert.equal(hostile.script.length, 8000);
+assert.equal(hostile.captionSize, 'medium', 'unknown caption size falls back');
+assert.equal(hostile.captionPosition, 'bottom', 'unknown caption position falls back');
+assert.equal(hostile.captionBoxed, false, 'non-boolean boxed flag falls back');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({

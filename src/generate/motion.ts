@@ -2,6 +2,9 @@ import type { MediaAsset, TimelineState } from '../editor/types';
 
 export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
 export type MotionRatio = '16:9' | '9:16' | '1:1';
+/** Burned-caption look: size, vertical position, boxed background. */
+export type MotionCaptionSize = 'small' | 'medium' | 'large';
+export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -29,6 +32,9 @@ export interface SubmitMotionVideoArgs {
   durationSeconds?: number;
   motion?: MotionKind;
   ratio?: MotionRatio;
+  captionSize?: MotionCaptionSize;
+  captionPosition?: MotionCaptionPosition;
+  captionBoxed?: boolean;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -57,6 +63,9 @@ export async function submitMotionVideo(
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
+      captionSize: args.captionSize,
+      captionPosition: args.captionPosition,
+      captionBoxed: args.captionBoxed,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
