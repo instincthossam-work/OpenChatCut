@@ -1039,6 +1039,11 @@ button, input, select { font: inherit; }
 .cc-export-destination-copy small { color:var(--cc-text-dim); font-size:9.5px; }
 .cc-export-destination-copy strong { margin-top:1px; color:var(--cc-text-strong); font:10.5px/1.25 Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace; }
 .cc-export-destination-copy i { margin-top:2px; color:var(--cc-text-dim); font-size:9.5px; font-style:normal; }
+/* The export rail's tabs trim every line to one row. Chinese labels fit; the
+   Arabic subtitle label did not and read "ملف الترجمة ال…", so the tile did not
+   name the export it produces. In RTL the label wraps instead of trimming. */
+[dir="rtl"] .cc-export-tab strong,
+[dir="rtl"] .cc-export-tab small { white-space:normal; overflow:visible; text-overflow:clip; }
 .cc-export-destination button { height:30px; padding:0 10px; border:0.5px solid var(--cc-border-light); border-radius:4px; background:var(--cc-panel); color:var(--cc-text); font-size:10.5px; cursor:pointer; }
 .cc-export-destination button:hover:not(:disabled) { border-color:var(--cc-text-dim); background:var(--cc-hover); }
 .cc-export-destination button:disabled { cursor:default; opacity:.5; }
