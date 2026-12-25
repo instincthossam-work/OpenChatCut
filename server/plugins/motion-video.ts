@@ -16,7 +16,7 @@ import { isSafeUploadName, resolveUploadFile, uploadDir } from '../media-dir.ts'
 import { ffmpegBin } from '../media-binaries.ts';
 import { ffmpegThreadArgs, spawnMediaProcess } from '../media-process.ts';
 
-export const MOTION_KINDS = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'] as const;
+export const MOTION_KINDS = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'static'] as const;
 export type MotionKind = (typeof MOTION_KINDS)[number];
 
 export const MOTION_RATIOS = {
@@ -488,6 +488,9 @@ export function motionFilter(
     'zoom-out': `z='max(1.5-${zoomStep}*on,1)':x='${centerX}':y='${centerY}'`,
     'pan-left': `z='1.2':x='(iw-iw/zoom)*(0.5+${panStep}*on)':y='${centerY}'`,
     'pan-right': `z='1.2':x='(iw-iw/zoom)*(0.5-${panStep}*on)':y='${centerY}'`,
+    'pan-up': `z='1.2':x='${centerX}':y='(ih-ih/zoom)*(0.5+${panStep}*on)'`,
+    'pan-down': `z='1.2':x='${centerX}':y='(ih-ih/zoom)*(0.5-${panStep}*on)'`,
+    static: `z='1':x='${centerX}':y='${centerY}'`,
   }[motion];
   return [
     `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,

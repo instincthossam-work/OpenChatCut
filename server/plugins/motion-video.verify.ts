@@ -237,6 +237,20 @@ assert.ok(!motionSequenceFilter({
   hasAudio: false,
 }).includes('[vfade]'), 'no fade by default');
 
+// New camera moves: vertical pans + static parse, bogus rejected, and
+// their zoompan expressions move only on the vertical axis (or not at all).
+for (const motion of ['pan-up', 'pan-down', 'static'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', motion,
+  }).motion, motion);
+}
+assert.throws(() => parseMotionVideoRequest({
+  src: '/media/uploads/a.png', motion: 'spin',
+}));
+assert.ok(motionFilter('pan-up', '9:16', 4).includes("y='(ih-ih/zoom)*(0.5+"));
+assert.ok(motionFilter('pan-down', '9:16', 4).includes("y='(ih-ih/zoom)*(0.5-"));
+assert.ok(motionFilter('static', '9:16', 4).includes("z='1'"));
+
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
 assert.ok(f.includes('scale=2560:1440') && f.includes('crop=2560:1440'));
@@ -489,6 +503,38 @@ try {
   assert.ok(frameMean('0') < 25, `fade-in first frame ${frameMean('0')}`);
   assert.ok(frameMean('1') > 50, `mid frame ${frameMean('1')}`);
   assert.ok(frameMean('1.95') < 25, `fade-out last frame ${frameMean('1.95')}`);
+  // Real vertical-pan + static renders over a black-top/white-bottom
+  // still: the black/white boundary crosses the middle band, so pan-up
+  // brightens it (white half rises), pan-down darkens it, static stays.
+  const halfImg = join(dir, 'half.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=black:size=800x800',
+    '-vf', 'drawbox=x=0:y=400:w=800:h=400:color=white:t=fill',
+    '-frames:v', '1', halfImg], { stdio: 'ignore' });
+  const topBandMean = (file: string, at: string) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', file, '-frames:v', '1',
+      '-vf', 'crop=720:100:0:560,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    return raw.reduce((sum, px) => sum + px, 0) / raw.length;
+  };
+  for (const [motion, brighter] of [['pan-up', true], ['pan-down', false]] as const) {
+    const panOut = join(dir, `${motion}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: halfImg, motion }],
+      outputPath: panOut, durationSeconds: 2, ratio: '9:16',
+    });
+    const start = topBandMean(panOut, '0');
+    const end = topBandMean(panOut, '1.9');
+    assert.ok(brighter ? end > start + 20 : end < start - 20,
+      `${motion} middle band ${start} -> ${end}`);
+  }
+  const staticOut = join(dir, 'static.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: halfImg, motion: 'static' }],
+    outputPath: staticOut, durationSeconds: 2, ratio: '9:16',
+  });
+  assert.ok(Math.abs(topBandMean(staticOut, '1.9') - topBandMean(staticOut, '0')) < 5,
+    'static frame must not move');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
