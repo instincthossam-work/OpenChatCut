@@ -146,4 +146,6 @@ export default {
   '深蓝色': 'Navy',
   '字幕预览': 'Caption preview before rendering',
   '字幕预览示例': 'This is how the caption will look',
+  '预览场景': 'Preview scene',
+  '场景 {n}': 'Scene {n}',
 };
