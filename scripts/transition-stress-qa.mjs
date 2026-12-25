@@ -348,14 +348,14 @@ try {
   }
   report('12-clip workload added 10 clips in '+(Date.now()-addStart)+'ms, per-add wall times '+JSON.stringify(addTimes));
   await clickMatching('.cc-timeline-toolbar button',/fit|适配/i,'stress-fit');
-  report('Native aspect options '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector(".cc-aspect-select select");return {value:s.value,options:[...s.options].map(o=>({v:o.value,t:o.text}))}})()')));
-  await click('.cc-aspect-select select');
+  report('Native aspect options '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector("select:has(option[value=\"9:16\"])");return {value:s.value,options:[...s.options].map(o=>({v:o.value,t:o.text}))}})()')));
+  await click('select:has(option[value=\"9:16\"])');
   await press('Home','Home',36);
   await press('ArrowDown','ArrowDown',40);
   await press('Enter','Enter',13);
   await delay(500);
-  report('Aspect after native key selection '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector(".cc-aspect-select select");return {value:s.value,active:document.activeElement?.tagName}})()')));
-  await eventually(()=>evaluate('document.querySelector(".cc-aspect-select select")?.value==="9:16"'),'9:16 vertical project',10000);
+  report('Aspect after native key selection '+JSON.stringify(await evaluate('(()=>{const s=document.querySelector("select:has(option[value=\"9:16\"])");return {value:s.value,active:document.activeElement?.tagName}})()')));
+  await eventually(()=>evaluate('document.querySelector("select:has(option[value=\"9:16\"])")?.value==="9:16"'),'9:16 vertical project',10000);
   let stressClips=await timelineClips();
   report('Stress timeline '+JSON.stringify(stressClips));
   await click('.cc-main-tabs button:nth-child(3)');
