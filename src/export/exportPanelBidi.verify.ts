@@ -36,4 +36,12 @@ assert.match(footer, /busy \? <span dir="ltr">\{`\$\{progress\?\.percent \?\? 0\
 const main = read('ExportDialogMain.tsx');
 assert.match(main, /\{isolateAuto\(job\.label\)\} · \{isolateLtr\(job\.progress\.phase\)\} · <span dir="ltr">\{job\.progress\.percent\}%<\/span>/, 'a queue row keeps each part in its own order');
 
+// The footer's video summary mixes Latin codec names with translated words, so
+// each part is isolated by its own nature rather than the line as a whole.
+const model = read('useExportDialogModel.ts');
+assert.match(model, /isolateAuto\(codecLabel\)/, 'a codec name follows its own text');
+assert.match(model, /isolateLtr\(`\$\{video\.dimensions\.width\}×\$\{video\.dimensions\.height\}`\)/, 'a canvas size keeps its order');
+assert.match(model, /isolateLtr\(`\$\{video\.fps\} fps`\)/, 'a frame rate keeps its order');
+assert.match(model, /isolateAuto\(rateLabel\)/, 'a translated rate word follows its own text');
+
 console.log('exportPanelBidi.verify: export values keep their order in Arabic');
