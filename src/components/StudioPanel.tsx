@@ -88,6 +88,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
   const [motionVoiceVolume, setMotionVoiceVolume] = useState(initialDraft.voiceVolume);
+  const [musicDucking, setMusicDucking] = useState(initialDraft.musicDucking);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
   const [motionQuality, setMotionQuality] =
@@ -119,7 +120,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   useEffect(() => {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-      musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume,
+      musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
@@ -129,6 +130,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       imageFit,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
+    musicDucking,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
@@ -137,7 +139,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
-    setMotionVoiceVolume(draft.voiceVolume);
+    setMotionVoiceVolume(draft.voiceVolume); setMusicDucking(draft.musicDucking);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
@@ -151,7 +153,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-    musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume,
+    musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
@@ -505,6 +507,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
           voiceVolume: motionVoiceVolume / 100,
+          musicDucking,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
@@ -930,6 +933,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <input type="range" min={0} max={100} value={motionMusicVolume}
                 onChange={(e) => setMotionMusicVolume(Number(e.target.value))} />
               <small>{t('音乐将循环并淡入淡出，位于人声之下')}</small>
+            </label>
+          )}
+          {motionMusic && motionAudio && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={musicDucking}
+                onChange={(e) => setMusicDucking(e.target.checked)} />
+              {t('人声时自动降低音乐')}
+              <small>{t('音乐会在你说话时自动变轻，停下后恢复')}</small>
             </label>
           )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
