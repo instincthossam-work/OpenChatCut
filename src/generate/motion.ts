@@ -48,6 +48,8 @@ export interface SubmitMotionVideoArgs {
   musicDucking?: boolean;
   /** Even out voice loudness automatically (loudnorm). */
   voiceNormalize?: boolean;
+  /** Fade the finished audio mix in/out at the clip edges. */
+  audioFade?: boolean;
   name?: string;
   /** Seconds per scene. */
   durationSeconds?: number;
@@ -96,6 +98,7 @@ export async function submitMotionVideo(
       voiceVolume: args.voiceVolume,
       musicDucking: args.musicDucking,
       voiceNormalize: args.voiceNormalize,
+      audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',

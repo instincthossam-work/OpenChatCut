@@ -31,6 +31,7 @@ const draft: MotionDraft = {
   voiceVolume: 130,
   musicDucking: true,
   voiceNormalize: true,
+  audioFade: true,
   motion: 'zoom-out',
   ratio: '16:9',
   quality: 'high',
@@ -90,7 +91,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes',
+  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch',
 }));
@@ -105,6 +106,7 @@ assert.equal(hostile.musicVolume, 100);
 assert.equal(hostile.voiceVolume, 150, 'voice volume clamped to 150');
 assert.equal(hostile.musicDucking, false, 'non-boolean ducking flag falls back');
 assert.equal(hostile.voiceNormalize, false, 'non-boolean normalize flag falls back');
+assert.equal(hostile.audioFade, false, 'non-boolean audio fade flag falls back');
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
 assert.equal(hostile.quality, 'standard', 'unknown quality falls back');
