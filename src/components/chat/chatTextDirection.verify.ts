@@ -36,4 +36,11 @@ assert.match(proposal, /className="cc-proposal-summary" dir="auto"/, 'the summar
 assert.match(proposal, /className="cc-proposal-impact" dir="auto"/, 'the impact follows its text');
 assert.match(proposal, /className="cc-proposal-op-body" dir="auto"/, 'each operation follows its text');
 
+// A run's metrics are numbers, percentages and elapsed times, and the run timer
+// is a value too: each keeps its own order inside the Arabic interface.
+const inspector = source('./AgentRunInspector.tsx');
+assert.match(inspector, /<span style=\{metric\}[^>]*><span style=\{\{ color: theme\.textDim \}\}>\{label\}<\/span> <span dir="ltr">\{value \?\? '—'\}<\/span><\/span>/, 'every run metric keeps its order');
+const status = source('./ChatRunStatus.tsx');
+assert.match(status, /<span dir="ltr" style=\{\{ fontVariantNumeric: 'tabular-nums', opacity: 0\.75, flexShrink: 0 \}\}>\{seconds\.toFixed\(1\)\}s<\/span>/, 'the elapsed run timer keeps its s on the right');
+
 console.log('chatTextDirection.verify: bubbles, composer, proposals and code blocks each keep their own direction');

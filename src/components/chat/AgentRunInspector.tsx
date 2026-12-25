@@ -159,7 +159,7 @@ function validToolOutcomes(events: unknown): AgentRunEvent[] {
 }
 
 function Metric({ label, value, title }: { label: string; value: string | number | undefined; title?: string }) {
-  return <span style={metric} title={title ?? label}><span style={{ color: theme.textDim }}>{label}</span> {value ?? '—'}</span>;
+  return <span style={metric} title={title ?? label}><span style={{ color: theme.textDim }}>{label}</span> <span dir="ltr">{value ?? '—'}</span></span>;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
