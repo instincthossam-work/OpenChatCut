@@ -1,3 +1,4 @@
+import { isolateLtr } from '../i18n/bidi';
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
@@ -85,7 +86,7 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
         <Segmented options={EXPORT_RESOLUTION_OPTIONS.map((value) => ({ value, label: resolutionLabel(value) }))} value={video.resolution} onChange={video.setResolution} />
       </Row>
       <Row label={t('帧率')}>
-        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: `${value} fps` }))} value={video.fps} onChange={video.setFps} />
+        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: isolateLtr(`${value} fps`) }))} value={video.fps} onChange={video.setFps} />
       </Row>
       {video.codec !== 'prores' && (
         <Row label={t('码率')}>
