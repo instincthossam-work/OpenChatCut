@@ -17,6 +17,9 @@ export type MotionLogoPosition = 'top-right' | 'top-left' | 'bottom-right' | 'bo
 export type MotionLogoSize = 'small' | 'medium' | 'large';
 /** Whole-clip fade in/out (none = hard start/end, the original). */
 export type MotionClipFade = 'none' | 'black' | 'white';
+/** Still fitting when its aspect differs from the frame: crop (cover,
+ * original), blur (whole image over blurred copy), bars (over black). */
+export type MotionImageFit = 'crop' | 'blur' | 'bars';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -58,6 +61,7 @@ export interface SubmitMotionVideoArgs {
   /** Logo opacity 0–1 (lower = watermark). */
   logoOpacity?: number;
   clipFade?: MotionClipFade;
+  imageFit?: MotionImageFit;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -98,6 +102,7 @@ export async function submitMotionVideo(
       logoSize: args.logoSize,
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
+      imageFit: args.imageFit,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
