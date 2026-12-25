@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex } from './caption-preview';
+import { captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex, stepCaptionPreviewSceneIndex } from './caption-preview';
 
 // Numbers pinned to buildMotionAss in server/plugins/motion-video.ts:
 // size factors 0.05/0.07/0.09 of width, marginH 6% width, marginV 9%
@@ -57,5 +57,13 @@ assert.equal(resolveCaptionPreviewSceneIndex(-1, 3), 0);
 assert.equal(resolveCaptionPreviewSceneIndex(1.9, 3), 1);
 assert.equal(resolveCaptionPreviewSceneIndex(2, 0), 0, 'no scenes previews the neutral frame');
 assert.equal(resolveCaptionPreviewSceneIndex(Number.NaN, 3), 0);
+
+assert.equal(stepCaptionPreviewSceneIndex(0, 3, 1), 1);
+assert.equal(stepCaptionPreviewSceneIndex(2, 3, 1), 2, 'next clamps at the last scene, no wrap');
+assert.equal(stepCaptionPreviewSceneIndex(0, 3, -1), 0, 'previous clamps at the first scene');
+assert.equal(stepCaptionPreviewSceneIndex(1, 3, -1), 0);
+assert.equal(stepCaptionPreviewSceneIndex(9, 3, -1), 1, 'stale index resolves before stepping');
+assert.equal(stepCaptionPreviewSceneIndex(1, 0, 1), 0, 'no scenes stays on the neutral frame');
+assert.equal(stepCaptionPreviewSceneIndex(1, 3, Number.NaN), 0);
 
 console.log('caption-preview.verify: ok');
