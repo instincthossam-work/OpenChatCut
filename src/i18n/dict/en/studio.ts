@@ -158,4 +158,13 @@ export default {
   '快速转场': 'Fast',
   '正常转场': 'Normal',
   '缓慢转场': 'Slow',
+  '视频标志（可选）': 'Brand logo (optional)',
+  '无标志': 'No logo',
+  '标志位置': 'Logo position',
+  '右上角': 'Top right',
+  '左上角': 'Top left',
+  '右下角': 'Bottom right',
+  '左下角': 'Bottom left',
+  '标志大小': 'Logo size',
+  '标志不透明度 {n}%': 'Logo opacity {n}%',
 };
