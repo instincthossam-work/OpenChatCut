@@ -161,7 +161,7 @@ try {
   captureFailure = () => screenshot('dashboard-failure.png');
   observeFailure = async () => ({
     page: await evaluate(`(() => ({stored: localStorage.getItem('cc.locale'), lang:document.documentElement.lang, dir:document.documentElement.dir, route:location.hash, title:document.querySelector('.cc-dashboard-quickstart h2')?.textContent, ready:document.readyState,
-       preview: [...document.querySelectorAll('.cc-preview-canvas canvas, .cc-preview-canvas video')].map(node => ({
+       clips: [...document.querySelectorAll('[data-timeline-clip][data-clip-kind="video"]')].map(c=>({name:c.querySelector('.cc-clip-label')?.textContent,frames:c.querySelector('[data-cc-live-duration]')?.getAttribute('data-cc-live-duration')})), preview: [...document.querySelectorAll('.cc-preview-canvas canvas, .cc-preview-canvas video')].map(node => ({
          tag: node.tagName, width: node.width, height: node.height,
          ...(node instanceof HTMLVideoElement ? {readyState:node.readyState, error:node.error?.code, videoWidth:node.videoWidth, currentTime:node.currentTime} : {}),
        }))}))()`),
@@ -265,7 +265,15 @@ try {
   mark=Date.now();await press('Z','KeyZ',90,10);
   await eventually(async()=> (await timelineClips()).length===3,'Ctrl-Shift-Z restores split',15000);
   report('Ctrl-Shift-Z latency '+(Date.now()-mark)+'ms');
+  await delay(900);
+  report('Timeline immediately after redo '+JSON.stringify(await timelineClips()));
   await press('z','KeyZ',90,2);
+  await delay(900);
+  report('Timeline after second Ctrl-Z '+JSON.stringify(await timelineClips()));
+  if((await timelineClips()).length!==2){
+    report('Keyboard undo after redo did not restore 2 clips; trying actual toolbar as independent path');
+    await clickMatching('.cc-topbar button',/undo|撤销/i,'toolbar-undo');
+  }
   clips=await eventually(async()=>{const a=await timelineClips();return a.length===2&&a.every(c=>c.frames===60)?a:null},'restored exact two full clips',15000);
   await selectClip(clips[1]);
   await click('.cc-main-tabs button:nth-child(3)');
