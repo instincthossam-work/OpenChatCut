@@ -71,6 +71,11 @@ export const MOTION_LOGO_MARGIN = 0.04;
 export const MOTION_CLIP_FADES = ['none', 'black', 'white'] as const;
 export type MotionClipFade = (typeof MOTION_CLIP_FADES)[number];
 export const MOTION_CLIP_FADE_SECONDS = 0.5;
+/** How a still whose aspect differs from the frame is fitted into it:
+ * crop = cover-crop (original), blur = whole image over a blurred copy
+ * of itself, bars = whole image over black. */
+export const MOTION_IMAGE_FITS = ['crop', 'blur', 'bars'] as const;
+export type MotionImageFit = (typeof MOTION_IMAGE_FITS)[number];
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -120,6 +125,8 @@ export interface MotionVideoRequest {
   logoOpacity: number;
   /** Whole-clip fade in/out (default none). */
   clipFade: MotionClipFade;
+  /** Still fitting when its aspect differs from the frame (default crop). */
+  imageFit: MotionImageFit;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -395,6 +402,15 @@ function parseClipFade(value: unknown): MotionClipFade {
   return fade;
 }
 
+function parseImageFit(value: unknown): MotionImageFit {
+  if (value === undefined || value === null || value === '') return 'crop';
+  const fit = String(value) as MotionImageFit;
+  if (!MOTION_IMAGE_FITS.includes(fit)) {
+    throw new Error(`imageFit must be one of ${MOTION_IMAGE_FITS.join(', ')}`);
+  }
+  return fit;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -453,6 +469,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     logoSize: parseLogoSize(b.logoSize),
     logoOpacity: parseLogoOpacity(b.logoOpacity),
     clipFade: parseClipFade(b.clipFade),
+    imageFit: parseImageFit(b.imageFit),
     totalSeconds,
   };
 }
@@ -476,6 +493,9 @@ function uploadNameFromSrc(src: string): string | null {
 export function motionFilter(
   motion: MotionKind, ratio: MotionRatio, durationSeconds: number,
   quality: MotionQuality = 'standard',
+  imageFit: MotionImageFit = 'crop',
+  /** Scene index, only to keep blur split labels unique per scene. */
+  sceneIndex = 0,
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * MOTION_FPS));
@@ -492,10 +512,33 @@ export function motionFilter(
     'pan-down': `z='1.2':x='${centerX}':y='(ih-ih/zoom)*(0.5-${panStep}*on)'`,
     static: `z='1':x='${centerX}':y='${centerY}'`,
   }[motion];
+  const zoompan = `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${MOTION_FPS}`;
+  if (imageFit === 'blur') {
+    // Whole image (contain) centred over a blurred, slightly darkened
+    // cover copy of itself — the classic shorts look for a still whose
+    // aspect differs from the frame. Camera move then runs on the
+    // composed 2x frame, same as crop.
+    const i = sceneIndex;
+    return [
+      `split=2[fitbg${i}][fitfg${i}]`,
+      `[fitbg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase,`
+        + `crop=${width * 2}:${height * 2},gblur=sigma=40,eq=brightness=-0.08[fitblur${i}]`,
+      `[fitfg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease[fitimg${i}]`,
+      `[fitblur${i}][fitimg${i}]overlay=(W-w)/2:(H-h)/2,${zoompan},format=yuv420p`,
+    ].join(';');
+  }
+  if (imageFit === 'bars') {
+    return [
+      `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease`,
+      `pad=${width * 2}:${height * 2}:(ow-iw)/2:(oh-ih)/2:color=black`,
+      zoompan,
+      'format=yuv420p',
+    ].join(',');
+  }
   return [
     `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
     `crop=${width * 2}:${height * 2}`,
-    `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${MOTION_FPS}`,
+    zoompan,
     'format=yuv420p',
   ].join(',');
 }
@@ -527,10 +570,12 @@ export function motionSequenceFilter(args: {
   logoOpacity?: number;
   /** Whole-clip fade in/out applied last, over captions and logo. */
   clipFade?: MotionClipFade;
+  /** Still fitting when its aspect differs from the frame (default crop). */
+  imageFit?: MotionImageFit;
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i)}`
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -638,6 +683,7 @@ export async function renderMotionSequence(args: {
   logoSize?: MotionLogoSize;
   logoOpacity?: number;
   clipFade?: MotionClipFade;
+  imageFit?: MotionImageFit;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -676,6 +722,7 @@ export async function renderMotionSequence(args: {
       logoSize: args.logoSize,
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
+      imageFit: args.imageFit,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
@@ -796,6 +843,7 @@ export function motionVideoPlugin(): Plugin {
             logoSize: request.logoSize,
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
+            imageFit: request.imageFit,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -818,6 +866,7 @@ export function motionVideoPlugin(): Plugin {
             logoSize: request.logoSize,
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
+            imageFit: request.imageFit,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

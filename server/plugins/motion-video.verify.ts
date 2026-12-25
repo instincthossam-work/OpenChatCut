@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
-  clipFade: 'none',
+  clipFade: 'none', imageFit: 'crop',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -153,6 +153,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', logoOpacity: 2 },
   { src: '/media/uploads/hero.png', quality: '4k' },
   { src: '/media/uploads/hero.png', clipFade: 'pink' },
+  { src: '/media/uploads/hero.png', imageFit: 'stretch' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -250,6 +251,31 @@ assert.throws(() => parseMotionVideoRequest({
 assert.ok(motionFilter('pan-up', '9:16', 4).includes("y='(ih-ih/zoom)*(0.5+"));
 assert.ok(motionFilter('pan-down', '9:16', 4).includes("y='(ih-ih/zoom)*(0.5-"));
 assert.ok(motionFilter('static', '9:16', 4).includes("z='1'"));
+
+// Image fit: parsed (default crop = original cover), blur composes the
+// whole image over a blurred cover copy, bars pads with black; blur
+// split labels stay unique across scenes.
+for (const imageFit of ['crop', 'blur', 'bars'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', imageFit,
+  }).imageFit, imageFit);
+}
+const blurFilter = motionSequenceFilter({
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 2 },
+    { motion: 'pan-left', durationSeconds: 2 },
+  ],
+  ratio: '9:16', hasAudio: false, imageFit: 'blur',
+});
+assert.ok(blurFilter.includes('split=2[fitbg0][fitfg0]'), blurFilter);
+assert.ok(blurFilter.includes('split=2[fitbg1][fitfg1]'), blurFilter);
+assert.ok(blurFilter.includes('gblur=sigma=40'), blurFilter);
+assert.ok(blurFilter.includes('force_original_aspect_ratio=decrease[fitimg0]'), blurFilter);
+assert.ok(blurFilter.includes('[fitblur0][fitimg0]overlay=(W-w)/2:(H-h)/2'), blurFilter);
+const barsFilter = motionFilter('static', '9:16', 2, 'standard', 'bars');
+assert.ok(barsFilter.includes('force_original_aspect_ratio=decrease'), barsFilter);
+assert.ok(barsFilter.includes('pad=1440:2560:(ow-iw)/2:(oh-ih)/2:color=black'), barsFilter);
+assert.ok(!motionFilter('static', '9:16', 2).includes('pad='), 'crop stays the original');
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -535,6 +561,36 @@ try {
   });
   assert.ok(Math.abs(topBandMean(staticOut, '1.9') - topBandMean(staticOut, '0')) < 5,
     'static frame must not move');
+  // Real image-fit renders: a wide red still (1600x400) in a 9:16 frame.
+  // bars -> top band black, centre red; blur -> top band darkened red
+  // (not black), centre red; two blur scenes prove split labels.
+  const wideImg = join(dir, 'wide.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=red:size=1600x400',
+    '-frames:v', '1', wideImg], { stdio: 'ignore' });
+  const bandMean = (file: string, y: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', file, '-frames:v', '1',
+      '-vf', `crop=720:80:0:${y},format=gray`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    return raw.reduce((sum, px) => sum + px, 0) / raw.length;
+  };
+  for (const [imageFit, topOk] of [
+    ['bars', (m: number) => m < 20],
+    ['blur', (m: number) => m > 40],
+  ] as const) {
+    const fitOut = join(dir, `fit-${imageFit}.mp4`);
+    await renderMotionSequence({
+      scenes: [
+        { inputPath: wideImg, motion: 'static' },
+        { inputPath: wideImg, motion: 'static' },
+      ],
+      outputPath: fitOut, durationSeconds: 1, ratio: '9:16', imageFit,
+    });
+    assert.ok(topOk(bandMean(fitOut, 20)),
+      `${imageFit} top band ${bandMean(fitOut, 20)}`);
+    assert.ok(bandMean(fitOut, 600) > 50,
+      `${imageFit} centre band ${bandMean(fitOut, 600)} (red image)`);
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
