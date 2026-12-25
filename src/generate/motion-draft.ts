@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionClipFade,
-  MotionImageFit,
+  MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
@@ -51,6 +51,8 @@ export interface MotionDraft {
   logoOpacity: number;
   clipFade: MotionClipFade;
   imageFit: MotionImageFit;
+  /** Camera-move strength for all scenes. */
+  motionIntensity: MotionIntensity;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -67,6 +69,7 @@ const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-r
 const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CLIP_FADES: MotionClipFade[] = ['none', 'black', 'white'];
 const IMAGE_FITS: MotionImageFit[] = ['crop', 'blur', 'bars'];
+const MOTION_INTENSITIES: MotionIntensity[] = ['subtle', 'normal', 'strong'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -78,7 +81,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
-    clipFade: 'none', imageFit: 'crop',
+    clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal',
   };
 }
 
@@ -157,6 +160,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.clipFade as MotionClipFade) : base.clipFade,
     imageFit: IMAGE_FITS.includes(d.imageFit as MotionImageFit)
       ? (d.imageFit as MotionImageFit) : base.imageFit,
+    motionIntensity: MOTION_INTENSITIES.includes(d.motionIntensity as MotionIntensity)
+      ? (d.motionIntensity as MotionIntensity) : base.motionIntensity,
   };
 }
 
@@ -196,6 +201,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     logoOpacity: draft.logoOpacity,
     clipFade: draft.clipFade,
     imageFit: draft.imageFit,
+    motionIntensity: draft.motionIntensity,
   };
 }
 

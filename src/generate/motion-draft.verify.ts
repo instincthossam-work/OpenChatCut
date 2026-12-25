@@ -49,6 +49,7 @@ const draft: MotionDraft = {
   logoOpacity: 60,
   clipFade: 'black',
   imageFit: 'blur',
+  motionIntensity: 'strong',
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -94,6 +95,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch',
+  motionIntensity: 'warp',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -124,6 +126,7 @@ assert.equal(hostile.logoSize, 'medium', 'unknown logo size falls back');
 assert.equal(hostile.logoOpacity, 100, 'logo opacity clamped');
 assert.equal(hostile.clipFade, 'none', 'unknown clip fade falls back');
 assert.equal(hostile.imageFit, 'crop', 'unknown image fit falls back');
+assert.equal(hostile.motionIntensity, 'normal', 'unknown motion intensity falls back');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({

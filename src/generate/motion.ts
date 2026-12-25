@@ -20,6 +20,8 @@ export type MotionClipFade = 'none' | 'black' | 'white';
 /** Still fitting when its aspect differs from the frame: crop (cover,
  * original), blur (whole image over blurred copy), bars (over black). */
 export type MotionImageFit = 'crop' | 'blur' | 'bars';
+/** Camera-move strength for all scenes (normal = the original move). */
+export type MotionIntensity = 'subtle' | 'normal' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -70,6 +72,7 @@ export interface SubmitMotionVideoArgs {
   logoOpacity?: number;
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
+  motionIntensity?: MotionIntensity;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -115,6 +118,7 @@ export async function submitMotionVideo(
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
       imageFit: args.imageFit,
+      motionIntensity: args.motionIntensity,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
