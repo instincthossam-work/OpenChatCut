@@ -451,6 +451,8 @@ export default {
   '已删 {ok} 个,{fail} 个失败': 'Deleted {ok}, {fail} failed',
   '已删 {n} 个文件': 'Deleted {n} files',
   '已选 {n} 个 · {size}': '{n} selected · {size}',
+  '中文 / English / Italiano / Русский / Português / العربية': 'Chinese / English / Italian / Russian / Portuguese / Arabic',
+  '约 {size}': 'about {size}',
   '删除中…': 'Deleting…',
   '删除所选': 'Delete selected',
   // External Agent Access Guide (McpGuide)

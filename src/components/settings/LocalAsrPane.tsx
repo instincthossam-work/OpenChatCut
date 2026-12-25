@@ -4,6 +4,7 @@
 // Whisper is OpenAI's open-source model, so the official OpenAI mark is used.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { theme } from '../../theme';
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { warmUpLocalAsr } from '../../transcript/local-asr';
 import { asrBackendPreference } from '../../transcript/deviceProfile';
@@ -50,6 +51,15 @@ function modelSizeText(bytes: number): string {
   if (bytes <= 0) return '';
   const mb = bytes / 1024 / 1024;
   return mb >= 1024 ? ` · ${(mb / 1024).toFixed(1)}GB` : ` · ${Math.round(mb)}MB`;
+}
+
+/** The shared model table keeps its own approximations in Chinese ("约 176MB").
+ *  The pane reads the number out and lets the locale write the word, so an
+ *  Arabic row never shows a Chinese character. A label without the prefix is
+ *  still a value and is isolated as one. */
+function sizeLabelText(label: string, translate: (key: string, params?: Record<string, string | number>) => string): string {
+  const match = /^约\s*(.+)$/.exec(label.trim());
+  return match ? translate('约 {size}', { size: isolateLtr(match[1]) }) : isolateLtr(label);
 }
 
 export function LocalAsrPane({ fields, ctx }: { fields: readonly SettingsField[]; ctx: FieldCtx }) {
@@ -254,7 +264,7 @@ export function LocalAsrPane({ fields, ctx }: { fields: readonly SettingsField[]
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 12.5, fontWeight: 600 }}>{m.label}</div>
                 <div style={{ fontSize: 11, color: theme.textDim }}>
-                  {m.language}{m.sizeLabel ? ` · ${m.sizeLabel}` : ''}{modelSizeText(m.bytes)}
+                  <span dir="auto">{t(m.language)}</span>{m.sizeLabel ? ` · ${sizeLabelText(m.sizeLabel, t)}` : ''}{modelSizeText(m.bytes)}
                 </div>
               </div>
               <span style={{ fontSize: 11, color: status.color, whiteSpace: 'nowrap' }}>{status.text}</span>

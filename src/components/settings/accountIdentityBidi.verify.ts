@@ -61,4 +61,13 @@ assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{actionError\
 // fight the formatter.
 assert.doesNotMatch(xai, /isolateLtr/, 'the expiry line is not isolated twice');
 
+// The local ASR pane reads a shared model table whose language list and size
+// labels were written in Chinese. Both reached an Arabic row as Chinese text.
+// The language list goes through the dictionary, and the size label is split so
+// the locale writes the word and the number keeps its order.
+const asr = read('LocalAsrPane.tsx');
+assert.match(asr, /<span dir="auto">\{t\(m\.language\)\}<\/span>/, 'the ASR language list is translated, not printed in Chinese');
+assert.match(asr, /sizeLabelText\(m\.sizeLabel, t\)/, 'the ASR size label goes through the locale');
+assert.match(asr, /translate\('约 \{size\}', \{ size: isolateLtr\(match\[1\]\) \}\)/, 'the approximation is the locale\'s word and the number is isolated');
+
 console.log('accountIdentityBidi.verify: account values keep their order in Arabic');
