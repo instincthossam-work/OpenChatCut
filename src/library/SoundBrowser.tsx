@@ -14,6 +14,7 @@ import { Icon } from '../components/icons';
 import { tData, useT } from '../i18n/locale';
 import { setLibraryDrag } from './drag';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
+import { SfxCatalogPanel } from './SfxCatalogPanel';
 
 // Sound-library tab:
 // search ("Search sounds") + chips [popular, …groups] + list rows:
@@ -27,6 +28,7 @@ const WAVE_BINS = 48;
 interface SoundBrowserProps {
   fps: number;
   onAdd: (asset: AudioAsset) => void;
+  onImportLocal?: (file: File) => Promise<unknown>;
 }
 
 function matchesQuery(s: SoundEffect, q: string): boolean {
@@ -64,7 +66,7 @@ function toAsset(s: SoundEffect, fps: number): AudioAsset {
   };
 }
 
-export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrowserProps) {
+export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd, onImportLocal }: SoundBrowserProps) {
   const t = useT();
   const [query, setQuery] = useState('');
   const [chip, setChip] = useState<string>(POPULAR);
@@ -149,6 +151,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
 
   return (
     <div className="cc-sound-browser">
+      {onImportLocal && <SfxCatalogPanel onImport={onImportLocal} />}
       <label className="cc-sound-search" htmlFor="cc-sound-library-search">
         <Icon name="search" size={13} />
         <input

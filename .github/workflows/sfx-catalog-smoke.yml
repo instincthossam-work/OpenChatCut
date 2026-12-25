@@ -1,0 +1,51 @@
+# Isolated metadata-only SFX user-entrypoint test, no audio playback/upload.
+name: SFX catalog metadata smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/sfx-catalog-smoke.yml'
+      - 'scripts/sfx-catalog-smoke.mjs'
+      - 'src/audio/sfxCatalog*'
+      - 'src/library/SfxCatalogPanel.tsx'
+      - 'src/library/SoundBrowser.tsx'
+      - 'src/library/sfx-catalog.css'
+permissions:
+  contents: read
+concurrency:
+  group: sfx-catalog-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/sfx-catalog-packs-20261225' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Integrity-only fixture checks
+        run: npx tsx src/audio/sfxCatalog.verify.ts
+      - name: Actual library entrypoint (no audio)
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$chrome"
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/sfx-qa-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" SFX_QA_CHROME="$chrome" SFX_QA_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/sfx-catalog-smoke.mjs
+      - name: Upload metadata-only screenshots and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sfx-catalog-metadata
+          path: ${{ runner.temp }}/sfx-qa-artifacts
+          if-no-files-found: error
+          retention-days: 7

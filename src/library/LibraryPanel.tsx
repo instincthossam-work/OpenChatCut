@@ -275,7 +275,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
         {mainTab === '资源库' && subTab === 'MG 动画' ? (
           <TemplateBrowser templates={templates} onAdd={onAddTemplate} onUseAI={onUseTemplateAI} />
         ) : showSfx ? (
-          <SoundBrowser fps={fps} onAdd={onAddAudio} />
+          <SoundBrowser fps={fps} onAdd={onAddAudio} onImportLocal={onImportMedia} />
         ) : subTab === '转场' ? (
           <div className="cc-transition-browser">
             {/* Audio crossfade — trAudioCrossFade; highlighting available when audio clip is selected*/}
