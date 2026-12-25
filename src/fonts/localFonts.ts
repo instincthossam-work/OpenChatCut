@@ -47,6 +47,10 @@ export const LOCAL_CJK_FONTS: readonly LocalCjkFont[] = [
   // host shape Arabic with the same font instead of a system fallback.
   { family: 'Cairo', importName: 'Cairo', aliasZh: ['Cairo Variable'],
     stylesheet: '/fonts/cairo/cairo.css', weightRange: [200, 1000] },
+  // Tajawal — original unmodified Google Fonts TTF (OFL-1.1), two actual weights.
+  // Same-origin CSS specifies truetype; no conversion, CDN or system fallback.
+  { family: 'Tajawal', importName: 'Tajawal', aliasZh: ['تجوال'],
+    stylesheet: '/fonts/tajawal/tajawal.css' },
   // Deyihei — SIL Open Font License 1.1(github.com/atelier-anchor/smiley-sans, v2.0.1)
   { family: 'Smiley Sans', importName: 'SmileySans', aliasZh: ['得意黑'],
     files: { 400: '/fonts/smiley-sans/SmileySans-Oblique.woff2' } },
