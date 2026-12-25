@@ -172,8 +172,8 @@ export default {
 
   // ---- InspectorPanel:MG propSchema field ----
   '(预览)': '(معاينة)',
-  '视频 URL 或 /media/uploads/…': 'رابط فيديو أو /media/uploads/…',
-  '图片 URL 或 /media/uploads/…': 'رابط صورة أو /media/uploads/…',
+  '视频 URL 或 /media/uploads/…': 'رابط فيديو أو ⁦/media/uploads/⁩…',
+  '图片 URL 或 /media/uploads/…': 'رابط صورة أو ⁦/media/uploads/⁩…',
 
   // ---- InspectorPanel:Keyframe Track (KfCell) ----
   '上一关键帧': 'الإطار المفتاحي السابق',
@@ -291,7 +291,7 @@ export default {
   '应用人声隔离': 'تطبيق عزل الصوت',
   '重新隔离': 'إعادة العزل',
   '清除': 'مسح',
-  '需先上传到媒体池（/media/uploads）': 'ارفع إلى مجمّع الوسائط أولًا (/media/uploads)',
+  '需先上传到媒体池（/media/uploads）': 'ارفع إلى مجمّع الوسائط أولًا (⁦/media/uploads⁩)',
   '用本机 ffmpeg 频谱降噪，保留原轨': 'تقليل ضوضاء طيفي ffmpeg محلي؛ يُحتفظ بالمسار الأصلي',
   '已应用 · 播放用隔离音轨 · master 不变': 'طُبّق · يستخدم التشغيل الصوت المعزول · الأصل الرئيسي دون تغيير',
   '开箱 ffmpeg 降噪（非 DeepFilterNet3）': 'تقليل ضوضاء ffmpeg جاهز (ليس DeepFilterNet3)',

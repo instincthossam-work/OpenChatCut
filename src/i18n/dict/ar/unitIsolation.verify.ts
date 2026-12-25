@@ -5,6 +5,10 @@
 // defect, and the fix is to isolate the pair (U+2066 ... U+2069) inside the
 // dictionary value.
 //
+// A bare path is the same failure in another shape: «(/media/uploads)» renders
+// as "(media/uploads/)" - the leading slash jumps to the end - while a full URL
+// stays intact because its scheme anchors the left-to-right run.
+//
 // This reads the Arabic dictionary sources rather than the rendered DOM: it
 // catches the string while it is still a string, which is the only point where
 // a contributor can see it without opening every panel.
@@ -17,6 +21,8 @@ const NUMBER = String.raw`(?:\{[a-zA-Z]+\}|\d+(?:\.\d+)?)`;
 const RISKY = new RegExp(`${NUMBER}\\s(?:${UNITS.join('|')})\\b`);
 const ENTRY = /^\s*'((?:[^'\\]|\\.)+)':\s*'((?:[^'\\]|\\.)*)',?\s*$/gm;
 
+const BARE_PATH = /(^|[^A-Za-z0-9:/])\/[A-Za-z0-9._-]+/;
+
 const offenders: string[] = [];
 for (const file of readdirSync(dir)) {
   if (!file.endsWith('.ts') || file.includes('verify')) continue;
@@ -26,10 +32,11 @@ for (const file of readdirSync(dir)) {
     if (!/[\u0600-\u06FF]/.test(value)) continue;
     // Already isolated pairs are fine.
     if (/\u2066[^\u2069]*\u2069/.test(value)) continue;
-    if (RISKY.test(value)) offenders.push(`${file}: ${value.slice(0, 70)}`);
+    if (RISKY.test(value)) offenders.push(`${file}: number+unit ${value.slice(0, 70)}`);
+    if (BARE_PATH.test(value)) offenders.push(`${file}: bare path ${value.slice(0, 70)}`);
   }
 }
 
 assert.deepEqual(offenders, [],
-  'a number and a Latin unit must be isolated in an Arabic value, or the pair reverses');
-console.log('unitIsolation.verify: no unisolated number+unit pairs in the Arabic dictionary');
+  'a number and a Latin unit, or a bare path, must be isolated in an Arabic value');
+console.log('unitIsolation.verify: no unisolated number+unit pairs or bare paths in the Arabic dictionary');
