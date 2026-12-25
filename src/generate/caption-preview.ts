@@ -1,0 +1,82 @@
+import type {
+  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionRatio,
+} from './motion';
+
+/**
+ * Live preview of the burned-caption look, mirroring the ASS style the
+ * server renders in server/plugins/motion-video.ts (buildMotionAss):
+ * same size factors (fraction of frame width), same margins (6% of
+ * width sideways, 9% of height top/bottom), same colours (ASS
+ * &HAABBGGRR decoded to hex; navy flips its outline/box to white).
+ * Keep the numbers in sync with that function — caption-preview.verify
+ * pins them so a server-side change cannot silently drift the preview.
+ */
+export interface CaptionPreviewStyle {
+  /** CSS aspect-ratio for the frame, e.g. '9 / 16'. */
+  aspectRatio: string;
+  /** Font size as % of frame width (use with container query units). */
+  fontSizeCqw: number;
+  color: string;
+  outlineColor: string;
+  /** Opaque box colour when boxed, else null (outline-only look). */
+  boxColor: string | null;
+  /** Flex alignment placing the caption top / middle / bottom. */
+  alignItems: 'flex-start' | 'center' | 'flex-end';
+  /** Side margin as % of frame width. */
+  marginHCqw: number;
+  /** Top/bottom margin as % of frame width (converted from % of height). */
+  marginVCqw: number;
+}
+
+const RATIO_DIMS: Record<MotionRatio, { width: number; height: number }> = {
+  '16:9': { width: 1280, height: 720 },
+  '9:16': { width: 720, height: 1280 },
+  '1:1': { width: 1080, height: 1080 },
+};
+
+const SIZE_FACTORS: Record<MotionCaptionSize, number> = {
+  small: 0.05, medium: 0.07, large: 0.09,
+};
+
+// Decoded from the server's ASS colours: &H00FFFFFF, &H0000E6FF,
+// &H001A7AFF, &H003A1F0B (alpha, blue, green, red).
+const COLORS: Record<MotionCaptionColor, { color: string; outlineColor: string }> = {
+  white: { color: '#FFFFFF', outlineColor: '#000000' },
+  yellow: { color: '#FFE600', outlineColor: '#000000' },
+  orange: { color: '#FF7A1A', outlineColor: '#000000' },
+  navy: { color: '#0B1F3A', outlineColor: '#FFFFFF' },
+};
+
+export function captionPreviewStyle(args: {
+  ratio: MotionRatio;
+  captionSize: MotionCaptionSize;
+  captionPosition: MotionCaptionPosition;
+  captionBoxed: boolean;
+  captionColor: MotionCaptionColor;
+}): CaptionPreviewStyle {
+  const { width, height } = RATIO_DIMS[args.ratio];
+  const { color, outlineColor } = COLORS[args.captionColor];
+  return {
+    aspectRatio: `${width} / ${height}`,
+    fontSizeCqw: Math.round(SIZE_FACTORS[args.captionSize] * 1000) / 10,
+    color,
+    outlineColor,
+    boxColor: args.captionBoxed ? outlineColor : null,
+    alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
+    marginHCqw: 6,
+    // Server marginV is 9% of height (0 when centred); express it in
+    // frame-width units so one container unit drives the whole preview.
+    marginVCqw: args.captionPosition === 'middle' ? 0 : (9 * height) / width,
+  };
+}
+
+/** First real scene caption for the preview, else the sample text. */
+export function pickCaptionPreviewText(
+  captions: readonly (string | undefined)[], sample: string,
+): string {
+  for (const caption of captions) {
+    const text = caption?.trim();
+    if (text) return text;
+  }
+  return sample;
+}
