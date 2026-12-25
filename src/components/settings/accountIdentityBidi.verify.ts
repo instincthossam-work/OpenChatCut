@@ -70,4 +70,23 @@ assert.match(asr, /<span dir="auto">\{t\(m\.language\)\}<\/span>/, 'the ASR lang
 assert.match(asr, /sizeLabelText\(m\.sizeLabel, t\)/, 'the ASR size label goes through the locale');
 assert.match(asr, /translate\('约 \{size\}', \{ size: isolateLtr\(match\[1\]\) \}\)/, 'the approximation is the locale\'s word and the number is isolated');
 
+// Model identity: an id such as "claude-sonnet-4-5" has a hyphen between a
+// letter and a digit, which an Arabic paragraph resolves to the right, so the id
+// can paint reversed. Ids that live in their own control take dir="ltr"; an id
+// sharing a line with a translated summary is isolated.
+const capability = read('ModelCapabilityEditor.tsx');
+assert.match(capability, /<span dir="ltr">\{modelId\}<\/span> · \{resolvedSummary\(resolved\)\}/, 'the capability model id keeps its order beside the Arabic summary');
+
+const vendorPane = read('settingsVendorPane.tsx');
+assert.match(vendorPane, /<select\n        dir="ltr"\n        value=""\n        aria-label=\{t\('选择模型'\)\}/, 'the discovered-model picker reads left to right');
+
+const vision = read('VisionModelPane.tsx');
+assert.match(vision, /<select\n                    dir="ltr"\n                    value=\{selectedProvider/, 'the vision provider picker reads left to right');
+assert.match(vision, /<select\n                    dir="ltr"\n                    value=\{selectedModel\}/, 'the vision model picker reads left to right');
+
+const packs = read('LocalModelPackPane.tsx');
+assert.match(packs, /\{isolateLtr\(formatBytes\(pack\.sizeBytes\)\)\} · \{isolateLtr\(pack\.license\)\}/, 'a pack size and its licence id keep their order');
+assert.match(packs, /memory: isolateLtr\(formatBytes\(pack\.recommendedMemoryBytes\)\)/, 'the recommended memory figure is isolated inside the Arabic sentence');
+assert.match(packs, /done: isolateLtr\(String\(pack\.task\?\.filesDone \?\? 0\)\)/, 'the file counter is isolated so done and total keep their places');
+
 console.log('accountIdentityBidi.verify: account values keep their order in Arabic');

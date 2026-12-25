@@ -145,6 +145,7 @@ export function VisionModelPane(): React.JSX.Element {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
                   <span style={{ fontSize: 11, color: theme.textDim }}>{t('厂商（已配置 API Key）')}</span>
                   <select
+                    dir="ltr"
                     value={selectedProvider ?? ''}
                     onChange={(event) => onPickProvider(event.target.value as LlmProvider)}
                     style={selectStyle}
@@ -160,6 +161,7 @@ export function VisionModelPane(): React.JSX.Element {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1.4 }}>
                   <span style={{ fontSize: 11, color: theme.textDim }}>{t('视觉模型')}</span>
                   <select
+                    dir="ltr"
                     value={selectedModel}
                     onChange={(event) => onPickModel(event.target.value)}
                     style={selectStyle}

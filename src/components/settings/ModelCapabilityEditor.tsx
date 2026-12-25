@@ -110,7 +110,7 @@ export function ModelCapabilityEditor({
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <b style={{ fontSize: 11.5 }}>{t('模型能力')}</b>
-          <div style={summaryStyle}>{modelId} · {resolvedSummary(resolved)}</div>
+          <div style={summaryStyle}><span dir="ltr">{modelId}</span> · {resolvedSummary(resolved)}</div>
           {(resolved.contextWindowTokens.estimated || resolved.maxOutputTokens.estimated) && (
             <div style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 4, color: theme.textDim, maxWidth: 420 }}>
               {t('该模型不在内置目录，以上数值为估算（上下文 {context} / 输出 {output}）。若与实际不符，点「展开」手动修改。', {

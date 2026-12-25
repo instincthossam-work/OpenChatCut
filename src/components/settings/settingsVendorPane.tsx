@@ -353,6 +353,7 @@ function ModelInput({ field, shown, models, reveal, loading, configured, stagedC
           stagedClear={stagedClear} onStage={onStage} />
       </div>
       <select
+        dir="ltr"
         value=""
         aria-label={t('选择模型')}
         title={t('选择模型')}
