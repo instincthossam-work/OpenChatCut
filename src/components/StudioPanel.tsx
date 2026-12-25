@@ -9,7 +9,10 @@ import type { MobileUploadRecord } from '../media/mobileUploadApi';
 import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
-import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
+import {
+  submitMotionVideo, type MotionCaptionPosition, type MotionCaptionSize,
+  type MotionKind, type MotionRatio,
+} from '../generate/motion';
 import {
   MOTION_SCENE_LIMIT, addScene,
   distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
@@ -79,6 +82,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
   const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
   const [motionScript, setMotionScript] = useState(initialDraft.script);
+  const [captionSize, setCaptionSize] = useState<MotionCaptionSize>(initialDraft.captionSize);
+  const [captionPosition, setCaptionPosition] =
+    useState<MotionCaptionPosition>(initialDraft.captionPosition);
+  const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -87,20 +94,25 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
       seconds: motionSeconds, script: motionScript,
+      captionSize, captionPosition, captionBoxed,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
-    motionKind, motionRatio, motionSeconds, motionScript]);
+    motionKind, motionRatio, motionSeconds, motionScript,
+    captionSize, captionPosition, captionBoxed]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
+    setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
+    setCaptionBoxed(draft.captionBoxed);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
+    captionSize, captionPosition, captionBoxed,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -221,11 +233,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   };
   const importInputRef = useRef<HTMLInputElement>(null);
   const saveNamedDraft = () => {
-    const library = saveNamedMotionDraft(draftName, {
-      scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-      musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
-      seconds: motionSeconds, script: motionScript,
-    });
+    const library = saveNamedMotionDraft(draftName, currentDraft());
     if (library) {
       applyLibraryChange('save', library[0].name, library);
       setMessage(t('已保存草稿「{name}」', { name: library[0].name }));
@@ -452,6 +460,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
+          captionSize, captionPosition, captionBoxed,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -880,6 +889,33 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <input type="number" min={1} max={30} value={motionSeconds}
                 onChange={(e) => setMotionSeconds(Math.min(30, Math.max(1, Number(e.target.value) || 5)))}
                 style={{ width: 56, marginInlineStart: 4 }} />
+            </label>
+          </div>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕大小')}
+              <select value={captionSize}
+                onChange={(e) => setCaptionSize(e.target.value as MotionCaptionSize)}
+                aria-label={t('字幕大小')} style={{ fontSize: 12 }}>
+                <option value="small">{t('小号')}</option>
+                <option value="medium">{t('中号')}</option>
+                <option value="large">{t('大号')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕位置')}
+              <select value={captionPosition}
+                onChange={(e) => setCaptionPosition(e.target.value as MotionCaptionPosition)}
+                aria-label={t('字幕位置')} style={{ fontSize: 12 }}>
+                <option value="bottom">{t('底部')}</option>
+                <option value="middle">{t('中间')}</option>
+                <option value="top">{t('顶部')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              <input type="checkbox" checked={captionBoxed}
+                onChange={(e) => setCaptionBoxed(e.target.checked)} />
+              {t('字幕带背景框')}
             </label>
           </div>
         </div>
