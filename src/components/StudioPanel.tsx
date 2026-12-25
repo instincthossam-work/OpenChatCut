@@ -11,13 +11,14 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition, type MotionTransition,
+  type MotionTransitionSpeed,
   type MotionCaptionSize,
   type MotionKind, type MotionRatio,
 } from '../generate/motion';
 import {
   MOTION_SCENE_LIMIT, addScene,
   distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
-  fitScenesToAudio, motionDraftTotal, moveScene, pushMotionBulkHistory,
+  fitScenesToAudio, motionCrossfadeSeconds, motionDraftTotal, moveScene, pushMotionBulkHistory,
   redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
   type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
@@ -94,6 +95,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionCaptionColor>(initialDraft.captionColor);
   const [motionTransition, setMotionTransition] =
     useState<MotionTransition>(initialDraft.transition);
+  const [motionTransitionSpeed, setMotionTransitionSpeed] =
+    useState<MotionTransitionSpeed>(initialDraft.transitionSpeed);
+  const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -104,12 +108,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
-      transition: motionTransition,
+      transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
-    motionTransition]);
+    motionTransition, motionTransitionSpeed]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -119,13 +123,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
     setMotionTransition(draft.transition);
+    setMotionTransitionSpeed(draft.transitionSpeed);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
-    transition: motionTransition,
+    transition: motionTransition, transitionSpeed: motionTransitionSpeed,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -274,14 +279,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // Sidecar SRT with the exact burned-caption timing, for upload as a
   // real subtitle track. BOM helps Windows players read Arabic UTF-8.
   const downloadSrtFile = () => {
-    const srt = buildMotionSrt(motionScenes, motionSeconds);
+    const srt = buildMotionSrt(motionScenes, motionSeconds, crossfadeSeconds);
     if (!srt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
   };
   // Same cues/timing as WebVTT for web players/platforms that prefer it.
   const downloadVttFile = () => {
-    const vtt = buildMotionVtt(motionScenes, motionSeconds);
+    const vtt = buildMotionVtt(motionScenes, motionSeconds, crossfadeSeconds);
     if (!vtt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.vtt`, vtt, 'text/vtt;charset=utf-8');
@@ -303,7 +308,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const raw = file.size <= MOTION_SRT_FILE_MAX_BYTES
       ? await file.text().catch(() => null) : null;
     const applied = applyMotionSrt(motionScenes, motionSeconds, raw,
-      { fitDurations: srtFitDurations });
+      { fitDurations: srtFitDurations, crossfadeSeconds });
     if (!applied) {
       setSrtPreview(null);
       setMessage(t('SRT 文件无效，未导入任何内容'));
@@ -423,14 +428,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const poolAudio = (state?.assets ?? []).filter((a) => a.kind === 'audio');
   const newSceneId = () => crypto.randomUUID?.()
     ?? `scene_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  const motionTotal = motionDraftTotal(motionScenes, motionSeconds);
+  const motionTotal = motionDraftTotal(motionScenes, motionSeconds, crossfadeSeconds);
   const selectedAudio = poolAudio.find((a) => a.src === motionAudio);
   const audioSeconds = selectedAudio && state?.fps
     ? selectedAudio.durationInFrames / state.fps : 0;
   // Spread the voice track over the scenes (caption-weighted) so the clip
   // ends with the audio instead of trimming or padding it.
   const fitToAudio = () => {
-    const fitted = fitScenesToAudio(motionScenes, audioSeconds);
+    const fitted = fitScenesToAudio(motionScenes, audioSeconds, crossfadeSeconds);
     if (fitted) { applyBulk('audio-fit', fitted); setMessage(''); }
     else setMessage(t('音频太短或太长，无法分配到这些场景'));
   };
@@ -474,7 +479,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           captionSize, captionPosition, captionBoxed, captionColor,
-          transition: motionTransition,
+          transition: motionTransition, transitionSpeed: motionTransitionSpeed,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -907,6 +912,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="fadeblack">{t('淡入黑场')}</option>
                 <option value="fadewhite">{t('淡入白场')}</option>
                 <option value="slideleft">{t('滑动转场')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('转场速度')}
+              <select value={motionTransitionSpeed}
+                onChange={(e) => setMotionTransitionSpeed(e.target.value as MotionTransitionSpeed)}
+                aria-label={t('转场速度')} style={{ fontSize: 12 }}>
+                <option value="fast">{t('快速转场')}</option>
+                <option value="normal">{t('正常转场')}</option>
+                <option value="slow">{t('缓慢转场')}</option>
               </select>
             </label>
             <label style={{ fontSize: 12 }}>
