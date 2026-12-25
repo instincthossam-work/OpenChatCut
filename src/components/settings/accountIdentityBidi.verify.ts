@@ -89,4 +89,14 @@ assert.match(packs, /\{isolateLtr\(formatBytes\(pack\.sizeBytes\)\)\} · \{isola
 assert.match(packs, /memory: isolateLtr\(formatBytes\(pack\.recommendedMemoryBytes\)\)/, 'the recommended memory figure is isolated inside the Arabic sentence');
 assert.match(packs, /done: isolateLtr\(String\(pack\.task\?\.filesDone \?\? 0\)\)/, 'the file counter is isolated so done and total keep their places');
 
+// The performance pane lists device facts, and the MCP guide prints an endpoint
+// and a JSON snippet. A URL and a JSON body are values through and through.
+const performance = read('PerformancePane.tsx');
+assert.match(performance, /detected\?\.gpuName \? isolateAuto\(detected\.gpuName\)/, 'a GPU name follows its own text');
+assert.match(performance, /memory: isolateLtr\(String\(detected\.memoryGb\)\)|n: isolateLtr\(String\(detected\.memoryGb\)\)/, 'the memory figure keeps its order inside the Arabic sentence');
+
+const mcp = read('McpGuide.tsx');
+assert.match(mcp, /<pre dir="ltr" style=\{endpointStyle\}>\{endpoint\}<\/pre>/, 'the MCP endpoint reads left to right');
+assert.match(mcp, /<pre dir="ltr" style=\{snippetStyle\}>/, 'the MCP client snippet reads left to right');
+
 console.log('accountIdentityBidi.verify: account values keep their order in Arabic');

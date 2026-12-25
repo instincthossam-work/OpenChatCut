@@ -5,6 +5,7 @@
 import type { ChangeEvent } from 'react';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { isolateAuto, isolateLtr } from '../../i18n/bidi';
 import { tCount } from '../../i18n/count';
 import type { DeviceTier } from '../../device/deviceTier';
 import {
@@ -74,10 +75,13 @@ export function PerformancePane({ page, hint }: { page: SettingsVendorPage; hint
   const t = useT();
   const snapshot = usePerformanceSnapshot();
   const { detected, tier, recommended, overrides } = snapshot;
+  // The device facts are values, not prose: a GPU name and a memory figure keep
+  // their own order inside the Arabic line, and the separators between them stay
+  // in the reading order of the sentence.
   const facts = [
-    detected?.gpuName,
+    detected?.gpuName ? isolateAuto(detected.gpuName) : '',
     detected?.logicalCores ? tCount('{n} 线程', detected.logicalCores) : '',
-    detected?.memoryGb ? t('{n} GB 内存', { n: detected.memoryGb }) : '',
+    detected?.memoryGb ? t('{n} GB 内存', { n: isolateLtr(String(detected.memoryGb)) }) : '',
     detected ? (detected.source === 'desktop' ? t('来自桌面版硬件检测') : t('来自浏览器检测')) : t('检测中…'),
   ].filter(Boolean).join(' · ');
   const hasOverrides = Object.keys(overrides).length > 0;

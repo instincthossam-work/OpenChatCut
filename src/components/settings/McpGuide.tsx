@@ -263,7 +263,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
             <span style={{ fontSize: 12, fontWeight: 600 }}>{t('端点地址')}</span>
             <span style={{ color: theme.textMuted, fontSize: 11.5 }}>{t('所有客户端共用一个端点')}</span>
           </div>
-          <pre style={endpointStyle}>{endpoint}</pre>
+          <pre dir="ltr" style={endpointStyle}>{endpoint}</pre>
         </div>
 
         {mcpToken ? (
@@ -290,7 +290,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
                     )}
                   </div>
                 </div>
-                {snippet.mode === 'paste' ? <pre style={snippetStyle}>{qwenWorkConnectJson(endpoint, mcpToken)}</pre> : null}
+                {snippet.mode === 'paste' ? <pre dir="ltr" style={snippetStyle}>{qwenWorkConnectJson(endpoint, mcpToken)}</pre> : null}
                 {connectStatus[snippet.client]?.message ? (
                   <div style={{ color: connectStatus[snippet.client].ok ? theme.accent : theme.danger, fontSize: 11 }}>
                     {connectStatus[snippet.client].message}
