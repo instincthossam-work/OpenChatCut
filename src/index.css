@@ -1857,6 +1857,13 @@ button, input, select { font: inherit; }
   .cc-insp-row { grid-template-columns:36px minmax(44px, 1fr) 54px; gap:4px; }
 }
 .cc-insp-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--cc-text-muted); }
+/* The inspector row gives its label a fixed 44px. That fits the two-character
+   Chinese labels; the Arabic transform labels do not fit and read "المقيا…", so
+   three rows in a column look identical. In RTL the label column is wider. */
+[dir="rtl"] .cc-insp-row { grid-template-columns:64px minmax(54px, 1fr) 76px; }
+/* Widening alone still cut the qualifier ("المقياس الأفـ…"), so in RTL the label
+   wraps to a second line instead of trimming. */
+[dir="rtl"] .cc-insp-label { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.2; }
 .cc-insp-val {
   display:flex; align-items:center; justify-content:flex-end; gap:3px; min-width:0;
   text-align:right; font-variant-numeric:tabular-nums; color:var(--cc-text-muted); font-size:10.5px;
