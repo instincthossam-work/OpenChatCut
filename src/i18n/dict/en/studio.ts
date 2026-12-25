@@ -60,6 +60,8 @@ export default {
   '超过100%可放大较轻的人声': 'Above 100% boosts a quiet voice',
   '音乐将循环并淡入淡出，位于人声之下': 'Music loops with fade in/out under the voice',
   '自动统一人声响度': 'Even out voice loudness automatically',
+  '整段音频淡入淡出': 'Fade audio in and out',
+  '声音会在开头和结尾平滑淡入淡出，不会突然开始或切断': 'Sound eases in and out instead of starting or cutting abruptly',
   '忽轻忽重的人声会拉到同一水平': 'Quiet and loud voice parts land at one level',
   '人声时自动降低音乐': 'Lower music automatically under the voice',
   '音乐会在你说话时自动变轻，停下后恢复': 'Music dips while you speak and comes back in the gaps',
@@ -187,4 +189,8 @@ export default {
   '黑场淡入淡出': 'Fade to black',
   '白场淡入淡出': 'Fade to white',
   '高清画质': 'High 1080',
+  '相机运动强度': 'Camera move strength',
+  '轻微运动': 'Subtle',
+  '正常运动': 'Normal',
+  '强烈运动': 'Strong',
 };

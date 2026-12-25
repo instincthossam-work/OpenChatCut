@@ -79,7 +79,19 @@ export const MOTION_CLIP_FADE_SECONDS = 0.5;
  * of itself, bars = whole image over black. */
 export const MOTION_IMAGE_FITS = ['crop', 'blur', 'bars'] as const;
 export type MotionImageFit = (typeof MOTION_IMAGE_FITS)[number];
+/** Camera-move strength for every scene: total zoom travel (zoom-in
+ * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
+ * pan range either side of centre, and the fixed zoom pans run at.
+ * normal reproduces the original move exactly; static never moves. */
+export const MOTION_INTENSITIES = {
+  subtle: { zoom: 0.25, panTravel: 0.1, panZoom: 1.1 },
+  normal: { zoom: 0.5, panTravel: 0.2, panZoom: 1.2 },
+  strong: { zoom: 0.8, panTravel: 0.35, panZoom: 1.35 },
+} as const;
+export type MotionIntensity = keyof typeof MOTION_INTENSITIES;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
+/** Whole-mix audio fade in/out length when audioFade is on. */
+export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
 const MAX_JSON = 32 * 1024;
@@ -110,6 +122,8 @@ export interface MotionVideoRequest {
   musicDucking: boolean;
   /** Even out voice loudness with loudnorm (default false). */
   voiceNormalize: boolean;
+  /** Fade the finished audio mix in/out (default false, hard start/end). */
+  audioFade: boolean;
   /** Seconds per scene. */
   durationSeconds: number;
   /** Default camera move for scenes that do not name their own. */
@@ -136,6 +150,8 @@ export interface MotionVideoRequest {
   clipFade: MotionClipFade;
   /** Still fitting when its aspect differs from the frame (default crop). */
   imageFit: MotionImageFit;
+  /** Camera-move strength for all scenes (default normal, the original). */
+  motionIntensity: MotionIntensity;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -354,6 +370,12 @@ function parseVoiceNormalize(value: unknown): boolean {
   return value;
 }
 
+function parseAudioFade(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
+  return value;
+}
+
 function parseCaptionBoxed(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('captionBoxed must be a boolean');
@@ -441,6 +463,15 @@ function parseImageFit(value: unknown): MotionImageFit {
   return fit;
 }
 
+export function parseMotionIntensity(value: unknown): MotionIntensity {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const intensity = String(value) as MotionIntensity;
+  if (!(intensity in MOTION_INTENSITIES)) {
+    throw new Error(`motionIntensity must be one of ${Object.keys(MOTION_INTENSITIES).join(', ')}`);
+  }
+  return intensity;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -490,6 +521,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, voiceVolume,
     musicDucking: parseMusicDucking(b.musicDucking),
     voiceNormalize: parseVoiceNormalize(b.voiceNormalize),
+    audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
@@ -503,6 +535,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     logoOpacity: parseLogoOpacity(b.logoOpacity),
     clipFade: parseClipFade(b.clipFade),
     imageFit: parseImageFit(b.imageFit),
+    motionIntensity: parseMotionIntensity(b.motionIntensity),
     totalSeconds,
   };
 }
@@ -529,20 +562,24 @@ export function motionFilter(
   imageFit: MotionImageFit = 'crop',
   /** Scene index, only to keep blur split labels unique per scene. */
   sceneIndex = 0,
+  /** Camera-move strength (default normal, the original move). */
+  motionIntensity: MotionIntensity = 'normal',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * MOTION_FPS));
-  const zoomStep = (0.5 / frames).toFixed(6);
-  const panStep = (0.2 / frames).toFixed(6);
+  const intensity = MOTION_INTENSITIES[motionIntensity];
+  const zoomStep = (intensity.zoom / frames).toFixed(6);
+  const panStep = (intensity.panTravel / frames).toFixed(6);
+  const zoomEnd = 1 + intensity.zoom;
   const centerX = 'iw/2-(iw/zoom/2)';
   const centerY = 'ih/2-(ih/zoom/2)';
   const zp = {
-    'zoom-in': `z='min(1+${zoomStep}*on,1.5)':x='${centerX}':y='${centerY}'`,
-    'zoom-out': `z='max(1.5-${zoomStep}*on,1)':x='${centerX}':y='${centerY}'`,
-    'pan-left': `z='1.2':x='(iw-iw/zoom)*(0.5+${panStep}*on)':y='${centerY}'`,
-    'pan-right': `z='1.2':x='(iw-iw/zoom)*(0.5-${panStep}*on)':y='${centerY}'`,
-    'pan-up': `z='1.2':x='${centerX}':y='(ih-ih/zoom)*(0.5+${panStep}*on)'`,
-    'pan-down': `z='1.2':x='${centerX}':y='(ih-ih/zoom)*(0.5-${panStep}*on)'`,
+    'zoom-in': `z='min(1+${zoomStep}*on,${zoomEnd})':x='${centerX}':y='${centerY}'`,
+    'zoom-out': `z='max(${zoomEnd}-${zoomStep}*on,1)':x='${centerX}':y='${centerY}'`,
+    'pan-left': `z='${intensity.panZoom}':x='(iw-iw/zoom)*(0.5+${panStep}*on)':y='${centerY}'`,
+    'pan-right': `z='${intensity.panZoom}':x='(iw-iw/zoom)*(0.5-${panStep}*on)':y='${centerY}'`,
+    'pan-up': `z='${intensity.panZoom}':x='${centerX}':y='(ih-ih/zoom)*(0.5+${panStep}*on)'`,
+    'pan-down': `z='${intensity.panZoom}':x='${centerX}':y='(ih-ih/zoom)*(0.5-${panStep}*on)'`,
     static: `z='1':x='${centerX}':y='${centerY}'`,
   }[motion];
   const zoompan = `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${MOTION_FPS}`;
@@ -596,6 +633,8 @@ export function motionSequenceFilter(args: {
   musicDucking?: boolean;
   /** Even out voice loudness (loudnorm) before the gain. */
   voiceNormalize?: boolean;
+  /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
+  audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
   /** Scene-join look (default fade). */
@@ -611,10 +650,12 @@ export function motionSequenceFilter(args: {
   clipFade?: MotionClipFade;
   /** Still fitting when its aspect differs from the frame (default crop). */
   imageFit?: MotionImageFit;
+  /** Camera-move strength for all scenes (default normal). */
+  motionIntensity?: MotionIntensity;
 }): string {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity)}`
       + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
 
   });
@@ -672,8 +713,15 @@ export function motionSequenceFilter(args: {
   const normalize = args.voiceNormalize
     ? 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,' : '';
   const voiceBase = `[${voiceIdx}:a]aresample=44100,${normalize}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  // Optional whole-mix fade: applied last so voice (and the music bed
+  // under it) eases in/out with the clip instead of cutting hard;
+  // capped at half the clip so a 1s clip never overlaps itself.
+  const audioFadeD = Math.min(MOTION_AUDIO_FADE_SECONDS, total / 2);
+  const audioFadeChain = args.audioFade
+    ? `,afade=t=in:st=0:d=${audioFadeD.toFixed(3)},afade=t=out:st=${Math.max(0, total - audioFadeD).toFixed(3)}:d=${audioFadeD.toFixed(3)}`
+    : '';
   if (args.hasAudio && !args.hasMusic) {
-    parts.push(`${voiceBase}[aout]`);
+    parts.push(`${voiceBase}${audioFadeChain}[aout]`);
   }
   if (args.hasMusic) {
     // Music input is fed with -stream_loop -1, so it never runs out:
@@ -692,13 +740,13 @@ export function motionSequenceFilter(args: {
         // between words.
         parts.push(`${voiceChain},asplit=2[voice][voicekey]`);
         parts.push('[music][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=350[ducked]');
-        parts.push('[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+        parts.push(`[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0${audioFadeChain}[aout]`);
       } else {
         parts.push(`${voiceChain}[voice]`);
-        parts.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]');
+        parts.push(`[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0${audioFadeChain}[aout]`);
       }
     } else {
-      parts.push('[music]anull[aout]');
+      parts.push(audioFadeChain ? `[music]${audioFadeChain.slice(1)}[aout]` : '[music]anull[aout]');
     }
   }
   return parts.join(';');
@@ -730,6 +778,7 @@ export async function renderMotionSequence(args: {
   voiceVolume?: number;
   musicDucking?: boolean;
   voiceNormalize?: boolean;
+  audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
@@ -747,6 +796,7 @@ export async function renderMotionSequence(args: {
   logoOpacity?: number;
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
+  motionIntensity?: MotionIntensity;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -780,6 +830,7 @@ export async function renderMotionSequence(args: {
       voiceVolume: args.voiceVolume,
       musicDucking: args.musicDucking,
       voiceNormalize: args.voiceNormalize,
+      audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
@@ -789,6 +840,7 @@ export async function renderMotionSequence(args: {
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
       imageFit: args.imageFit,
+      motionIntensity: args.motionIntensity,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
@@ -897,6 +949,7 @@ export function motionVideoPlugin(): Plugin {
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
             voiceVolume: request.voiceVolume, musicDucking: request.musicDucking,
             voiceNormalize: request.voiceNormalize,
+            audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
             quality: request.quality,
@@ -912,6 +965,7 @@ export function motionVideoPlugin(): Plugin {
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
             imageFit: request.imageFit,
+            motionIntensity: request.motionIntensity,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -924,6 +978,7 @@ export function motionVideoPlugin(): Plugin {
             hasMusic: Boolean(musicPath),
             musicDucking: Boolean(audioPath && musicPath && request.musicDucking),
             voiceNormalize: Boolean(audioPath && request.voiceNormalize),
+            audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,
@@ -937,6 +992,7 @@ export function motionVideoPlugin(): Plugin {
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
             imageFit: request.imageFit,
+            motionIntensity: request.motionIntensity,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

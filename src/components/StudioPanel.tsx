@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionImageFit,
+  type MotionClipFade, type MotionImageFit, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -92,6 +92,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionVoiceVolume, setMotionVoiceVolume] = useState(initialDraft.voiceVolume);
   const [musicDucking, setMusicDucking] = useState(initialDraft.musicDucking);
   const [voiceNormalize, setVoiceNormalize] = useState(initialDraft.voiceNormalize);
+  const [audioFade, setAudioFade] = useState(initialDraft.audioFade);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
   const [motionQuality, setMotionQuality] =
@@ -115,6 +116,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
   const [clipFade, setClipFade] = useState<MotionClipFade>(initialDraft.clipFade);
   const [imageFit, setImageFit] = useState<MotionImageFit>(initialDraft.imageFit);
+  const [motionIntensity, setMotionIntensity] =
+    useState<MotionIntensity>(initialDraft.motionIntensity);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -124,27 +127,28 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-      voiceNormalize,
+      voiceNormalize, audioFade,
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit,
+      imageFit, motionIntensity,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
-    musicDucking, voiceNormalize,
+    musicDucking, voiceNormalize, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
-    motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit]);
+    motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit,
+    motionIntensity]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionVoiceVolume(draft.voiceVolume); setMusicDucking(draft.musicDucking);
-    setVoiceNormalize(draft.voiceNormalize);
+    setVoiceNormalize(draft.voiceNormalize); setAudioFade(draft.audioFade);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
@@ -155,18 +159,19 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
     setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
     setClipFade(draft.clipFade); setImageFit(draft.imageFit);
+    setMotionIntensity(draft.motionIntensity);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-    voiceNormalize,
+    voiceNormalize, audioFade,
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit,
+    imageFit, motionIntensity,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -512,14 +517,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
           voiceVolume: motionVoiceVolume / 100,
-          musicDucking, voiceNormalize,
+          musicDucking, voiceNormalize, audioFade,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, motionIntensity,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -956,6 +961,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <small>{t('音乐会在你说话时自动变轻，停下后恢复')}</small>
             </label>
           )}
+          {(motionAudio || motionMusic) && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={audioFade}
+                onChange={(e) => setAudioFade(e.target.checked)} />
+              {t('整段音频淡入淡出')}
+              <small>{t('声音会在开头和结尾平滑淡入淡出，不会突然开始或切断')}</small>
+            </label>
+          )}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <select value={motionKind} onChange={(e) => setMotionKind(e.target.value as MotionKind)}
               aria-label={t('相机运动')}>
@@ -1021,6 +1034,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="crop">{t('裁剪填满')}</option>
                 <option value="blur">{t('模糊背景')}</option>
                 <option value="bars">{t('黑边')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('相机运动强度')}
+              <select value={motionIntensity}
+                onChange={(e) => setMotionIntensity(e.target.value as MotionIntensity)}
+                aria-label={t('相机运动强度')} style={{ fontSize: 12 }}>
+                <option value="subtle">{t('轻微运动')}</option>
+                <option value="normal">{t('正常运动')}</option>
+                <option value="strong">{t('强烈运动')}</option>
               </select>
             </label>
             <label style={{ fontSize: 12 }}>
