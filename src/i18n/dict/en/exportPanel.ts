@@ -14,6 +14,7 @@ export default {
   '字幕稿': 'Caption file',
   '剪辑工程': 'Edit project',
   '剪映草稿': 'JianYing Draft',
+  'CapCut / 剪映': 'CapCut / JianYing',
   '导出剪映草稿': 'Export JianYing Draft',
   '输出类型': 'Output type',
   '本机渲染': 'Local render',
