@@ -114,14 +114,14 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
       </div>
       <div style={card}>
         <div style={{ fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {loggedIn && status.email && <span>{status.email}</span>}
+          {loggedIn && status.email && <span dir="ltr">{status.email}</span>}
           {expiryText && <span style={note}>{expiryText}</span>}
-          {status?.error && <span style={{ color: '#f77' }}>{status.error}</span>}
-          {actionError && <span style={{ color: '#f77' }}>{actionError}</span>}
+          {status?.error && <span dir="auto" style={{ color: '#f77' }}>{status.error}</span>}
+          {actionError && <span dir="auto" style={{ color: '#f77' }}>{actionError}</span>}
           {!loggedIn && (
             <>
               <span>{t('请先在终端运行官方 Grok CLI 登录，再回到这里导入登录状态：')}</span>
-              <span><span style={code}>npm i -g @xai-official/grok && grok login</span></span>
+              <span><span dir="ltr" style={code}>npm i -g @xai-official/grok && grok login</span></span>
               <span style={note}>{t('订阅（SuperGrok 或 X Premium+）登录成功后，grok login 会把会话写入本机。')}</span>
             </>
           )}

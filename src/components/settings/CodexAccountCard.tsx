@@ -4,6 +4,7 @@ import {
 import type {
   CodexAgentStatus, CodexLoginStartResponse,
 } from '../../../shared/codex-agent';
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
@@ -47,9 +48,9 @@ export function CodexAccountCard({
       <ActionRow state={state} controller={controller} acknowledged={acknowledged}
         onLoadModels={() => { void controller.discoverModels(); }} />
       {state !== 'error' && (controller.error ?? controller.status?.error) && (
-        <div role="alert" style={errorText}>{controller.error ?? controller.status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{controller.error ?? controller.status?.error}</div>
       )}
-      {state === 'signed-in' && controller.modelError && <div role="alert" style={errorText}>{controller.modelError}</div>}
+      {state === 'signed-in' && controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
   );
 }
@@ -84,7 +85,7 @@ function StatusSummary({ state, controller }: {
         <div style={summaryDetail}>{detail}</div>
         {(state === 'signed-in' || state === 'api-key') && status?.account && <AccountMetadata status={status} />}
       </div>
-      {status?.installed && status.version && <span style={versionTag}>{t('Codex CLI {version}', { version: status.version })}</span>}
+      {status?.installed && status.version && <span dir="ltr" style={versionTag}>{t('Codex CLI {version}', { version: status.version })}</span>}
     </div>
   );
 }
@@ -95,8 +96,8 @@ function AccountMetadata({ status }: { status: CodexAgentStatus }) {
   if (!account) return null;
   return (
     <div style={metadata}>
-      {account.email && <span title={account.email}>{account.email}</span>}
-      {account.planType && <span>{t('套餐：{plan}', { plan: account.planType })}</span>}
+      {account.email && <span dir="ltr" title={account.email}>{account.email}</span>}
+      {account.planType && <span>{t('套餐：{plan}', { plan: isolateLtr(account.planType) })}</span>}
     </div>
   );
 }
@@ -132,7 +133,7 @@ function ValueRow({ label, value, href, prominent = false }: {
         <a href={href} target="_blank" rel="noreferrer" style={valueLink} title={value}>
           <code style={valueCode}>{value}</code>
         </a>
-      ) : <code tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>}
+      ) : <code dir="ltr" tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>}
       <CopyButton value={value} />
     </div>
   );

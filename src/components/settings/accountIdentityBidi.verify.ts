@@ -1,0 +1,64 @@
+// The account panes print machine values inside an Arabic shell: an email, a
+// plan name, a CLI version, a device code, a login command. Two different
+// treatments are needed, and mixing them up is the bug this file guards.
+//
+// An element whose whole content is the value (a version tag, a code block, an
+// email) takes dir="ltr": the value owns its box, so its base direction is its
+// own. A value spliced into a translated sentence takes isolateLtr: the Arabic
+// keeps its direction and the value keeps its order inside it.
+//
+// Raw runtime errors are neither: they arrive in whatever language the CLI
+// printed, so they take dir="auto" and follow their own first strong character.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { isolateLtr } from '../../i18n/bidi';
+
+const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
+
+// isolateLtr marks a left-to-right token without adding width.
+assert.equal(isolateLtr('claude-sonnet-4-5'), '\u2066claude-sonnet-4-5\u2069');
+assert.equal(isolateLtr(''), '');
+
+const codex = read('CodexAccountCard.tsx');
+assert.match(codex, /<span dir="ltr" title=\{account\.email\}>\{account\.email\}<\/span>/, 'the Codex email keeps its order');
+assert.match(codex, /plan: isolateLtr\(account\.planType\)/, 'the Codex plan is isolated inside the Arabic label');
+assert.match(codex, /<span dir="ltr" style=\{versionTag\}>\{t\('Codex CLI \{version\}'/, 'the Codex version tag reads left to right');
+assert.match(codex, /<code dir="ltr" tabIndex=\{0\}/, 'a Codex device code and login address read left to right');
+assert.match(codex, /role="alert" dir="auto" style=\{errorText\}>\{controller\.error/, 'a Codex runtime error follows its own language');
+
+const claude = read('ClaudeCodeAccountCard.tsx');
+assert.match(claude, /<span dir="ltr" title=\{account\.email\}>\{account\.email\}<\/span>/, 'the Claude email keeps its order');
+assert.match(claude, /plan: isolateLtr\(account\.subscriptionType\)/, 'the Claude plan is isolated inside the Arabic label');
+assert.match(claude, /<span dir="ltr" style=\{versionTag\}>\{t\('Claude Code CLI \{version\}'/, 'the Claude version tag reads left to right');
+assert.match(claude, /<code dir="ltr" tabIndex=\{0\}/, 'the claude auth commands read left to right');
+
+const copilot = read('CopilotAccountCard.tsx');
+assert.match(copilot, /t\('账号'\)\}: \{isolateLtr\(status\.account\.login\)\}/, 'the Copilot login is isolated inside the Arabic label');
+assert.match(copilot, /t\('登录方式'\)\}: \{isolateLtr\(status\.account\.authType\)\}/, 'the Copilot sign-in method is isolated');
+assert.match(copilot, /t\('主机'\)\}: \{isolateLtr\(status\.account\.host\)\}/, 'the Copilot host is isolated');
+assert.match(copilot, /<span dir="ltr" style=\{versionTag\}>v\{status\.version\}<\/span>/, 'the Copilot version tag reads left to right');
+
+const antigravity = read('AntigravityAccountCard.tsx');
+assert.match(antigravity, /t\('账号'\)\}: \{isolateLtr\(status\.account\.email\)\}/, 'the Antigravity email is isolated');
+assert.match(antigravity, /t\('套餐'\)\}: \{isolateLtr\(status\.account\.planType\)\}/, 'the Antigravity plan is isolated');
+assert.match(antigravity, /<span dir="ltr" style=\{versionTag\}>v\{status\.version\}<\/span>/, 'the Antigravity version tag reads left to right');
+
+const hub = read('AccountsHubPane.tsx');
+assert.match(hub, /<span dir="ltr">\{summary\.email\}<\/span>/, 'the hub email keeps its order');
+assert.match(hub, /plan: isolateLtr\(summary\.plan\)/, 'the hub plan is isolated');
+assert.match(hub, /<span dir="ltr">CLI \{summary\.version\}<\/span>/, 'the hub version keeps its order: a space between two Latin runs is not a place to reorder');
+assert.match(hub, /<code dir="ltr" style=\{code\}>\{def\.loginCommand\}<\/code>/, 'the hub login command reads left to right');
+assert.match(hub, /role="alert" dir="auto" style=\{\{ \.\.\.note, color: WARN \}\}/, 'a hub error follows its own language');
+
+const xai = read('XaiOauthVendorPane.tsx');
+assert.match(xai, /<span dir="ltr">\{status\.email\}<\/span>/, 'the Grok email keeps its order');
+assert.match(xai, /<span dir="ltr" style=\{code\}>npm i -g @xai-official\/grok && grok login<\/span>/, 'the Grok install command reads left to right');
+assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{status\.error\}<\/span>/, 'a Grok status error follows its own language');
+assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{actionError\}<\/span>/, 'a Grok action error follows its own language');
+
+// The expiry line stays as the locale formats it: formatUiDate already lays a
+// date out for the reading order of its own locale, so isolating it again would
+// fight the formatter.
+assert.doesNotMatch(xai, /isolateLtr/, 'the expiry line is not isolated twice');
+
+console.log('accountIdentityBidi.verify: account values keep their order in Arabic');

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ClaudeCodeAgentStatus } from '../../../shared/claude-code-agent';
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
@@ -30,9 +31,9 @@ export function ClaudeCodeAccountCard({ controller }: {
       <ActionRow state={state} controller={controller}
         onLoadModels={() => { void controller.discoverModels(); }} />
       {state !== 'error' && (controller.error ?? controller.status?.error) && (
-        <div role="alert" style={errorText}>{controller.error ?? controller.status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{controller.error ?? controller.status?.error}</div>
       )}
-      {state === 'signed-in' && controller.modelError && <div role="alert" style={errorText}>{controller.modelError}</div>}
+      {state === 'signed-in' && controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
   );
 }
@@ -60,7 +61,7 @@ function StatusSummary({ state, controller }: {
         <div style={summaryDetail}>{detail}</div>
         {state === 'signed-in' && status?.account && <AccountMetadata status={status} />}
       </div>
-      {status?.installed && status.version && <span style={versionTag}>{t('Claude Code CLI {version}', { version: status.version })}</span>}
+      {status?.installed && status.version && <span dir="ltr" style={versionTag}>{t('Claude Code CLI {version}', { version: status.version })}</span>}
     </div>
   );
 }
@@ -71,8 +72,8 @@ function AccountMetadata({ status }: { status: ClaudeCodeAgentStatus }) {
   if (!account) return null;
   return (
     <div style={metadata}>
-      {account.email && <span title={account.email}>{account.email}</span>}
-      {account.subscriptionType && <span>{t('套餐：{plan}', { plan: account.subscriptionType })}</span>}
+      {account.email && <span dir="ltr" title={account.email}>{account.email}</span>}
+      {account.subscriptionType && <span>{t('套餐：{plan}', { plan: isolateLtr(account.subscriptionType) })}</span>}
     </div>
   );
 }
@@ -93,7 +94,7 @@ function ValueRow({ label, value, prominent = false }: {
   return (
     <div style={valueRow}>
       <span style={valueLabel}>{label}</span>
-      <code tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>
+      <code dir="ltr" tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>
       <CopyButton value={value} />
     </div>
   );

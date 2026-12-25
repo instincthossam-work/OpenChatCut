@@ -4,6 +4,7 @@
 // flow for that account — the hub never handles credentials itself.
 import { useT } from '../../i18n/locale';
 import { tCount } from '../../i18n/count';
+import { isolateLtr } from '../../i18n/bidi';
 import { theme } from '../../theme';
 import {
   ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
@@ -126,9 +127,9 @@ function AccountCard({ def, summary, onConnect }: {
       </div>
       {(summary.email || summary.plan) && (
         <div style={meta}>
-          {summary.email && <span>{summary.email}</span>}
-          {summary.plan && <span>{t('套餐：{plan}', { plan: summary.plan })}</span>}
-          {summary.version && <span>CLI {summary.version}</span>}
+          {summary.email && <span dir="ltr">{summary.email}</span>}
+          {summary.plan && <span>{t('套餐：{plan}', { plan: isolateLtr(summary.plan) })}</span>}
+          {summary.version && <span dir="ltr">CLI {summary.version}</span>}
         </div>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
@@ -139,9 +140,9 @@ function AccountCard({ def, summary, onConnect }: {
       <div style={note}>{t(def.powersNote)}</div>
       <div style={note}>{t(def.limitsNote)}</div>
       {summary.state !== 'connected' && def.loginCommand && (
-        <div style={note}>{t('在终端运行')} <code style={code}>{def.loginCommand}</code> {t('完成登录')}</div>
+        <div style={note}>{t('在终端运行')} <code dir="ltr" style={code}>{def.loginCommand}</code> {t('完成登录')}</div>
       )}
-      {summary.error && summary.state === 'error' && <div role="alert" style={{ ...note, color: WARN }}>{summary.error}</div>}
+      {summary.error && summary.state === 'error' && <div role="alert" dir="auto" style={{ ...note, color: WARN }}>{summary.error}</div>}
       <div>
         <button type="button" onClick={onConnect} style={summary.state === 'connected' ? ghostBtn : primaryBtn}>
           {summary.state === 'connected' ? t('管理') : summary.state === 'needs-ack' ? t('去确认') : t('连接账号')}
