@@ -313,7 +313,7 @@ try {
     assert.ok(total>1,'nontrivial transition catalog');
     await search('cross dissolve');
     await eventually(async()=>{const st=await status();return st&&Number(st.split('/')[0])>0&&Number(st.split('/')[0])<total?st:null},'filtered cross dissolve count '+lang);
-    const label=await eventually(()=>evaluate('document.querySelector(".cc-transition-browser .cc-resource-card .cc-resource-name")?.textContent?.trim()'),'localized result '+lang);
+    const label=await eventually(()=>evaluate('document.querySelector(".cc-transition-browser .cc-resource-browser:has(input[type=search]) .cc-resource-card .cc-resource-name")?.textContent?.trim()'),'localized result '+lang);
     if(lang==='ar') {
       assert.match(label,/\p{Script=Arabic}/u,'visible Arabic result label');
       await search(label);
@@ -323,7 +323,7 @@ try {
     await screenshot('search-'+lang+'-query.png');
     await search('qa-no-match-z9x6w2');
     await eventually(async()=>{const st=await status();return st&&Number(st.split('/')[0])===0?st:null},'no-match count '+lang);
-    assert.equal(await evaluate('document.querySelectorAll(".cc-transition-browser .cc-resource-card").length'),0);
+    assert.equal(await evaluate('document.querySelectorAll(".cc-transition-browser .cc-resource-browser:has(input[type=search]) .cc-resource-card").length'),0);
     await screenshot('search-'+lang+'-empty.png');
     await clear();
     await eventually(async()=> (await status())===original,'restored complete transition catalog '+lang);
@@ -339,8 +339,8 @@ try {
   await selectClip(clips.at(-1));
   await openTransitions('ar'); await testSearch('ar');
   await search('cross dissolve');
-  await eventually(()=>evaluate('!!document.querySelector(".cc-transition-browser .cc-resource-card")'),'apply filtered result',10000);
-  await click('.cc-transition-browser .cc-resource-card');
+  await eventually(()=>evaluate('!!document.querySelector(".cc-transition-browser .cc-resource-browser:has(input[type=search]) .cc-resource-card")'),'apply filtered result',10000);
+  await click('.cc-transition-browser .cc-resource-browser:has(input[type=search]) .cc-resource-card');
   const marker=await eventually(()=>evaluate('document.querySelector(".cc-transition-marker")?.title'),'transition applied from Arabic filtered result',15000);
   report('PASS applied filtered transition: '+marker);
   await screenshot('transition-search-applied-ar.png');
