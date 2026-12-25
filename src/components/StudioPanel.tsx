@@ -781,6 +781,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       <option value="zoom-out">{t('拉远')}</option>
                       <option value="pan-left">{t('向左平移')}</option>
                       <option value="pan-right">{t('向右平移')}</option>
+                      <option value="pan-up">{t('向上平移')}</option>
+                      <option value="pan-down">{t('向下平移')}</option>
+                      <option value="static">{t('静止')}</option>
                     </select>
                     <label style={{ fontSize: 12 }}>
                       {t('场景 {n} 时长（秒）', { n: order + 1 })}
@@ -920,6 +923,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="zoom-out">{t('拉远')}</option>
               <option value="pan-left">{t('向左平移')}</option>
               <option value="pan-right">{t('向右平移')}</option>
+              <option value="pan-up">{t('向上平移')}</option>
+              <option value="pan-down">{t('向下平移')}</option>
+              <option value="static">{t('静止')}</option>
             </select>
             <select value={motionRatio} onChange={(e) => setMotionRatio(e.target.value as MotionRatio)}
               aria-label={t('视频尺寸')}>
