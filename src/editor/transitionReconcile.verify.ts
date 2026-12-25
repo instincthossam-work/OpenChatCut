@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { reduce } from './reduce';
 import { reconcileTransitions } from './transitionReconcile';
+import { planTransitionClick } from './transitionClickPlan';
 import type { TimelineItem, TimelineState, TransitionItem } from './types';
 
 const item = (id: string, startFrame: number, durationInFrames: number, track = 'V1'): TimelineItem => ({
@@ -112,3 +113,23 @@ const state: TimelineState = {
 }
 
 console.log('transitionReconcile.verify: ok (adjacency/type/seam validation + reducer move/retime/split/remove)');
+
+{
+  const selected = { ...state, selectedId: 'b' };
+  const prior = selected.transitions;
+  assert.deepEqual(planTransitionClick(selected, 'cross-dissolve'), { ok: true, incomingItemId: 'b' });
+  assert.equal(selected.transitions, prior, 'preflight cannot change the project or history');
+  assert.deepEqual(planTransitionClick({ ...selected, selectedId: null }, 'cross-dissolve'), { ok: false, reason: 'target' });
+  assert.deepEqual(planTransitionClick({ ...selected, selectedId: 'a' }, 'cross-dissolve'), { ok: false, reason: 'cut' });
+  assert.deepEqual(planTransitionClick({ ...selected, items: [item('a', 0, 38), item('b', 40, 40)] }, 'cross-dissolve'), { ok: true, incomingItemId: 'b' });
+  assert.deepEqual(planTransitionClick({ ...selected, items: [item('a', 0, 37), item('b', 40, 40)] }, 'cross-dissolve'), { ok: false, reason: 'cut' });
+  assert.deepEqual(planTransitionClick({ ...selected, items: [item('a', 0, 40), item('b', 40, 40, 'V2')] }, 'cross-dissolve'), { ok: false, reason: 'cut' });
+  assert.deepEqual(planTransitionClick({ ...selected, items: [item('a', 0, 40), item('cover', 20, 40), item('b', 40, 40)] }, 'cross-dissolve'), { ok: false, reason: 'cut' });
+  assert.deepEqual(planTransitionClick({ ...selected, tracks: { ...selected.tracks, V1: { kind: 'video', locked: true } } }, 'cross-dissolve'), { ok: false, reason: 'locked' });
+  assert.deepEqual(planTransitionClick(selected, 'audio-cross-fade'), { ok: false, reason: 'cut' });
+  const audio: TimelineState = { ...selected, tracks: { A1: { kind: 'audio' } }, trackOrder: ['A1'], transitions: [], items: selected.items.map((clip) => ({ ...clip, track: 'A1', kind: 'audio' })) };
+  assert.deepEqual(planTransitionClick(audio, 'audio-cross-fade'), { ok: true, incomingItemId: 'b' });
+  assert.deepEqual(planTransitionClick(audio, 'cross-dissolve'), { ok: false, reason: 'cut' });
+  assert.deepEqual(planTransitionClick({ ...selected, transitions: [{ ...transition, id: '__transition_click_probe__' }] }, 'cross-dissolve'), { ok: true, incomingItemId: 'b' });
+}
+console.log('transition click preflight: valid/first/gap/track/type/locked/crossing/missing and probe collision');
