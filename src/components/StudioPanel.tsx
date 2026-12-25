@@ -48,7 +48,7 @@ import {
   type StudioHistoryId,
 } from '../generate/studio-history-shortcut';
 import {
-  captionPreviewStyle, pickCaptionPreviewText,
+  captionPreviewStyle, pickCaptionPreviewText, resolveCaptionPreviewSceneIndex,
 } from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
 
@@ -92,6 +92,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
   const [captionColor, setCaptionColor] =
     useState<MotionCaptionColor>(initialDraft.captionColor);
+  const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -936,19 +937,36 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             </label>
           </div>
           {(() => {
-            // Live preview of the burned-caption look on the first
+            // Live preview of the burned-caption look on the chosen
             // scene still (or a neutral frame), mirroring the ASS
             // style the server renders — see caption-preview.ts.
             const preview = captionPreviewStyle({
               ratio: motionRatio, captionSize, captionPosition,
               captionBoxed, captionColor,
             });
+            const previewIndex = resolveCaptionPreviewSceneIndex(
+              previewSceneIndex, motionScenes.length);
+            const previewScene = motionScenes[previewIndex];
             const previewText = pickCaptionPreviewText(
-              motionScenes.map((s) => s.caption), t('字幕预览示例'));
+              [previewScene?.caption], t('字幕预览示例'));
             const outline = preview.outlineColor;
             return (
               <div>
-                <small>{t('字幕预览')}</small>
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <small>{t('字幕预览')}</small>
+                  {motionScenes.length > 1 && (
+                    <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                      {t('预览场景')}
+                      <select value={previewIndex}
+                        onChange={(e) => setPreviewSceneIndex(Number(e.target.value))}
+                        aria-label={t('预览场景')} style={{ fontSize: 12 }}>
+                        {motionScenes.map((scene, i) => (
+                          <option key={scene.id} value={i}>{t('场景 {n}', { n: i + 1 })}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
                 <div role="img" aria-label={t('字幕预览')} style={{
                   position: 'relative', overflow: 'hidden', borderRadius: 8,
                   width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
@@ -957,8 +975,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   background: 'linear-gradient(160deg, #334155, #0f172a)',
                   margin: '4px auto 0',
                 }}>
-                  {motionScenes[0]?.src && (
-                    <img src={motionScenes[0].src} alt=""
+                  {previewScene?.src && (
+                    <img key={`${previewIndex}-${previewScene.src}`}
+                      src={previewScene.src} alt=""
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                       style={{
                       position: 'absolute', inset: 0, width: '100%',
