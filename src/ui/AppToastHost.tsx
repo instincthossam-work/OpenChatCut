@@ -46,7 +46,9 @@ export function AppToastHost() {
         border: `0.5px solid ${theme.border}`,
       }}
     >
-      <span style={{ flex: 1 }}>{toast.msg}</span>
+      {/* A toast carries whatever the action reported: a translated sentence, a
+          file name, an error from the system. Its own first strong character decides. */}
+      <span dir="auto" style={{ flex: 1 }}>{toast.msg}</span>
       {toast.error && (
         <button
           type="button"
