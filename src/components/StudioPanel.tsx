@@ -11,6 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
+  type MotionClipFade,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -109,6 +110,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionLogoPosition>(initialDraft.logoPosition);
   const [logoSize, setLogoSize] = useState<MotionLogoSize>(initialDraft.logoSize);
   const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
+  const [clipFade, setClipFade] = useState<MotionClipFade>(initialDraft.clipFade);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -122,13 +124,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
-      logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
+      logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
-    motionLogo, logoPosition, logoSize, logoOpacity]);
+    motionLogo, logoPosition, logoSize, logoOpacity, clipFade]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -142,6 +144,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionTransitionSpeed(draft.transitionSpeed);
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
     setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
+    setClipFade(draft.clipFade);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -150,7 +153,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
-    logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
+    logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
   });
 
   // Multi-step undo/redo history for whole-draft replacement (clear,
@@ -482,7 +485,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100,
+          logoOpacity: logoOpacity / 100, clipFade,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -886,6 +889,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="fast">{t('快速转场')}</option>
                 <option value="normal">{t('正常转场')}</option>
                 <option value="slow">{t('缓慢转场')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('整片淡入淡出')}
+              <select value={clipFade}
+                onChange={(e) => setClipFade(e.target.value as MotionClipFade)}
+                aria-label={t('整片淡入淡出')} style={{ fontSize: 12 }}>
+                <option value="none">{t('不淡入淡出')}</option>
+                <option value="black">{t('黑场淡入淡出')}</option>
+                <option value="white">{t('白场淡入淡出')}</option>
               </select>
             </label>
             <label style={{ fontSize: 12 }}>

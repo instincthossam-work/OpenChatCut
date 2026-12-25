@@ -169,5 +169,9 @@ export default {
   '标志不透明度 {n}%': 'Logo opacity {n}%',
   '视频画质': 'Video quality',
   '标准画质': 'Standard 720',
+  '整片淡入淡出': 'Clip fade in/out',
+  '不淡入淡出': 'No fade',
+  '黑场淡入淡出': 'Fade to black',
+  '白场淡入淡出': 'Fade to white',
   '高清画质': 'High 1080',
 };
