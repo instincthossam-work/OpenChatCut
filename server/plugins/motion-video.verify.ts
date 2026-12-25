@@ -22,6 +22,7 @@ assert.deepEqual(ok, {
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
+  clipFade: 'none',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -151,6 +152,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', logoSize: 'huge' },
   { src: '/media/uploads/hero.png', logoOpacity: 2 },
   { src: '/media/uploads/hero.png', quality: '4k' },
+  { src: '/media/uploads/hero.png', clipFade: 'pink' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -213,6 +215,27 @@ const highAss = buildMotionAss({
   captions: ['ترجمة'], ratio: '9:16', quality: 'high', sceneSeconds: [4],
 });
 assert.ok(highAss?.includes('PlayResX: 1080') && highAss.includes('PlayResY: 1920'));
+
+// Clip fade: parsed, filter fades the finished frame in/out, capped on
+// a short clip so the two fades never overlap.
+assert.equal(parseMotionVideoRequest(
+  { src: '/media/uploads/a.png', clipFade: 'white' }).clipFade, 'white');
+const fadeFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasLogo: true, clipFade: 'black',
+});
+assert.ok(fadeFilter.includes(
+  '[vlogo]fade=t=in:st=0:d=0.500:color=black,fade=t=out:st=3.500:d=0.500:color=black[vfade]'),
+  fadeFilter);
+const shortFade = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 1 }], ratio: '9:16',
+  hasAudio: false, clipFade: 'white',
+});
+assert.ok(shortFade.includes('fade=t=out:st=0.500:d=0.500:color=white'), shortFade);
+assert.ok(!motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false,
+}).includes('[vfade]'), 'no fade by default');
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -449,6 +472,23 @@ try {
   ], { encoding: 'utf8' })) as { streams: { width: number; height: number }[] };
   assert.deepEqual(
     [highProbe.streams[0].width, highProbe.streams[0].height], [1080, 1920]);
+  // Real clip-fade render: first/last frames near black, middle bright
+  // (red still), proving fade in/out over the finished frame.
+  const fadeOut = join(dir, 'fade.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in', caption: 'تلاشي' }],
+    outputPath: fadeOut, durationSeconds: 2, ratio: '9:16', clipFade: 'black',
+  });
+  const frameMean = (at: string) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', fadeOut, '-frames:v', '1',
+      '-vf', 'crop=200:200:260:100,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    return raw.reduce((sum, px) => sum + px, 0) / raw.length;
+  };
+  assert.ok(frameMean('0') < 25, `fade-in first frame ${frameMean('0')}`);
+  assert.ok(frameMean('1') > 50, `mid frame ${frameMean('1')}`);
+  assert.ok(frameMean('1.95') < 25, `fade-out last frame ${frameMean('1.95')}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
