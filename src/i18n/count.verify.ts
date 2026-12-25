@@ -246,4 +246,13 @@ assert.equal(
   tCount('将删除 {count} 个素材，并从所有时间线移除其中 {used} 个素材对应的片段。', 5, { used: '3' }),
   'ستُحذف 5 أصول، وستُزال من كل الخطوط الزمنية المقاطع المرتبطة بـ3 منها.',
 );
+// Thirteenth batch: the pause compression line, whose seconds ride along.
+assert.equal(
+  tCount('已压缩 {count} 处长停顿到 {sec}s（约省 {saved}s）', 1, { sec: '0.8', saved: '1.2' }),
+  'ضُغطت وقفة طويلة واحدة إلى 0.8ث (بتوفير نحو 1.2ث)',
+);
+assert.equal(
+  tCount('已压缩 {count} 处长停顿到 {sec}s（约省 {saved}s）', 4, { sec: '1.5', saved: '6.0' }),
+  'ضُغطت 4 وقفات طويلة إلى 1.5ث (بتوفير نحو 6.0ث)',
+);
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);

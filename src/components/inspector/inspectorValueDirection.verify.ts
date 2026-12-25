@@ -61,4 +61,11 @@ const generator = readFileSync(new URL('../../media/GenerateImageDialog.tsx', im
 assert.match(generator, /t\('正在生成… 已用时 \{s\} 秒', \{ s: isolateLtr\(String\(seconds\)\) \}\)/, 'the elapsed seconds keep their order');
 assert.match(generator, /state\.step \? ` · \$\{isolateLtr\(state\.step\)\}`/, 'the step name keeps its order');
 
+// The transcript panel: track aliases are names people chose, durations and the
+// compression figure are values.
+const transcript = readFileSync(new URL('../../transcript/TranscriptPanel.tsx', import.meta.url), 'utf8');
+assert.match(transcript, /<span className="cc-tx-track-alias" dir="auto">\{t\.alias\}<\/span>/, 'a track alias follows its text');
+assert.match(transcript, /<span className="cc-tx-clipdur" dir="ltr">\{\(c\.durationInFrames \/ fps\)\.toFixed\(1\)\}s<\/span>/, 'a clip duration keeps its s on the right');
+assert.match(transcript, /<span dir="ltr" style=\{\{ fontSize: 12, width: 42, textAlign: 'end' \}\}>\{compressSec\.toFixed\(2\)\}s<\/span>/, 'the compression figure keeps its s on the right');
+
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');

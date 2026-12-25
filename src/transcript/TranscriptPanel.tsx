@@ -11,6 +11,7 @@ import { ScriptView } from './TranscriptViews';
 import { theme } from '../theme';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import { clipLabel, isLikelyNonSpeech, mediaOnTrack, pickDefaultTrack, trackTitle, type TranscriptTrackOption } from './trackOptions';
 
@@ -141,7 +142,10 @@ export function TranscriptPanel({
     const fillers = w.filter((x) => /^[\s]*([uU][hm]+|[eE]r+m?|嗯|呃|啊|唔|额)[\s.,]*$/.test(x.text)).length;
     onCleanScript(focusItem.id, { silenceFrames: Math.round(compressSec * fps), removeFillers });
     setPauseResult(
-      t('已压缩 {count} 处长停顿到 {sec}s（约省 {saved}s）', { count, sec: compressSec, saved: (savedMs / 1000).toFixed(1) })
+      tCount('已压缩 {count} 处长停顿到 {sec}s（约省 {saved}s）', count, {
+        sec: isolateLtr(String(compressSec)),
+        saved: isolateLtr((savedMs / 1000).toFixed(1)),
+      })
       + (removeFillers ? tCount(' · 去填充词 {n}', fillers) : ''),
     );
   };
@@ -197,7 +201,7 @@ export function TranscriptPanel({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="range" min={0.1} max={2} step={0.05} value={compressSec}
                 onChange={(e) => setCompressSec(Number(e.target.value))} style={{ flex: 1, accentColor: theme.accentDeep }} />
-              <span style={{ fontSize: 12, width: 42, textAlign: 'end' }}>{compressSec.toFixed(2)}s</span>
+              <span dir="ltr" style={{ fontSize: 12, width: 42, textAlign: 'end' }}>{compressSec.toFixed(2)}s</span>
             </div>
             <label className="cc-tx-check">
               <input type="checkbox" checked={removeFillers} onChange={(e) => setRemoveFillers(e.target.checked)} />
@@ -227,7 +231,7 @@ export function TranscriptPanel({
                 onClick={() => { setTrack(t.id); setFocusItemId(null); setPauseResult(null); }}
                 title={t.id}
               >
-                <span className="cc-tx-track-alias">{t.alias}</span>
+                <span className="cc-tx-track-alias" dir="auto">{t.alias}</span>
                 {t.name ? <span className="cc-tx-track-name">{t.name}</span> : null}
                 <span className="cc-tx-track-count">{speechN || n}</span>
               </button>
@@ -259,7 +263,7 @@ export function TranscriptPanel({
           </div>
         ) : !trackHasWords ? (
           <div className="cc-tx-empty-card">
-            <div className="cc-tx-empty-kicker">{aliasLabel}</div>
+            <div className="cc-tx-empty-kicker" dir="auto">{aliasLabel}</div>
             <div className="cc-tx-empty-title">{t('转写词级文字稿')}</div>
             <p className="cc-tx-muted">
               {localProvider
@@ -277,7 +281,7 @@ export function TranscriptPanel({
                 <li key={c.id}>
                   <Icon name={c.kind === 'video' ? 'video' : 'volume'} size={13} />
                   <span className="cc-tx-clipname">{clipLabel(c)}</span>
-                  <span className="cc-tx-clipdur">{(c.durationInFrames / fps).toFixed(1)}s</span>
+                  <span className="cc-tx-clipdur" dir="ltr">{(c.durationInFrames / fps).toFixed(1)}s</span>
                 </li>
               ))}
             </ul>
@@ -415,7 +419,7 @@ export function TranscriptPanel({
                         {clips.length > 1 ? `${idx + 1}. ` : ''}{clipLabel(c, 36)}
                       </span>
                       <span className="cc-tx-muted">
-                        {(c.durationInFrames / fps).toFixed(1)}s
+                        <span dir="ltr">{(c.durationInFrames / fps).toFixed(1)}s</span>
                         {cWords.length ? tCount(' · {n} 词', cWords.length) : t(' · 未转写')}
                         {c.transcriptStale ? t(' · 转写已失效，仅供查看') : c.transcriptPlayOrder?.length ? t(' · 已重排语段') : ''}
                       </span>
