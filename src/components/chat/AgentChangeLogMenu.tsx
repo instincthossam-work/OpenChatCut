@@ -1,8 +1,8 @@
 import { useState, type CSSProperties } from 'react';
 import type { AgentChangeSession } from '../../agent/changeLog';
 import { useT } from '../../i18n/locale';
-import { isolateLtr } from '../i18n/bidi';
-import { tCount } from '../i18n/count';
+import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { formatUiDate } from '../../i18n/numberFormat';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
