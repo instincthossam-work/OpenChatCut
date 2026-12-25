@@ -130,4 +130,13 @@ export default {
   '已撤销导入草稿库，草稿库已恢复': 'Library import undone; draft library restored',
   '已重做导入草稿库': 'Library import redone',
   '在工作室内按 Ctrl+Z 撤销、Ctrl+Shift+Z 重做（文本框内为文本撤销）': 'In the studio: Ctrl+Z undoes, Ctrl+Shift+Z redoes (in text fields it undoes text)',
+  '字幕大小': 'Burned caption size',
+  '小号': 'Small',
+  '中号': 'Medium',
+  '大号': 'Large',
+  '字幕位置': 'Caption position',
+  '底部': 'Bottom',
+  '中间': 'Middle',
+  '顶部': 'Top',
+  '字幕带背景框': 'Dark box behind captions',
 };
