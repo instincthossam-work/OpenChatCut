@@ -47,6 +47,9 @@ import {
   pickStudioHistory, resolveStudioHistoryShortcut, touchStudioHistoryOrder,
   type StudioHistoryId,
 } from '../generate/studio-history-shortcut';
+import {
+  captionPreviewStyle, pickCaptionPreviewText,
+} from '../generate/caption-preview';
 import { getLocale, useT } from '../i18n/locale';
 
 const KINDS: { kind: StudioKind; labelKey: string }[] = [
@@ -932,6 +935,68 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('字幕带背景框')}
             </label>
           </div>
+          {(() => {
+            // Live preview of the burned-caption look on the first
+            // scene still (or a neutral frame), mirroring the ASS
+            // style the server renders — see caption-preview.ts.
+            const preview = captionPreviewStyle({
+              ratio: motionRatio, captionSize, captionPosition,
+              captionBoxed, captionColor,
+            });
+            const previewText = pickCaptionPreviewText(
+              motionScenes.map((s) => s.caption), t('字幕预览示例'));
+            const outline = preview.outlineColor;
+            return (
+              <div>
+                <small>{t('字幕预览')}</small>
+                <div role="img" aria-label={t('字幕预览')} style={{
+                  position: 'relative', overflow: 'hidden', borderRadius: 8,
+                  width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
+                  aspectRatio: preview.aspectRatio,
+                  containerType: 'inline-size',
+                  background: 'linear-gradient(160deg, #334155, #0f172a)',
+                  margin: '4px auto 0',
+                }}>
+                  {motionScenes[0]?.src && (
+                    <img src={motionScenes[0].src} alt=""
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                      style={{
+                      position: 'absolute', inset: 0, width: '100%',
+                      height: '100%', objectFit: 'cover',
+                    }} />
+                  )}
+                  <div style={{
+                    position: 'absolute', inset: 0, display: 'flex',
+                    alignItems: preview.alignItems, justifyContent: 'center',
+                    paddingBlock: `${preview.marginVCqw}cqw`,
+                    paddingInline: `${preview.marginHCqw}cqw`,
+                    boxSizing: 'border-box',
+                  }}>
+                    <span style={{
+                      fontSize: `${preview.fontSizeCqw}cqw`, fontWeight: 700,
+                      lineHeight: 1.3, textAlign: 'center',
+                      color: preview.color, whiteSpace: 'pre-wrap',
+                      ...(preview.boxColor
+                        ? {
+                          background: preview.boxColor,
+                          padding: '0.1em 0.35em',
+                          boxDecorationBreak: 'clone',
+                          WebkitBoxDecorationBreak: 'clone',
+                        }
+                        : {
+                          textShadow: [
+                            `0.05em 0 0 ${outline}`, `-0.05em 0 0 ${outline}`,
+                            `0 0.05em 0 ${outline}`, `0 -0.05em 0 ${outline}`,
+                            `0.04em 0.04em 0 ${outline}`, `-0.04em 0.04em 0 ${outline}`,
+                            `0.04em -0.04em 0 ${outline}`, `-0.04em -0.04em 0 ${outline}`,
+                          ].join(', '),
+                        }),
+                    }}>{previewText}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
