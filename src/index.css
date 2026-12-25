@@ -2188,15 +2188,13 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-md th,
 [dir="rtl"] .cc-md td { text-align: right; }
 
-/* Directional glyphs. `prev` and `next` are horizontal chevrons, so Arabic has
-   to mirror them or they point the wrong way; every other icon is symmetric or
-   vertical and stays as drawn. */
+/* Directional glyphs. `prev` and `next` are horizontal chevrons and undo and
+   redo mean back and forward, so Arabic mirrors all four; every other icon is
+   symmetric or vertical and stays as drawn. A pair must move together:
+   mirroring redo alone left undo and redo pointing the same way, which is what
+   src/components/icons.rtlDirection.verify.ts now refuses. */
 [dir="rtl"] svg[data-icon="prev"],
 [dir="rtl"] svg[data-icon="next"],
-[dir="rtl"] svg[data-icon="undo"],
-/* Undo and redo point along the text direction. Mirroring only redo left the
-   pair pointing the same way in Arabic - two buttons that look identical -
-   so both mirror and keep their opposite directions. */
 [dir="rtl"] svg[data-icon="undo"],
 [dir="rtl"] svg[data-icon="redo"] { transform: scaleX(-1); }
 
