@@ -34,6 +34,10 @@ export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
 export const MOTION_MAX_CAPTION_CHARS = 280;
 export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
+export const MOTION_CAPTION_SIZES = ['small', 'medium', 'large'] as const;
+export type MotionCaptionSize = (typeof MOTION_CAPTION_SIZES)[number];
+export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
+export type MotionCaptionPosition = (typeof MOTION_CAPTION_POSITIONS)[number];
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -64,6 +68,10 @@ export interface MotionVideoRequest {
   /** Default camera move for scenes that do not name their own. */
   motion: MotionKind;
   ratio: MotionRatio;
+  /** Burned-caption look (defaults reproduce the original style). */
+  captionSize: MotionCaptionSize;
+  captionPosition: MotionCaptionPosition;
+  captionBoxed: boolean;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -117,6 +125,9 @@ export function buildMotionAss(args: {
   ratio: MotionRatio;
   /** Seconds per scene, same order as captions. */
   sceneSeconds: number[];
+  captionSize?: MotionCaptionSize;
+  captionPosition?: MotionCaptionPosition;
+  captionBoxed?: boolean;
 }): string | null {
   const { width, height } = MOTION_RATIOS[args.ratio];
   const total = motionTotalSeconds(args.sceneSeconds);
@@ -133,9 +144,20 @@ export function buildMotionAss(args: {
       `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
   });
   if (events.length === 0) return null;
-  const fontSize = Math.round(width * 0.07);
-  const marginV = Math.round(height * 0.09);
+  const sizeFactor = { small: 0.05, medium: 0.07, large: 0.09 }[args.captionSize ?? 'medium'];
+  const fontSize = Math.round(width * sizeFactor);
+  const position = args.captionPosition ?? 'bottom';
+  const alignment = { bottom: 2, middle: 5, top: 8 }[position];
+  const marginV = position === 'middle' ? 0 : Math.round(height * 0.09);
   const marginH = Math.round(width * 0.06);
+  // Boxed: BorderStyle 3 draws an opaque box (OutlineColour; opaque so
+  // wrapped lines' boxes overlap invisibly) padded
+  // by the Outline width; plain keeps the original outline-only look.
+  const boxed = args.captionBoxed === true;
+  const borderStyle = boxed ? 3 : 1;
+  const outline = boxed
+    ? Math.max(4, Math.round(fontSize / 8))
+    : Math.max(2, Math.round(fontSize / 12));
   return [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -145,7 +167,7 @@ export function buildMotionAss(args: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(fontSize / 12))},0,2,${marginH},${marginH},${marginV},1`,
+    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -207,6 +229,30 @@ function parseMusicVolume(value: unknown): number {
   return v;
 }
 
+function parseCaptionSize(value: unknown): MotionCaptionSize {
+  if (value === undefined || value === null || value === '') return 'medium';
+  const size = String(value) as MotionCaptionSize;
+  if (!MOTION_CAPTION_SIZES.includes(size)) {
+    throw new Error(`captionSize must be one of ${MOTION_CAPTION_SIZES.join(', ')}`);
+  }
+  return size;
+}
+
+function parseCaptionPosition(value: unknown): MotionCaptionPosition {
+  if (value === undefined || value === null || value === '') return 'bottom';
+  const position = String(value) as MotionCaptionPosition;
+  if (!MOTION_CAPTION_POSITIONS.includes(position)) {
+    throw new Error(`captionPosition must be one of ${MOTION_CAPTION_POSITIONS.join(', ')}`);
+  }
+  return position;
+}
+
+function parseCaptionBoxed(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('captionBoxed must be a boolean');
+  return value;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -240,7 +286,14 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   }
   const ratio = String(b.ratio ?? '9:16') as MotionRatio;
   if (!(ratio in MOTION_RATIOS)) throw new Error(`ratio must be one of ${Object.keys(MOTION_RATIOS).join(', ')}`);
-  return { src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, durationSeconds, motion, ratio, totalSeconds };
+  return {
+    src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume,
+    durationSeconds, motion, ratio,
+    captionSize: parseCaptionSize(b.captionSize),
+    captionPosition: parseCaptionPosition(b.captionPosition),
+    captionBoxed: parseCaptionBoxed(b.captionBoxed),
+    totalSeconds,
+  };
 }
 
 function uploadNameFromSrc(src: string): string | null {
@@ -359,12 +412,18 @@ export async function renderMotionSequence(args: {
   /** Seconds per scene. */
   durationSeconds: number;
   ratio: MotionRatio;
+  captionSize?: MotionCaptionSize;
+  captionPosition?: MotionCaptionPosition;
+  captionBoxed?: boolean;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const total = motionTotalSeconds(sceneSeconds);
   const ass = buildMotionAss({
     captions: args.scenes.map((s) => s.caption),
     ratio: args.ratio, sceneSeconds,
+    captionSize: args.captionSize,
+    captionPosition: args.captionPosition,
+    captionBoxed: args.captionBoxed,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -488,6 +547,9 @@ export function motionVideoPlugin(): Plugin {
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
+            captionSize: request.captionSize,
+            captionPosition: request.captionPosition,
+            captionBoxed: request.captionBoxed,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -499,6 +561,9 @@ export function motionVideoPlugin(): Plugin {
             hasAudio: Boolean(audioPath),
             hasMusic: Boolean(musicPath),
             hasCaptions: request.scenes.some((s) => s.caption),
+            captionSize: request.captionSize,
+            captionPosition: request.captionPosition,
+            captionBoxed: request.captionBoxed,
             motion: request.motion,
             ratio: request.ratio,
           });

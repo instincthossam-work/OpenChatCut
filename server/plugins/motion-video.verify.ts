@@ -17,7 +17,9 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15,
-  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', totalSeconds: 5,
+  durationSeconds: 5, motion: 'zoom-in', ratio: '9:16',
+  captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
+  totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
 const seq = parseMotionVideoRequest({
@@ -77,6 +79,31 @@ assert.equal(escapeAssText('a{b}\\c'), 'abc');
 const assVaried = buildMotionAss({ captions: ['أول', 'تاني'], ratio: '9:16', sceneSeconds: [2, 4] });
 assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:00.00,0:00:01.75,Caption,,0,0,0,,أول'), assVaried);
 assert.ok(assVaried && assVaried.includes('Dialogue: 0,0:00:01.75,0:00:05.50,Caption,,0,0,0,,تاني'), assVaried);
+// Caption style: parsed, defaults reproduce the original look, ASS
+// size/alignment/box follow the choice.
+const styled = parseMotionVideoRequest({
+  src: '/media/uploads/a.png', caption: 'عنوان',
+  captionSize: 'large', captionPosition: 'top', captionBoxed: true,
+});
+assert.equal(styled.captionSize, 'large');
+assert.equal(styled.captionPosition, 'top');
+assert.equal(styled.captionBoxed, true);
+const assDefault = buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3] });
+assert.ok(assDefault?.includes('Style: Caption,Cairo,50,'), assDefault); // 720*0.07
+assert.ok(assDefault?.includes(',1,4,0,2,43,43,115,1'), assDefault);
+const assStyled = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionSize: 'large', captionPosition: 'top', captionBoxed: true,
+});
+assert.ok(assStyled?.includes('Style: Caption,Cairo,65,'), assStyled); // 720*0.09
+assert.ok(assStyled?.includes('&H00000000,&H80000000,-1,0,0,0,100,100,0,0,3,8,0,8,43,43,115,1'), assStyled);
+const assMiddle = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionSize: 'small', captionPosition: 'middle',
+});
+assert.ok(assMiddle?.includes('Style: Caption,Cairo,36,'), assMiddle); // 720*0.05
+assert.ok(assMiddle?.includes(',1,3,0,5,43,43,0,1'), assMiddle);
+
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
   { src: 'https://example.com/x.png' },
@@ -96,6 +123,9 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicSrc: '/media/uploads/clip.mp4' },
   { src: '/media/uploads/hero.png', musicVolume: 2 },
   { src: '/media/uploads/hero.png', musicVolume: -0.1 },
+  { src: '/media/uploads/hero.png', captionSize: 'huge' },
+  { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
+  { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
