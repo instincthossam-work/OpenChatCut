@@ -232,4 +232,18 @@ assert.equal(
   tCount('{n} 个动态图层渲染失败，XML 已保留占位', 5),
   'فشل رسم 5 طبقات ديناميكية، وبقيت العناصر النائبة في XML',
 );
+// Twelfth batch: the delete confirmation, whose Arabic wording varies with the
+// number of assets while the number of those in use is a figure in the clause.
+assert.equal(
+  tCount('将删除 {count} 个素材，并从所有时间线移除其中 {used} 个素材对应的片段。', 1, { used: '1' }),
+  'سيُحذف أصل واحد، وستُزال من كل الخطوط الزمنية المقاطع المرتبطة بـ1 منها.',
+);
+assert.equal(
+  tCount('将删除 {count} 个素材，并从所有时间线移除其中 {used} 个素材对应的片段。', 2, { used: '2' }),
+  'سيُحذف أصلان، وستُزال من كل الخطوط الزمنية المقاطع المرتبطة بـ2 منهما.',
+);
+assert.equal(
+  tCount('将删除 {count} 个素材，并从所有时间线移除其中 {used} 个素材对应的片段。', 5, { used: '3' }),
+  'ستُحذف 5 أصول، وستُزال من كل الخطوط الزمنية المقاطع المرتبطة بـ3 منها.',
+);
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);
