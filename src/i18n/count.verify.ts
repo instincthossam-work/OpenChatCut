@@ -193,4 +193,21 @@ assert.equal(
 );
 assert.equal(tCount('转写 {alias}（{n} 段）', 1, { alias: 'A1' }), 'تفريغ A1 (مقطع واحد)');
 assert.equal(tCount('转写 {alias}（{n} 段）', 5, { alias: 'A1' }), 'تفريغ A1 (5 مقاطع)');
+// Ninth batch: counts inside longer sentences - an export that lists what is not
+// ready, an export that reports its item count, and an image run that reports its
+// count with the seconds it took.
+assert.equal(
+  tCount('已导出 {file}({n} 条内容)——可直接上传资源网站', 2, { file: 'pack.json' }),
+  'صُدّر pack.json (عنصران) — جاهز للرفع إلى موقع الموارد',
+);
+assert.equal(
+  tCount('已将 {n} 张图片加入媒体池（用时 {s} 秒）', 3, { s: '7' }),
+  'أُضيفت 3 صور إلى مجموعة الوسائط (7 ثانية)',
+);
+assert.equal(
+  tCount('已将 {n} 张图片加入媒体池（用时 {s} 秒）', 1, { s: '2' }),
+  'أُضيفت صورة واحدة إلى مجموعة الوسائط (2 ثانية)',
+);
+const notReady = tCount('导出素材未就绪：{n} 个素材仍是未完成的上传占位（可能因磁盘满或断网上传失败），请删除或重新导入这些素材：{list}', 2, { list: 'a.mp4' });
+assert.ok(notReady.includes('مادتان') && notReady.endsWith('a.mp4'), notReady);
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);

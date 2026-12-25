@@ -6,8 +6,8 @@ import type { MediaAsset } from '../editor/types';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { fetchAgyImageRoute, type AgyImageRouteStatus } from '../generate/image';
 import { useT } from '../i18n/locale';
+import { isolateLtr, isolateRatios } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
-import { isolateRatios } from '../i18n/bidi';
 import type { ImageGeneration } from './useImageGeneration';
 import './generate-image.css';
 
@@ -102,7 +102,7 @@ function Outcome({ generation, onClose }: { generation: ImageGeneration; onClose
   const { state } = generation;
   if (state.phase === 'done') {
     return <div className="cc-genimg-done">
-      <span>{t('已将 {n} 张图片加入媒体池（用时 {s} 秒）', { n: state.images.length, s: Math.round(state.elapsedMs / 1000) })}</span>
+      <span>{tCount('已将 {n} 张图片加入媒体池（用时 {s} 秒）', state.images.length, { s: isolateLtr(String(Math.round(state.elapsedMs / 1000))) })}</span>
       <div className="cc-genimg-thumbs">{state.images.map((image) => <img key={image.path} src={image.path} alt={image.name} />)}</div>
     </div>;
   }

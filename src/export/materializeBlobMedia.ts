@@ -1,4 +1,5 @@
 import type { ProjectDoc, Timeline } from '../editor/types';
+import { tCount } from '../i18n/count';
 import { getLocale, t } from '../i18n/locale';
 import { listSeparator } from '../i18n/listJoin';
 import { createExportFailure, ExportFailureError } from './exportFailure';
@@ -198,8 +199,7 @@ export async function materializeBlobMedia<T extends object>(
       stage: 'preflight',
       code: 'export_media_not_ready',
       retryable: false,
-      message: t('导出素材未就绪：{n} 个素材仍是未完成的上传占位（可能因磁盘满或断网上传失败），请删除或重新导入这些素材：{list}', {
-        n: failed.length,
+      message: tCount('导出素材未就绪：{n} 个素材仍是未完成的上传占位（可能因磁盘满或断网上传失败），请删除或重新导入这些素材：{list}', failed.length, {
         list: detail,
       }),
     }));

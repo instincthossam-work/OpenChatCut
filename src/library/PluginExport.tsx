@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { theme } from '../theme';
 import { useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import type { TimelineItem, TransitionItem } from '../editor/types';
 import type { SerializableFxDef } from '../gl/fx/uniforms';
@@ -97,7 +98,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
     const res = buildSelected();
     if (!res) return;
     download(`${res.pack.id}.json`, res.json);
-    setDone(t('已导出 {file}({n} 条内容)——可直接上传资源网站', { file: `${res.pack.id}.json`, n: res.pack.items.length }));
+    setDone(tCount('已导出 {file}({n} 条内容)——可直接上传资源网站', res.pack.items.length, { file: isolateLtr(`${res.pack.id}.json`) }));
   };
 
   const doSave = async () => {
