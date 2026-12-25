@@ -2,6 +2,8 @@ import type { MediaAsset, TimelineState } from '../editor/types';
 
 export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
 export type MotionRatio = '16:9' | '9:16' | '1:1';
+/** Output resolution: standard 720p-class or high 1080p-class (1080x1920 shorts). */
+export type MotionQuality = 'standard' | 'high';
 /** Burned-caption look: size, vertical position, boxed background. */
 export type MotionCaptionSize = 'small' | 'medium' | 'large';
 export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
@@ -40,6 +42,7 @@ export interface SubmitMotionVideoArgs {
   durationSeconds?: number;
   motion?: MotionKind;
   ratio?: MotionRatio;
+  quality?: MotionQuality;
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
@@ -80,6 +83,7 @@ export async function submitMotionVideo(
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
+      quality: args.quality,
       captionSize: args.captionSize,
       captionPosition: args.captionPosition,
       captionBoxed: args.captionBoxed,

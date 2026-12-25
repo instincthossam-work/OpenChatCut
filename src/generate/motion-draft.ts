@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
-  MotionLogoPosition, MotionLogoSize,
+  MotionLogoPosition, MotionLogoSize, MotionQuality,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
 } from './motion';
 import {
@@ -25,6 +25,7 @@ export interface MotionDraft {
   musicVolume: number;
   motion: MotionKind;
   ratio: MotionRatio;
+  quality: MotionQuality;
   seconds: number;
   script: string;
   captionSize: MotionCaptionSize;
@@ -44,6 +45,7 @@ export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
 
 const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
+const QUALITIES: MotionQuality[] = ['standard', 'high'];
 const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
 const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
 const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
@@ -57,7 +59,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
-    motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
+    motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
@@ -107,6 +109,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? clamp(Math.round(d.musicVolume), 0, 100) : base.musicVolume,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
+    quality: QUALITIES.includes(d.quality as MotionQuality)
+      ? (d.quality as MotionQuality) : base.quality,
     seconds: typeof d.seconds === 'number' && Number.isFinite(d.seconds)
       ? clamp(d.seconds, MOTION_SCENE_MIN_SECONDS, MOTION_SCENE_MAX_SECONDS) : base.seconds,
     script: typeof d.script === 'string' ? d.script.slice(0, SCRIPT_MAX) : '',
@@ -148,6 +152,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicVolume: draft.musicVolume,
     motion: draft.motion,
     ratio: draft.ratio,
+    quality: draft.quality,
     seconds: draft.seconds,
     script: draft.script.slice(0, SCRIPT_MAX),
     captionSize: draft.captionSize,
