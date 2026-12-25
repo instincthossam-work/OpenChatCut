@@ -92,7 +92,7 @@ function Progress({ generation }: { generation: ImageGeneration }) {
   const seconds = Math.max(0, Math.round((now - state.startedAt) / 1000));
   return <div className="cc-genimg-progress" role="status" aria-live="polite">
     <div className="cc-genimg-bar"><span style={{ width: `${Math.max(4, Math.min(100, state.progress))}%` }} /></div>
-    <span>{t('正在生成… 已用时 {s} 秒', { s: seconds })}{state.step ? ` · ${state.step}` : ''}</span>
+    <span>{t('正在生成… 已用时 {s} 秒', { s: isolateLtr(String(seconds)) })}{state.step ? ` · ${isolateLtr(state.step)}` : ''}</span>
     <small>{t('通过 Antigravity 生成通常需要约 1 分钟，关闭此窗口不会中断生成。')}</small>
   </div>;
 }

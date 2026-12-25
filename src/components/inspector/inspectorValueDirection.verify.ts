@@ -55,4 +55,10 @@ assert.match(slipPreview, /<small dir="ltr">\{\(frame \/ Math\.max\(1, fps\)\)\.
 const cleanup = readFileSync(new URL('../../media/MediaCleanupDialog.tsx', import.meta.url), 'utf8');
 assert.match(cleanup, /t\('已删 \{ok\} 个,\{fail\} 个失败', \{ ok: isolateLtr\(String\(ok\)\), fail: isolateLtr\(String\(fail\)\) \}\)/, 'the deleted and failed counts keep their places');
 
+// The image generator's running line carries the elapsed seconds and the step
+// name, both values inside an Arabic sentence.
+const generator = readFileSync(new URL('../../media/GenerateImageDialog.tsx', import.meta.url), 'utf8');
+assert.match(generator, /t\('正在生成… 已用时 \{s\} 秒', \{ s: isolateLtr\(String\(seconds\)\) \}\)/, 'the elapsed seconds keep their order');
+assert.match(generator, /state\.step \? ` · \$\{isolateLtr\(state\.step\)\}`/, 'the step name keeps its order');
+
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');
