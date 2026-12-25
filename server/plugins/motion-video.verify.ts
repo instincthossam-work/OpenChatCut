@@ -18,7 +18,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false,
+  musicDucking: false, voiceNormalize: false, audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -145,6 +145,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceVolume: -0.1 },
   { src: '/media/uploads/hero.png', musicDucking: 'yes' },
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
+  { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
@@ -239,6 +240,28 @@ const normUnderMusic = motionSequenceFilter({
 assert.ok(normUnderMusic.includes('loudnorm=') && normUnderMusic.includes('sidechaincompress'),
   normUnderMusic);
 assert.ok(!voiceOnly.includes('loudnorm'), 'no loudnorm by default');
+// Whole-mix audio fade: parsed, afade pair lands last on every audio
+// shape (voice only / mix / music only), absent by default.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3',
+  audioFade: true,
+}).audioFade, true);
+const fadeVoice = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, audioFade: true,
+});
+assert.ok(fadeVoice.includes('volume=1.000,afade=t=in:st=0:d=0.500,afade=t=out:st=3.500:d=0.500[aout]'), fadeVoice);
+const fadeMix = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicDucking: true, audioFade: true,
+});
+assert.ok(fadeMix.includes('normalize=0,afade=t=in:st=0:d=0.500,afade=t=out:st=3.500:d=0.500[aout]'), fadeMix);
+const fadeMusicOnly = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, audioFade: true,
+});
+assert.ok(fadeMusicOnly.includes('[music]afade=t=in:st=0:d=0.500,afade=t=out:st=3.500:d=0.500[aout]'), fadeMusicOnly);
+assert.ok(!voiceOnly.includes('afade'), 'no audio fade by default');
 
 // Brand logo: parsed + filter input index after scenes/voice/music,
 // scaled to a frame-width fraction, alpha scaled, corner overlay last.
@@ -614,6 +637,31 @@ try {
   assert.ok(normQuiet > rawQuiet * 2, `quiet lifted ${rawQuiet} -> ${normQuiet}`);
   assert.ok(normLoud < normQuiet * 2 && normQuiet < normLoud * 2,
     `evened peaks ${normQuiet}/${normLoud}`);
+  // Real audio-fade render: constant tone on a 4s clip — with audioFade
+  // the first/last 0.1s peaks must sit well under the middle; raw they
+  // match the middle (hard start/end).
+  const fadeTone = join(dir, 'tone.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi',
+    '-i', 'sine=frequency=440:duration=4', fadeTone], { stdio: 'ignore' });
+  const audioFadeOut = join(dir, 'audio-fade.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: fadeTone, audioFade: true,
+    outputPath: audioFadeOut, durationSeconds: 4, ratio: '9:16',
+  });
+  const hardOut = join(dir, 'audio-hard.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: fadeTone,
+    outputPath: hardOut, durationSeconds: 4, ratio: '9:16',
+  });
+  const fadeMid = segPeak(audioFadeOut, 1.5, 2.5);
+  assert.ok(segPeak(audioFadeOut, 0, 0.1) < fadeMid * 0.35,
+    `fade-in head ${segPeak(audioFadeOut, 0, 0.1)} vs mid ${fadeMid}`);
+  assert.ok(segPeak(audioFadeOut, 3.9, 4) < fadeMid * 0.35,
+    `fade-out tail ${segPeak(audioFadeOut, 3.9, 4)} vs mid ${fadeMid}`);
+  assert.ok(segPeak(hardOut, 0, 0.1) > segPeak(hardOut, 1.5, 2.5) * 0.8,
+    'hard start keeps full level at the head');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
