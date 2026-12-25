@@ -1,6 +1,6 @@
 import type { MediaAsset, TimelineState } from '../editor/types';
 
-export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right';
+export type MotionKind = 'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down' | 'static';
 export type MotionRatio = '16:9' | '9:16' | '1:1';
 /** Output resolution: standard 720p-class or high 1080p-class (1080x1920 shorts). */
 export type MotionQuality = 'standard' | 'high';
