@@ -24,4 +24,16 @@ assert.equal(isolateLtr('24.0'), `${LRI}24.0${PDI}`);
 assert.equal(isolateLtr('1.20–3.45s'), `${LRI}1.20–3.45s${PDI}`);
 assert.equal(isolateLtr('12.4 MB'), `${LRI}12.4 MB${PDI}`);
 
+// The progress footer prints its percentage beside the phase label, and the
+// queue row prints a job name, a phase and a percentage. A percentage is a
+// number with a neutral sign after it, so it takes its own box; a job name is a
+// file name the user chose, so it follows its own text; a phase is an enum the
+// code writes, so it is isolated.
+const footer = read('ExportDialogFooter.tsx');
+assert.match(footer, /<strong>\{label\}<\/strong><span dir="ltr">\{progress\.percent\}%<\/span>/, 'the progress percentage keeps its sign on the right');
+assert.match(footer, /busy \? <span dir="ltr">\{`\$\{progress\?\.percent \?\? 0\}%`\}<\/span>/, 'the busy button percentage keeps its sign on the right');
+
+const main = read('ExportDialogMain.tsx');
+assert.match(main, /\{isolateAuto\(job\.label\)\} · \{isolateLtr\(job\.progress\.phase\)\} · <span dir="ltr">\{job\.progress\.percent\}%<\/span>/, 'a queue row keeps each part in its own order');
+
 console.log('exportPanelBidi.verify: export values keep their order in Arabic');

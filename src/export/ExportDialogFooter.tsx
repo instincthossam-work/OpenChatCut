@@ -43,7 +43,7 @@ function ExportProgressView({ progress, clock }: { progress: ExportProgress; clo
     <div className={`cc-export-progress ${progress.phase}`} role="progressbar" aria-label={label}
       aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent}>
       <div className="cc-export-progress-head">
-        <strong>{label}</strong><span>{progress.percent}%</span>
+        <strong>{label}</strong><span dir="ltr">{progress.percent}%</span>
       </div>
       <div className="cc-export-progress-track" aria-hidden="true">
         <i style={{ transform: `scaleX(${progress.percent / 100})` }} />
@@ -93,7 +93,7 @@ export function ExportFooter({ tab, outputName, videoSummary, disabled, workflow
       {tab !== 'jianying' && (
         <button type="button" className="cc-export-cta" onClick={() => void run()} disabled={disabled}>
           {!busy && <Icon name={progress?.phase === 'completed' ? 'check' : 'download'} size={17} />}
-          {busy ? `${progress?.percent ?? 0}%` : progress?.phase === 'completed' ? t('完成')
+          {busy ? <span dir="ltr">{`${progress?.percent ?? 0}%`}</span> : progress?.phase === 'completed' ? t('完成')
             : progress?.phase === 'failed' ? t('重试') : t(EXPORT_ACTION_LABELS[tab])}
         </button>
       )}
