@@ -56,6 +56,8 @@ export default {
   '背景音乐（可选）': 'Background music (optional)',
   '无背景音乐': 'No background music',
   '音乐音量 {n}%': 'Music volume {n}%',
+  '人声音量 {n}%': 'Voice volume {n}%',
+  '超过100%可放大较轻的人声': 'Above 100% boosts a quiet voice',
   '音乐将循环并淡入淡出，位于人声之下': 'Music loops with fade in/out under the voice',
   '草稿会自动保存在本机': 'Draft autosaves on this device',
   '清空草稿': 'Clear draft',
