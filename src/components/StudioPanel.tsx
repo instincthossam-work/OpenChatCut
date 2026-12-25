@@ -13,7 +13,7 @@ import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
-  type MotionCaptionSize,
+  type MotionCaptionSize, type MotionQuality,
   type MotionKind, type MotionRatio,
 } from '../generate/motion';
 import {
@@ -88,6 +88,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
+  const [motionQuality, setMotionQuality] =
+    useState<MotionQuality>(initialDraft.quality);
   const [motionSeconds, setMotionSeconds] = useState(initialDraft.seconds);
   const [motionScript, setMotionScript] = useState(initialDraft.script);
   const [captionSize, setCaptionSize] = useState<MotionCaptionSize>(initialDraft.captionSize);
@@ -114,13 +116,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+      quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume,
-    motionKind, motionRatio, motionSeconds, motionScript,
+    motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity]);
@@ -129,6 +132,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
+    setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
@@ -140,6 +144,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
@@ -491,6 +496,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicVolume: motionMusicVolume / 100,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
+          quality: motionQuality,
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
@@ -918,6 +924,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('视频画质')}
+              <select value={motionQuality}
+                onChange={(e) => setMotionQuality(e.target.value as MotionQuality)}
+                aria-label={t('视频画质')} style={{ fontSize: 12 }}>
+                <option value="standard">{t('标准画质')}</option>
+                <option value="high">{t('高清画质')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               {t('场景转场')}
               <select value={motionTransition}
