@@ -11,11 +11,11 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import { submitMotionVideo, type MotionKind, type MotionRatio } from '../generate/motion';
 import {
-  MOTION_SCENE_LIMIT, addScene, createMotionBulkUndo,
-  distributeScript as spreadScript, duplicateScene,
-  fitScenesToAudio, motionDraftTotal, moveScene, redoMotionBulk, removeScene,
-  undoMotionBulk, updateScene,
-  type MotionBulkKind, type MotionBulkUndo, type MotionSceneDraft,
+  MOTION_SCENE_LIMIT, addScene,
+  distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
+  fitScenesToAudio, motionDraftTotal, moveScene, pushMotionBulkHistory,
+  redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
+  type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, createMotionDraftLibraryUndo,
@@ -256,11 +256,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       fitDurations: srtFitDurations, result: applied,
     });
   };
-  // Undo/redo for bulk scene rewrites (SRT import, script spread,
-  // audio-duration fit, scene deletion): the pre-rewrite scenes are kept until the
-  // scenes change any other way (identity check, same as the SRT
-  // preview), so undo can never clobber a later manual edit.
-  const [bulkUndo, setBulkUndo] = useState<MotionBulkUndo | null>(null);
+  // Multi-step undo/redo history for bulk scene rewrites (SRT import,
+  // script spread, audio-duration fit, scene deletion): each step is
+  // identity-checked (same as the SRT preview), so undo can never
+  // clobber a later manual edit, and consecutive rewrites step back
+  // one at a time instead of only the latest being reversible.
+  const [bulkHistory, setBulkHistory] =
+    useState<MotionBulkHistory>(emptyMotionBulkHistory);
+  const bulkUndoTop = bulkHistory.past[bulkHistory.past.length - 1];
+  const bulkRedoTop = bulkHistory.future[bulkHistory.future.length - 1];
   const BULK_LABELS: Record<MotionBulkKind, {
     undo: string; redo: string; undone: string; redone: string;
   }> = {
@@ -282,20 +286,22 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     },
   };
   const applyBulk = (kind: MotionBulkKind, after: MotionSceneDraft[]) => {
-    setBulkUndo(createMotionBulkUndo(kind, motionScenes, after));
+    setBulkHistory((cur) => pushMotionBulkHistory(cur, kind, motionScenes, after));
     setMotionScenes(after);
   };
   const undoBulk = () => {
-    const restored = undoMotionBulk(motionScenes, bulkUndo);
-    if (!restored || !bulkUndo) return;
-    setMotionScenes(restored);
-    setMessage(t(BULK_LABELS[bulkUndo.kind].undone));
+    const step = undoMotionBulkHistory(motionScenes, bulkHistory);
+    if (!step) return;
+    setBulkHistory(step.history);
+    setMotionScenes(step.scenes);
+    setMessage(t(BULK_LABELS[step.kind].undone));
   };
   const redoBulk = () => {
-    const reapplied = redoMotionBulk(motionScenes, bulkUndo);
-    if (!reapplied || !bulkUndo) return;
-    setMotionScenes(reapplied);
-    setMessage(t(BULK_LABELS[bulkUndo.kind].redone));
+    const step = redoMotionBulkHistory(motionScenes, bulkHistory);
+    if (!step) return;
+    setBulkHistory(step.history);
+    setMotionScenes(step.scenes);
+    setMessage(t(BULK_LABELS[step.kind].redone));
   };
   const applySrtPreview = () => {
     if (!srtPreview || srtPreview.base !== motionScenes) return;
@@ -644,17 +650,22 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               ))}
             </ol>
           )}
-          {bulkUndo && motionScenes === bulkUndo.after && (
-            <button type="button" onClick={undoBulk}
-              style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-              {t(BULK_LABELS[bulkUndo.kind].undo)}
-            </button>
-          )}
-          {bulkUndo && motionScenes === bulkUndo.before && (
-            <button type="button" onClick={redoBulk}
-              style={{ fontSize: 12, alignSelf: 'flex-start' }}>
-              {t(BULK_LABELS[bulkUndo.kind].redo)}
-            </button>
+          {((bulkUndoTop && motionScenes === bulkUndoTop.after)
+            || (bulkRedoTop && motionScenes === bulkRedoTop.before)) && (
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {bulkUndoTop && motionScenes === bulkUndoTop.after && (
+                <button type="button" onClick={undoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS[bulkUndoTop.kind].undo)}
+                  {bulkHistory.past.length > 1 ? ` (${bulkHistory.past.length})` : ''}
+                </button>
+              )}
+              {bulkRedoTop && motionScenes === bulkRedoTop.before && (
+                <button type="button" onClick={redoBulk} style={{ fontSize: 12 }}>
+                  {t(BULK_LABELS[bulkRedoTop.kind].redo)}
+                  {bulkHistory.future.length > 1 ? ` (${bulkHistory.future.length})` : ''}
+                </button>
+              )}
+            </div>
           )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
           {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
