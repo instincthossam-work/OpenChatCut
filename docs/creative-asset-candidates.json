@@ -1,0 +1,668 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Review queue only, not an installable pack",
+  "reviewedOn": "2026-12-25",
+  "baseline": "a6c2e9081046008a41707d50ed21b9807c0666f5",
+  "importPolicy": {
+    "default": "deny-unverified",
+    "downloadedAssets": false,
+    "executableContent": false,
+    "requiredBeforeInstall": [
+      "exact source revision and per-file checksum",
+      "actual license text and notices including dependency/assets",
+      "local sanitizer and path/size validation",
+      "manual review",
+      "preview, save/reopen, deterministic export offline"
+    ]
+  },
+  "entries": [
+    {
+      "id": "lucide-arrow-up-right",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/arrow-up-right.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/arrow-up-right.svg",
+        "gitBlob": "93bdeea23865b4b238dd3038414160949a10f925"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "سهم",
+        "en": "arrow-up-right"
+      },
+      "priority": 1
+    },
+    {
+      "id": "lucide-sparkles",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/sparkles.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/sparkles.svg",
+        "gitBlob": "2d749398b6068eff83ddb0c165c0e14184f9fb6d"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "لمعان",
+        "en": "sparkles"
+      },
+      "priority": 1
+    },
+    {
+      "id": "lucide-circle-check",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/circle-check.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/circle-check.svg",
+        "gitBlob": "14e45c58c9ece47f2204e89d19d8463f485325a0"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "علامة تأكيد",
+        "en": "circle-check"
+      },
+      "priority": 1
+    },
+    {
+      "id": "lucide-heart",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/heart.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/heart.svg",
+        "gitBlob": "9e0ba0601acd8d872c1e31ab21bab3bee8f96feb"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "قلب",
+        "en": "heart"
+      },
+      "priority": 1
+    },
+    {
+      "id": "lucide-map-pin",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/map-pin.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/map-pin.svg",
+        "gitBlob": "5d73fbd48b1e663493efaa4523b6c105f996146b"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "موقع",
+        "en": "map-pin"
+      },
+      "priority": 1
+    },
+    {
+      "id": "lucide-message-circle",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "lucide-icons/lucide",
+        "revision": "d12716834ef2abe45c351e72f023ab69b6738fe2",
+        "path": "icons/message-circle.svg",
+        "url": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/icons/message-circle.svg",
+        "gitBlob": "d269b8b0f3651b6ff136036da05efe9e02214ae1"
+      },
+      "license": {
+        "spdx": "ISC AND MIT",
+        "sourceUrl": "https://github.com/lucide-icons/lucide/blob/d12716834ef2abe45c351e72f023ab69b6738fe2/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Retain full Lucide ISC and Feather MIT notices; inspect attribution and reject active/external content.",
+      "label": {
+        "ar": "تعليق",
+        "en": "message-circle"
+      },
+      "priority": 1
+    },
+    {
+      "id": "fluent-party-popper",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "microsoft/fluentui-emoji",
+        "revision": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+        "path": "assets/Party popper/Color/party_popper_color.svg",
+        "url": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Party%20popper/Color/party_popper_color.svg",
+        "gitBlob": "d22924b71feb6c702154e4d4d90014585e9ba703"
+      },
+      "license": {
+        "spdx": "MIT",
+        "sourceUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Keep Microsoft MIT notice; use standalone art (no trademark branding).",
+      "label": {
+        "ar": "احتفال",
+        "en": "Party popper"
+      },
+      "priority": 1
+    },
+    {
+      "id": "fluent-fire",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "microsoft/fluentui-emoji",
+        "revision": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+        "path": "assets/Fire/Color/fire_color.svg",
+        "url": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Fire/Color/fire_color.svg",
+        "gitBlob": "1c336e22afe6aea10f0ea0c6ac17d75d0f7ae292"
+      },
+      "license": {
+        "spdx": "MIT",
+        "sourceUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Keep Microsoft MIT notice; use standalone art (no trademark branding).",
+      "label": {
+        "ar": "نار",
+        "en": "Fire"
+      },
+      "priority": 1
+    },
+    {
+      "id": "fluent-sparkles",
+      "kind": "sticker",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "microsoft/fluentui-emoji",
+        "revision": "1ffb34c752ecf5d402f04cfb4b392c77f57c54bc",
+        "path": "assets/Sparkles/Color/sparkles_color.svg",
+        "url": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/assets/Sparkles/Color/sparkles_color.svg",
+        "gitBlob": "1fe8d21c0a160e93a7d6e17393d16bc128da33b3"
+      },
+      "license": {
+        "spdx": "MIT",
+        "sourceUrl": "https://github.com/microsoft/fluentui-emoji/blob/1ffb34c752ecf5d402f04cfb4b392c77f57c54bc/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "static-svg-to-sanitized-local-media",
+      "notes": "Keep Microsoft MIT notice; use standalone art (no trademark branding).",
+      "label": {
+        "ar": "لمعة",
+        "en": "Sparkles"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-tajawal-regular",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/tajawal/Tajawal-Regular.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/tajawal/Tajawal-Regular.ttf",
+        "gitBlob": "d23d25b8b68db86d5b727d181c2008fd874216eb"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/tajawal/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "تجوال",
+        "en": "Tajawal"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-tajawal-bold",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/tajawal/Tajawal-Bold.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/tajawal/Tajawal-Bold.ttf",
+        "gitBlob": "71e1488e90215abcc8aedc541d94a2bcbec574f3"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/tajawal/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "تجوال عريض",
+        "en": "Tajawal Bold"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-almarai-regular",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/almarai/Almarai-Regular.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/almarai/Almarai-Regular.ttf",
+        "gitBlob": "1ce664a9cfdae4295e58a630be9be21e6a781f0c"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/almarai/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "المراعي",
+        "en": "Almarai"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-almarai-bold",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/almarai/Almarai-Bold.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/almarai/Almarai-Bold.ttf",
+        "gitBlob": "3713a46800cbb0c76bb249300ebe7701d7d870ca"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/almarai/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "المراعي عريض",
+        "en": "Almarai Bold"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-amiri-regular",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/amiri/Amiri-Regular.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/amiri/Amiri-Regular.ttf",
+        "gitBlob": "14dfa0d6c80db50460d23daa306a7ac92e74676f"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/amiri/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "أميري",
+        "en": "Amiri"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-amiri-bold",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/amiri/Amiri-Bold.ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/amiri/Amiri-Bold.ttf",
+        "gitBlob": "017afa9adb8ce417b08796d22d9204569ad211c7"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/amiri/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "أميري عريض",
+        "en": "Amiri Bold"
+      },
+      "priority": 1
+    },
+    {
+      "id": "font-notosansarabic-wdth-wght",
+      "kind": "font",
+      "status": "candidate-verified-path",
+      "source": {
+        "repository": "google/fonts",
+        "revision": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+        "path": "ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf",
+        "url": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansarabic/NotoSansArabic%5Bwdth%2Cwght%5D.ttf",
+        "gitBlob": "f1d01edce4ebaedcbe9a06fc75fec07b304ec3df"
+      },
+      "license": {
+        "spdx": "OFL-1.1",
+        "sourceUrl": "https://github.com/google/fonts/blob/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/notosansarabic/OFL.txt",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-font-family-and-face-registry",
+      "notes": "Retain OFL text; no standalone font resale; check reserved names and deterministic preview/export, hash converted local WOFF2 bytes if generated.",
+      "label": {
+        "ar": "نوتو سانس عربي",
+        "en": "Noto Sans Arabic"
+      },
+      "priority": 1
+    },
+    {
+      "id": "hf-caption-pill-karaoke",
+      "kind": "template",
+      "status": "review-required",
+      "source": {
+        "repository": "heygen-com/hyperframes",
+        "revision": "e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93",
+        "path": "docs/public/catalog/components/caption-pill-karaoke.json",
+        "url": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/docs/public/catalog/components/caption-pill-karaoke.json",
+        "gitBlob": "88e9068cee310a5b51fa4576c54584b9f79c0a2a"
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourceUrl": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "native-mg-port",
+      "notes": "Source HTML has external font preconnect or CDN script; do not execute raw. Audit CREDITS and asset dependencies separately, remove remote calls, port animation to existing deterministic native components.",
+      "label": {
+        "ar": "كاريوكي بشكل كبسولة",
+        "en": "caption-pill-karaoke"
+      },
+      "priority": 2
+    },
+    {
+      "id": "hf-caption-clip-wipe",
+      "kind": "template",
+      "status": "review-required",
+      "source": {
+        "repository": "heygen-com/hyperframes",
+        "revision": "e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93",
+        "path": "docs/public/catalog/components/caption-clip-wipe.json",
+        "url": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/docs/public/catalog/components/caption-clip-wipe.json",
+        "gitBlob": "64b3eeafaf3204f32147b3110e140833549361c5"
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourceUrl": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "native-mg-port",
+      "notes": "Source HTML has external font preconnect or CDN script; do not execute raw. Audit CREDITS and asset dependencies separately, remove remote calls, port animation to existing deterministic native components.",
+      "label": {
+        "ar": "كشف النص",
+        "en": "caption-clip-wipe"
+      },
+      "priority": 2
+    },
+    {
+      "id": "hf-caption-editorial-emphasis",
+      "kind": "template",
+      "status": "review-required",
+      "source": {
+        "repository": "heygen-com/hyperframes",
+        "revision": "e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93",
+        "path": "docs/public/catalog/components/caption-editorial-emphasis.json",
+        "url": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/docs/public/catalog/components/caption-editorial-emphasis.json",
+        "gitBlob": "c6909bd56fae26b5a2593266ee3f43447998b78f"
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourceUrl": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "native-mg-port",
+      "notes": "Source HTML has external font preconnect or CDN script; do not execute raw. Audit CREDITS and asset dependencies separately, remove remote calls, port animation to existing deterministic native components.",
+      "label": {
+        "ar": "تأكيد تحريري",
+        "en": "caption-editorial-emphasis"
+      },
+      "priority": 2
+    },
+    {
+      "id": "hf-titlecard-calm",
+      "kind": "template",
+      "status": "review-required",
+      "source": {
+        "repository": "heygen-com/hyperframes",
+        "revision": "e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93",
+        "path": "docs/public/catalog/components/titlecard-calm.json",
+        "url": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/docs/public/catalog/components/titlecard-calm.json",
+        "gitBlob": "5448b84ebd5fb16fde8db0d8075823195646de8e"
+      },
+      "license": {
+        "spdx": "Apache-2.0",
+        "sourceUrl": "https://github.com/heygen-com/hyperframes/blob/e5bd6457a3d60ac8fb51eba2d07dfb6498b58b93/LICENSE",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "native-mg-port",
+      "notes": "Source HTML has external font preconnect or CDN script; do not execute raw. Audit CREDITS and asset dependencies separately, remove remote calls, port animation to existing deterministic native components.",
+      "label": {
+        "ar": "عنوان هادئ",
+        "en": "titlecard-calm"
+      },
+      "priority": 2
+    },
+    {
+      "id": "lottie-web-runtime",
+      "kind": "animation-runtime",
+      "status": "review-required",
+      "source": {
+        "repository": "airbnb/lottie-web",
+        "revision": "bede03d25d232826e0c9dca1733d542d8a7754fb",
+        "path": "LICENSE.md",
+        "url": "https://github.com/airbnb/lottie-web/blob/bede03d25d232826e0c9dca1733d542d8a7754fb/LICENSE.md",
+        "gitBlob": "9c1cd7cb84357f4aa3d57ff961cd37d993055ef5"
+      },
+      "license": {
+        "spdx": "MIT",
+        "sourceUrl": "https://github.com/airbnb/lottie-web/blob/bede03d25d232826e0c9dca1733d542d8a7754fb/LICENSE.md",
+        "noticeRequired": true
+      },
+      "proposedAdapter": "local-frame-seek-adapter",
+      "notes": "Software license only; every design/JSON/media separately licensed. No arbitrary CDN, expressions, uploaded JS or bundled protected animation. Consider authoring original vectors.",
+      "label": {
+        "ar": "محرك لوتي",
+        "en": "Lottie web runtime"
+      },
+      "priority": 3
+    },
+    {
+      "id": "native-cta-subscribe",
+      "kind": "template",
+      "status": "author-original",
+      "label": {
+        "ar": "اشترك وتابع",
+        "en": "Subscribe CTA"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-mg-pack",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-cta-whatsapp",
+      "kind": "template",
+      "status": "author-original",
+      "label": {
+        "ar": "تواصل معنا",
+        "en": "Contact CTA"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-mg-pack",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-headline-flash-card",
+      "kind": "template",
+      "status": "author-original",
+      "label": {
+        "ar": "خبر عاجل",
+        "en": "News headline"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-mg-pack",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-price-pill",
+      "kind": "template",
+      "status": "author-original",
+      "label": {
+        "ar": "سعر العرض",
+        "en": "Offer price"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-mg-pack",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-caption-box-swipe",
+      "kind": "caption-style",
+      "status": "author-original",
+      "label": {
+        "ar": "إبراز الكلمات",
+        "en": "Word highlight swipe"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "caption-style-override",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-caption-bilingual-clean",
+      "kind": "caption-style",
+      "status": "author-original",
+      "label": {
+        "ar": "ترجمة ثنائية نظيفة",
+        "en": "Clean bilingual captions"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "caption-style-override",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-sticker-ar-arrow",
+      "kind": "animation",
+      "status": "author-original",
+      "label": {
+        "ar": "سهم متحرك",
+        "en": "Animated directional arrow"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-keyframe-overlay",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    },
+    {
+      "id": "native-sticker-bounce-check",
+      "kind": "animation",
+      "status": "author-original",
+      "label": {
+        "ar": "تأكيد متحرك",
+        "en": "Bounce check"
+      },
+      "priority": 1,
+      "source": null,
+      "license": {
+        "spdx": null,
+        "sourceUrl": null,
+        "noticeRequired": false
+      },
+      "proposedAdapter": "native-keyframe-overlay",
+      "notes": "Design brief only. Author original vector/text animation without copied brand marks, stock, external assets, or audio; assign explicit license on authored bytes."
+    }
+  ]
+}
