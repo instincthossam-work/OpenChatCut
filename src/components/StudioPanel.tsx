@@ -31,7 +31,8 @@ import {
   type NamedMotionDraft,
 } from '../generate/motion-draft';
 import {
-  MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, hasMotionCaptions,
+  MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, buildMotionVtt,
+  hasMotionCaptions,
   type MotionSrtImport,
 } from '../generate/motion-srt';
 import { getLocale, useT } from '../i18n/locale';
@@ -219,6 +220,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     if (!srt) return;
     const base = motionDraftFileName(draftName).replace(/\.json$/, '');
     downloadText(`${base}.srt`, `\uFEFF${srt}`, 'text/plain;charset=utf-8');
+  };
+  // Same cues/timing as WebVTT for web players/platforms that prefer it.
+  const downloadVttFile = () => {
+    const vtt = buildMotionVtt(motionScenes, motionSeconds);
+    if (!vtt) return;
+    const base = motionDraftFileName(draftName).replace(/\.json$/, '');
+    downloadText(`${base}.vtt`, vtt, 'text/vtt;charset=utf-8');
   };
   // SRT import spreads an external subtitle file over the scenes,
   // replacing current captions; durations stay as they are.
@@ -649,12 +657,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   style={{ fontSize: 12 }}>
                   {t('导出字幕 SRT')}
                 </button>
+                <button type="button" disabled={!hasMotionCaptions(motionScenes)} onClick={downloadVttFile}
+                  style={{ fontSize: 12 }}>
+                  {t('导出字幕 WebVTT')}
+                </button>
                 <button type="button" onClick={() => srtInputRef.current?.click()}
                   style={{ fontSize: 12 }}>
-                  {t('导入字幕 SRT')}
+                  {t('导入字幕 SRT/WebVTT')}
                 </button>
-                <input ref={srtInputRef} type="file" accept=".srt,text/plain" hidden
-                  aria-label={t('导入字幕 SRT')}
+                <input ref={srtInputRef} type="file" accept=".srt,.vtt,text/plain,text/vtt" hidden
+                  aria-label={t('导入字幕 SRT/WebVTT')}
                   onChange={(e) => { void importSrtFile(e.target.files?.[0]); e.target.value = ''; }} />
                 <small>{t('字幕文件与烧录字幕使用相同的时间轴，可上传到 YouTube 等平台')}</small>
                 <small>{t('导入的 SRT 将替换当前场景字幕（时长不变）')}</small>
