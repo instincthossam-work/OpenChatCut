@@ -8,6 +8,8 @@ export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
 export type MotionCaptionColor = 'white' | 'yellow' | 'orange' | 'navy';
 /** How scenes join; same overlap/timing for every kind. */
 export type MotionTransition = 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft';
+/** How long scenes overlap while joining (fast 0.2s / normal 0.5s / slow 0.8s). */
+export type MotionTransitionSpeed = 'fast' | 'normal' | 'slow';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -40,6 +42,7 @@ export interface SubmitMotionVideoArgs {
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
   transition?: MotionTransition;
+  transitionSpeed?: MotionTransitionSpeed;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -73,6 +76,7 @@ export async function submitMotionVideo(
       captionBoxed: args.captionBoxed,
       captionColor: args.captionColor,
       transition: args.transition,
+      transitionSpeed: args.transitionSpeed,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

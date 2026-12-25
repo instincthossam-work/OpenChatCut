@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
-  MotionRatio, MotionTransition,
+  MotionRatio, MotionTransition, MotionTransitionSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -31,6 +31,7 @@ export interface MotionDraft {
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
   transition: MotionTransition;
+  transitionSpeed: MotionTransitionSpeed;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -41,6 +42,7 @@ const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
 const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
 const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
 const TRANSITIONS: MotionTransition[] = ['fade', 'fadeblack', 'fadewhite', 'slideleft'];
+const TRANSITION_SPEEDS: MotionTransitionSpeed[] = ['fast', 'normal', 'slow'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -49,7 +51,7 @@ export function emptyMotionDraft(): MotionDraft {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
     motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-    captionColor: 'white', transition: 'fade',
+    captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   };
 }
 
@@ -108,6 +110,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.captionColor as MotionCaptionColor) : base.captionColor,
     transition: TRANSITIONS.includes(d.transition as MotionTransition)
       ? (d.transition as MotionTransition) : base.transition,
+    transitionSpeed: TRANSITION_SPEEDS.includes(d.transitionSpeed as MotionTransitionSpeed)
+      ? (d.transitionSpeed as MotionTransitionSpeed) : base.transitionSpeed,
   };
 }
 
@@ -135,6 +139,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     captionBoxed: draft.captionBoxed,
     captionColor: draft.captionColor,
     transition: draft.transition,
+    transitionSpeed: draft.transitionSpeed,
   };
 }
 

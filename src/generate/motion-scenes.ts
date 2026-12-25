@@ -1,4 +1,4 @@
-import type { MotionKind } from './motion';
+import type { MotionKind, MotionTransitionSpeed } from './motion';
 
 /**
  * One scene instance in the local motion-video sequence. Scenes are
@@ -20,6 +20,13 @@ export const MOTION_SCENE_LIMIT = 12;
 export const MOTION_SCENE_MIN_SECONDS = 1;
 export const MOTION_SCENE_MAX_SECONDS = 30;
 export const MOTION_CROSSFADE_SECONDS = 0.5;
+/** Overlap seconds per transition speed; all stay under the 1s scene minimum. */
+export const MOTION_TRANSITION_SPEED_SECONDS: Record<MotionTransitionSpeed, number> = {
+  fast: 0.2, normal: MOTION_CROSSFADE_SECONDS, slow: 0.8,
+};
+export function motionCrossfadeSeconds(speed?: MotionTransitionSpeed): number {
+  return MOTION_TRANSITION_SPEED_SECONDS[speed ?? 'normal'];
+}
 export const MOTION_MAX_TOTAL_SECONDS = 120;
 
 export function addScene(
@@ -70,10 +77,13 @@ export function distributeScript(
   return scenes.map((s, i) => (parts[i] ? { ...s, caption: parts[i].slice(0, 280) } : s));
 }
 
-export function motionDraftTotal(scenes: MotionSceneDraft[], defaultSeconds: number): number {
+export function motionDraftTotal(
+  scenes: MotionSceneDraft[], defaultSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
+): number {
   if (scenes.length === 0) return 0;
   const sum = scenes.reduce((acc, s) => acc + (s.seconds || defaultSeconds), 0);
-  return sum - (scenes.length - 1) * MOTION_CROSSFADE_SECONDS;
+  return sum - (scenes.length - 1) * crossfadeSeconds;
 }
 
 /**
@@ -85,13 +95,14 @@ export function motionDraftTotal(scenes: MotionSceneDraft[], defaultSeconds: num
  */
 export function fitScenesToAudio(
   scenes: MotionSceneDraft[], audioSeconds: number,
+  crossfadeSeconds: number = MOTION_CROSSFADE_SECONDS,
 ): MotionSceneDraft[] | null {
   const n = scenes.length;
   if (n === 0 || !Number.isFinite(audioSeconds) || audioSeconds <= 0) return null;
   if (audioSeconds > MOTION_MAX_TOTAL_SECONDS) return null;
   // Scene durations overlap by the crossfade, so they must sum to more
   // than the audible length.
-  const target = audioSeconds + (n - 1) * MOTION_CROSSFADE_SECONDS;
+  const target = audioSeconds + (n - 1) * crossfadeSeconds;
   if (target < n * MOTION_SCENE_MIN_SECONDS || target > n * MOTION_SCENE_MAX_SECONDS) return null;
 
   const weights = scenes.map((s) => Math.max(8, s.caption.trim().length));

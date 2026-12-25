@@ -190,4 +190,22 @@ assert.deepEqual(
   assert.equal(fitted?.durationsFitted, true);
 }
 
+// Transition speed moves cue timing with the overlap: slow (0.8s)
+// scenes 2s+4s start 0/1.2, hand off at 1.6, total 5.2; re-importing
+// that export with fit restores the original durations.
+assert.equal(
+  buildMotionSrt([scene('الأولى', 2), scene('التانية', 4)], 5, 0.8),
+  '1\n00:00:00,000 --> 00:00:01,600\nالأولى\n'
+  + '\n2\n00:00:01,600 --> 00:00:05,200\nالتانية\n',
+);
+{
+  const exported = buildMotionSrt([scene('الأولى', 2), scene('التانية', 4)], 5, 0.8);
+  const back = applyMotionSrt([scene('', 9), scene('', 9)], 5, exported,
+    { fitDurations: true, crossfadeSeconds: 0.8 });
+  assert.deepEqual(back?.scenes.map((x) => x.seconds), [2, 4]);
+  const timingOnly = applyMotionSrt([scene('', 2), scene('', 4)], 5, exported,
+    { crossfadeSeconds: 0.8 });
+  assert.deepEqual(timingOnly?.scenes.map((x) => x.caption), ['الأولى', 'التانية']);
+}
+
 console.log('motion-srt.verify: ok');
