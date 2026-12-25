@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { theme } from '../../theme';
 import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { useT } from '../../i18n/locale';
 import { EDGE_DEFAULT_VOICE } from '../../../shared/edge-tts-voices';
 import { VendorIcon } from './vendorIcons';
@@ -56,7 +57,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
       audioUrl.current = URL.createObjectURL(blob);
       void new Audio(audioUrl.current).play().catch(() => undefined);
       const words = Number(response.headers.get('X-Edge-Word-Count') ?? 0);
-      setResult({ ok: true, message: t('试听成功 · {voice} · {n} 个词时间戳', { voice: isolateLtr(voiceId), n: words }) });
+      setResult({ ok: true, message: tCount('试听成功 · {voice} · {n} 个词时间戳', words, { voice: isolateLtr(voiceId) }) });
     } catch (error) {
       setResult({ ok: false, message: error instanceof Error ? error.message : String(error) });
     } finally {

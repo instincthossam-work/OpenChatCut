@@ -210,4 +210,17 @@ assert.equal(
 );
 const notReady = tCount('导出素材未就绪：{n} 个素材仍是未完成的上传占位（可能因磁盘满或断网上传失败），请删除或重新导入这些素材：{list}', 2, { list: 'a.mp4' });
 assert.ok(notReady.includes('مادتان') && notReady.endsWith('a.mp4'), notReady);
+// Tenth batch: the script-to-video result and the voice preview's word count.
+assert.equal(
+  tCount('已在新序列「{name}」中生成 {n} 个场景（{s} 秒）。', 2, { name: 'Demo', s: '12' }),
+  'أُنشئ مشهدان (12 ثانية) في التسلسل الجديد «Demo».',
+);
+assert.equal(
+  tCount('已在新序列「{name}」中生成 {n} 个场景（{s} 秒）。', 5, { name: 'Demo', s: '30' }),
+  'أُنشئت 5 مشاهد (30 ثانية) في التسلسل الجديد «Demo».',
+);
+assert.equal(
+  tCount('试听成功 · {voice} · {n} 个词时间戳', 1, { voice: 'ar-EG-SalmaNeural' }),
+  'نجحت المعاينة · ar-EG-SalmaNeural · توقيت كلمة واحدة',
+);
 console.log(`count.verify: ${countedKeys().length} counted Arabic keys ok (with extra placeholders)`);
