@@ -54,7 +54,7 @@ const trigger: React.CSSProperties = {
   alignItems: 'center', justifyContent: 'center', background: 'none',
 };
 const pop: React.CSSProperties = {
-  position: 'absolute', top: 'calc(100% + 6px)', right: 0, zIndex: 121, minWidth: 168,
+  position: 'absolute', top: 'calc(100% + 6px)', insetInlineEnd: 0, zIndex: 121, minWidth: 168,
     background: theme.panelAlt, border: `0.5px solid ${theme.borderLight}`, borderRadius: 4,
   boxShadow: `0 12px 36px ${themeAlpha.shadow(0.45)}`, padding: 4, display: 'flex', flexDirection: 'column', gap: 1,
 };

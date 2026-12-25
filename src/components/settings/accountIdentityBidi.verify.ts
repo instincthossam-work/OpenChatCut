@@ -99,4 +99,23 @@ const mcp = read('McpGuide.tsx');
 assert.match(mcp, /<pre dir="ltr" style=\{endpointStyle\}>\{endpoint\}<\/pre>/, 'the MCP endpoint reads left to right');
 assert.match(mcp, /<pre dir="ltr" style=\{snippetStyle\}>/, 'the MCP client snippet reads left to right');
 
+// Inline physical edges inside these panes. The rtl-audit gate watches the
+// margin/padding/border/radius properties and text-align, not the offsets of a
+// positioned element, so a delete button pinned with `right` sat on the wrong
+// side of an Arabic row: the row reserves its inline end, which is the left in
+// Arabic, while the button was pinned to the physical right and covered the name.
+const styleSections = read('DesignStylePanelSections.tsx');
+assert.doesNotMatch(styleSections, /position: 'absolute', right: 8/, 'the style row delete button is pinned to the inline end');
+assert.match(styleSections, /insetInlineEnd: 8, top: '50%'/, 'the style row delete button follows the reading direction');
+assert.match(styleSections, /position: 'fixed', insetInlineStart: 6/, 'the style panel opens at the inline start');
+assert.match(styleSections, /insetInlineEnd: 4, top: '50%'/, 'the font caret sits at the end of its field');
+assert.match(styleSections, /<span dir="auto" style=\{rowName\}>\{name\}<\/span>/, 'a style name follows its own text');
+
+const skins = read('SkinPicker.tsx');
+assert.match(skins, /top: 'calc\(100% \+ 6px\)', insetInlineEnd: 0/, 'the skin menu hangs from the inline end of its trigger');
+
+const toggle = read('settingsVendorPane.tsx');
+assert.match(toggle, /insetInlineStart: on \? 15 : 2/, 'the switch knob travels along the reading direction');
+assert.match(toggle, /transition: 'inset-inline-start \.18s ease'/, 'the knob animates the property it moves');
+
 console.log('accountIdentityBidi.verify: account values keep their order in Arabic');

@@ -394,8 +394,8 @@ function ToggleSwitch({ field, shown, onStage }: {
         background: on ? ON : theme.border, transition: 'background .18s ease',
       }}>
         <span style={{
-          position: 'absolute', top: 2, left: on ? 15 : 2, width: 13, height: 13,
-          borderRadius: '50%', background: theme.textStrong, transition: 'left .18s ease',
+          position: 'absolute', top: 2, insetInlineStart: on ? 15 : 2, width: 13, height: 13,
+          borderRadius: '50%', background: theme.textStrong, transition: 'inset-inline-start .18s ease',
           boxShadow: `0 1px 3px ${themeAlpha.shadow(0.4)}`,
         }} />
       </span>
