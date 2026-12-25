@@ -18,13 +18,15 @@ import {
   type MotionBulkKind, type MotionBulkUndo, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
-  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, createMotionDraftUndo,
+  deleteNamedMotionDraft,
   emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
-  parseMotionDraftFile, parseMotionDraftLibraryFile,
-  saveMotionDraft, saveNamedMotionDraft,
-  type MotionDraft, type NamedMotionDraft,
+  parseMotionDraftFile, parseMotionDraftLibraryFile, redoMotionDraft,
+  saveMotionDraft, saveNamedMotionDraft, undoMotionDraft,
+  type MotionDraft, type MotionDraftUndo, type MotionDraftUndoKind,
+  type NamedMotionDraft,
 } from '../generate/motion-draft';
 import {
   MOTION_SRT_FILE_MAX_BYTES, applyMotionSrt, buildMotionSrt, hasMotionCaptions,
@@ -84,10 +86,53 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
   };
+  const currentDraft = (): MotionDraft => ({
+    scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
+    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
+    seconds: motionSeconds, script: motionScript,
+  });
+
+  // Undo/redo for whole-draft replacement (clear, open a named draft,
+  // import a draft file): the previous draft is kept until the current
+  // one changes any other way (deep equality check in motion-draft),
+  // so undo can never clobber a later manual edit.
+  const [draftUndo, setDraftUndo] = useState<MotionDraftUndo | null>(null);
+  const DRAFT_UNDO_LABELS: Record<MotionDraftUndoKind, {
+    undo: string; redo: string; undone: string; redone: string;
+  }> = {
+    clear: {
+      undo: '撤销清空草稿', redo: '重做清空草稿',
+      undone: '已撤销清空，之前的草稿已恢复', redone: '已重做清空草稿',
+    },
+    open: {
+      undo: '撤销打开草稿', redo: '重做打开草稿',
+      undone: '已撤销打开草稿，之前的草稿已恢复', redone: '已重做打开草稿',
+    },
+    import: {
+      undo: '撤销导入草稿', redo: '重做导入草稿',
+      undone: '已撤销导入草稿，之前的草稿已恢复', redone: '已重做导入草稿',
+    },
+  };
+  const replaceDraft = (kind: MotionDraftUndoKind, draft: MotionDraft) => {
+    setDraftUndo(createMotionDraftUndo(kind, currentDraft(), draft));
+    applyDraft(draft);
+  };
+  const undoDraftReplace = () => {
+    const restored = undoMotionDraft(currentDraft(), draftUndo);
+    if (!restored || !draftUndo) return;
+    applyDraft(restored);
+    setMessage(t(DRAFT_UNDO_LABELS[draftUndo.kind].undone));
+  };
+  const redoDraftReplace = () => {
+    const reapplied = redoMotionDraft(currentDraft(), draftUndo);
+    if (!reapplied || !draftUndo) return;
+    applyDraft(reapplied);
+    setMessage(t(DRAFT_UNDO_LABELS[draftUndo.kind].redone));
+  };
 
   const clearDraft = () => {
     clearMotionDraft();
-    applyDraft(emptyMotionDraft());
+    replaceDraft('clear', emptyMotionDraft());
   };
 
   // Named drafts on this device, so several shorts sequences can coexist
@@ -110,11 +155,6 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
   // Draft file export/import moves a sequence between devices as JSON.
   // The file holds /media/ paths only, not the image/audio bytes.
-  const currentDraft = (): MotionDraft => ({
-    scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
-    musicVolume: motionMusicVolume, motion: motionKind, ratio: motionRatio,
-    seconds: motionSeconds, script: motionScript,
-  });
   const downloadText = (fileName: string, text: string, type: string) => {
     const blob = new Blob([text], { type });
     const url = URL.createObjectURL(blob);
@@ -237,7 +277,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       setMessage(t('草稿文件无效，未导入任何内容'));
       return;
     }
-    applyDraft(imported.draft);
+    replaceDraft('import', imported.draft);
     if (imported.name) {
       const library = saveNamedMotionDraft(imported.name, imported.draft);
       if (library) setDraftLibrary(library);
@@ -393,6 +433,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           <small>{t('选择一张或多张图片（按顺序），将在本地用相机运动和柔和转场制成视频，完全免费')}</small>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
             <small>{t('草稿会自动保存在本机')}</small>
+            {draftUndo && undoMotionDraft(currentDraft(), draftUndo) && (
+              <button type="button" onClick={undoDraftReplace} style={{ fontSize: 12 }}>
+                {t(DRAFT_UNDO_LABELS[draftUndo.kind].undo)}
+              </button>
+            )}
+            {draftUndo && redoMotionDraft(currentDraft(), draftUndo) && (
+              <button type="button" onClick={redoDraftReplace} style={{ fontSize: 12 }}>
+                {t(DRAFT_UNDO_LABELS[draftUndo.kind].redo)}
+              </button>
+            )}
             {(motionScenes.length > 0 || motionScript) && (
               <button type="button" onClick={clearDraft} style={{ fontSize: 12, marginInlineStart: 'auto' }}>
                 {t('清空草稿')}
@@ -436,7 +486,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   <small>{t('已选 {n} 个场景', { n: entry.draft.scenes.length })}</small>
                   <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 2 }}>
                     <button type="button" style={{ fontSize: 12 }}
-                      onClick={() => { applyDraft(entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
+                      onClick={() => { replaceDraft('open', entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
                       {t('打开')}
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
