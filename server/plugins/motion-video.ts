@@ -38,6 +38,8 @@ export const MOTION_CAPTION_SIZES = ['small', 'medium', 'large'] as const;
 export type MotionCaptionSize = (typeof MOTION_CAPTION_SIZES)[number];
 export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
 export type MotionCaptionPosition = (typeof MOTION_CAPTION_POSITIONS)[number];
+export const MOTION_CAPTION_COLORS = ['white', 'yellow', 'orange', 'navy'] as const;
+export type MotionCaptionColor = (typeof MOTION_CAPTION_COLORS)[number];
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
 const AUDIO_EXTS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac']);
@@ -72,6 +74,7 @@ export interface MotionVideoRequest {
   captionSize: MotionCaptionSize;
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
+  captionColor: MotionCaptionColor;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -128,6 +131,7 @@ export function buildMotionAss(args: {
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
+  captionColor?: MotionCaptionColor;
 }): string | null {
   const { width, height } = MOTION_RATIOS[args.ratio];
   const total = motionTotalSeconds(args.sceneSeconds);
@@ -154,6 +158,14 @@ export function buildMotionAss(args: {
   // wrapped lines' boxes overlap invisibly) padded
   // by the Outline width; plain keeps the original outline-only look.
   const boxed = args.captionBoxed === true;
+  // ASS colours are &HAABBGGRR. Navy text flips to a white outline/box so
+  // it stays readable on light stills; the rest keep the black outline.
+  const { primary, outlineColour } = {
+    white: { primary: '&H00FFFFFF', outlineColour: '&H00000000' },
+    yellow: { primary: '&H0000E6FF', outlineColour: '&H00000000' },
+    orange: { primary: '&H001A7AFF', outlineColour: '&H00000000' },
+    navy: { primary: '&H003A1F0B', outlineColour: '&H00FFFFFF' },
+  }[args.captionColor ?? 'white'];
   const borderStyle = boxed ? 3 : 1;
   const outline = boxed
     ? Math.max(4, Math.round(fontSize / 8))
@@ -167,7 +179,7 @@ export function buildMotionAss(args: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,Cairo,${fontSize},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
+    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -253,6 +265,15 @@ function parseCaptionBoxed(value: unknown): boolean {
   return value;
 }
 
+function parseCaptionColor(value: unknown): MotionCaptionColor {
+  if (value === undefined || value === null || value === '') return 'white';
+  const color = String(value) as MotionCaptionColor;
+  if (!MOTION_CAPTION_COLORS.includes(color)) {
+    throw new Error(`captionColor must be one of ${MOTION_CAPTION_COLORS.join(', ')}`);
+  }
+  return color;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -292,6 +313,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
+    captionColor: parseCaptionColor(b.captionColor),
     totalSeconds,
   };
 }
@@ -415,6 +437,7 @@ export async function renderMotionSequence(args: {
   captionSize?: MotionCaptionSize;
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
+  captionColor?: MotionCaptionColor;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const total = motionTotalSeconds(sceneSeconds);
@@ -424,6 +447,7 @@ export async function renderMotionSequence(args: {
     captionSize: args.captionSize,
     captionPosition: args.captionPosition,
     captionBoxed: args.captionBoxed,
+    captionColor: args.captionColor,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -550,6 +574,7 @@ export function motionVideoPlugin(): Plugin {
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
+            captionColor: request.captionColor,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -564,6 +589,7 @@ export function motionVideoPlugin(): Plugin {
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
+            captionColor: request.captionColor,
             motion: request.motion,
             ratio: request.ratio,
           });
