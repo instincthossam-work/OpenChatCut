@@ -8,7 +8,8 @@ import {
   normalizeDraftName,
   parseMotionDraft, parseMotionDraftFile, parseMotionDraftLibrary,
   parseMotionDraftLibraryFile,
-  saveMotionDraft, saveNamedMotionDraft, serializeMotionDraft,
+  createMotionDraftUndo, redoMotionDraft, saveMotionDraft, saveNamedMotionDraft,
+  serializeMotionDraft, undoMotionDraft,
   type MotionDraft,
 } from './motion-draft';
 
@@ -239,5 +240,23 @@ assert.deepEqual(merged.library.map((e) => e.name),
   ['شورتس المنتج', 'شورتس تاني', 'محلية بس']);
 assert.equal(merged.library[0].draft.script, draft.script, 'imported wins clash');
 assert.deepEqual(loadMotionDraftLibrary(mergeStorage), merged.library, 'merge persisted');
+
+
+// Whole-draft undo: clear/open/import restore, manual edit disables,
+// no-op replacement creates no undo.
+const cleared = createMotionDraftUndo('clear', draft, emptyMotionDraft());
+assert.ok(cleared);
+assert.deepEqual(undoMotionDraft(emptyMotionDraft(), cleared), draft);
+assert.deepEqual(redoMotionDraft(draft, cleared), emptyMotionDraft());
+assert.equal(undoMotionDraft({ ...emptyMotionDraft(), script: 'تعديل يدوي' }, cleared), null,
+  'manual edit after clear disables undo');
+assert.equal(redoMotionDraft({ ...draft, script: 'تعديل يدوي' }, cleared), null,
+  'manual edit after undo disables redo');
+assert.equal(createMotionDraftUndo('open', draft, { ...draft }), null,
+  'opening an identical draft is a no-op');
+assert.equal(undoMotionDraft(draft, null), null);
+assert.equal(redoMotionDraft(draft, null), null);
+const importedUndo = createMotionDraftUndo('import', emptyMotionDraft(), draft);
+assert.deepEqual(undoMotionDraft(draft, importedUndo), emptyMotionDraft());
 
 console.log('motion-draft.verify: ok');
