@@ -25,6 +25,8 @@ export interface MotionDraft {
   audioSrc: string;
   musicSrc: string;
   musicVolume: number;
+  /** Voice volume percent 0–150 (100 = as recorded). */
+  voiceVolume: number;
   motion: MotionKind;
   ratio: MotionRatio;
   quality: MotionQuality;
@@ -64,7 +66,7 @@ const SCRIPT_MAX = 8000;
 
 export function emptyMotionDraft(): MotionDraft {
   return {
-    scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
+    scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -114,6 +116,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     musicSrc: isDurableSrc(d.musicSrc) ? d.musicSrc : '',
     musicVolume: typeof d.musicVolume === 'number' && Number.isFinite(d.musicVolume)
       ? clamp(Math.round(d.musicVolume), 0, 100) : base.musicVolume,
+    voiceVolume: typeof d.voiceVolume === 'number' && Number.isFinite(d.voiceVolume)
+      ? clamp(Math.round(d.voiceVolume), 0, 150) : base.voiceVolume,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
     quality: QUALITIES.includes(d.quality as MotionQuality)
@@ -161,6 +165,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     audioSrc: isDurableSrc(draft.audioSrc) ? draft.audioSrc : '',
     musicSrc: isDurableSrc(draft.musicSrc) ? draft.musicSrc : '',
     musicVolume: draft.musicVolume,
+    voiceVolume: draft.voiceVolume,
     motion: draft.motion,
     ratio: draft.ratio,
     quality: draft.quality,

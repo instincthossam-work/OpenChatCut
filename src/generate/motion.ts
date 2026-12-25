@@ -42,6 +42,8 @@ export interface SubmitMotionVideoArgs {
   musicSrc?: string;
   /** Background-music gain 0–1 (server default 0.15). */
   musicVolume?: number;
+  /** Voice gain 0–1.5 (1 = as recorded; boosts quiet TTS). */
+  voiceVolume?: number;
   name?: string;
   /** Seconds per scene. */
   durationSeconds?: number;
@@ -87,6 +89,7 @@ export async function submitMotionVideo(
       audioSrc: args.audioSrc || undefined,
       musicSrc: args.musicSrc || undefined,
       musicVolume: args.musicVolume,
+      voiceVolume: args.voiceVolume,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
       ratio: args.ratio ?? '9:16',
