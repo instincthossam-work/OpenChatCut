@@ -1,5 +1,6 @@
 import type {
-  MotionCaptionPosition, MotionCaptionSize, MotionKind, MotionRatio,
+  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionKind,
+  MotionRatio,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -28,6 +29,7 @@ export interface MotionDraft {
   captionSize: MotionCaptionSize;
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
+  captionColor: MotionCaptionColor;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -36,6 +38,7 @@ const MOTIONS: MotionKind[] = ['zoom-in', 'zoom-out', 'pan-left', 'pan-right'];
 const RATIOS: MotionRatio[] = ['9:16', '16:9', '1:1'];
 const CAPTION_SIZES: MotionCaptionSize[] = ['small', 'medium', 'large'];
 const CAPTION_POSITIONS: MotionCaptionPosition[] = ['bottom', 'middle', 'top'];
+const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -44,6 +47,7 @@ export function emptyMotionDraft(): MotionDraft {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15,
     motion: 'zoom-in', ratio: '9:16', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
+    captionColor: 'white',
   };
 }
 
@@ -98,6 +102,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     captionPosition: CAPTION_POSITIONS.includes(d.captionPosition as MotionCaptionPosition)
       ? (d.captionPosition as MotionCaptionPosition) : base.captionPosition,
     captionBoxed: d.captionBoxed === true,
+    captionColor: CAPTION_COLORS.includes(d.captionColor as MotionCaptionColor)
+      ? (d.captionColor as MotionCaptionColor) : base.captionColor,
   };
 }
 
@@ -123,6 +129,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     captionSize: draft.captionSize,
     captionPosition: draft.captionPosition,
     captionBoxed: draft.captionBoxed,
+    captionColor: draft.captionColor,
   };
 }
 
