@@ -91,6 +91,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
   const [motionVoiceVolume, setMotionVoiceVolume] = useState(initialDraft.voiceVolume);
   const [musicDucking, setMusicDucking] = useState(initialDraft.musicDucking);
+  const [voiceNormalize, setVoiceNormalize] = useState(initialDraft.voiceNormalize);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
   const [motionQuality, setMotionQuality] =
@@ -123,6 +124,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
+      voiceNormalize,
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
@@ -132,7 +134,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       imageFit,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
-    musicDucking,
+    musicDucking, voiceNormalize,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
@@ -142,6 +144,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
     setMotionMusic(draft.musicSrc); setMotionMusicVolume(draft.musicVolume);
     setMotionVoiceVolume(draft.voiceVolume); setMusicDucking(draft.musicDucking);
+    setVoiceNormalize(draft.voiceNormalize);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionQuality(draft.quality);
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
@@ -156,6 +159,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
+    voiceNormalize,
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
@@ -508,7 +512,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
           voiceVolume: motionVoiceVolume / 100,
-          musicDucking,
+          musicDucking, voiceNormalize,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
@@ -906,6 +910,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             {poolAudio.map((a) => <option key={a.id} value={a.src}>{a.name}</option>)}
           </select>
           {motionAudio && <small>{t('音频将适配视频长度（裁剪或静音补齐）')}</small>}
+          {motionAudio && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={voiceNormalize}
+                onChange={(e) => setVoiceNormalize(e.target.checked)} />
+              {t('自动统一人声响度')}
+              <small>{t('忽轻忽重的人声会拉到同一水平')}</small>
+            </label>
+          )}
           {motionAudio && (
             <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
               {t('人声音量 {n}%', { n: motionVoiceVolume })}

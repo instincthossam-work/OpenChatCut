@@ -108,6 +108,8 @@ export interface MotionVideoRequest {
   voiceVolume: number;
   /** Duck music under the voice via sidechain (default false). */
   musicDucking: boolean;
+  /** Even out voice loudness with loudnorm (default false). */
+  voiceNormalize: boolean;
   /** Seconds per scene. */
   durationSeconds: number;
   /** Default camera move for scenes that do not name their own. */
@@ -346,6 +348,12 @@ function parseMusicDucking(value: unknown): boolean {
   return value;
 }
 
+function parseVoiceNormalize(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('voiceNormalize must be a boolean');
+  return value;
+}
+
 function parseCaptionBoxed(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('captionBoxed must be a boolean');
@@ -481,6 +489,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   return {
     src: scenes[0].src, scenes, audioSrc, musicSrc, musicVolume, voiceVolume,
     musicDucking: parseMusicDucking(b.musicDucking),
+    voiceNormalize: parseVoiceNormalize(b.voiceNormalize),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
     captionPosition: parseCaptionPosition(b.captionPosition),
@@ -585,6 +594,8 @@ export function motionSequenceFilter(args: {
   voiceVolume?: number;
   /** Duck music under the voice (sidechain); needs both tracks. */
   musicDucking?: boolean;
+  /** Even out voice loudness (loudnorm) before the gain. */
+  voiceNormalize?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
   captionsFile?: string;
   /** Scene-join look (default fade). */
@@ -654,8 +665,15 @@ export function motionSequenceFilter(args: {
   const voiceIdx = args.scenes.length;
   const musicIdx = voiceIdx + (args.hasAudio ? 1 : 0);
   const voiceVol = (args.voiceVolume ?? MOTION_DEFAULT_VOICE_VOLUME).toFixed(3);
+  // Optional loudness evening: single-pass loudnorm to -16 LUFS before
+  // padding/trimming (silence padding must not drag the measurement),
+  // so quiet and loud TTS takes land at the same level; the manual
+  // voice gain still applies after it.
+  const normalize = args.voiceNormalize
+    ? 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100,' : '';
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${normalize}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   if (args.hasAudio && !args.hasMusic) {
-    parts.push(`[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}[aout]`);
+    parts.push(`${voiceBase}[aout]`);
   }
   if (args.hasMusic) {
     // Music input is fed with -stream_loop -1, so it never runs out:
@@ -665,7 +683,7 @@ export function motionSequenceFilter(args: {
     const fadeOutAt = Math.max(0, total - fade).toFixed(3);
     parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
     if (args.hasAudio) {
-      const voiceChain = `[${voiceIdx}:a]aresample=44100,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+      const voiceChain = voiceBase;
       if (args.musicDucking) {
         // Sidechain ducking: a copy of the voice keys a compressor on
         // the music, so the bed drops while he speaks and recovers in
@@ -711,6 +729,7 @@ export async function renderMotionSequence(args: {
   musicVolume?: number;
   voiceVolume?: number;
   musicDucking?: boolean;
+  voiceNormalize?: boolean;
   outputPath: string;
   /** Seconds per scene. */
   durationSeconds: number;
@@ -760,6 +779,7 @@ export async function renderMotionSequence(args: {
       musicVolume: args.musicVolume,
       voiceVolume: args.voiceVolume,
       musicDucking: args.musicDucking,
+      voiceNormalize: args.voiceNormalize,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
@@ -876,6 +896,7 @@ export function motionVideoPlugin(): Plugin {
           await renderMotionSequence({
             scenes, audioPath, musicPath, musicVolume: request.musicVolume,
             voiceVolume: request.voiceVolume, musicDucking: request.musicDucking,
+            voiceNormalize: request.voiceNormalize,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
             quality: request.quality,
@@ -902,6 +923,7 @@ export function motionVideoPlugin(): Plugin {
             hasAudio: Boolean(audioPath),
             hasMusic: Boolean(musicPath),
             musicDucking: Boolean(audioPath && musicPath && request.musicDucking),
+            voiceNormalize: Boolean(audioPath && request.voiceNormalize),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
             captionPosition: request.captionPosition,
