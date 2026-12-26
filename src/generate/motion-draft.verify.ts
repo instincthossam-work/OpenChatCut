@@ -58,6 +58,7 @@ const draft: MotionDraft = {
   progressBar: 'bottom',
   sceneCounter: true,
   brandText: '@premiumai.store',
+  hookText: 'مش حساب هيتقفل',
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -107,7 +108,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
-  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر',
+  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -148,6 +149,8 @@ assert.equal(hostile.progressBar, 'none', 'unknown progress bar falls back');
 assert.equal(hostile.sceneCounter, false, 'non-boolean scene counter flag falls back');
 assert.equal(hostile.brandText.length, 60, 'brand text capped at 60');
 assert.ok(!hostile.brandText.includes('\n'), 'brand text single line');
+assert.equal(hostile.hookText.length, 80, 'hook text capped at 80');
+assert.ok(!hostile.hookText.includes('\n'), 'hook text single line');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({

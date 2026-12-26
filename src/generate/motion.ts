@@ -95,6 +95,8 @@ export interface SubmitMotionVideoArgs {
   sceneCounter?: boolean;
   /** Brand text burned top-center for the whole clip (e.g. @handle). */
   brandText?: string;
+  /** Big hook title burned center-screen over the first scene only. */
+  hookText?: string;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -149,6 +151,7 @@ export async function submitMotionVideo(
       progressBar: args.progressBar,
       sceneCounter: args.sceneCounter,
       brandText: args.brandText?.trim() || undefined,
+      hookText: args.hookText?.trim() || undefined,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

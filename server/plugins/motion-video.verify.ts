@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -154,6 +154,21 @@ assert.ok(assBrand?.includes('Dialogue: 1,0:00:00.00,0:00:03.50,BrandText,,0,0,0
 assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], brandText: '  ' }),
   assDefault, 'empty brand text equals the original ASS');
 assert.ok(!assDefault?.includes('BrandText'), 'no brand style by default');
+// Hook title: parsed (whitespace collapsed), burns large centered over
+// the first scene only (ends at the crossfade midpoint), empty = original.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', hookText: '  مش حساب\nهيتقفل  ',
+}).hookText, 'مش حساب هيتقفل');
+const assHook = buildMotionAss({
+  captions: [undefined, undefined], ratio: '9:16', sceneSeconds: [2, 2],
+  hookText: 'مش حساب هيتقفل',
+});
+assert.ok(assHook?.includes('Style: HookText,Cairo,61,'), assHook); // 720*0.085
+assert.ok(assHook?.includes(',3,13,0,5,58,58,0,1'), assHook);
+assert.ok(assHook?.includes('Dialogue: 2,0:00:00.00,0:00:01.75,HookText,,0,0,0,,مش حساب هيتقفل'), assHook);
+assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], hookText: '  ' }),
+  assDefault, 'empty hook text equals the original ASS');
+assert.ok(!assDefault?.includes('HookText'), 'no hook style by default');
 
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
@@ -201,6 +216,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
+  { src: '/media/uploads/hero.png', hookText: 42 },
+  { src: '/media/uploads/hero.png', hookText: 'x'.repeat(81) },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -1364,6 +1381,35 @@ try {
     assert.ok(brandPixels(at, 0) > 100, `brand text top-center at ${at}s ${brandPixels(at, 0)}`);
   }
   assert.equal(brandPixels('0.5', 1170), 0, 'brand text leaves bottom-center clean');
+  // Real hook render: no captions — boxed title center-screen in the
+  // first scene, gone in the second.
+  const hookOut = join(dir, 'hook.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+    ],
+    outputPath: hookOut, durationSeconds: 2, ratio: '9:16',
+    hookText: 'مش حساب هيتقفل',
+  });
+  const hookPixels = (at: string) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', hookOut, '-frames:v', '1',
+      '-vf', 'crop=560:300:80:490,format=rgb24', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let black = 0; let white = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) {
+      if (raw[i] < 40 && raw[i + 1] < 40 && raw[i + 2] < 40) black++;
+      if (raw[i] > 200 && raw[i + 1] > 200 && raw[i + 2] > 200) white++;
+    }
+    return { black, white };
+  };
+  const hookFirst = hookPixels('0.5');
+  assert.ok(hookFirst.black > 3000, `hook box center first scene ${hookFirst.black}`);
+  assert.ok(hookFirst.white > 200, `hook glyphs center first scene ${hookFirst.white}`);
+  const hookSecond = hookPixels('3');
+  assert.equal(hookSecond.black, 0, 'hook gone in second scene');
+  assert.equal(hookSecond.white, 0, 'hook glyphs gone in second scene');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
