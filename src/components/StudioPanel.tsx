@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionImageFit, type MotionIntensity,
+  type MotionClipFade, type MotionFrameRate, type MotionImageFit, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -118,6 +118,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [imageFit, setImageFit] = useState<MotionImageFit>(initialDraft.imageFit);
   const [motionIntensity, setMotionIntensity] =
     useState<MotionIntensity>(initialDraft.motionIntensity);
+  const [frameRate, setFrameRate] =
+    useState<MotionFrameRate>(initialDraft.frameRate);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -134,7 +136,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, motionIntensity,
+      imageFit, motionIntensity, frameRate,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -142,7 +144,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit,
-    motionIntensity]);
+    motionIntensity, frameRate]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -159,7 +161,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
     setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
     setClipFade(draft.clipFade); setImageFit(draft.imageFit);
-    setMotionIntensity(draft.motionIntensity);
+    setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -171,7 +173,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, motionIntensity,
+    imageFit, motionIntensity, frameRate,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -524,7 +526,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, motionIntensity,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, motionIntensity, frameRate,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1044,6 +1046,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="subtle">{t('轻微运动')}</option>
                 <option value="normal">{t('正常运动')}</option>
                 <option value="strong">{t('强烈运动')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('帧率')}
+              <select value={frameRate}
+                onChange={(e) => setFrameRate(Number(e.target.value) as MotionFrameRate)}
+                aria-label={t('帧率')} style={{ fontSize: 12 }}>
+                <option value={24}>{t('24 电影感')}</option>
+                <option value={30}>{t('30 正常帧率')}</option>
+                <option value={60}>{t('60 流畅')}</option>
               </select>
             </label>
             <label style={{ fontSize: 12 }}>

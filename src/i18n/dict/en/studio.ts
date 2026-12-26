@@ -193,4 +193,7 @@ export default {
   '轻微运动': 'Subtle',
   '正常运动': 'Normal',
   '强烈运动': 'Strong',
+  '24 电影感': '24 cinematic',
+  '30 正常帧率': '30 standard',
+  '60 流畅': '60 smooth',
 };
