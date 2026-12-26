@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -166,6 +166,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', colorGrade: 'sepia' },
   { src: '/media/uploads/hero.png', vignette: 'cinema' },
   { src: '/media/uploads/hero.png', grain: 'retro' },
+  { src: '/media/uploads/hero.png', progressBar: 'side' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -469,6 +470,37 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, grain: 'strong',
 }).includes('noise=alls=18:allf=t'), 'sequence passes grain');
+
+// Progress bar: parsed (default none), none adds no bar source, bottom
+// slides an orange strip in over the clip total, top pins it to y=0,
+// and it sits before the whole-clip fade so the fade covers it.
+for (const progressBar of ['none', 'bottom', 'top'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', progressBar,
+  }).progressBar, progressBar);
+}
+const noBar = motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false,
+});
+assert.ok(!noBar.includes('progbar'), 'no progress bar by default');
+assert.equal(noBar, motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, progressBar: 'none',
+}), 'explicit no progress bar equals the default filter');
+const bottomBar = motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }, { motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, progressBar: 'bottom', clipFade: 'black',
+});
+assert.ok(bottomBar.includes(
+  "color=c=0xf97316:s=720x10:r=30:d=3.500[progbar];[vout][progbar]overlay=x='-W+W*t/3.500':y=H-h[vprog]"),
+  'bottom progress bar tracks the 3.5s total');
+assert.ok(bottomBar.indexOf('[vprog]') < bottomBar.indexOf('fade=t=in'),
+  'progress bar under the clip fade');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, progressBar: 'top',
+}).includes("overlay=x='-W+W*t/2.000':y=0[vprog]"), 'top progress bar');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1208,6 +1240,41 @@ try {
     `strong grain spreads luma more ${grainStrong.stdev} vs ${grainLight.stdev}`);
   assert.ok(Math.abs(grainStrong.mean - grainNone.mean) < 6,
     `grain leaves mean alone ${grainStrong.mean} vs ${grainNone.mean}`);
+  // Real progress-bar render on a blue still: orange pixels in the
+  // bottom row grow with clip time (quarter, half, near-full), and a
+  // top bar leaves the bottom row clean.
+  const barImg = join(dir, 'bar.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=blue:size=800x800',
+    '-frames:v', '1', barImg], { stdio: 'ignore' });
+  const orangeInRow = (file: string, at: string, y: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', file, '-frames:v', '1',
+      '-vf', `crop=720:1:0:${y},format=rgb24`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let n = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) {
+      if (raw[i] > 200 && raw[i + 1] > 80 && raw[i + 1] < 160 && raw[i + 2] < 80) n++;
+    }
+    return n;
+  };
+  const barOut = join(dir, 'bar-bottom.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: barImg, motion: 'static' }],
+    outputPath: barOut, durationSeconds: 4, ratio: '9:16', progressBar: 'bottom',
+  });
+  const barEarly = orangeInRow(barOut, '1', 1275);
+  const barMid = orangeInRow(barOut, '2', 1275);
+  const barLate = orangeInRow(barOut, '3.8', 1275);
+  assert.ok(barEarly > 120 && barEarly < 240, `bar quarter at 1s/4s ${barEarly}`);
+  assert.ok(barMid > 300 && barMid < 420, `bar half at 2s/4s ${barMid}`);
+  assert.ok(barLate > 620, `bar near-full at 3.8s/4s ${barLate}`);
+  const barTopOut = join(dir, 'bar-top.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: barImg, motion: 'static' }],
+    outputPath: barTopOut, durationSeconds: 4, ratio: '9:16', progressBar: 'top',
+  });
+  assert.ok(orangeInRow(barTopOut, '2', 4) > 300, 'top bar grows at the top');
+  assert.equal(orangeInRow(barTopOut, '2', 1275), 0, 'top bar leaves bottom clean');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
