@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionRatio, MotionTransition, MotionTransitionSpeed,
+  MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -59,6 +59,8 @@ export interface MotionDraft {
   frameRate: MotionFrameRate;
   /** Colour-grade preset for the stills. */
   colorGrade: MotionColorGrade;
+  /** Edge-darkening vignette for the stills. */
+  vignette: MotionVignette;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -79,6 +81,7 @@ const CROP_FOCUSES: MotionCropFocus[] = ['center', 'top', 'bottom', 'left', 'rig
 const MOTION_INTENSITIES: MotionIntensity[] = ['subtle', 'normal', 'strong'];
 const FRAME_RATES: MotionFrameRate[] = [24, 30, 60];
 const COLOR_GRADES: MotionColorGrade[] = ['none', 'vivid', 'warm', 'cool', 'mono'];
+const VIGNETTES: MotionVignette[] = ['none', 'light', 'strong'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -91,7 +94,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none',
+    colorGrade: 'none', vignette: 'none',
   };
 }
 
@@ -178,6 +181,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.frameRate as MotionFrameRate) : base.frameRate,
     colorGrade: COLOR_GRADES.includes(d.colorGrade as MotionColorGrade)
       ? (d.colorGrade as MotionColorGrade) : base.colorGrade,
+    vignette: VIGNETTES.includes(d.vignette as MotionVignette)
+      ? (d.vignette as MotionVignette) : base.vignette,
   };
 }
 
@@ -221,6 +226,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     motionIntensity: draft.motionIntensity,
     frameRate: draft.frameRate,
     colorGrade: draft.colorGrade,
+    vignette: draft.vignette,
   };
 }
 
