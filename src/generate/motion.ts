@@ -30,6 +30,8 @@ export type MotionFrameRate = 24 | 30 | 60;
 export type MotionColorGrade = 'none' | 'vivid' | 'warm' | 'cool' | 'mono';
 /** Edge-darkening vignette for the stills (none = flat frame). */
 export type MotionVignette = 'none' | 'light' | 'strong';
+/** Film grain for the stills (none = clean frame). */
+export type MotionGrain = 'none' | 'light' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -85,6 +87,7 @@ export interface SubmitMotionVideoArgs {
   frameRate?: MotionFrameRate;
   colorGrade?: MotionColorGrade;
   vignette?: MotionVignette;
+  grain?: MotionGrain;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -135,6 +138,7 @@ export async function submitMotionVideo(
       frameRate: args.frameRate,
       colorGrade: args.colorGrade,
       vignette: args.vignette,
+      grain: args.grain,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

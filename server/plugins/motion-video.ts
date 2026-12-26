@@ -111,6 +111,18 @@ const MOTION_VIGNETTE_FILTERS: Record<MotionVignette, string> = {
   light: 'vignette=angle=0.4',
   strong: 'vignette=angle=0.75',
 };
+/** Film grain for the stills (none = clean frame, the original).
+ * Applied per scene after grade+vignette, before captions/logo, so
+ * text stays clean. Temporal noise (allf=t) so it dances like film
+ * instead of freezing; strengths measured on a solid still
+ * (luma stdev ~5 light, ~11 strong before encoding). */
+export const MOTION_GRAINS = ['none', 'light', 'strong'] as const;
+export type MotionGrain = (typeof MOTION_GRAINS)[number];
+const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
+  none: '',
+  light: 'noise=alls=8:allf=t',
+  strong: 'noise=alls=18:allf=t',
+};
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -192,6 +204,8 @@ export interface MotionVideoRequest {
   colorGrade: MotionColorGrade;
   /** Edge-darkening vignette for the stills (default none). */
   vignette: MotionVignette;
+  /** Film grain for the stills (default none). */
+  grain: MotionGrain;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -530,6 +544,15 @@ export function parseVignette(value: unknown): MotionVignette {
   return vignette;
 }
 
+export function parseGrain(value: unknown): MotionGrain {
+  if (value === undefined || value === null || value === '') return 'none';
+  const grain = String(value) as MotionGrain;
+  if (!MOTION_GRAINS.includes(grain)) {
+    throw new Error(`grain must be one of ${MOTION_GRAINS.join(', ')}`);
+  }
+  return grain;
+}
+
 export function parseMotionIntensity(value: unknown): MotionIntensity {
   if (value === undefined || value === null || value === '') return 'normal';
   const intensity = String(value) as MotionIntensity;
@@ -616,6 +639,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     frameRate: parseMotionFrameRate(b.frameRate),
     colorGrade: parseColorGrade(b.colorGrade),
     vignette: parseVignette(b.vignette),
+    grain: parseGrain(b.grain),
     totalSeconds,
   };
 }
@@ -652,6 +676,8 @@ export function motionFilter(
   colorGrade: MotionColorGrade = 'none',
   /** Edge-darkening vignette (default none, flat frame). */
   vignette: MotionVignette = 'none',
+  /** Film grain (default none, clean frame). */
+  grain: MotionGrain = 'none',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -675,7 +701,8 @@ export function motionFilter(
   // format conversion); none adds nothing, keeping the original filter.
   const grade = MOTION_COLOR_GRADE_FILTERS[colorGrade];
   const vig = MOTION_VIGNETTE_FILTERS[vignette];
-  const gradeChain = [grade, vig].filter(Boolean).map((f) => `${f},`).join('');
+  const grn = MOTION_GRAIN_FILTERS[grain];
+  const gradeChain = [grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
     // cover copy of itself — the classic shorts look for a still whose
@@ -763,11 +790,13 @@ export function motionSequenceFilter(args: {
   colorGrade?: MotionColorGrade;
   /** Edge-darkening vignette for the stills (default none). */
   vignette?: MotionVignette;
+  /** Film grain for the stills (default none). */
+  grain?: MotionGrain;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -912,6 +941,7 @@ export async function renderMotionSequence(args: {
   frameRate?: MotionFrameRate;
   colorGrade?: MotionColorGrade;
   vignette?: MotionVignette;
+  grain?: MotionGrain;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -960,6 +990,7 @@ export async function renderMotionSequence(args: {
       frameRate: args.frameRate,
       colorGrade: args.colorGrade,
       vignette: args.vignette,
+      grain: args.grain,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
@@ -1089,6 +1120,7 @@ export function motionVideoPlugin(): Plugin {
             frameRate: request.frameRate,
             colorGrade: request.colorGrade,
             vignette: request.vignette,
+            grain: request.grain,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -1120,6 +1152,7 @@ export function motionVideoPlugin(): Plugin {
             frameRate: request.frameRate,
             colorGrade: request.colorGrade,
             vignette: request.vignette,
+            grain: request.grain,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

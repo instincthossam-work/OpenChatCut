@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none',
+  colorGrade: 'none', vignette: 'none', grain: 'none',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -165,6 +165,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', cropFocus: 'diagonal' },
   { src: '/media/uploads/hero.png', colorGrade: 'sepia' },
   { src: '/media/uploads/hero.png', vignette: 'cinema' },
+  { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -446,6 +447,28 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, vignette: 'strong',
 }).includes('vignette=angle=0.75'), 'sequence passes vignette');
+
+// Film grain: parsed (default none), none keeps the original filter
+// byte for byte, light/strong append temporal noise after grade and
+// vignette before format=yuv420p, sequence passes it.
+for (const grain of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', grain,
+  }).grain, grain);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none'),
+  'explicit no grain equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'light')
+  .includes('noise=alls=8:allf=t,format=yuv420p'), 'light grain');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'mono', 'strong', 'strong')
+  .includes('hue=s=0,vignette=angle=0.75,noise=alls=18:allf=t,format=yuv420p'),
+  'strong grain after grade+vignette on bars');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, grain: 'strong',
+}).includes('noise=alls=18:allf=t'), 'sequence passes grain');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1159,6 +1182,32 @@ try {
     `strong vignette darkens corner more ${cornerStrong} vs ${cornerLight}`);
   assert.ok(Math.abs(centreStrong - centreNone) < 6,
     `vignette leaves centre alone ${centreStrong} vs ${centreNone}`);
+  // Real grain renders on the same still: luma spread grows with
+  // strength while the mean stays put.
+  const grainStats = async (grain: 'none' | 'light' | 'strong') => {
+    const out = join(dir, `grain-${grain}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: gradeImg, motion: 'static' }],
+      outputPath: out, durationSeconds: 1, ratio: '1:1', grain,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=400:400:340:340,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let sum = 0; for (const b of raw) sum += b;
+    const mean = sum / raw.length;
+    let sq = 0; for (const b of raw) sq += (b - mean) ** 2;
+    return { mean, stdev: Math.sqrt(sq / raw.length) };
+  };
+  const grainNone = await grainStats('none');
+  const grainLight = await grainStats('light');
+  const grainStrong = await grainStats('strong');
+  assert.ok(grainLight.stdev > grainNone.stdev + 1.5,
+    `light grain spreads luma ${grainLight.stdev} vs ${grainNone.stdev}`);
+  assert.ok(grainStrong.stdev > grainLight.stdev + 1.5,
+    `strong grain spreads luma more ${grainStrong.stdev} vs ${grainLight.stdev}`);
+  assert.ok(Math.abs(grainStrong.mean - grainNone.mean) < 6,
+    `grain leaves mean alone ${grainStrong.mean} vs ${grainNone.mean}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

@@ -212,4 +212,8 @@ export default {
   '无暗角效果': 'No vignette',
   '轻微暗角效果': 'Light vignette',
   '强烈暗角效果': 'Strong vignette',
+  '胶片颗粒': 'Film grain',
+  '无颗粒效果': 'No grain',
+  '轻微颗粒效果': 'Light grain',
+  '强烈颗粒效果': 'Strong grain',
 };
