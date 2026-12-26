@@ -33,6 +33,7 @@ const RATIO_DIMS: Record<MotionRatio, { width: number; height: number }> = {
   '16:9': { width: 1280, height: 720 },
   '9:16': { width: 720, height: 1280 },
   '1:1': { width: 1080, height: 1080 },
+  '4:5': { width: 720, height: 900 },
 };
 
 const SIZE_FACTORS: Record<MotionCaptionSize, number> = {

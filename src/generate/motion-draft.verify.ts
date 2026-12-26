@@ -55,6 +55,10 @@ const draft: MotionDraft = {
 
 // Round-trip keeps everything, including a repeated image as two scenes.
 assert.deepEqual(parseMotionDraft(serializeMotionDraft(draft)), draft);
+// 4:5 feed portrait survives draft sanitize like the other ratios.
+assert.equal(parseMotionDraft(serializeMotionDraft({
+  ...draft, ratio: '4:5',
+}))?.ratio, '4:5');
 
 // Vertical pans + static survive draft sanitize (general and per-scene).
 for (const motion of ['pan-up', 'pan-down', 'static'] as const) {
