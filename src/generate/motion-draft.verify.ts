@@ -49,6 +49,7 @@ const draft: MotionDraft = {
   logoOpacity: 60,
   clipFade: 'black',
   imageFit: 'blur',
+  cropFocus: 'top',
   motionIntensity: 'strong',
   frameRate: 60,
 };
@@ -99,7 +100,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
-  logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch',
+  logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
   motionIntensity: 'warp', frameRate: 25,
 }));
 assert.ok(hostile);
@@ -131,6 +132,7 @@ assert.equal(hostile.logoSize, 'medium', 'unknown logo size falls back');
 assert.equal(hostile.logoOpacity, 100, 'logo opacity clamped');
 assert.equal(hostile.clipFade, 'none', 'unknown clip fade falls back');
 assert.equal(hostile.imageFit, 'crop', 'unknown image fit falls back');
+assert.equal(hostile.cropFocus, 'center', 'unknown crop focus falls back');
 assert.equal(hostile.motionIntensity, 'normal', 'unknown motion intensity falls back');
 assert.equal(hostile.frameRate, 30, 'unknown frame rate falls back');
 
