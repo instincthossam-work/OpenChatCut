@@ -97,6 +97,8 @@ export interface SubmitMotionVideoArgs {
   brandText?: string;
   /** Big hook title burned center-screen over the first scene only. */
   hookText?: string;
+  /** Call-to-action burned over the last scene only. */
+  ctaText?: string;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -152,6 +154,7 @@ export async function submitMotionVideo(
       sceneCounter: args.sceneCounter,
       brandText: args.brandText?.trim() || undefined,
       hookText: args.hookText?.trim() || undefined,
+      ctaText: args.ctaText?.trim() || undefined,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

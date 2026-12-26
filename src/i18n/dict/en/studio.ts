@@ -225,5 +225,7 @@ export default {
   '品牌文字': 'Brand text',
   '开头标题': 'Hook title',
   '仅在第一个场景居中大字显示；留空则不显示': 'Shown large and centered on the first scene only; leave empty to hide',
+  '结尾行动号召': 'Closing call to action',
+  '仅在最后一个场景字幕上方大字显示；留空则不显示': 'Shown large above the captions on the last scene only; leave empty to hide',
   '在顶部居中显示，例如账号名；留空则不显示': 'Burned top-center for the whole clip, like your handle; leave empty for none',
 };
