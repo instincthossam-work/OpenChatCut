@@ -10,7 +10,7 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionPosition,
+  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionPosition,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionProgressBarColor, type MotionVignette,
   type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionMusicStart, type MotionTransition, type MotionVoiceDelay, type MotionVoiceSpeed,
@@ -123,6 +123,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [captionBoxed, setCaptionBoxed] = useState(initialDraft.captionBoxed);
   const [captionColor, setCaptionColor] =
     useState<MotionCaptionColor>(initialDraft.captionColor);
+  const [captionOutline, setCaptionOutline] =
+    useState<MotionCaptionOutline>(initialDraft.captionOutline);
   const [motionTransition, setMotionTransition] =
     useState<MotionTransition>(initialDraft.transition);
   const [motionTransitionSpeed, setMotionTransitionSpeed] =
@@ -178,7 +180,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
-      captionSize, captionPosition, captionBoxed, captionColor,
+      captionSize, captionPosition, captionBoxed, captionColor, captionOutline,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -187,7 +189,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, voiceSpeed, voiceDelay, musicStart, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
     motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
@@ -204,6 +206,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionSeconds(draft.seconds); setMotionScript(draft.script);
     setCaptionSize(draft.captionSize); setCaptionPosition(draft.captionPosition);
     setCaptionBoxed(draft.captionBoxed); setCaptionColor(draft.captionColor);
+    setCaptionOutline(draft.captionOutline);
     setMotionTransition(draft.transition);
     setMotionTransitionSpeed(draft.transitionSpeed);
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
@@ -228,7 +231,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -582,7 +585,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
-          captionSize, captionPosition, captionBoxed, captionColor,
+          captionSize, captionPosition, captionBoxed, captionColor, captionOutline,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
           logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
@@ -1376,6 +1379,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               </select>
             </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕描边')}
+              <select value={captionOutline}
+                onChange={(e) => setCaptionOutline(e.target.value as MotionCaptionOutline)}
+                aria-label={t('字幕描边')} style={{ fontSize: 12 }}>
+                <option value="light">{t('轻描边')}</option>
+                <option value="normal">{t('正常描边')}</option>
+                <option value="strong">{t('强描边')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               <input type="checkbox" checked={captionBoxed}
                 onChange={(e) => setCaptionBoxed(e.target.checked)} />
               {t('字幕带背景框')}
@@ -1430,7 +1443,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             // style the server renders — see caption-preview.ts.
             const preview = captionPreviewStyle({
               ratio: motionRatio, captionSize, captionPosition,
-              captionBoxed, captionColor,
+              captionBoxed, captionColor, captionOutline,
             });
             const previewIndex = resolveCaptionPreviewSceneIndex(
               previewSceneIndex, motionScenes.length);
@@ -1589,17 +1602,21 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       ...(preview.boxColor
                         ? {
                           background: preview.boxColor,
-                          padding: '0.1em 0.35em',
+                          padding: `${0.1 * preview.outlineEm / 0.05}em ${0.35 * preview.outlineEm / 0.05}em`,
                           boxDecorationBreak: 'clone',
                           WebkitBoxDecorationBreak: 'clone',
                         }
                         : {
-                          textShadow: [
-                            `0.05em 0 0 ${outline}`, `-0.05em 0 0 ${outline}`,
-                            `0 0.05em 0 ${outline}`, `0 -0.05em 0 ${outline}`,
-                            `0.04em 0.04em 0 ${outline}`, `-0.04em 0.04em 0 ${outline}`,
-                            `0.04em -0.04em 0 ${outline}`, `-0.04em -0.04em 0 ${outline}`,
-                          ].join(', '),
+                          textShadow: (() => {
+                            const o = preview.outlineEm;
+                            const d = Math.round(o * 0.8 * 10000) / 10000;
+                            return [
+                              `${o}em 0 0 ${outline}`, `-${o}em 0 0 ${outline}`,
+                              `0 ${o}em 0 ${outline}`, `0 -${o}em 0 ${outline}`,
+                              `${d}em ${d}em 0 ${outline}`, `-${d}em ${d}em 0 ${outline}`,
+                              `${d}em -${d}em 0 ${outline}`, `-${d}em -${d}em 0 ${outline}`,
+                            ].join(', ');
+                          })(),
                         }),
                     }}>{previewText}</span>
                   </div>

@@ -8,6 +8,8 @@ export type MotionQuality = 'standard' | 'high';
 export type MotionCaptionSize = 'small' | 'medium' | 'large';
 export type MotionCaptionPosition = 'bottom' | 'middle' | 'top';
 export type MotionCaptionColor = 'white' | 'yellow' | 'orange' | 'navy';
+/** Burned-caption outline strength (normal = the original outline). */
+export type MotionCaptionOutline = 'light' | 'normal' | 'strong';
 /** How scenes join; same overlap/timing for every kind. */
 export type MotionTransition = 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft';
 /** How long scenes overlap while joining (fast 0.2s / normal 0.5s / slow 0.8s). */
@@ -98,6 +100,7 @@ export interface SubmitMotionVideoArgs {
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  captionOutline?: MotionCaptionOutline;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   /** Optional brand logo image from the pool, overlaid on every frame. */
@@ -175,6 +178,7 @@ export async function submitMotionVideo(
       captionPosition: args.captionPosition,
       captionBoxed: args.captionBoxed,
       captionColor: args.captionColor,
+      captionOutline: args.captionOutline,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
       logoSrc: args.logoSrc || undefined,
