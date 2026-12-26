@@ -139,6 +139,7 @@ export function CaptionsControls({
                     }}
                   >
                     <span
+                      aria-hidden="true"
                       className="cc-cap-swatch"
                       style={{
                         color: s.color,
