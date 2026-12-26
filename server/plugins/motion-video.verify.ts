@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -240,6 +240,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', imageRotation: 45 },
   { src: '/media/uploads/hero.png', imageRotation: 'sideways' },
   { src: '/media/uploads/hero.png', imageTone: 'neon' },
+  { src: '/media/uploads/hero.png', imageSharpness: 'crisp' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -571,6 +572,28 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, imageTone: 'darker',
 }).includes('eq=brightness=-0.08:contrast=1.03'), 'sequence passes image tone');
+
+// Image sharpness: parsed (default none), none keeps the original
+// filter byte for byte, light/strong put luma-only unsharp after the
+// tone fix and before the grade, sequence passes it.
+for (const imageSharpness of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', imageSharpness,
+  }).imageSharpness, imageSharpness);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'none', 'none'),
+  'explicit no image sharpness equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'none', 'light')
+  .includes('unsharp=5:5:0.8:5:5:0.0,format=yuv420p'), 'light sharpness');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'mono', 'none', 'none', false, 0, 'contrast', 'strong')
+  .includes('eq=contrast=1.18:saturation=1.12,unsharp=5:5:1.6:5:5:0.0,hue=s=0,format=yuv420p'),
+  'strong sharpness after tone before grade on bars');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, imageSharpness: 'strong',
+}).includes('unsharp=5:5:1.6:5:5:0.0'), 'sequence passes image sharpness');
 
 // Progress bar: parsed (default none), none adds no bar source, bottom
 // slides an orange strip in over the clip total, top pins it to y=0,
@@ -1453,6 +1476,44 @@ try {
     `darker drops mean ${toneDarker.mean} vs ${toneNone.mean}`);
   assert.ok(toneContrast.spread > toneNone.spread + 8,
     `contrast widens spread ${toneContrast.spread} vs ${toneNone.spread}`);
+  // Real image-sharpness renders on a soft still (dark/light halves
+  // blurred sigma 2): the steepest column-to-column step across the
+  // edge grows with strength (measured 32 -> 39 -> 48 levels/px).
+  const softImg = join(dir, 'soft.png');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'color=c=0x3c3c3c:size=400x800',
+    '-f', 'lavfi', '-i', 'color=c=0xbebebe:size=400x800',
+    '-filter_complex', '[0][1]hstack,gblur=sigma=2', '-frames:v', '1', softImg],
+  { stdio: 'ignore' });
+  const edgeGradient = async (imageSharpness: 'none' | 'light' | 'strong') => {
+    const out = join(dir, `sharp-${imageSharpness}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: softImg, motion: 'static' }],
+      outputPath: out, durationSeconds: 1, ratio: '1:1', imageSharpness,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=400:400:340:340,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    const cols: number[] = [];
+    for (let x = 0; x < 400; x++) {
+      let sum = 0;
+      for (let y = 0; y < 400; y++) sum += raw[y * 400 + x];
+      cols.push(sum / 400);
+    }
+    let steepest = 0;
+    for (let x = 1; x < cols.length; x++) {
+      steepest = Math.max(steepest, Math.abs(cols[x] - cols[x - 1]));
+    }
+    return steepest;
+  };
+  const sharpNone = await edgeGradient('none');
+  const sharpLight = await edgeGradient('light');
+  const sharpStrong = await edgeGradient('strong');
+  assert.ok(sharpLight > sharpNone + 3,
+    `light sharpness steepens edge ${sharpLight} vs ${sharpNone}`);
+  assert.ok(sharpStrong > sharpLight + 3,
+    `strong sharpness steepens edge more ${sharpStrong} vs ${sharpLight}`);
   // Real progress-bar render on a blue still: orange pixels in the
   // bottom row grow with clip time (quarter, half, near-full), and a
   // top bar leaves the bottom row clean.

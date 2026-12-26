@@ -135,6 +135,21 @@ const MOTION_IMAGE_TONE_FILTERS: Record<MotionImageTone, string> = {
   darker: 'eq=brightness=-0.08:contrast=1.03',
   contrast: 'eq=contrast=1.18:saturation=1.12',
 };
+/** Sharpening for soft/blurry stills (none = as shot, the original):
+ * luma-only unsharp (chroma amount 0) so colours do not fringe.
+ * Applied per scene after the tone fix, before the colour grade,
+ * vignette and grain, before captions/logo, so text and branding
+ * stay clean. Amounts measured on a sigma-2 blurred dark/light edge
+ * rendered through the full chain: max edge gradient 32 (none) ->
+ * 39 (light) -> 48 (strong) levels/px after encoding, overshoot
+ * under 1 level, so no visible halo. */
+export const MOTION_IMAGE_SHARPNESSES = ['none', 'light', 'strong'] as const;
+export type MotionImageSharpness = (typeof MOTION_IMAGE_SHARPNESSES)[number];
+const MOTION_IMAGE_SHARPNESS_FILTERS: Record<MotionImageSharpness, string> = {
+  none: '',
+  light: 'unsharp=5:5:0.8:5:5:0.0',
+  strong: 'unsharp=5:5:1.6:5:5:0.0',
+};
 export const MOTION_GRAINS = ['none', 'light', 'strong'] as const;
 export type MotionGrain = (typeof MOTION_GRAINS)[number];
 const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
@@ -255,6 +270,8 @@ export interface MotionVideoRequest {
   grain: MotionGrain;
   /** Brightness/contrast fix for the stills (default none). */
   imageTone: MotionImageTone;
+  /** Sharpening for soft stills (default none). */
+  imageSharpness: MotionImageSharpness;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
   /** Brand frame border around the finished clip (default none). */
@@ -740,6 +757,15 @@ export function parseImageTone(value: unknown): MotionImageTone {
   return tone;
 }
 
+export function parseImageSharpness(value: unknown): MotionImageSharpness {
+  if (value === undefined || value === null || value === '') return 'none';
+  const sharpness = String(value) as MotionImageSharpness;
+  if (!MOTION_IMAGE_SHARPNESSES.includes(sharpness)) {
+    throw new Error(`imageSharpness must be one of ${MOTION_IMAGE_SHARPNESSES.join(', ')}`);
+  }
+  return sharpness;
+}
+
 export function parseProgressBar(value: unknown): MotionProgressBar {
   if (value === undefined || value === null || value === '') return 'none';
   const bar = String(value) as MotionProgressBar;
@@ -846,6 +872,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     vignette: parseVignette(b.vignette),
     grain: parseGrain(b.grain),
     imageTone: parseImageTone(b.imageTone),
+    imageSharpness: parseImageSharpness(b.imageSharpness),
     progressBar: parseProgressBar(b.progressBar),
     frameBorder: parseFrameBorder(b.frameBorder),
     flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
@@ -898,6 +925,8 @@ export function motionFilter(
   imageRotation: MotionImageRotation = 0,
   /** Brightness/contrast fix (default none, as shot). */
   imageTone: MotionImageTone = 'none',
+  /** Sharpening for soft stills (default none, as shot). */
+  imageSharpness: MotionImageSharpness = 'none',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -923,7 +952,8 @@ export function motionFilter(
   const vig = MOTION_VIGNETTE_FILTERS[vignette];
   const grn = MOTION_GRAIN_FILTERS[grain];
   const tone = MOTION_IMAGE_TONE_FILTERS[imageTone];
-  const gradeChain = [tone, grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
+  const sharp = MOTION_IMAGE_SHARPNESS_FILTERS[imageSharpness];
+  const gradeChain = [tone, sharp, grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
   // Rotate then flip the source still first, so crop focus and pan
   // directions act on the upright image the user sees; captions/logo
   // are burned later and stay readable. Both off add nothing
@@ -1030,11 +1060,13 @@ export function motionSequenceFilter(args: {
   imageRotation?: MotionImageRotation;
   /** Brightness/contrast fix for the stills (default none). */
   imageTone?: MotionImageTone;
+  /** Sharpening for soft stills (default none). */
+  imageSharpness?: MotionImageSharpness;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone, args.imageSharpness)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1204,6 +1236,7 @@ export async function renderMotionSequence(args: {
   flipHorizontal?: boolean;
   imageRotation?: MotionImageRotation;
   imageTone?: MotionImageTone;
+  imageSharpness?: MotionImageSharpness;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1266,6 +1299,7 @@ export async function renderMotionSequence(args: {
       flipHorizontal: args.flipHorizontal,
       imageRotation: args.imageRotation,
       imageTone: args.imageTone,
+      imageSharpness: args.imageSharpness,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
@@ -1403,6 +1437,7 @@ export function motionVideoPlugin(): Plugin {
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,
             imageTone: request.imageTone,
+            imageSharpness: request.imageSharpness,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1444,6 +1479,7 @@ export function motionVideoPlugin(): Plugin {
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,
             imageTone: request.imageTone,
+            imageSharpness: request.imageSharpness,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
