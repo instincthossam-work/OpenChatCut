@@ -180,7 +180,14 @@ const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
  * Applied over captions/logo, under the whole-clip fade. */
 export const MOTION_PROGRESS_BARS = ['none', 'bottom', 'top'] as const;
 export type MotionProgressBar = (typeof MOTION_PROGRESS_BARS)[number];
-export const MOTION_PROGRESS_BAR_COLOR = '0xf97316';
+/** Progress-bar colour (orange = the original bar): same brand palette
+ * as the frame border plus the caption yellow, so the bar can match
+ * the border/captions instead of clashing with them. */
+export const MOTION_PROGRESS_BAR_COLORS = ['orange', 'navy', 'white', 'yellow'] as const;
+export type MotionProgressBarColor = (typeof MOTION_PROGRESS_BAR_COLORS)[number];
+export const MOTION_PROGRESS_BAR_COLOR_HEX: Record<MotionProgressBarColor, string> = {
+  orange: '0xf97316', navy: '0x0b1f3a', white: '0xffffff', yellow: '0xffe600',
+};
 /** Brand frame border burned around the finished clip (none = no
  * border, the original): a solid colour frame in the Qualenova navy /
  * orange palette (or white) so a feed of shorts reads as one brand.
@@ -318,6 +325,8 @@ export interface MotionVideoRequest {
   imageDenoise: MotionImageDenoise;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
+  /** Progress-bar colour (default orange, the original bar). */
+  progressBarColor: MotionProgressBarColor;
   /** Brand frame border around the finished clip (default none). */
   frameBorder: MotionFrameBorder;
   /** Mirror the stills horizontally (selfie fix; captions/logo stay). */
@@ -855,6 +864,15 @@ export function parseProgressBar(value: unknown): MotionProgressBar {
   return bar;
 }
 
+export function parseProgressBarColor(value: unknown): MotionProgressBarColor {
+  if (value === undefined || value === null || value === '') return 'orange';
+  const color = String(value) as MotionProgressBarColor;
+  if (!MOTION_PROGRESS_BAR_COLORS.includes(color)) {
+    throw new Error(`progressBarColor must be one of ${MOTION_PROGRESS_BAR_COLORS.join(', ')}`);
+  }
+  return color;
+}
+
 export function parseFrameBorder(value: unknown): MotionFrameBorder {
   if (value === undefined || value === null || value === '') return 'none';
   const border = String(value) as MotionFrameBorder;
@@ -958,6 +976,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     imageSharpness: parseImageSharpness(b.imageSharpness),
     imageDenoise: parseImageDenoise(b.imageDenoise),
     progressBar: parseProgressBar(b.progressBar),
+    progressBarColor: parseProgressBarColor(b.progressBarColor),
     frameBorder: parseFrameBorder(b.frameBorder),
     flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
     imageRotation: parseImageRotation(b.imageRotation),
@@ -1147,6 +1166,8 @@ export function motionSequenceFilter(args: {
   grain?: MotionGrain;
   /** Playback progress bar over captions/logo (default none). */
   progressBar?: MotionProgressBar;
+  /** Progress-bar colour (default orange, the original bar). */
+  progressBarColor?: MotionProgressBarColor;
   /** Brand frame border over captions/logo/progress (default none). */
   frameBorder?: MotionFrameBorder;
   /** Mirror the stills horizontally (default false). */
@@ -1202,12 +1223,12 @@ export function motionSequenceFilter(args: {
   }
   const clipTotal = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds), overlap);
   if (args.progressBar && args.progressBar !== 'none') {
-    // A full-width orange strip slides in from the left so its right
+    // A full-width coloured strip slides in from the left so its right
     // edge tracks clip time (drawbox w has no per-frame t; overlay x
     // does). Over captions/logo, under the whole-clip fade below.
     const { width, height } = motionDimensions(args.ratio, args.quality);
     const barHeight = Math.max(6, Math.round(height * 0.008));
-    parts.push(`color=c=${MOTION_PROGRESS_BAR_COLOR}:s=${width}x${barHeight}:r=${frameRate}:d=${clipTotal.toFixed(3)}[progbar]`);
+    parts.push(`color=c=${MOTION_PROGRESS_BAR_COLOR_HEX[args.progressBarColor ?? 'orange']}:s=${width}x${barHeight}:r=${frameRate}:d=${clipTotal.toFixed(3)}[progbar]`);
     parts.push(`[${videoLabel}][progbar]overlay=x='-W+W*t/${clipTotal.toFixed(3)}':y=${args.progressBar === 'top' ? '0' : 'H-h'}[vprog]`);
     videoLabel = 'vprog';
   }
@@ -1351,6 +1372,7 @@ export async function renderMotionSequence(args: {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  progressBarColor?: MotionProgressBarColor;
   frameBorder?: MotionFrameBorder;
   flipHorizontal?: boolean;
   imageRotation?: MotionImageRotation;
@@ -1425,6 +1447,7 @@ export async function renderMotionSequence(args: {
       vignette: args.vignette,
       grain: args.grain,
       progressBar: args.progressBar,
+      progressBarColor: args.progressBarColor,
       frameBorder: args.frameBorder,
       flipHorizontal: args.flipHorizontal,
       imageRotation: args.imageRotation,
@@ -1567,6 +1590,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            progressBarColor: request.progressBarColor,
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,
@@ -1613,6 +1637,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            progressBarColor: request.progressBarColor,
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,

@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -238,6 +238,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', vignette: 'cinema' },
   { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', progressBar: 'side' },
+  { src: '/media/uploads/hero.png', progressBarColor: 'pink' },
   { src: '/media/uploads/hero.png', frameBorder: 'gold' },
   { src: '/media/uploads/hero.png', flipHorizontal: 'yes' },
   { src: '/media/uploads/hero.png', imageRotation: 45 },
@@ -715,6 +716,27 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, progressBar: 'top',
 }).includes("overlay=x='-W+W*t/2.000':y=0[vprog]"), 'top progress bar');
+// Progress-bar colour: parsed (default orange = original bar), each
+// colour maps to its hex in the bar source, and colour alone (bar
+// none) adds nothing.
+for (const progressBarColor of ['orange', 'navy', 'white', 'yellow'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', progressBarColor,
+  }).progressBarColor, progressBarColor);
+}
+assert.equal(noBar, motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, progressBarColor: 'navy',
+}), 'bar colour without a bar equals the default filter');
+for (const [progressBarColor, hex] of [
+  ['orange', '0xf97316'], ['navy', '0x0b1f3a'],
+  ['white', '0xffffff'], ['yellow', '0xffe600'],
+] as const) {
+  assert.ok(motionSequenceFilter({
+    scenes: [{ motion: 'static', durationSeconds: 2 }],
+    ratio: '9:16', hasAudio: false, progressBar: 'bottom', progressBarColor,
+  }).includes(`color=c=${hex}:s=720x10`), `${progressBarColor} progress bar`);
+}
 
 // Frame border: parsed (default none), none adds no drawbox and equals
 // the default filter, colours map to the brand palette with thickness
@@ -1744,6 +1766,24 @@ try {
   });
   assert.ok(orangeInRow(barTopOut, '2', 4) > 300, 'top bar grows at the top');
   assert.equal(orangeInRow(barTopOut, '2', 1275), 0, 'top bar leaves bottom clean');
+  // Real navy-bar render: same growth, zero orange pixels, and the
+  // bottom row really is dark navy (low red, blue above red).
+  const barNavyOut = join(dir, 'bar-navy.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: barImg, motion: 'static' }],
+    outputPath: barNavyOut, durationSeconds: 4, ratio: '9:16',
+    progressBar: 'bottom', progressBarColor: 'navy',
+  });
+  assert.equal(orangeInRow(barNavyOut, '2', 1275), 0, 'navy bar is not orange');
+  const navyRaw = execFileSync(ffmpegBin(), [
+    '-v', 'error', '-ss', '2', '-i', barNavyOut, '-frames:v', '1',
+    '-vf', 'crop=100:1:0:1275,format=rgb24', '-f', 'rawvideo', '-',
+  ], { maxBuffer: 1024 * 1024 });
+  let nr = 0; let nb = 0;
+  for (let i = 0; i + 2 < navyRaw.length; i += 3) { nr += navyRaw[i]; nb += navyRaw[i + 2]; }
+  const navyPx = navyRaw.length / 3;
+  assert.ok(nr / navyPx < 40 && nb / navyPx > nr / navyPx + 10,
+    `navy bar pixels r=${(nr / navyPx).toFixed(1)} b=${(nb / navyPx).toFixed(1)}`);
   const borderOut = join(dir, 'border-orange.mp4');
   await renderMotionSequence({
     scenes: [{ inputPath: barImg, motion: 'static' }],
