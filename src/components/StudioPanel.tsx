@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionVignette,
+  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionProgressBar, type MotionVignette,
   type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
@@ -126,6 +126,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionVignette>(initialDraft.vignette);
   const [grain, setGrain] =
     useState<MotionGrain>(initialDraft.grain);
+  const [progressBar, setProgressBar] =
+    useState<MotionProgressBar>(initialDraft.progressBar);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -142,7 +144,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain,
+      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -150,7 +152,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -170,6 +172,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
+    setProgressBar(draft.progressBar);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -181,7 +184,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain,
+    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -535,7 +538,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1114,6 +1117,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="strong">{t('强烈颗粒效果')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('播放进度条')}
+              <select value={progressBar}
+                onChange={(e) => setProgressBar(e.target.value as MotionProgressBar)}
+                aria-label={t('播放进度条')} style={{ fontSize: 12 }}>
+                <option value="none">{t('无进度条')}</option>
+                <option value="bottom">{t('底部进度条')}</option>
+                <option value="top">{t('顶部进度条')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1364,6 +1377,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         }),
                     }}>{previewText}</span>
                   </div>
+                  {progressBar !== 'none' && (
+                    <div aria-hidden style={{
+                      // Static mid-clip stand-in for the growing bar
+                      // (over captions/logo, as in the export).
+                      position: 'absolute', left: 0, width: '40%',
+                      height: '0.8%', minHeight: 2,
+                      background: '#f97316', pointerEvents: 'none',
+                      ...(progressBar === 'top' ? { top: 0 } : { bottom: 0 }),
+                    }} />
+                  )}
                 </div>
               </div>
             );
