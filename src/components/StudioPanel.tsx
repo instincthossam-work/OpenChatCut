@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionImageFit,
+  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionImageFit, type MotionVignette,
   type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
@@ -122,6 +122,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionFrameRate>(initialDraft.frameRate);
   const [colorGrade, setColorGrade] =
     useState<MotionColorGrade>(initialDraft.colorGrade);
+  const [vignette, setVignette] =
+    useState<MotionVignette>(initialDraft.vignette);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -138,7 +140,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
+      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -146,7 +148,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade]);
+    motionIntensity, frameRate, colorGrade, vignette]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -165,7 +167,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setClipFade(draft.clipFade); setImageFit(draft.imageFit);
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
-    setColorGrade(draft.colorGrade);
+    setColorGrade(draft.colorGrade); setVignette(draft.vignette);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -177,7 +179,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
+    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -531,7 +533,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1090,6 +1092,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="mono">{t('黑白色调')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('暗角强度')}
+              <select value={vignette}
+                onChange={(e) => setVignette(e.target.value as MotionVignette)}
+                aria-label={t('暗角强度')} style={{ fontSize: 12 }}>
+                <option value="none">{t('无暗角效果')}</option>
+                <option value="light">{t('轻微暗角效果')}</option>
+                <option value="strong">{t('强烈暗角效果')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1273,6 +1285,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         cool: 'hue-rotate(12deg) saturate(1.05) brightness(1.02)',
                         mono: 'grayscale(1)',
                       }[colorGrade],
+                    }} />
+                  )}
+                  {vignette !== 'none' && (
+                    <div aria-hidden style={{
+                      position: 'absolute', inset: 0, pointerEvents: 'none',
+                      // Approximate the render vignette (captions/logo
+                      // stay above it, as in the export).
+                      background: vignette === 'strong'
+                        ? 'radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,0.75) 100%)'
+                        : 'radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.45) 100%)',
                     }} />
                   )}
                   {motionLogo && (() => {
