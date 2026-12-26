@@ -5,6 +5,9 @@
 // defect, and the fix is to isolate the pair (U+2066 ... U+2069) inside the
 // dictionary value.
 //
+// A file extension is the same failure again: ".ccproj" renders as "ccproj."
+// because the leading dot is neutral and takes the paragraph direction.
+//
 // A bare path is the same failure in another shape: «(/media/uploads)» renders
 // as "(media/uploads/)" - the leading slash jumps to the end - while a full URL
 // stays intact because its scheme anchors the left-to-right run.
@@ -22,6 +25,8 @@ const RISKY = new RegExp(`${NUMBER}\\s(?:${UNITS.join('|')})\\b`);
 const ENTRY = /^\s*'((?:[^'\\]|\\.)+)':\s*'((?:[^'\\]|\\.)*)',?\s*$/gm;
 
 const BARE_PATH = /(^|[^A-Za-z0-9:/])\/[A-Za-z0-9._-]+/;
+// A dot-led extension (.mov, .ccproj.json) that is not inside an isolate.
+const DOT_EXT = /(?:^|[^A-Za-z0-9\u2066])\.[A-Za-z][A-Za-z0-9]{1,}/;
 
 const offenders: string[] = [];
 for (const file of readdirSync(dir)) {
@@ -34,9 +39,10 @@ for (const file of readdirSync(dir)) {
     if (/\u2066[^\u2069]*\u2069/.test(value)) continue;
     if (RISKY.test(value)) offenders.push(`${file}: number+unit ${value.slice(0, 70)}`);
     if (BARE_PATH.test(value)) offenders.push(`${file}: bare path ${value.slice(0, 70)}`);
+    if (DOT_EXT.test(value)) offenders.push(`${file}: dot extension ${value.slice(0, 70)}`);
   }
 }
 
 assert.deepEqual(offenders, [],
-  'a number and a Latin unit, or a bare path, must be isolated in an Arabic value');
-console.log('unitIsolation.verify: no unisolated number+unit pairs or bare paths in the Arabic dictionary');
+  'a number+unit, a bare path or a dot-led extension must be isolated in an Arabic value');
+console.log('unitIsolation.verify: no unisolated number+unit pairs, bare paths or dot extensions');
