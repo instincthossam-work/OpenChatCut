@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -75,6 +75,8 @@ export interface MotionDraft {
   imageTone: MotionImageTone;
   /** Sharpening for soft/blurry stills. */
   imageSharpness: MotionImageSharpness;
+  /** Denoising for noisy stills. */
+  imageDenoise: MotionImageDenoise;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -110,6 +112,7 @@ const FRAME_BORDERS: MotionFrameBorder[] = ['none', 'orange', 'navy', 'white'];
 const IMAGE_ROTATIONS: MotionImageRotation[] = [0, 90, 180, 270];
 const IMAGE_TONES: MotionImageTone[] = ['none', 'brighter', 'darker', 'contrast'];
 const IMAGE_SHARPNESSES: MotionImageSharpness[] = ['none', 'light', 'strong'];
+const IMAGE_DENOISES: MotionImageDenoise[] = ['none', 'light', 'strong'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -125,7 +128,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   };
 }
 
@@ -227,6 +230,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.imageTone as MotionImageTone) : base.imageTone,
     imageSharpness: IMAGE_SHARPNESSES.includes(d.imageSharpness as MotionImageSharpness)
       ? (d.imageSharpness as MotionImageSharpness) : base.imageSharpness,
+    imageDenoise: IMAGE_DENOISES.includes(d.imageDenoise as MotionImageDenoise)
+      ? (d.imageDenoise as MotionImageDenoise) : base.imageDenoise,
     sceneCounter: d.sceneCounter === true,
     brandText: typeof d.brandText === 'string'
       ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
@@ -285,6 +290,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     imageRotation: draft.imageRotation,
     imageTone: draft.imageTone,
     imageSharpness: draft.imageSharpness,
+    imageDenoise: draft.imageDenoise,
     sceneCounter: draft.sceneCounter,
     brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
     hookText: draft.hookText.slice(0, HOOK_TEXT_MAX),

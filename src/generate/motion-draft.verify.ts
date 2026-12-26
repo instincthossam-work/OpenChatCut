@@ -61,6 +61,7 @@ const draft: MotionDraft = {
   imageRotation: 90,
   imageTone: 'brighter',
   imageSharpness: 'strong',
+  imageDenoise: 'strong',
   sceneCounter: true,
   brandText: '@premiumai.store',
   hookText: 'مش حساب هيتقفل',
@@ -114,7 +115,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
-  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
+  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -157,6 +158,7 @@ assert.equal(hostile.flipHorizontal, false, 'non-boolean flip flag falls back');
 assert.equal(hostile.imageRotation, 0, 'unknown rotation falls back');
 assert.equal(hostile.imageTone, 'none', 'unknown image tone falls back');
 assert.equal(hostile.imageSharpness, 'none', 'unknown image sharpness falls back');
+assert.equal(hostile.imageDenoise, 'none', 'unknown image denoise falls back');
 assert.equal(hostile.sceneCounter, false, 'non-boolean scene counter flag falls back');
 assert.equal(hostile.brandText.length, 60, 'brand text capped at 60');
 assert.ok(!hostile.brandText.includes('\n'), 'brand text single line');
