@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -237,6 +237,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', progressBar: 'side' },
   { src: '/media/uploads/hero.png', frameBorder: 'gold' },
   { src: '/media/uploads/hero.png', flipHorizontal: 'yes' },
+  { src: '/media/uploads/hero.png', imageRotation: 45 },
+  { src: '/media/uploads/hero.png', imageRotation: 'sideways' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -630,6 +632,36 @@ for (const imageFit of ['crop', 'blur', 'bars'] as const) {
   });
   assert.ok(flipped.includes('[0:v]hflip,'), `flip first for ${imageFit} fit`);
 }
+
+// Image rotation: parsed (default 0), 0 adds nothing and equals the
+// default filter, each quarter-turn rotates the still first in every
+// fit mode (before flip) so captions/logo stay upright.
+for (const imageRotation of [0, 90, 180, 270] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', imageRotation,
+  }).imageRotation, imageRotation);
+}
+assert.ok(!noBar.includes('transpose'), 'no rotation by default');
+assert.equal(noBar, motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, imageRotation: 0,
+}), 'explicit no rotation equals the default filter');
+const rotationFilters = { 90: 'transpose=1', 180: 'hflip,vflip', 270: 'transpose=2' } as const;
+for (const imageFit of ['crop', 'blur', 'bars'] as const) {
+  for (const [deg, filter] of Object.entries(rotationFilters)) {
+    const rotated = motionSequenceFilter({
+      scenes: [{ motion: 'static', durationSeconds: 2 }],
+      ratio: '9:16', hasAudio: false, imageFit,
+      imageRotation: Number(deg) as 90 | 180 | 270,
+    });
+    assert.ok(rotated.includes(`[0:v]${filter},`),
+      `rotation ${deg} first for ${imageFit} fit`);
+  }
+}
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, imageRotation: 90, flipHorizontal: true,
+}).includes('[0:v]transpose=1,hflip,'), 'rotation runs before flip');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1451,6 +1483,39 @@ try {
   });
   assert.ok(halfColour(flipOut, 50).b > 150, 'flipped render blue on the left');
   assert.ok(halfColour(flipOut, 570).r > 150, 'flipped render red on the right');
+  // Real rotation renders on the same left-red/right-blue still:
+  // 90 CW sends the red left half to the top, 270 CW to the bottom,
+  // 180 swaps the halves — proving the quarter-turns really land.
+  const colourAt = (file: string, x: number, y: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', file, '-frames:v', '1',
+      '-vf', `crop=100:100:${x}:${y},format=rgb24`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let r = 0; let b = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) { r += raw[i]; b += raw[i + 2]; }
+    return { r: r / (raw.length / 3), b: b / (raw.length / 3) };
+  };
+  const rot90Out = join(dir, 'rotate-90.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: flipImg, motion: 'static' }],
+    outputPath: rot90Out, durationSeconds: 1, ratio: '9:16', imageRotation: 90,
+  });
+  assert.ok(colourAt(rot90Out, 310, 100).r > 150, '90 CW red on top');
+  assert.ok(colourAt(rot90Out, 310, 1080).b > 150, '90 CW blue at bottom');
+  const rot270Out = join(dir, 'rotate-270.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: flipImg, motion: 'static' }],
+    outputPath: rot270Out, durationSeconds: 1, ratio: '9:16', imageRotation: 270,
+  });
+  assert.ok(colourAt(rot270Out, 310, 100).b > 150, '270 CW blue on top');
+  assert.ok(colourAt(rot270Out, 310, 1080).r > 150, '270 CW red at bottom');
+  const rot180Out = join(dir, 'rotate-180.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: flipImg, motion: 'static' }],
+    outputPath: rot180Out, durationSeconds: 1, ratio: '9:16', imageRotation: 180,
+  });
+  assert.ok(colourAt(rot180Out, 50, 590).b > 150, '180 blue on the left');
+  assert.ok(colourAt(rot180Out, 570, 590).r > 150, '180 red on the right');
   // Real scene-counter render: two blue stills, no captions — the black
   // badge with white digits must sit top-left in both scenes, and the
   // bottom-left stays clean blue.

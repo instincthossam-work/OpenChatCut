@@ -12,7 +12,7 @@ import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionVignette,
-  type MotionIntensity,
+  type MotionImageRotation, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -133,6 +133,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [frameBorder, setFrameBorder] =
     useState<MotionFrameBorder>(initialDraft.frameBorder);
   const [flipHorizontal, setFlipHorizontal] = useState(initialDraft.flipHorizontal);
+  const [imageRotation, setImageRotation] =
+    useState<MotionImageRotation>(initialDraft.imageRotation);
   const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
   const [brandText, setBrandText] = useState(initialDraft.brandText);
   const [hookText, setHookText] = useState(initialDraft.hookText);
@@ -154,7 +156,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
-      flipHorizontal, sceneCounter, brandText, hookText, ctaText,
+      flipHorizontal, imageRotation, sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -162,7 +164,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, sceneCounter, brandText, hookText, ctaText]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, sceneCounter, brandText, hookText, ctaText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -184,6 +186,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
     setProgressBar(draft.progressBar); setFrameBorder(draft.frameBorder);
     setFlipHorizontal(draft.flipHorizontal);
+    setImageRotation(draft.imageRotation);
     setSceneCounter(draft.sceneCounter);
     setBrandText(draft.brandText); setHookText(draft.hookText); setCtaText(draft.ctaText);
   };
@@ -198,7 +201,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
-    flipHorizontal, sceneCounter, brandText, hookText, ctaText,
+    flipHorizontal, imageRotation, sceneCounter, brandText, hookText, ctaText,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -551,7 +554,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, sceneCounter, brandText, hookText, ctaText,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, sceneCounter, brandText, hookText, ctaText,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1158,6 +1161,18 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <small>{t('修正自拍镜像；字幕和标志不翻转')}</small>
             </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('旋转画面')}
+              <select value={imageRotation}
+                onChange={(e) => setImageRotation(Number(e.target.value) as MotionImageRotation)}
+                aria-label={t('旋转画面')} style={{ fontSize: 12 }}>
+                <option value={0}>{t('不旋转画面')}</option>
+                <option value={90}>{t('顺时针旋转90度')}</option>
+                <option value={180}>{t('旋转180度')}</option>
+                <option value={270}>{t('顺时针旋转270度')}</option>
+              </select>
+              <small>{t('修正横躺的手机照片；字幕和标志不旋转')}</small>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               <input type="checkbox" checked={sceneCounter}
                 onChange={(e) => setSceneCounter(e.target.checked)} />
               {t('显示场景编号')}
@@ -1346,7 +1361,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         position: 'absolute', inset: 0, width: '100%',
                         height: '100%', objectFit: 'cover',
                         filter: 'blur(18px) brightness(0.92)',
-                        transform: flipHorizontal ? 'scale(-1.15, 1.15)' : 'scale(1.15)',
+                        transform: `rotate(${imageRotation}deg) ${flipHorizontal ? 'scale(-1.15, 1.15)' : 'scale(1.15)'}`,
                       }} />
                   )}
                   {previewScene?.src && (
@@ -1370,9 +1385,11 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         cool: 'hue-rotate(12deg) saturate(1.05) brightness(1.02)',
                         mono: 'grayscale(1)',
                       }[colorGrade],
-                      // Mirror preview matches the hflip export;
+                      // Rotate/mirror preview matches the export;
                       // captions/logo overlays stay readable.
-                      transform: flipHorizontal ? 'scaleX(-1)' : undefined,
+                      transform: imageRotation || flipHorizontal
+                        ? `rotate(${imageRotation}deg)${flipHorizontal ? ' scaleX(-1)' : ''}`
+                        : undefined,
                     }} />
                   )}
                   {vignette !== 'none' && (

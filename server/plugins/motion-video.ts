@@ -143,6 +143,18 @@ export type MotionFrameBorder = (typeof MOTION_FRAME_BORDERS)[number];
 export const MOTION_FRAME_BORDER_COLORS: Record<Exclude<MotionFrameBorder, 'none'>, string> = {
   orange: '0xf97316', navy: '0x0b1f3a', white: '0xffffff',
 };
+/** Clockwise rotation for sideways phone stills (0 = as shot, the
+ * original). Applied first in every scene chain, before fitting and
+ * the camera move, so crop focus and pan act on the upright image;
+ * captions/logo are burned later and stay readable. */
+export const MOTION_IMAGE_ROTATIONS = [0, 90, 180, 270] as const;
+export type MotionImageRotation = (typeof MOTION_IMAGE_ROTATIONS)[number];
+const MOTION_IMAGE_ROTATION_FILTERS: Record<MotionImageRotation, string> = {
+  0: '',
+  90: 'transpose=1',
+  180: 'hflip,vflip',
+  270: 'transpose=2',
+};
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -232,6 +244,8 @@ export interface MotionVideoRequest {
   frameBorder: MotionFrameBorder;
   /** Mirror the stills horizontally (selfie fix; captions/logo stay). */
   flipHorizontal: boolean;
+  /** Clockwise rotation for sideways stills (default 0, as shot). */
+  imageRotation: MotionImageRotation;
   /** Burn a scene counter (e.g. 2/5) at the top left (default false). */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -536,6 +550,15 @@ function parseFlipHorizontal(value: unknown): boolean {
   return value;
 }
 
+function parseImageRotation(value: unknown): MotionImageRotation {
+  if (value === undefined || value === null || value === '') return 0;
+  const rotation = Number(value) as MotionImageRotation;
+  if (!MOTION_IMAGE_ROTATIONS.includes(rotation)) {
+    throw new Error(`imageRotation must be one of ${MOTION_IMAGE_ROTATIONS.join(', ')}`);
+  }
+  return rotation;
+}
+
 function parseBrandText(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') throw new Error('brandText must be a string');
@@ -799,6 +822,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     progressBar: parseProgressBar(b.progressBar),
     frameBorder: parseFrameBorder(b.frameBorder),
     flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
+    imageRotation: parseImageRotation(b.imageRotation),
     sceneCounter: parseSceneCounter(b.sceneCounter),
     brandText: parseBrandText(b.brandText),
     hookText: parseHookText(b.hookText),
@@ -843,6 +867,8 @@ export function motionFilter(
   grain: MotionGrain = 'none',
   /** Mirror the still before fitting (default false, original). */
   flipHorizontal = false,
+  /** Clockwise rotation before fitting (default 0, as shot). */
+  imageRotation: MotionImageRotation = 0,
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -868,10 +894,13 @@ export function motionFilter(
   const vig = MOTION_VIGNETTE_FILTERS[vignette];
   const grn = MOTION_GRAIN_FILTERS[grain];
   const gradeChain = [grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
-  // Flip the source still first, so crop focus and pan directions act
-  // on the mirrored image the user sees; captions/logo are burned
-  // later and stay readable. Off adds nothing (original filter).
-  const flip = flipHorizontal ? 'hflip,' : '';
+  // Rotate then flip the source still first, so crop focus and pan
+  // directions act on the upright image the user sees; captions/logo
+  // are burned later and stay readable. Both off add nothing
+  // (original filter byte for byte).
+  const flip = [MOTION_IMAGE_ROTATION_FILTERS[imageRotation],
+    flipHorizontal ? 'hflip' : '']
+    .filter(Boolean).map((f) => `${f},`).join('');
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
     // cover copy of itself — the classic shorts look for a still whose
@@ -967,11 +996,13 @@ export function motionSequenceFilter(args: {
   frameBorder?: MotionFrameBorder;
   /** Mirror the stills horizontally (default false). */
   flipHorizontal?: boolean;
+  /** Clockwise rotation for sideways stills (default 0). */
+  imageRotation?: MotionImageRotation;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1139,6 +1170,7 @@ export async function renderMotionSequence(args: {
   progressBar?: MotionProgressBar;
   frameBorder?: MotionFrameBorder;
   flipHorizontal?: boolean;
+  imageRotation?: MotionImageRotation;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1199,6 +1231,7 @@ export async function renderMotionSequence(args: {
       progressBar: args.progressBar,
       frameBorder: args.frameBorder,
       flipHorizontal: args.flipHorizontal,
+      imageRotation: args.imageRotation,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
@@ -1334,6 +1367,7 @@ export function motionVideoPlugin(): Plugin {
             progressBar: request.progressBar,
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
+            imageRotation: request.imageRotation,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1373,6 +1407,7 @@ export function motionVideoPlugin(): Plugin {
             progressBar: request.progressBar,
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
+            imageRotation: request.imageRotation,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
