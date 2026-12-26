@@ -69,6 +69,8 @@ export interface MotionDraft {
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
   brandText: string;
+  /** Big hook title burned center-screen over the first scene (empty = none). */
+  hookText: string;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -94,6 +96,7 @@ const GRAINS: MotionGrain[] = ['none', 'light', 'strong'];
 const PROGRESS_BARS: MotionProgressBar[] = ['none', 'bottom', 'top'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
+const HOOK_TEXT_MAX = 80;
 const SCRIPT_MAX = 8000;
 
 export function emptyMotionDraft(): MotionDraft {
@@ -105,7 +108,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '',
   };
 }
 
@@ -201,6 +204,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     sceneCounter: d.sceneCounter === true,
     brandText: typeof d.brandText === 'string'
       ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
+    hookText: typeof d.hookText === 'string'
+      ? d.hookText.replace(/\s+/g, ' ').trim().slice(0, HOOK_TEXT_MAX) : '',
   };
 }
 
@@ -249,6 +254,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     progressBar: draft.progressBar,
     sceneCounter: draft.sceneCounter,
     brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
+    hookText: draft.hookText.slice(0, HOOK_TEXT_MAX),
   };
 }
 
