@@ -291,6 +291,16 @@ assert.deepEqual(motionDimensions('9:16'), { width: 720, height: 1280 });
 assert.deepEqual(motionDimensions('9:16', 'high'), { width: 1080, height: 1920 });
 assert.deepEqual(motionDimensions('16:9', 'high'), { width: 1920, height: 1080 });
 assert.deepEqual(motionDimensions('1:1', 'high'), { width: 1620, height: 1620 });
+// 4:5 feed portrait: 720x900 standard, 1080x1350 high (Facebook/Instagram).
+assert.deepEqual(motionDimensions('4:5'), { width: 720, height: 900 });
+assert.deepEqual(motionDimensions('4:5', 'high'), { width: 1080, height: 1350 });
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', ratio: '4:5',
+}).ratio, '4:5');
+const feedAss = buildMotionAss({
+  captions: ['منشور'], ratio: '4:5', quality: 'high', sceneSeconds: [4],
+});
+assert.ok(feedAss?.includes('PlayResX: 1080') && feedAss.includes('PlayResY: 1350'));
 assert.equal(parseMotionVideoRequest(
   { src: '/media/uploads/a.png', quality: 'high' }).quality, 'high');
 const highFilter = motionSequenceFilter({
@@ -840,6 +850,18 @@ try {
   ], { encoding: 'utf8' })) as { streams: { width: number; height: number }[] };
   assert.deepEqual(
     [highProbe.streams[0].width, highProbe.streams[0].height], [1080, 1920]);
+  // Real 4:5 feed render: high quality must probe back at 1080x1350.
+  const feedOut = join(dir, 'feed-4x5.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in', caption: 'منشور فيسبوك' }],
+    outputPath: feedOut, durationSeconds: 1, ratio: '4:5', quality: 'high',
+  });
+  const feedProbe = JSON.parse(execFileSync(ffprobeBin(), [
+    '-v', 'error', '-select_streams', 'v:0',
+    '-show_entries', 'stream=width,height', '-of', 'json', feedOut,
+  ], { encoding: 'utf8' })) as { streams: { width: number; height: number }[] };
+  assert.deepEqual(
+    [feedProbe.streams[0].width, feedProbe.streams[0].height], [1080, 1350]);
   // Real clip-fade render: first/last frames near black, middle bright
   // (red still), proving fade in/out over the finished frame.
   const fadeOut = join(dir, 'fade.mp4');

@@ -23,6 +23,8 @@ export const MOTION_RATIOS = {
   '16:9': { width: 1280, height: 720 },
   '9:16': { width: 720, height: 1280 },
   '1:1': { width: 1080, height: 1080 },
+  // Feed portrait (Facebook/Instagram): high quality lands on 1080x1350.
+  '4:5': { width: 720, height: 900 },
 } as const;
 export type MotionRatio = keyof typeof MOTION_RATIOS;
 /** Output resolution: standard (720p-class, the original) or high (1080p-class). */
