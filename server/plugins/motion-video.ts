@@ -225,6 +225,12 @@ export const MOTION_VOICE_DELAYS = {
   none: 0, half: 0.5, one: 1, two: 2,
 } as const;
 export type MotionVoiceDelay = keyof typeof MOTION_VOICE_DELAYS;
+/** Music start presets in seconds into the track: skip a slow intro
+ * and land on the good part. start = from the beginning, no filter. */
+export const MOTION_MUSIC_STARTS = {
+  start: 0, skip5: 5, skip15: 15, skip30: 30,
+} as const;
+export type MotionMusicStart = keyof typeof MOTION_MUSIC_STARTS;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
@@ -262,6 +268,8 @@ export interface MotionVideoRequest {
   voiceSpeed: MotionVoiceSpeed;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
+  /** Music start preset (default start, from the track beginning). */
+  musicStart: MotionMusicStart;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -620,6 +628,15 @@ export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   return delay;
 }
 
+export function parseMusicStart(value: unknown): MotionMusicStart {
+  if (value === undefined || value === null || value === '') return 'start';
+  const start = String(value) as MotionMusicStart;
+  if (!(start in MOTION_MUSIC_STARTS)) {
+    throw new Error(`musicStart must be one of ${Object.keys(MOTION_MUSIC_STARTS).join(', ')}`);
+  }
+  return start;
+}
+
 function parseAudioFade(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
@@ -916,6 +933,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceNormalize: parseVoiceNormalize(b.voiceNormalize),
     voiceSpeed: parseVoiceSpeed(b.voiceSpeed),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
+    musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1096,6 +1114,8 @@ export function motionSequenceFilter(args: {
   voiceSpeed?: MotionVoiceSpeed;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
+  /** Music start preset (default start, from the track beginning). */
+  musicStart?: MotionMusicStart;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1243,10 +1263,18 @@ export function motionSequenceFilter(args: {
   if (args.hasMusic) {
     // Music input is fed with -stream_loop -1, so it never runs out:
     // trim to the clip, apply gain, fade in/out so it never cuts hard.
+    // A skipped intro instead arrives un-looped: trim the intro off,
+    // aloop the remainder (the loop never replays the intro), and apad
+    // so skipping past the track end yields silence, never a hang.
     const vol = (args.musicVolume ?? MOTION_DEFAULT_MUSIC_VOLUME).toFixed(3);
     const fade = Math.min(MOTION_MUSIC_FADE_SECONDS, total / 2);
     const fadeOutAt = Math.max(0, total - fade).toFixed(3);
-    parts.push(`[${musicIdx}:a]aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
+    const skipSeconds = MOTION_MUSIC_STARTS[args.musicStart ?? 'start'];
+    const musicHead = skipSeconds === 0
+      ? `aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`
+      : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
+        + `aloop=loop=-1:size=2147483647,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`;
+    parts.push(`[${musicIdx}:a]${musicHead},volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -1297,6 +1325,7 @@ export async function renderMotionSequence(args: {
   voiceNormalize?: boolean;
   voiceSpeed?: MotionVoiceSpeed;
   voiceDelay?: MotionVoiceDelay;
+  musicStart?: MotionMusicStart;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -1357,7 +1386,14 @@ export async function renderMotionSequence(args: {
   const ffmpegArgs = ['-y', ...ffmpegThreadArgs()];
   for (const scene of args.scenes) ffmpegArgs.push('-loop', '1', '-i', scene.inputPath);
   if (args.audioPath) ffmpegArgs.push('-i', args.audioPath);
-  if (args.musicPath) ffmpegArgs.push('-stream_loop', '-1', '-i', args.musicPath);
+  // A skipped intro loops in-filter via aloop (see motionSequenceFilter),
+  // so that input must arrive un-looped or aloop never sees EOF.
+  if (args.musicPath) {
+    if (MOTION_MUSIC_STARTS[args.musicStart ?? 'start'] === 0) {
+      ffmpegArgs.push('-stream_loop', '-1');
+    }
+    ffmpegArgs.push('-i', args.musicPath);
+  }
   if (args.logoPath) ffmpegArgs.push('-loop', '1', '-i', args.logoPath);
   ffmpegArgs.push(
     '-filter_complex', motionSequenceFilter({
@@ -1371,6 +1407,7 @@ export async function renderMotionSequence(args: {
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
       voiceDelay: args.voiceDelay,
+      musicStart: args.musicStart,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -1506,6 +1543,7 @@ export function motionVideoPlugin(): Plugin {
             voiceNormalize: request.voiceNormalize,
             voiceSpeed: request.voiceSpeed,
             voiceDelay: request.voiceDelay,
+            musicStart: request.musicStart,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -1553,6 +1591,7 @@ export function motionVideoPlugin(): Plugin {
             voiceNormalize: Boolean(audioPath && request.voiceNormalize),
             voiceSpeed: audioPath ? request.voiceSpeed : 'normal',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
+            musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
