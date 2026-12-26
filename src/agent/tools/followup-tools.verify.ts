@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setLocale } from '../../i18n/locale';
 import { buildFollowupWidget } from './followup-tools';
 import { formatWidgetAnswer, parseWidgets } from '../../components/chat/widget-parse';
 
@@ -65,6 +66,9 @@ assert.equal(parsed.fields[3]?.kind === 'scenario' ? parsed.fields[3].allowOther
 assert.equal(parsed.fields[3]?.kind === 'scenario' ? parsed.fields[3].options.some((option) => option.value === 'custom') : true, false,
   'a model-supplied pseudo Other option is replaced by the editable Other choice');
 
+// The labels below are English, so the separator and the list join are the
+// English ones; pin the language instead of relying on the node default.
+setLocale('en');
 const answer = formatWidgetAnswer(parsed.fields, {
   brief: 'Use tighter pacing',
   look: 'noir',
@@ -73,10 +77,10 @@ const answer = formatWidgetAnswer(parsed.fields, {
 }, parsed.messagePrefix);
 assert.equal(answer, [
   'Apply these choices:',
-  '- What should change?：Use tighter pacing',
-  '- Choose a look：Noir',
-  '- Choose a voice：Use the calm narrator',
-  '- Choose workflows：Talking head、App promo',
+  '- What should change?: Use tighter pacing',
+  '- Choose a look: Noir',
+  '- Choose a voice: Use the calm narrator',
+  '- Choose workflows: Talking head, App promo',
 ].join('\n'));
 
 const compatibility = parseWidgets('<widget><form-single id="length" label="Length" options="30|30 sec,60|60 sec" allow_other="true"/></widget>');
