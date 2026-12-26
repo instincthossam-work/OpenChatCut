@@ -7,8 +7,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
 import {
-  MOTION_FPS, MOTION_INTENSITIES, buildMotionAss, escapeAssText, motionDimensions,
-  motionFilter, motionSequenceFilter, motionTotalSeconds, parseMotionIntensity,
+  MOTION_FPS, MOTION_FRAME_RATES, MOTION_INTENSITIES, buildMotionAss, escapeAssText,
+  motionDimensions, motionFilter, motionSequenceFilter, motionTotalSeconds,
+  parseMotionFrameRate, parseMotionIntensity,
   parseMotionVideoRequest, renderMotionSequence, renderMotionVideo,
 } from './motion-video.ts';
 
@@ -23,7 +24,7 @@ assert.deepEqual(ok, {
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
-  clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal',
+  clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal', frameRate: 30,
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -161,6 +162,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', clipFade: 'pink' },
   { src: '/media/uploads/hero.png', imageFit: 'stretch' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
+  { src: '/media/uploads/hero.png', frameRate: 25 },
+  { src: '/media/uploads/hero.png', frameRate: 'fast' },
   { // 12 scenes x 30s blows the whole-clip cap
     scenes: Array.from({ length: 12 }, (_, i) => ({ src: `/media/uploads/s${i}.png` })),
     durationSeconds: 30,
@@ -427,6 +430,51 @@ assert.equal(
     ratio: '9:16', hasAudio: false, motionIntensity: 'normal',
   }),
   'sequence default equals explicit normal');
+
+// Frame rate: parsed (missing/empty -> 30, 24/60 kept, bogus rejected),
+// filter frame count + zoompan fps follow it, 30 is byte-identical to
+// the original, and the sequence timebase follows too.
+assert.deepEqual([...MOTION_FRAME_RATES], [24, 30, 60]);
+assert.equal(parseMotionFrameRate(undefined), 30);
+assert.equal(parseMotionFrameRate(null), 30);
+assert.equal(parseMotionFrameRate(''), 30);
+assert.equal(parseMotionFrameRate(24), 24);
+assert.equal(parseMotionFrameRate('60'), 60);
+assert.throws(() => parseMotionFrameRate(25));
+assert.throws(() => parseMotionFrameRate('fast'));
+for (const frameRate of [24, 30, 60] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', frameRate,
+  }).frameRate, frameRate);
+}
+assert.equal(
+  motionFilter('zoom-in', '9:16', 4),
+  motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal', 30),
+  'explicit 30fps equals the original filter');
+assert.ok(motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal', 24)
+  .includes('d=96') && motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal', 24)
+  .includes('fps=24'), '24fps: 96 frames over 4s');
+assert.ok(motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal', 60)
+  .includes('d=240') && motionFilter('zoom-in', '9:16', 4, 'standard', 'crop', 0, 'normal', 60)
+  .includes('fps=60'), '60fps: 240 frames over 4s');
+const fps60Seq = motionSequenceFilter({
+  scenes: [
+    { motion: 'zoom-in', durationSeconds: 2 },
+    { motion: 'pan-left', durationSeconds: 2 },
+  ],
+  ratio: '9:16', hasAudio: false, frameRate: 60,
+});
+assert.ok(fps60Seq.includes('trim=end_frame=120,setpts=N/(60*TB)'), fps60Seq);
+assert.equal(
+  motionSequenceFilter({
+    scenes: [{ motion: 'zoom-in', durationSeconds: 4 }],
+    ratio: '9:16', hasAudio: false,
+  }),
+  motionSequenceFilter({
+    scenes: [{ motion: 'zoom-in', durationSeconds: 4 }],
+    ratio: '9:16', hasAudio: false, frameRate: 30,
+  }),
+  'sequence default equals explicit 30fps');
 
 // Filter: cover-crop headroom + zoompan at target size/fps.
 const f = motionFilter('pan-left', '16:9', 4);
@@ -875,6 +923,31 @@ try {
   assert.ok(subtleGain > 5, `subtle zoom still moves (gain ${subtleGain})`);
   assert.ok(strongGain > subtleGain * 1.8,
     `strong gain ${strongGain} vs subtle gain ${subtleGain}`);
+  // Real frame-rate renders: two 2s scenes at 24 and 60 fps must probe
+  // back at that rate (xfade included) with the same 3.5s duration.
+  for (const frameRate of [24, 60] as const) {
+    const fpsOut = join(dir, `fps-${frameRate}.mp4`);
+    await renderMotionSequence({
+      scenes: [
+        { inputPath: stills[0], motion: 'zoom-in' },
+        { inputPath: stills[1], motion: 'pan-left' },
+      ],
+      outputPath: fpsOut, durationSeconds: 2, ratio: '9:16', frameRate,
+    });
+    const fpsProbe = JSON.parse(execFileSync(ffprobeBin(), [
+      '-v', 'error', '-select_streams', 'v:0',
+      '-show_entries', 'stream=avg_frame_rate,nb_frames',
+      '-show_entries', 'format=duration', '-of', 'json', fpsOut,
+    ], { encoding: 'utf8' })) as {
+      streams: { avg_frame_rate: string; nb_frames?: string }[];
+      format: { duration: string };
+    };
+    const [num, den] = fpsProbe.streams[0].avg_frame_rate.split('/').map(Number);
+    assert.ok(Math.abs(num / den - frameRate) < 0.6,
+      `${frameRate}fps render probes ${fpsProbe.streams[0].avg_frame_rate}`);
+    const fpsDur = Number(fpsProbe.format.duration);
+    assert.ok(fpsDur > 3.3 && fpsDur < 3.7, `${frameRate}fps duration ${fpsDur}`);
+  }
   // Real image-fit renders: a wide red still (1600x400) in a 9:16 frame.
   // bars -> top band black, centre red; blur -> top band darkened red
   // (not black), centre red; two blur scenes prove split labels.

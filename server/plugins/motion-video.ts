@@ -44,6 +44,9 @@ export const MOTION_MAX_SCENES = 12;
 export const MOTION_MAX_TOTAL_SECONDS = 120;
 export const MOTION_CROSSFADE_SECONDS = 0.5;
 export const MOTION_FPS = 30;
+/** Output frame rate: 24 cinematic / 30 default (original) / 60 smooth. */
+export const MOTION_FRAME_RATES = [24, 30, 60] as const;
+export type MotionFrameRate = (typeof MOTION_FRAME_RATES)[number];
 export const MOTION_MAX_CAPTION_CHARS = 280;
 export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
 /** Voice gain: 1 = as recorded (original); up to 1.5 boosts quiet TTS. */
@@ -152,6 +155,8 @@ export interface MotionVideoRequest {
   imageFit: MotionImageFit;
   /** Camera-move strength for all scenes (default normal, the original). */
   motionIntensity: MotionIntensity;
+  /** Output frame rate (default 30, the original). */
+  frameRate: MotionFrameRate;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -472,6 +477,15 @@ export function parseMotionIntensity(value: unknown): MotionIntensity {
   return intensity;
 }
 
+export function parseMotionFrameRate(value: unknown): MotionFrameRate {
+  if (value === undefined || value === null || value === '') return MOTION_FPS;
+  const fps = Number(value) as MotionFrameRate;
+  if (!MOTION_FRAME_RATES.includes(fps)) {
+    throw new Error(`frameRate must be one of ${MOTION_FRAME_RATES.join(', ')}`);
+  }
+  return fps;
+}
+
 function parseCaptionColor(value: unknown): MotionCaptionColor {
   if (value === undefined || value === null || value === '') return 'white';
   const color = String(value) as MotionCaptionColor;
@@ -536,6 +550,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     clipFade: parseClipFade(b.clipFade),
     imageFit: parseImageFit(b.imageFit),
     motionIntensity: parseMotionIntensity(b.motionIntensity),
+    frameRate: parseMotionFrameRate(b.frameRate),
     totalSeconds,
   };
 }
@@ -564,9 +579,11 @@ export function motionFilter(
   sceneIndex = 0,
   /** Camera-move strength (default normal, the original move). */
   motionIntensity: MotionIntensity = 'normal',
+  /** Output frame rate (default 30, the original). */
+  frameRate: MotionFrameRate = MOTION_FPS,
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
-  const frames = Math.max(1, Math.round(durationSeconds * MOTION_FPS));
+  const frames = Math.max(1, Math.round(durationSeconds * frameRate));
   const intensity = MOTION_INTENSITIES[motionIntensity];
   const zoomStep = (intensity.zoom / frames).toFixed(6);
   const panStep = (intensity.panTravel / frames).toFixed(6);
@@ -582,7 +599,7 @@ export function motionFilter(
     'pan-down': `z='${intensity.panZoom}':x='${centerX}':y='(ih-ih/zoom)*(0.5-${panStep}*on)'`,
     static: `z='1':x='${centerX}':y='${centerY}'`,
   }[motion];
-  const zoompan = `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${MOTION_FPS}`;
+  const zoompan = `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${frameRate}`;
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
     // cover copy of itself — the classic shorts look for a still whose
@@ -652,11 +669,14 @@ export function motionSequenceFilter(args: {
   imageFit?: MotionImageFit;
   /** Camera-move strength for all scenes (default normal). */
   motionIntensity?: MotionIntensity;
+  /** Output frame rate (default 30, the original). */
+  frameRate?: MotionFrameRate;
 }): string {
+  const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
-    const frames = Math.max(1, Math.round(scene.durationSeconds * MOTION_FPS));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity)}`
-      + `,trim=end_frame=${frames},setpts=N/(${MOTION_FPS}*TB),settb=AVTB[v${i}]`;
+    const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate)}`
+      + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds), overlap);
@@ -796,6 +816,7 @@ export async function renderMotionSequence(args: {
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
   motionIntensity?: MotionIntensity;
+  frameRate?: MotionFrameRate;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -840,6 +861,7 @@ export async function renderMotionSequence(args: {
       clipFade: args.clipFade,
       imageFit: args.imageFit,
       motionIntensity: args.motionIntensity,
+      frameRate: args.frameRate,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
@@ -965,6 +987,7 @@ export function motionVideoPlugin(): Plugin {
             clipFade: request.clipFade,
             imageFit: request.imageFit,
             motionIntensity: request.motionIntensity,
+            frameRate: request.frameRate,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -992,6 +1015,7 @@ export function motionVideoPlugin(): Plugin {
             clipFade: request.clipFade,
             imageFit: request.imageFit,
             motionIntensity: request.motionIntensity,
+            frameRate: request.frameRate,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,
