@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionCropFocus, type MotionFrameRate, type MotionImageFit,
+  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionImageFit,
   type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
@@ -120,6 +120,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionIntensity>(initialDraft.motionIntensity);
   const [frameRate, setFrameRate] =
     useState<MotionFrameRate>(initialDraft.frameRate);
+  const [colorGrade, setColorGrade] =
+    useState<MotionColorGrade>(initialDraft.colorGrade);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -136,7 +138,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, cropFocus, motionIntensity, frameRate,
+      imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -144,7 +146,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate]);
+    motionIntensity, frameRate, colorGrade]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -163,6 +165,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setClipFade(draft.clipFade); setImageFit(draft.imageFit);
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
+    setColorGrade(draft.colorGrade);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -174,7 +177,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, cropFocus, motionIntensity, frameRate,
+    imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -528,7 +531,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1075,6 +1078,18 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value={60}>{t('60 流畅')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('色彩分级')}
+              <select value={colorGrade}
+                onChange={(e) => setColorGrade(e.target.value as MotionColorGrade)}
+                aria-label={t('色彩分级')} style={{ fontSize: 12 }}>
+                <option value="none">{t('原始色彩')}</option>
+                <option value="vivid">{t('鲜艳色彩')}</option>
+                <option value="warm">{t('暖色调')}</option>
+                <option value="cool">{t('冷色调')}</option>
+                <option value="mono">{t('黑白色调')}</option>
+              </select>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1249,6 +1264,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         ? { center: '50% 50%', top: '50% 0%', bottom: '50% 100%',
                             left: '0% 50%', right: '100% 50%' }[cropFocus]
                         : '50% 50%',
+                      // Approximate the render grade so the preview
+                      // matches the exported look before generating.
+                      filter: {
+                        none: undefined,
+                        vivid: 'saturate(1.35) contrast(1.06)',
+                        warm: 'sepia(0.35) saturate(1.1)',
+                        cool: 'hue-rotate(12deg) saturate(1.05) brightness(1.02)',
+                        mono: 'grayscale(1)',
+                      }[colorGrade],
                     }} />
                   )}
                   {motionLogo && (() => {
