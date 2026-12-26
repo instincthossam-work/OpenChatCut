@@ -150,6 +150,23 @@ const MOTION_IMAGE_SHARPNESS_FILTERS: Record<MotionImageSharpness, string> = {
   light: 'unsharp=5:5:0.8:5:5:0.0',
   strong: 'unsharp=5:5:1.6:5:5:0.0',
 };
+/** Denoising for noisy phone/AI stills (none = as shot, the
+ * original): nlmeans keeps edges while flattening noise (hqdn3d
+ * measured near-useless on a single still: flat-area luma stdev
+ * 16.0 -> 15.4 even at high strength). Applied on the source still
+ * after rotate/flip, before fitting and the camera move, so it runs
+ * on the still rather than every output frame and sharpening/grade
+ * work on the cleaned image; captions/logo are burned later and
+ * stay clean. Strengths measured on a noise=alls=25 still with a
+ * dark/light edge: flat stdev 16.0 (none) -> 11.1 (light, s=7) ->
+ * 5.7 (strong, s=10), edge gradient preserved (118 -> 122/133). */
+export const MOTION_IMAGE_DENOISES = ['none', 'light', 'strong'] as const;
+export type MotionImageDenoise = (typeof MOTION_IMAGE_DENOISES)[number];
+const MOTION_IMAGE_DENOISE_FILTERS: Record<MotionImageDenoise, string> = {
+  none: '',
+  light: 'nlmeans=s=7:p=5:r=9',
+  strong: 'nlmeans=s=10:p=5:r=9',
+};
 export const MOTION_GRAINS = ['none', 'light', 'strong'] as const;
 export type MotionGrain = (typeof MOTION_GRAINS)[number];
 const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
@@ -272,6 +289,8 @@ export interface MotionVideoRequest {
   imageTone: MotionImageTone;
   /** Sharpening for soft stills (default none). */
   imageSharpness: MotionImageSharpness;
+  /** Denoising for noisy stills (default none). */
+  imageDenoise: MotionImageDenoise;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
   /** Brand frame border around the finished clip (default none). */
@@ -766,6 +785,15 @@ export function parseImageSharpness(value: unknown): MotionImageSharpness {
   return sharpness;
 }
 
+export function parseImageDenoise(value: unknown): MotionImageDenoise {
+  if (value === undefined || value === null || value === '') return 'none';
+  const denoise = String(value) as MotionImageDenoise;
+  if (!MOTION_IMAGE_DENOISES.includes(denoise)) {
+    throw new Error(`imageDenoise must be one of ${MOTION_IMAGE_DENOISES.join(', ')}`);
+  }
+  return denoise;
+}
+
 export function parseProgressBar(value: unknown): MotionProgressBar {
   if (value === undefined || value === null || value === '') return 'none';
   const bar = String(value) as MotionProgressBar;
@@ -873,6 +901,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     grain: parseGrain(b.grain),
     imageTone: parseImageTone(b.imageTone),
     imageSharpness: parseImageSharpness(b.imageSharpness),
+    imageDenoise: parseImageDenoise(b.imageDenoise),
     progressBar: parseProgressBar(b.progressBar),
     frameBorder: parseFrameBorder(b.frameBorder),
     flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
@@ -927,6 +956,8 @@ export function motionFilter(
   imageTone: MotionImageTone = 'none',
   /** Sharpening for soft stills (default none, as shot). */
   imageSharpness: MotionImageSharpness = 'none',
+  /** Denoising for noisy stills (default none, as shot). */
+  imageDenoise: MotionImageDenoise = 'none',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -955,11 +986,14 @@ export function motionFilter(
   const sharp = MOTION_IMAGE_SHARPNESS_FILTERS[imageSharpness];
   const gradeChain = [tone, sharp, grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
   // Rotate then flip the source still first, so crop focus and pan
-  // directions act on the upright image the user sees; captions/logo
-  // are burned later and stay readable. Both off add nothing
-  // (original filter byte for byte).
+  // directions act on the upright image the user sees; denoise the
+  // upright still next, before fitting and the camera move, so it
+  // cleans the source once instead of every output frame.
+  // Captions/logo are burned later and stay readable. All off adds
+  // nothing (original filter byte for byte).
   const flip = [MOTION_IMAGE_ROTATION_FILTERS[imageRotation],
-    flipHorizontal ? 'hflip' : '']
+    flipHorizontal ? 'hflip' : '',
+    MOTION_IMAGE_DENOISE_FILTERS[imageDenoise]]
     .filter(Boolean).map((f) => `${f},`).join('');
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
@@ -1062,11 +1096,13 @@ export function motionSequenceFilter(args: {
   imageTone?: MotionImageTone;
   /** Sharpening for soft stills (default none). */
   imageSharpness?: MotionImageSharpness;
+  /** Denoising for noisy stills (default none). */
+  imageDenoise?: MotionImageDenoise;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone, args.imageSharpness)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone, args.imageSharpness, args.imageDenoise)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1237,6 +1273,7 @@ export async function renderMotionSequence(args: {
   imageRotation?: MotionImageRotation;
   imageTone?: MotionImageTone;
   imageSharpness?: MotionImageSharpness;
+  imageDenoise?: MotionImageDenoise;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1300,6 +1337,7 @@ export async function renderMotionSequence(args: {
       imageRotation: args.imageRotation,
       imageTone: args.imageTone,
       imageSharpness: args.imageSharpness,
+      imageDenoise: args.imageDenoise,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
@@ -1438,6 +1476,7 @@ export function motionVideoPlugin(): Plugin {
             imageRotation: request.imageRotation,
             imageTone: request.imageTone,
             imageSharpness: request.imageSharpness,
+            imageDenoise: request.imageDenoise,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1480,6 +1519,7 @@ export function motionVideoPlugin(): Plugin {
             imageRotation: request.imageRotation,
             imageTone: request.imageTone,
             imageSharpness: request.imageSharpness,
+            imageDenoise: request.imageDenoise,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,

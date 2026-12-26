@@ -12,7 +12,7 @@ import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionVignette,
-  type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
+  type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -150,6 +150,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionImageTone>(initialDraft.imageTone);
   const [imageSharpness, setImageSharpness] =
     useState<MotionImageSharpness>(initialDraft.imageSharpness);
+  const [imageDenoise, setImageDenoise] =
+    useState<MotionImageDenoise>(initialDraft.imageDenoise);
   const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
   const [brandText, setBrandText] = useState(initialDraft.brandText);
   const [hookText, setHookText] = useState(initialDraft.hookText);
@@ -171,7 +173,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
-      flipHorizontal, imageRotation, imageTone, imageSharpness, sceneCounter, brandText, hookText, ctaText,
+      flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -179,7 +181,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, sceneCounter, brandText, hookText, ctaText]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -203,6 +205,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setFlipHorizontal(draft.flipHorizontal);
     setImageRotation(draft.imageRotation); setImageTone(draft.imageTone);
     setImageSharpness(draft.imageSharpness);
+    setImageDenoise(draft.imageDenoise);
     setSceneCounter(draft.sceneCounter);
     setBrandText(draft.brandText); setHookText(draft.hookText); setCtaText(draft.ctaText);
   };
@@ -217,7 +220,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
-    flipHorizontal, imageRotation, imageTone, imageSharpness, sceneCounter, brandText, hookText, ctaText,
+    flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -570,7 +573,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, sceneCounter, brandText, hookText, ctaText,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1212,6 +1215,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               <small>{t('修正模糊发软的照片；字幕和标志不受影响')}</small>
             </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('画面降噪')}
+              <select value={imageDenoise}
+                onChange={(e) => setImageDenoise(e.target.value as MotionImageDenoise)}
+                aria-label={t('画面降噪')} style={{ fontSize: 12 }}>
+                <option value="none">{t('不降噪')}</option>
+                <option value="light">{t('轻度降噪')}</option>
+                <option value="strong">{t('强力降噪')}</option>
+              </select>
+              <small>{t('修正噪点多的照片；字幕和标志不受影响')}</small>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               <input type="checkbox" checked={sceneCounter}
                 onChange={(e) => setSceneCounter(e.target.checked)} />
               {t('显示场景编号')}
@@ -1418,6 +1432,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       // Approximate the render grade so the preview
                       // matches the exported look before generating.
                       filter: [
+                        // Denoise approximation: a whisper of blur
+                        // (the render's nlmeans keeps edges better).
+                        { none: '', light: 'blur(0.4px)', strong: 'blur(0.8px)' }[imageDenoise],
                         {
                           none: '',
                           brighter: 'brightness(1.16) contrast(1.03)',

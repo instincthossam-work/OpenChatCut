@@ -42,6 +42,8 @@ export type MotionImageRotation = 0 | 90 | 180 | 270;
 export type MotionImageTone = 'none' | 'brighter' | 'darker' | 'contrast';
 /** Sharpening for soft/blurry stills (none = as shot). */
 export type MotionImageSharpness = 'none' | 'light' | 'strong';
+/** Denoising for noisy stills (none = as shot). */
+export type MotionImageDenoise = 'none' | 'light' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -108,6 +110,8 @@ export interface SubmitMotionVideoArgs {
   imageTone?: MotionImageTone;
   /** Sharpening for soft/blurry stills (none = as shot). */
   imageSharpness?: MotionImageSharpness;
+  /** Denoising for noisy stills (none = as shot). */
+  imageDenoise?: MotionImageDenoise;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter?: boolean;
   /** Brand text burned top-center for the whole clip (e.g. @handle). */
@@ -173,6 +177,7 @@ export async function submitMotionVideo(
       imageRotation: args.imageRotation,
       imageTone: args.imageTone,
       imageSharpness: args.imageSharpness,
+      imageDenoise: args.imageDenoise,
       sceneCounter: args.sceneCounter,
       brandText: args.brandText?.trim() || undefined,
       hookText: args.hookText?.trim() || undefined,
