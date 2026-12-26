@@ -26,6 +26,8 @@ export type MotionCropFocus = 'center' | 'top' | 'bottom' | 'left' | 'right';
 export type MotionIntensity = 'subtle' | 'normal' | 'strong';
 /** Output frame rate: 24 cinematic / 30 default / 60 smooth. */
 export type MotionFrameRate = 24 | 30 | 60;
+/** Colour-grade preset for the stills (none = original colours). */
+export type MotionColorGrade = 'none' | 'vivid' | 'warm' | 'cool' | 'mono';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -79,6 +81,7 @@ export interface SubmitMotionVideoArgs {
   cropFocus?: MotionCropFocus;
   motionIntensity?: MotionIntensity;
   frameRate?: MotionFrameRate;
+  colorGrade?: MotionColorGrade;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -127,6 +130,7 @@ export async function submitMotionVideo(
       cropFocus: args.cropFocus,
       motionIntensity: args.motionIntensity,
       frameRate: args.frameRate,
+      colorGrade: args.colorGrade,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
