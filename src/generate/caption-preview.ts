@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -24,6 +24,11 @@ export interface CaptionPreviewStyle {
    * light/strong scale it by the server's 0.5/1.75 outline factors.
    * Boxed captions scale their box padding by the same ratio. */
   outlineEm: number;
+  /** Drop-shadow offset as a fraction of font size (em), mirroring
+   * the server's ASS Shadow depth (light fontSize/25, strong
+   * fontSize/12; none = 0, the original preview). Drawn down-right
+   * in semi-transparent black like the ASS BackColour. */
+  shadowEm: number;
   /** Opaque box colour when boxed, else null (outline-only look). */
   boxColor: string | null;
   /** Flex alignment placing the caption top / middle / bottom. */
@@ -58,6 +63,10 @@ const OUTLINE_EMS: Record<MotionCaptionOutline, number> = {
   light: 0.025, normal: 0.05, strong: 0.0875,
 };
 
+const SHADOW_EMS: Record<MotionCaptionShadow, number> = {
+  none: 0, light: 0.04, strong: 0.0833,
+};
+
 export function captionPreviewStyle(args: {
   ratio: MotionRatio;
   captionSize: MotionCaptionSize;
@@ -65,6 +74,7 @@ export function captionPreviewStyle(args: {
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
   captionOutline: MotionCaptionOutline;
+  captionShadow: MotionCaptionShadow;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -74,6 +84,7 @@ export function captionPreviewStyle(args: {
     color,
     outlineColor,
     outlineEm: OUTLINE_EMS[args.captionOutline],
+    shadowEm: SHADOW_EMS[args.captionShadow],
     boxColor: args.captionBoxed ? outlineColor : null,
     alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
     marginHCqw: 6,
