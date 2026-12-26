@@ -10,8 +10,8 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionVignette,
+  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionPosition,
+  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionProgressBarColor, type MotionVignette,
   type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionMusicStart, type MotionTransition, type MotionVoiceDelay, type MotionVoiceSpeed,
   type MotionTransitionSpeed,
@@ -145,6 +145,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionGrain>(initialDraft.grain);
   const [progressBar, setProgressBar] =
     useState<MotionProgressBar>(initialDraft.progressBar);
+  const [progressBarColor, setProgressBarColor] =
+    useState<MotionProgressBarColor>(initialDraft.progressBarColor);
   const [frameBorder, setFrameBorder] =
     useState<MotionFrameBorder>(initialDraft.frameBorder);
   const [flipHorizontal, setFlipHorizontal] = useState(initialDraft.flipHorizontal);
@@ -162,6 +164,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [ctaText, setCtaText] = useState(initialDraft.ctaText);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
+  const [allRatios, setAllRatios] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -176,7 +179,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
+      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
       flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
@@ -185,7 +188,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -207,7 +210,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
-    setProgressBar(draft.progressBar); setFrameBorder(draft.frameBorder);
+    setProgressBar(draft.progressBar); setProgressBarColor(draft.progressBarColor);
+    setFrameBorder(draft.frameBorder);
     setFlipHorizontal(draft.flipHorizontal);
     setImageRotation(draft.imageRotation); setImageTone(draft.imageTone);
     setImageSharpness(draft.imageSharpness);
@@ -225,7 +229,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
+    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
     flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
   });
 
@@ -563,7 +567,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       } else if (!state) {
         setMessage(t('请在编辑器内打开工作室以生成视频和音频'));
       } else if (isMotion) {
-        const asset = await submitMotionVideo({
+        const motionArgs = {
           scenes: motionScenes.map((scene) => ({
             src: scene.src, caption: scene.caption.trim() || undefined,
             motion: scene.motion || undefined,
@@ -580,9 +584,23 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
-        }, state);
-        onAssets?.([asset]); setMessage(t('已添加到素材池'));
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
+        };
+        if (allRatios) {
+          const { assets, failures } = await submitMotionVideoVariants(
+            motionArgs, state,
+            (ratio, index, total) => setMessage(
+              t('正在渲染 {ratio}（{n}/{total}）', { ratio, n: index + 1, total })));
+          if (assets.length) onAssets?.(assets);
+          setMessage(failures.length
+            ? t('已渲染 {n} 个尺寸，失败：{ratios}', {
+              n: assets.length, ratios: failures.map((f) => f.ratio).join('، '),
+            })
+            : t('已渲染全部 {n} 个尺寸并添加到素材池', { n: assets.length }));
+        } else {
+          const asset = await submitMotionVideo(motionArgs, state);
+          onAssets?.([asset]); setMessage(t('已添加到素材池'));
+        }
       } else if (selected.kind === 'video') {
         await submitVideo({
           model: selected.route as never, falModel: selected.falModel,
@@ -1211,6 +1229,19 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="top">{t('顶部进度条')}</option>
               </select>
             </label>
+            {progressBar !== 'none' && (
+              <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                {t('进度条颜色')}
+                <select value={progressBarColor}
+                  onChange={(e) => setProgressBarColor(e.target.value as MotionProgressBarColor)}
+                  aria-label={t('进度条颜色')} style={{ fontSize: 12 }}>
+                  <option value="orange">{t('橙色进度条')}</option>
+                  <option value="navy">{t('深蓝进度条')}</option>
+                  <option value="white">{t('白色进度条')}</option>
+                  <option value="yellow">{t('黄色进度条')}</option>
+                </select>
+              </label>
+            )}
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               {t('品牌边框')}
               <select value={frameBorder}
@@ -1629,7 +1660,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       // (over captions/logo, as in the export).
                       position: 'absolute', left: 0, width: '40%',
                       height: '0.8%', minHeight: 2,
-                      background: '#f97316', pointerEvents: 'none',
+                      background: { orange: '#f97316', navy: '#0b1f3a', white: '#ffffff', yellow: '#ffe600' }[progressBarColor], pointerEvents: 'none',
                       ...(progressBar === 'top' ? { top: 0 } : { bottom: 0 }),
                     }} />
                   )}
@@ -1651,6 +1682,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('描述你想生成的内容')} aria-label={t('描述')} />
+      {isMotion && (
+        <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+          <input type="checkbox" checked={allRatios} disabled={busy}
+            onChange={(e) => setAllRatios(e.target.checked)} />
+          {t('渲染全部尺寸')}
+          <small>{t('依次渲染 9:16、4:5、1:1、16:9；每个尺寸按名称加入素材池')}</small>
+        </label>
+      )}
       <button type="button" disabled={busy || !selected || (isMotion ? motionScenes.length === 0 : !prompt.trim())} onClick={() => void generate()}>
         {busy ? t('正在生成…') : t('生成')}
       </button>
