@@ -215,6 +215,8 @@ export interface MotionVideoRequest {
   grain: MotionGrain;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
+  /** Burn a scene counter (e.g. 2/5) at the top left (default false). */
+  sceneCounter: boolean;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -284,6 +286,8 @@ export function buildMotionAss(args: {
   transitionSeconds?: number;
   /** Output resolution; caption metrics scale with the frame. */
   quality?: MotionQuality;
+  /** Also burn a scene counter (2/5) top-left, caption or not. */
+  sceneCounter?: boolean;
 }): string | null {
   const { width, height } = motionDimensions(args.ratio, args.quality);
   const overlap = args.transitionSeconds ?? MOTION_CROSSFADE_SECONDS;
@@ -292,13 +296,20 @@ export function buildMotionAss(args: {
   const events: string[] = [];
   args.captions.forEach((caption, i) => {
     const text = caption ? escapeAssText(caption) : '';
-    if (!text) return;
     const start = starts[i] + (i === 0 ? 0 : overlap / 2);
     const end = i === args.captions.length - 1
       ? total
       : starts[i + 1] + overlap / 2;
-    events.push(
-      `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
+    if (text) {
+      events.push(
+        `Dialogue: 0,${assTime(start)},${assTime(end)},Caption,,0,0,0,,${text}`);
+    }
+    if (args.sceneCounter) {
+      // List-video cue (2/5): same timing boundaries as the caption, so
+      // it flips mid-crossfade with the scene it counts.
+      events.push(
+        `Dialogue: 1,${assTime(start)},${assTime(end)},SceneCounter,,0,0,0,,${i + 1}/${args.captions.length}`);
+    }
   });
   if (events.length === 0) return null;
   const sizeFactor = { small: 0.05, medium: 0.07, large: 0.09 }[args.captionSize ?? 'medium'];
@@ -333,6 +344,11 @@ export function buildMotionAss(args: {
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
+    // Counter badge: white bold on an opaque black box (BorderStyle 3,
+    // outline = box padding), top-left clear of the default logo corner.
+    ...(args.sceneCounter
+      ? [`Style: SceneCounter,Cairo,${Math.round(width * 0.045)},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,3,${Math.max(4, Math.round(width * 0.012))},0,7,${Math.round(width * 0.04)},${Math.round(width * 0.04)},${Math.round(height * 0.03)},1`]
+      : []),
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -436,6 +452,12 @@ function parseVoiceNormalize(value: unknown): boolean {
 function parseAudioFade(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
+  return value;
+}
+
+function parseSceneCounter(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('sceneCounter must be a boolean');
   return value;
 }
 
@@ -659,6 +681,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     vignette: parseVignette(b.vignette),
     grain: parseGrain(b.grain),
     progressBar: parseProgressBar(b.progressBar),
+    sceneCounter: parseSceneCounter(b.sceneCounter),
     totalSeconds,
   };
 }
@@ -974,6 +997,7 @@ export async function renderMotionSequence(args: {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  sceneCounter?: boolean;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -986,6 +1010,7 @@ export async function renderMotionSequence(args: {
     captionBoxed: args.captionBoxed,
     captionColor: args.captionColor,
     transitionSeconds: overlap,
+    sceneCounter: args.sceneCounter,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -1156,6 +1181,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            sceneCounter: request.sceneCounter,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -1189,6 +1215,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            sceneCounter: request.sceneCounter,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

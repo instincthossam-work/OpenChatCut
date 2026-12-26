@@ -65,6 +65,8 @@ export interface MotionDraft {
   grain: MotionGrain;
   /** Playback progress bar on the finished clip. */
   progressBar: MotionProgressBar;
+  /** Burn a scene counter (e.g. 2/5) at the top left. */
+  sceneCounter: boolean;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -100,7 +102,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false,
   };
 }
 
@@ -193,6 +195,7 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.grain as MotionGrain) : base.grain,
     progressBar: PROGRESS_BARS.includes(d.progressBar as MotionProgressBar)
       ? (d.progressBar as MotionProgressBar) : base.progressBar,
+    sceneCounter: d.sceneCounter === true,
   };
 }
 
@@ -239,6 +242,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     vignette: draft.vignette,
     grain: draft.grain,
     progressBar: draft.progressBar,
+    sceneCounter: draft.sceneCounter,
   };
 }
 
