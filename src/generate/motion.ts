@@ -94,6 +94,8 @@ export interface SubmitMotionVideoArgs {
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
   frameBorder?: MotionFrameBorder;
+  /** Mirror the stills horizontally (selfie fix). */
+  flipHorizontal?: boolean;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter?: boolean;
   /** Brand text burned top-center for the whole clip (e.g. @handle). */
@@ -155,6 +157,7 @@ export async function submitMotionVideo(
       grain: args.grain,
       progressBar: args.progressBar,
       frameBorder: args.frameBorder,
+      flipHorizontal: args.flipHorizontal,
       sceneCounter: args.sceneCounter,
       brandText: args.brandText?.trim() || undefined,
       hookText: args.hookText?.trim() || undefined,
