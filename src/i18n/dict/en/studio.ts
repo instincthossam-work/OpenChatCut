@@ -220,4 +220,6 @@ export default {
   '无进度条': 'No progress bar',
   '底部进度条': 'Progress bar at bottom',
   '顶部进度条': 'Progress bar at top',
+  '显示场景编号': 'Show scene number',
+  '在左上角显示当前场景编号，例如 2/5': 'Shows the current scene number at the top left, like 2/5',
 };
