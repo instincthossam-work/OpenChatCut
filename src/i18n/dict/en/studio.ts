@@ -222,4 +222,6 @@ export default {
   '顶部进度条': 'Progress bar at top',
   '显示场景编号': 'Show scene number',
   '在左上角显示当前场景编号，例如 2/5': 'Shows the current scene number at the top left, like 2/5',
+  '品牌文字': 'Brand text',
+  '在顶部居中显示，例如账号名；留空则不显示': 'Burned top-center for the whole clip, like your handle; leave empty for none',
 };

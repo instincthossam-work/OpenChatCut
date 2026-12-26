@@ -131,6 +131,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [progressBar, setProgressBar] =
     useState<MotionProgressBar>(initialDraft.progressBar);
   const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
+  const [brandText, setBrandText] = useState(initialDraft.brandText);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -148,7 +149,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
-      sceneCounter,
+      sceneCounter, brandText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -156,7 +157,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -177,6 +178,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
     setProgressBar(draft.progressBar); setSceneCounter(draft.sceneCounter);
+    setBrandText(draft.brandText);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -189,7 +191,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
-    sceneCounter,
+    sceneCounter, brandText,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -542,7 +544,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1137,6 +1139,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('显示场景编号')}
               <small>{t('在左上角显示当前场景编号，例如 2/5')}</small>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('品牌文字')}
+              <input type="text" value={brandText} maxLength={60}
+                onChange={(e) => setBrandText(e.target.value)}
+                placeholder="@premiumai.store" dir="auto"
+                aria-label={t('品牌文字')} style={{ fontSize: 12, width: 150 }} />
+              <small>{t('在顶部居中显示，例如账号名；留空则不显示')}</small>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1395,6 +1405,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       fontSize: '4.5cqw', lineHeight: 1.2,
                       padding: '0.1em 0.35em', pointerEvents: 'none',
                     }}>{previewIndex + 1}/{motionScenes.length}</div>
+                  )}
+                  {brandText.trim() && (
+                    <div aria-hidden dir="auto" style={{
+                      // Brand text as burned top-center in the export.
+                      position: 'absolute', top: '3%', left: 0, right: 0,
+                      textAlign: 'center', color: 'rgba(255,255,255,0.75)',
+                      fontWeight: 700, fontSize: '4cqw', lineHeight: 1.2,
+                      textShadow: '0 0 0.12em rgba(0,0,0,0.8), 0 0.03em 0.08em rgba(0,0,0,0.8)',
+                      pointerEvents: 'none',
+                    }}>{brandText.trim()}</div>
                   )}
                   {progressBar !== 'none' && (
                     <div aria-hidden style={{

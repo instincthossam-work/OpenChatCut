@@ -67,6 +67,8 @@ export interface MotionDraft {
   progressBar: MotionProgressBar;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter: boolean;
+  /** Brand text burned top-center for the whole clip (empty = none). */
+  brandText: string;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -91,6 +93,7 @@ const VIGNETTES: MotionVignette[] = ['none', 'light', 'strong'];
 const GRAINS: MotionGrain[] = ['none', 'light', 'strong'];
 const PROGRESS_BARS: MotionProgressBar[] = ['none', 'bottom', 'top'];
 const CAPTION_MAX = 280;
+const BRAND_TEXT_MAX = 60;
 const SCRIPT_MAX = 8000;
 
 export function emptyMotionDraft(): MotionDraft {
@@ -102,7 +105,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false,
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '',
   };
 }
 
@@ -196,6 +199,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     progressBar: PROGRESS_BARS.includes(d.progressBar as MotionProgressBar)
       ? (d.progressBar as MotionProgressBar) : base.progressBar,
     sceneCounter: d.sceneCounter === true,
+    brandText: typeof d.brandText === 'string'
+      ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
   };
 }
 
@@ -243,6 +248,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     grain: draft.grain,
     progressBar: draft.progressBar,
     sceneCounter: draft.sceneCounter,
+    brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
   };
 }
 

@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false,
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -139,6 +139,21 @@ assert.ok(assCounter?.includes('Dialogue: 1,0:00:01.75,0:00:03.50,SceneCounter,,
 assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], sceneCounter: false }),
   assDefault, 'counter off equals the original ASS');
 assert.ok(!assDefault?.includes('SceneCounter'), 'no counter style by default');
+// Brand text: parsed (whitespace collapsed), burns one top-center event
+// for the whole clip even with no captions, empty keeps ASS identical.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', brandText: '  @premiumai.store\n ',
+}).brandText, '@premiumai.store');
+const assBrand = buildMotionAss({
+  captions: [undefined, undefined], ratio: '9:16', sceneSeconds: [2, 2],
+  brandText: '@premiumai.store',
+});
+assert.ok(assBrand?.includes('Style: BrandText,Cairo,29,'), assBrand); // 720*0.04
+assert.ok(assBrand?.includes(',1,4,0,8,43,43,38,1'), assBrand);
+assert.ok(assBrand?.includes('Dialogue: 1,0:00:00.00,0:00:03.50,BrandText,,0,0,0,,@premiumai.store'), assBrand);
+assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], brandText: '  ' }),
+  assDefault, 'empty brand text equals the original ASS');
+assert.ok(!assDefault?.includes('BrandText'), 'no brand style by default');
 
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
@@ -184,6 +199,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', progressBar: 'side' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
+  { src: '/media/uploads/hero.png', brandText: 42 },
+  { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -1321,6 +1338,32 @@ try {
     assert.ok(badge.white > 30, `counter digits at ${at}s ${badge.white}`);
   }
   assert.equal(badgePixels('0.5', 1170).black, 0, 'counter leaves bottom-left clean');
+  // Real brand-text render: no captions — semi-opaque white handle must
+  // sit top-center in the first and last scene, bottom-center clean.
+  const brandOut = join(dir, 'brand.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+    ],
+    outputPath: brandOut, durationSeconds: 2, ratio: '9:16',
+    brandText: '@premiumai.store',
+  });
+  const brandPixels = (at: string, y: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', brandOut, '-frames:v', '1',
+      '-vf', `crop=440:110:140:${y},format=rgb24`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let bright = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) {
+      if (raw[i] > 150 && raw[i + 1] > 150 && raw[i + 2] > 150) bright++;
+    }
+    return bright;
+  };
+  for (const at of ['0.5', '3']) {
+    assert.ok(brandPixels(at, 0) > 100, `brand text top-center at ${at}s ${brandPixels(at, 0)}`);
+  }
+  assert.equal(brandPixels('0.5', 1170), 0, 'brand text leaves bottom-center clean');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
