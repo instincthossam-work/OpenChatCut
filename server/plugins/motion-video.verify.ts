@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -169,6 +169,28 @@ assert.ok(assHook?.includes('Dialogue: 2,0:00:00.00,0:00:01.75,HookText,,0,0,0,,
 assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], hookText: '  ' }),
   assDefault, 'empty hook text equals the original ASS');
 assert.ok(!assDefault?.includes('HookText'), 'no hook style by default');
+// CTA: parsed (whitespace collapsed), burns orange-boxed above captions
+// over the last scene only (from crossfade midpoint), empty = original.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', ctaText: '  تابعنا\nوابعتلنا واتساب  ',
+}).ctaText, 'تابعنا وابعتلنا واتساب');
+const assCta = buildMotionAss({
+  captions: [undefined, undefined], ratio: '9:16', sceneSeconds: [2, 2],
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assCta?.includes('Style: CtaText,Cairo,47,'), assCta); // 720*0.065
+assert.ok(assCta?.includes('&H001A7AFF'), assCta); // orange box
+assert.ok(assCta?.includes(',3,12,0,2,58,58,230,1'), assCta); // 1280*0.18
+assert.ok(assCta?.includes('Dialogue: 2,0:00:01.75,0:00:03.50,CtaText,,0,0,0,,تابعنا وابعتلنا واتساب'), assCta);
+// Single scene: second half only, so it never fights the hook.
+const assCtaSingle = buildMotionAss({
+  captions: [undefined], ratio: '9:16', sceneSeconds: [4],
+  ctaText: 'تابعنا',
+});
+assert.ok(assCtaSingle?.includes('Dialogue: 2,0:00:02.00,0:00:04.00,CtaText'), assCtaSingle);
+assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], ctaText: '  ' }),
+  assDefault, 'empty CTA equals the original ASS');
+assert.ok(!assDefault?.includes('CtaText'), 'no CTA style by default');
 
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
@@ -218,6 +240,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
   { src: '/media/uploads/hero.png', hookText: 42 },
   { src: '/media/uploads/hero.png', hookText: 'x'.repeat(81) },
+  { src: '/media/uploads/hero.png', ctaText: 42 },
+  { src: '/media/uploads/hero.png', ctaText: 'x'.repeat(81) },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -1410,6 +1434,34 @@ try {
   const hookSecond = hookPixels('3');
   assert.equal(hookSecond.black, 0, 'hook gone in second scene');
   assert.equal(hookSecond.white, 0, 'hook glyphs gone in second scene');
+  // Real CTA render: no captions — orange box above caption zone in the
+  // last scene only, absent in the first.
+  const ctaOut = join(dir, 'cta.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+    ],
+    outputPath: ctaOut, durationSeconds: 2, ratio: '9:16',
+    ctaText: 'تابعنا وابعتلنا واتساب',
+  });
+  const ctaPixels = (at: string) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', ctaOut, '-frames:v', '1',
+      '-vf', 'crop=560:220:80:850,format=rgb24', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let orange = 0; let white = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) {
+      if (raw[i] > 200 && raw[i + 1] > 70 && raw[i + 1] < 170 && raw[i + 2] < 80) orange++;
+      if (raw[i] > 200 && raw[i + 1] > 200 && raw[i + 2] > 200) white++;
+    }
+    return { orange, white };
+  };
+  const ctaFirst = ctaPixels('0.5');
+  assert.equal(ctaFirst.orange, 0, 'CTA absent in first scene');
+  const ctaLast = ctaPixels('3');
+  assert.ok(ctaLast.orange > 3000, `CTA orange box last scene ${ctaLast.orange}`);
+  assert.ok(ctaLast.white > 200, `CTA glyphs last scene ${ctaLast.white}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
