@@ -52,6 +52,7 @@ export type MotionFrameRate = (typeof MOTION_FRAME_RATES)[number];
 export const MOTION_MAX_CAPTION_CHARS = 280;
 /** Brand text burned top-center for the whole clip (e.g. @handle). */
 export const MOTION_MAX_BRAND_TEXT_CHARS = 60;
+export const MOTION_MAX_HOOK_TEXT_CHARS = 80;
 export const MOTION_DEFAULT_MUSIC_VOLUME = 0.15;
 /** Voice gain: 1 = as recorded (original); up to 1.5 boosts quiet TTS. */
 export const MOTION_DEFAULT_VOICE_VOLUME = 1;
@@ -221,6 +222,8 @@ export interface MotionVideoRequest {
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
   brandText: string;
+  /** Big hook title burned center-screen over the first scene (empty = none). */
+  hookText: string;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -294,6 +297,8 @@ export function buildMotionAss(args: {
   sceneCounter?: boolean;
   /** Brand text burned top-center for the whole clip, caption or not. */
   brandText?: string;
+  /** Big hook title burned center-screen over the first scene only. */
+  hookText?: string;
 }): string | null {
   const { width, height } = motionDimensions(args.ratio, args.quality);
   const overlap = args.transitionSeconds ?? MOTION_CROSSFADE_SECONDS;
@@ -317,6 +322,14 @@ export function buildMotionAss(args: {
         `Dialogue: 1,${assTime(start)},${assTime(end)},SceneCounter,,0,0,0,,${i + 1}/${args.captions.length}`);
     }
   });
+  const hook = args.hookText ? escapeAssText(args.hookText.replace(/\s+/g, ' ')) : '';
+  if (hook && args.captions.length > 0) {
+    // First scene only: the opening hook that stops the scroll, gone
+    // by the crossfade midpoint into scene two (or clip end if single).
+    const hookEnd = args.captions.length > 1 ? starts[1] + overlap / 2 : total;
+    events.push(
+      `Dialogue: 2,${assTime(0)},${assTime(hookEnd)},HookText,,0,0,0,,${hook}`);
+  }
   const brand = args.brandText ? escapeAssText(args.brandText.replace(/\s+/g, ' ')) : '';
   if (brand) {
     // One event for the whole clip, above captions/counter layer order
@@ -364,6 +377,11 @@ export function buildMotionAss(args: {
       : []),
     // Brand text: semi-opaque white bold with a dark outline, top-center
     // clear of the counter (top-left) and default logo corner (top-right).
+    // Hook title: large white bold on an opaque black box, centered so
+    // it reads over any still and clear of captions/brand/counter.
+    ...(hook
+      ? [`Style: HookText,Cairo,${Math.round(width * 0.085)},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,3,${Math.max(6, Math.round(width * 0.018))},0,5,${Math.round(width * 0.08)},${Math.round(width * 0.08)},0,1`]
+      : []),
     ...(brand
       ? [`Style: BrandText,Cairo,${Math.round(width * 0.04)},&H40FFFFFF,&H000000FF,&H80000000,&H80000000,-1,0,0,0,100,100,0,0,1,${Math.max(2, Math.round(width * 0.005))},0,8,${Math.round(width * 0.06)},${Math.round(width * 0.06)},${Math.round(height * 0.03)},1`]
       : []),
@@ -487,6 +505,16 @@ function parseBrandText(value: unknown): string {
   const text = value.replace(/\s+/g, ' ').trim();
   if (text.length > MOTION_MAX_BRAND_TEXT_CHARS) {
     throw new Error(`brandText must be at most ${MOTION_MAX_BRAND_TEXT_CHARS} characters`);
+  }
+  return text;
+}
+
+function parseHookText(value: unknown): string {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new Error('hookText must be a string');
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (text.length > MOTION_MAX_HOOK_TEXT_CHARS) {
+    throw new Error(`hookText must be at most ${MOTION_MAX_HOOK_TEXT_CHARS} characters`);
   }
   return text;
 }
@@ -713,6 +741,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     progressBar: parseProgressBar(b.progressBar),
     sceneCounter: parseSceneCounter(b.sceneCounter),
     brandText: parseBrandText(b.brandText),
+    hookText: parseHookText(b.hookText),
     totalSeconds,
   };
 }
@@ -1030,6 +1059,7 @@ export async function renderMotionSequence(args: {
   progressBar?: MotionProgressBar;
   sceneCounter?: boolean;
   brandText?: string;
+  hookText?: string;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1044,6 +1074,7 @@ export async function renderMotionSequence(args: {
     transitionSeconds: overlap,
     sceneCounter: args.sceneCounter,
     brandText: args.brandText,
+    hookText: args.hookText,
   });
   // The ASS file lives in its own temp dir and ffmpeg runs there, so the
   // filter references a bare filename — no path escaping on any platform.
@@ -1216,6 +1247,7 @@ export function motionVideoPlugin(): Plugin {
             progressBar: request.progressBar,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
+            hookText: request.hookText,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -1251,6 +1283,7 @@ export function motionVideoPlugin(): Plugin {
             progressBar: request.progressBar,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
+            hookText: request.hookText,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,
