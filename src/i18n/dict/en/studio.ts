@@ -223,5 +223,7 @@ export default {
   '显示场景编号': 'Show scene number',
   '在左上角显示当前场景编号，例如 2/5': 'Shows the current scene number at the top left, like 2/5',
   '品牌文字': 'Brand text',
+  '开头标题': 'Hook title',
+  '仅在第一个场景居中大字显示；留空则不显示': 'Shown large and centered on the first scene only; leave empty to hide',
   '在顶部居中显示，例如账号名；留空则不显示': 'Burned top-center for the whole clip, like your handle; leave empty for none',
 };
