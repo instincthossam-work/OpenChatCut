@@ -64,6 +64,18 @@ export const MOTION_CAPTION_POSITIONS = ['bottom', 'middle', 'top'] as const;
 export type MotionCaptionPosition = (typeof MOTION_CAPTION_POSITIONS)[number];
 export const MOTION_CAPTION_COLORS = ['white', 'yellow', 'orange', 'navy'] as const;
 export type MotionCaptionColor = (typeof MOTION_CAPTION_COLORS)[number];
+/** Burned-caption outline strength (normal = the original outline, so
+ * the default ASS style is byte-identical). The factor scales the
+ * font-derived outline width (plain fontSize/12, boxed fontSize/8 —
+ * boxed uses the outline width as box padding), so it tracks caption
+ * size and output resolution like the original. At 720 wide, medium
+ * captions: plain 2/4/7px, boxed 3/6/11px. Captions only — counter,
+ * brand, hook and CTA styles keep their own outline widths. */
+export const MOTION_CAPTION_OUTLINES = ['light', 'normal', 'strong'] as const;
+export type MotionCaptionOutline = (typeof MOTION_CAPTION_OUTLINES)[number];
+export const MOTION_CAPTION_OUTLINE_FACTORS: Record<MotionCaptionOutline, number> = {
+  light: 0.5, normal: 1, strong: 1.75,
+};
 /** Scene-join look; every kind keeps the same crossfade overlap/timing. */
 export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
 export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
@@ -291,6 +303,7 @@ export interface MotionVideoRequest {
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
+  captionOutline: MotionCaptionOutline;
   /** How scenes join (default fade, the original crossfade). */
   transition: MotionTransition;
   /** Join overlap speed (default normal = the original 0.5s). */
@@ -406,6 +419,7 @@ export function buildMotionAss(args: {
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  captionOutline?: MotionCaptionOutline;
   /** Join overlap seconds (default the original 0.5s). */
   transitionSeconds?: number;
   /** Output resolution; caption metrics scale with the frame. */
@@ -486,9 +500,11 @@ export function buildMotionAss(args: {
     navy: { primary: '&H003A1F0B', outlineColour: '&H00FFFFFF' },
   }[args.captionColor ?? 'white'];
   const borderStyle = boxed ? 3 : 1;
-  const outline = boxed
+  const baseOutline = boxed
     ? Math.max(4, Math.round(fontSize / 8))
     : Math.max(2, Math.round(fontSize / 12));
+  const outline = Math.max(1, Math.round(
+    baseOutline * MOTION_CAPTION_OUTLINE_FACTORS[args.captionOutline ?? 'normal']));
   return [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -909,6 +925,15 @@ function parseCaptionColor(value: unknown): MotionCaptionColor {
   return color;
 }
 
+export function parseCaptionOutline(value: unknown): MotionCaptionOutline {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const outline = String(value) as MotionCaptionOutline;
+  if (!MOTION_CAPTION_OUTLINES.includes(outline)) {
+    throw new Error(`captionOutline must be one of ${MOTION_CAPTION_OUTLINES.join(', ')}`);
+  }
+  return outline;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -958,6 +983,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionPosition: parseCaptionPosition(b.captionPosition),
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
     captionColor: parseCaptionColor(b.captionColor),
+    captionOutline: parseCaptionOutline(b.captionOutline),
     transition: parseTransition(b.transition),
     transitionSpeed,
     logoSrc: parseLogoSrc(b.logoSrc),
@@ -1357,6 +1383,7 @@ export async function renderMotionSequence(args: {
   captionPosition?: MotionCaptionPosition;
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
+  captionOutline?: MotionCaptionOutline;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   logoPath?: string;
@@ -1394,6 +1421,7 @@ export async function renderMotionSequence(args: {
     captionPosition: args.captionPosition,
     captionBoxed: args.captionBoxed,
     captionColor: args.captionColor,
+    captionOutline: args.captionOutline,
     transitionSeconds: overlap,
     sceneCounter: args.sceneCounter,
     brandText: args.brandText,
@@ -1575,6 +1603,7 @@ export function motionVideoPlugin(): Plugin {
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
+            captionOutline: request.captionOutline,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             logoPath,
@@ -1622,6 +1651,7 @@ export function motionVideoPlugin(): Plugin {
             captionPosition: request.captionPosition,
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
+            captionOutline: request.captionOutline,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             hasLogo: Boolean(logoPath),

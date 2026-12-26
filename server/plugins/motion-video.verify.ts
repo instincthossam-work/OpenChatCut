@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -123,6 +123,48 @@ const assNavyBoxed = buildMotionAss({
 });
 assert.ok(assNavyBoxed?.includes(',50,&H003A1F0B,&H000000FF,&H00FFFFFF,'), assNavyBoxed);
 assert.ok(assDefault?.includes(',50,&H00FFFFFF,&H000000FF,&H00000000,'), assDefault);
+// Caption outline: parsed (default normal), normal ASS byte-identical
+// to the original, light/strong scale the font-derived outline width
+// (720 wide medium, font 50: plain base 4 -> 2/4/7, boxed base 6 ->
+// 3/6/11 where the outline width is the box padding).
+for (const captionOutline of ['light', 'normal', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionOutline,
+  }).captionOutline, captionOutline);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionOutline: 'normal',
+}), assDefault, 'normal outline equals the original ASS');
+const assOutlineLight = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionOutline: 'light',
+});
+assert.ok(assOutlineLight?.includes(',1,2,0,2,43,43,115,1'), assOutlineLight);
+const assOutlineStrong = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionOutline: 'strong',
+});
+assert.ok(assOutlineStrong?.includes(',1,7,0,2,43,43,115,1'), assOutlineStrong);
+for (const [captionOutline, outline] of [
+  ['light', 3], ['normal', 6], ['strong', 11],
+] as const) {
+  const assBoxedOutline = buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+    captionBoxed: true, captionOutline,
+  });
+  assert.ok(assBoxedOutline?.includes(`,3,${outline},0,2,43,43,115,1`),
+    `${captionOutline} boxed outline ${outline}: ${assBoxedOutline}`);
+}
+// Outline strength touches the caption style only: counter, brand,
+// hook and CTA keep their original outline widths under strong.
+const assStrongAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionOutline: 'strong', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assStrongAll?.includes(',3,9,0,7,29,29,38,1'), 'counter outline unchanged');
+assert.ok(assStrongAll?.includes(',1,4,0,8,43,43,38,1'), 'brand outline unchanged');
+assert.ok(assStrongAll?.includes(',3,13,0,5,58,58,0,1'), 'hook outline unchanged');
+assert.ok(assStrongAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA outline unchanged');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -223,6 +265,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { src: '/media/uploads/hero.png', captionColor: 'pink' },
+  { src: '/media/uploads/hero.png', captionOutline: 'huge' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -1976,6 +2019,32 @@ try {
   const ctaLast = ctaPixels('3');
   assert.ok(ctaLast.orange > 3000, `CTA orange box last scene ${ctaLast.orange}`);
   assert.ok(ctaLast.white > 200, `CTA glyphs last scene ${ctaLast.white}`);
+  // Real caption-outline renders: white caption on a white still, so
+  // the only dark pixels in the caption band are the black outline —
+  // strong must lay down far more of them than light.
+  const whiteImg = join(dir, 'white.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=white:size=800x800',
+    '-frames:v', '1', whiteImg], { stdio: 'ignore' });
+  const outlineDarkPixels = async (captionOutline: 'light' | 'strong') => {
+    const out = join(dir, `outline-${captionOutline}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: whiteImg, motion: 'static', caption: 'حدّ الترجمة القوي بيبان' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionOutline,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=720:320:0:960,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    let dark = 0;
+    for (const px of raw) if (px < 60) dark++;
+    return dark;
+  };
+  const outlineLight = await outlineDarkPixels('light');
+  const outlineStrong = await outlineDarkPixels('strong');
+  assert.ok(outlineLight > 200, `light outline dark pixels ${outlineLight}`);
+  assert.ok(outlineStrong > outlineLight * 1.4,
+    `strong outline dark pixels ${outlineStrong} vs light ${outlineLight}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
