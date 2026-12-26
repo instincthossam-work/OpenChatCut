@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -217,6 +217,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
   { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
+  { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -375,6 +376,28 @@ const delayNone = motionSequenceFilter({
 });
 assert.ok(!delayNone.includes('adelay'), 'no delay adds no filter');
 assert.equal(delayNone, speedNormal, 'no-delay filter byte-identical to default');
+// Music start: parsed for every preset, skip trims the intro then
+// aloops the remainder (loop never replays the intro) with an apad
+// guard, start adds no filter at all.
+for (const musicStart of ['start', 'skip5', 'skip15', 'skip30'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicStart,
+  }).musicStart, musicStart);
+}
+const skipFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicStart: 'skip15', musicDucking: true,
+});
+assert.ok(skipFilter.includes(
+  'aresample=44100,atrim=start=15.000,asetpts=N/SR/TB,aloop=loop=-1:size=2147483647,apad,atrim=0:4.000'),
+  skipFilter);
+assert.ok(skipFilter.includes('sidechaincompress'), 'skip works under ducking');
+const startFilter = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'start',
+});
+assert.ok(!startFilter.includes('aloop'), 'from-the-start adds no filter');
+assert.equal(startFilter, musOnly, 'from-the-start filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -1232,6 +1255,38 @@ try {
   assert.ok(segPeak(delayOut, 2.5, 2.9) > 1000,
     `delayed tone still sounding, peak ${segPeak(delayOut, 2.5, 2.9)}`);
   assert.ok(segPeak(burstRawOut, 2.5, 2.9) < 100, 'raw silent where delayed sounds');
+  // Real music-start render: 3s silence then 3s tone as the bed on a
+  // 7s clip at full volume. skip5 lands 2s into the tone, so the head
+  // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
+  // (a plain loop would replay the silent intro there). From the
+  // start the head is the silent intro. Skipping past the end of a
+  // short track renders silence instead of hanging.
+  const musicBed = join(dir, 'music-bed.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=880:duration=3',
+    '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', musicBed], { stdio: 'ignore' });
+  const musicOut = async (musicStart: 'start' | 'skip5' | 'skip30', name: string) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: musicBed, musicVolume: 1, musicStart,
+      outputPath: out, durationSeconds: 7, ratio: '9:16',
+    });
+    return out;
+  };
+  const skipOut = await musicOut('skip5', 'music-skip5.mp4');
+  const fromStartOut = await musicOut('start', 'music-from-start.mp4');
+  const pastEndOut = await musicOut('skip30', 'music-past-end.mp4');
+  assert.ok(segPeak(skipOut, 0.2, 0.9) > 1000,
+    `skipped intro, tone at head, peak ${segPeak(skipOut, 0.2, 0.9)}`);
+  assert.ok(segPeak(skipOut, 5.5, 6.5) > 1000,
+    `remainder loops without intro, peak ${segPeak(skipOut, 5.5, 6.5)}`);
+  assert.ok(segPeak(fromStartOut, 0.2, 0.9) < 100,
+    `from-start head is silent intro, peak ${segPeak(fromStartOut, 0.2, 0.9)}`);
+  assert.ok(segPeak(pastEndOut, 0.2, 6.5) < 100,
+    `skip past end is silence, peak ${segPeak(pastEndOut, 0.2, 6.5)}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
