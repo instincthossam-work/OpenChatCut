@@ -46,6 +46,14 @@ assert.equal(captionPreviewStyle({
   captionBoxed: false, captionColor: 'yellow',
 }).color, '#FFE600');
 
+// 4:5 feed portrait preview mirrors the 720x900 render frame.
+const feed = captionPreviewStyle({
+  ratio: '4:5', captionSize: 'medium', captionPosition: 'bottom',
+  captionBoxed: false, captionColor: 'white',
+});
+assert.equal(feed.aspectRatio, '720 / 900');
+assert.equal(feed.marginVCqw, 11.25, '9% of 900 height = 11.25% of 720 width');
+
 assert.equal(pickCaptionPreviewText(['', '  ', 'أول ترجمة', 'تانية'], 'مثال'), 'أول ترجمة');
 assert.equal(pickCaptionPreviewText([], 'مثال'), 'مثال');
 assert.equal(pickCaptionPreviewText([undefined, ''], 'مثال'), 'مثال');

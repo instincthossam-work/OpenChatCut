@@ -985,6 +985,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             <select value={motionRatio} onChange={(e) => setMotionRatio(e.target.value as MotionRatio)}
               aria-label={t('视频尺寸')}>
               <option value="9:16">9:16</option>
+              <option value="4:5">4:5</option>
               <option value="16:9">16:9</option>
               <option value="1:1">1:1</option>
             </select>
@@ -1200,7 +1201,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 </div>
                 <div role="img" aria-label={t('字幕预览')} style={{
                   position: 'relative', overflow: 'hidden', borderRadius: 8,
-                  width: motionRatio === '9:16' ? 150 : 240, maxWidth: '100%',
+                  width: motionRatio === '9:16' ? 150 : motionRatio === '4:5' ? 190 : 240,
+                  maxWidth: '100%',
                   aspectRatio: preview.aspectRatio,
                   containerType: 'inline-size',
                   background: imageFit === 'bars' && previewScene?.src
