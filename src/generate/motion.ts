@@ -34,6 +34,8 @@ export type MotionVignette = 'none' | 'light' | 'strong';
 export type MotionGrain = 'none' | 'light' | 'strong';
 /** Playback progress bar on the finished clip (none = no bar). */
 export type MotionProgressBar = 'none' | 'bottom' | 'top';
+/** Brand frame border around the finished clip (none = no border). */
+export type MotionFrameBorder = 'none' | 'orange' | 'navy' | 'white';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -91,6 +93,7 @@ export interface SubmitMotionVideoArgs {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  frameBorder?: MotionFrameBorder;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter?: boolean;
   /** Brand text burned top-center for the whole clip (e.g. @handle). */
@@ -151,6 +154,7 @@ export async function submitMotionVideo(
       vignette: args.vignette,
       grain: args.grain,
       progressBar: args.progressBar,
+      frameBorder: args.frameBorder,
       sceneCounter: args.sceneCounter,
       brandText: args.brandText?.trim() || undefined,
       hookText: args.hookText?.trim() || undefined,
