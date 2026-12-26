@@ -165,7 +165,7 @@ export function WidgetCard({ fields, title, submitLabel, messagePrefix, persiste
             )}
 
             {f.kind === 'text' && (
-              <textarea
+              <textarea dir="auto"
                 className="cc-widget-text-input"
                 aria-label={f.label}
                 disabled={submitted}

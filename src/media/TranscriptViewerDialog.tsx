@@ -116,8 +116,8 @@ export function TranscriptViewerDialog({ asset, entries, onClose, onStep }: Tran
         {paragraphs.length === 0
           ? <p className="cc-transcript-viewer-empty">{t('暂无文字稿')}</p>
           : paragraphs.map((paragraph, i) => (
-            <p key={`${paragraph.start}-${i}`} className="cc-transcript-viewer-paragraph">
-              <span className="cc-transcript-viewer-time">{transcriptTimestamp(paragraph.start)}</span>
+            <p key={`${paragraph.start}-${i}`} dir="auto" className="cc-transcript-viewer-paragraph">
+              <span dir="ltr" className="cc-transcript-viewer-time">{transcriptTimestamp(paragraph.start)}</span>
               {paragraph.text}
             </p>
           ))}

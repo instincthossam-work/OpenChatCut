@@ -136,7 +136,7 @@ export function CaptionInspectorControls({ selection, onUpdate }: CaptionInspect
   return (
     <div className="cc-insp-groups" data-caption-inspector="true">
       <div className="cc-insp-section">{t('文字')}</div>
-      <textarea className="cc-cap-input cc-cap-textarea" value={target.cue.text}
+      <textarea dir="auto" className="cc-cap-input cc-cap-textarea" value={target.cue.text}
         aria-label={t('字幕文字')}
         onChange={(event) => {
           const patch = captionPreviewTextPatch(captions, target, event.target.value);

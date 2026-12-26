@@ -1,11 +1,12 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { theme } from '../theme';
 import { Icon } from './icons';
 import { ExportHistory } from './ExportHistory';
 import { GenerationActivity } from './GenerationActivity';
 import { SkinPicker } from './settings/SkinPicker';
 import { loadMcpGuideDialog } from './settings/mcpGuideLoader';
-import { ALL_LOCALES, getLocale, setLocale, useT } from '../i18n/locale';
+import { ALL_LOCALES, getLocale, setLocale, useT, type Locale } from '../i18n/locale';
+import { LANGUAGE_MARKS, NATIVE_LANGUAGE_NAMES } from '../i18n/nativeLanguageNames';
 import { invokeAction, bindAction } from '../shortcuts/actionRegistry';
 import { DesktopWindowControls } from './DesktopWindowControls';
 import { TopBarIconButton } from './TopBarIconButton';
@@ -16,33 +17,67 @@ import { TopBarIconButton } from './TopBarIconButton';
 // through the thunk for either to be split.
 const McpGuideDialog = lazy(() => loadMcpGuideDialog().then((m) => ({ default: m.McpGuideDialog })));
 
-// Language switching: a direct selector (never cycles — an Arabic user must
-// not land on Chinese by pressing once). Each option is named in its own
-// language so it stays findable whatever the current UI language is.
-// First run defaults to the system language (or English) — see i18n/locale.ts.
-const LOCALE_NAMES: Record<string, string> = {
-  ar: 'العربية',
-  zh: '中文',
-  en: 'English',
-  it: 'Italiano',
-  ru: 'Русский',
-};
+/** The open language menu. Exported so a render test can read what it offers. */
+export function LanguageMenuView({ locale, translate, onPick }: {
+  locale: Locale;
+  translate: (key: string) => string;
+  onPick: (locale: Locale) => void;
+}) {
+  return (
+    <div role="menu" aria-label={translate('切换界面语言')}
+      style={{ position: 'absolute', top: 26, insetInlineEnd: 0, zIndex: 130, minWidth: 132, padding: 4, background: theme.panel, border: `0.5px solid ${theme.border}`, borderRadius: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
+      {ALL_LOCALES.map((option) => (
+        <button key={option} role="menuitemradio" aria-checked={option === locale} type="button"
+          dir="auto"
+          onClick={() => onPick(option)}
+          style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '5px 8px', background: option === locale ? theme.panelAlt : 'none', border: 'none', borderRadius: 4, cursor: 'pointer', color: option === locale ? theme.text : theme.textDim, fontSize: 12, textAlign: 'start' }}>
+          <span style={{ minWidth: 12, color: theme.accent }}>{option === locale ? '✓' : ''}</span>
+          <span>{NATIVE_LANGUAGE_NAMES[option]}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
+// Language switching: the pill shows the current language and opens a menu that
+// lists every supported language in its own script. It used to cycle to the next
+// locale on click, so a user reading Arabic landed on Chinese on the first click
+// with no way to see what the other options were. First run defaults to the
+// system language (or English) — see i18n/locale.ts.
 export function LocaleToggle() {
   const t = useT();
   const locale = getLocale();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: PointerEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
   return (
-    <select
-      className="cc-tip cc-tip-r"
-      data-tip={t('切换界面语言')}
-      aria-label={t('切换界面语言')}
-      value={locale}
-      onChange={(e) => setLocale(e.target.value as typeof locale)}
-      style={{ height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 3px', fontSize: 11, fontWeight: 600, color: theme.textDim }}>
-      {ALL_LOCALES.map((l) => (
-        <option key={l} value={l}>{LOCALE_NAMES[l]}</option>
-      ))}
-    </select>
+    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <button
+        className="cc-tip cc-tip-r"
+        data-tip={t('切换界面语言')}
+        aria-label={t('切换界面语言')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        style={{ minWidth: 30, height: 22, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 4, cursor: 'pointer', padding: '0 5px', fontSize: 11, fontWeight: 600, letterSpacing: 0.3, color: theme.textDim, display: 'grid', placeItems: 'center' }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = theme.text; e.currentTarget.style.background = theme.panelAlt; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = theme.textDim; e.currentTarget.style.background = 'none'; }}>
+        {LANGUAGE_MARKS[locale]}
+      </button>
+      {open && <LanguageMenuView locale={locale} translate={t} onPick={(option) => { setLocale(option); setOpen(false); }} />}
+    </div>
   );
 }
 
@@ -83,17 +118,25 @@ export function TopBar({ projectId, projectName, canUndo, canRedo, exporting, ex
       <span style={{ width: 1, height: 20, background: theme.border, margin: '0 4px' }} />
 
       {/* center: project title (no collaboration on local single machine, no collaborator users icon)*/}
-      <div className="cc-topbar-title" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text }}>
+      {/* In flow, not absolute: an absolutely centered title can sit under the
+          action cluster once the Arabic labels widen it (seen at 950px). As a
+          flex item with min-width:0 it shrinks and ellipsizes instead of
+          overlapping, in both directions. */}
+      <div className="cc-topbar-title" style={{ position: 'relative', flex: '1 1 0', minWidth: 0, maxWidth: 'none', display: 'flex', gap: 8, justifyContent: 'center', alignItems: 'center', fontSize: 12, color: theme.text, overflow: 'hidden' }}>
         {editing ? (
           <input autoFocus dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit}
             onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') setEditing(false); }}
             style={{ font: 'inherit', fontSize: 14, textAlign: 'center', background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.accent}`, borderRadius: 5, padding: '2px 8px', minWidth: 200 }} />
         ) : (
-          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext' }}><bdi>{projectName}</bdi></span>
+          <span onDoubleClick={() => { if (onRename) { setDraft(projectName); setEditing(true); } }} title={onRename ? t('双击重命名') : undefined} dir="auto" style={{ cursor: onRename ? 'text' : 'default', unicodeBidi: 'plaintext', minWidth: 0 }}><bdi>{projectName}</bdi></span>
         )}
       </div>
 
-      <div className="cc-topbar-actions">
+      {/* No auto margin here on purpose: the shared class carries a physical
+          margin-left:auto, which pushes towards the start in RTL and leaves a
+          gap at the end. The title above absorbs the free space instead, so the
+          cluster sits on the end edge in either direction. */}
+      <div className="cc-topbar-actions" style={{ flex: '0 0 auto' }}>
 
       {/* right: undo · redo · shortcuts · history · layout · export · avatar */}
       <TopBarIconButton icon="undo" label={t('撤销')} onClick={() => invokeAction('undo', undefined, 'toolbar')} disabled={!canUndo} />

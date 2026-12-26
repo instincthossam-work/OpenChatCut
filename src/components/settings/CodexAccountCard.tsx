@@ -130,9 +130,9 @@ function ValueRow({ label, value, href, prominent = false }: {
       <span style={valueLabel}>{label}</span>
       {href ? (
         <a href={href} target="_blank" rel="noreferrer" style={valueLink} title={value}>
-          <code style={valueCode}>{value}</code>
+          <code dir="ltr" style={valueCode}>{value}</code>
         </a>
-      ) : <code tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>}
+      ) : <code dir="ltr" tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>}
       <CopyButton value={value} />
     </div>
   );

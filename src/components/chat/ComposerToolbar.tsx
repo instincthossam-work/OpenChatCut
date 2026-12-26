@@ -89,7 +89,7 @@ export function ComposerToolbar({
           ) : (
             <Icon name="cloud" size={13} />
           )}
-          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeModel?.model ?? t('模型')}</span>
+          <span dir="ltr" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{activeModel?.model ?? t('模型')}</span>
           {contextLabel && <span style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', fontSize: 10 }}>{contextLabel}</span>}
           <Icon name="chevronDown" size={10} />
         </button>

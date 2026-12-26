@@ -65,7 +65,7 @@ export function DashboardHeaderLinks() {
       {contactOpen && (
         <div id={CONTACT_POPOVER_ID} role="dialog" aria-label={t('联系作者')} style={contactPopover}>
           <span style={contactLabel}>{t('联系作者')}</span>
-          <a href={`mailto:${AUTHOR_EMAIL}`} data-cc-titlebar-control="true" style={contactEmail}>
+          <a dir="ltr" href={`mailto:${AUTHOR_EMAIL}`} data-cc-titlebar-control="true" style={contactEmail}>
             {AUTHOR_EMAIL}
           </a>
         </div>

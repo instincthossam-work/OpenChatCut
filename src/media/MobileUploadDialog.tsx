@@ -48,7 +48,7 @@ function SessionBody({ session, imported }: { session: MobileUploadSession; impo
     <div className="cc-mobile-upload-instructions">
       <ol><li>{t('让手机与电脑连接同一 Wi-Fi')}</li><li>{t('使用手机相机扫描二维码')}</li><li>{t('选择素材，上传完成后会自动进入媒体池')}</li></ol>
       {session.urls.length > 1 && <label>{t('局域网地址')}<select value={selectedUrl} onChange={(event) => setSelectedUrl(event.target.value)}>{session.urls.map((url) => <option key={url} value={url}>{new URL(url).host}</option>)}</select></label>}
-      <div className="cc-mobile-upload-link"><code>{selectedUrl}</code><button type="button" onClick={copyLink}>{t('复制链接')}</button></div>
+      <div className="cc-mobile-upload-link"><code dir="ltr">{selectedUrl}</code><button type="button" onClick={copyLink}>{t('复制链接')}</button></div>
       <p>{seconds > 0 ? t('通道将在 {seconds} 秒后关闭', { seconds }) : t('上传通道已过期，请关闭后重试')}</p>
       <div className="cc-mobile-upload-count"><span className="cc-mobile-upload-live" />{t('已接收并导入 {n} 个素材', { n: imported })}</div>
     </div>

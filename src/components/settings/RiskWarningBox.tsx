@@ -89,7 +89,7 @@ export function RiskWarningBox({
           onChange={(e) => { void handleChange(e.target.checked); }}
           style={{ cursor: busy ? 'default' : 'pointer' }}
         />
-        <span>{t('أفهم ذلك / I understand')}</span>
+        <span>{t('我明白')}</span>
       </label>
     </div>
   );

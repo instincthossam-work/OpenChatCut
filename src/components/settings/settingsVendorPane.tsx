@@ -123,7 +123,7 @@ export function VendorPane({ page, hint, ctx }: {
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
           <span style={{ fontSize: 11, color: on ? ON : theme.textDim }}>{on ? t('已配置') : t('未配置')}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <section style={fieldCardBox}>
         {page.note && <div style={pageNote}>{t(page.note)}</div>}
@@ -155,7 +155,7 @@ function LocalModelsPane({ page, fields, ctx }: {
           {page.icon ? <Icon name={page.icon} size={18} /> : <VendorIcon vendor={page.vendor} size={18} />}
           <b style={{ fontSize: 13 }}>{t(title)}</b>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>
           {t('本地模型按需安装，索引、转写和分析都在本机完成。')}
         </div>
       </div>
@@ -413,7 +413,10 @@ function TextInput({ field, shown, reveal, configured, stagedClear, onStage }: T
   const displayValue = stagedClear ? shown : shown || field.defaultValue || '';
   return (
     <>
+      {/* Machine text: an API key, base URL or model id keeps its own LTR order
+          inside the Arabic UI. Reversed segments read as a different value. */}
       <input
+        dir="ltr"
         type={field.kind === 'secret' && !reveal ? 'password' : 'text'}
         autoComplete="off" spellCheck={false} list={listId}
         value={displayValue}
@@ -453,7 +456,7 @@ function DirectoryInput({ field, shown, stagedClear, onStage }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 7 }}>
-        <input type="text" autoComplete="off" spellCheck={false} value={shown}
+        <input dir="ltr" type="text" autoComplete="off" spellCheck={false} value={shown}
           onChange={(e) => onStage(field, e.target.value)}
           placeholder={fieldPlaceholder(field, false, stagedClear)}
           style={{ ...(stagedClear ? { ...input, border: `0.5px solid ${WARN}` } : input), minWidth: 0 }} />

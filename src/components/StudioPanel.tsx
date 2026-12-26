@@ -849,7 +849,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
           {motionScenes.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
+              <textarea dir="auto" value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
                 placeholder={t('在此粘贴脚本，每行一个场景')}
                 aria-label={t('在此粘贴脚本，每行一个场景')} style={{ fontSize: 12 }} />
               <button type="button" disabled={!motionScript.trim()}
@@ -1329,7 +1329,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
 
       <small>{t('口型同步：尚未连接任何服务，也不会在 Higgsfield 上花钱')}</small>
 
-      <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
+      <textarea dir="auto" value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3}
         placeholder={t('描述你想生成的内容')} aria-label={t('描述')} />
       <button type="button" disabled={busy || !selected || (isMotion ? motionScenes.length === 0 : !prompt.trim())} onClick={() => void generate()}>
         {busy ? t('正在生成…') : t('生成')}

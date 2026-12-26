@@ -381,7 +381,7 @@ function CapabilityTree({
         ))}
       </div>
       <p style={sidebarNote}>
-        {t('密钥仅存本机')} <code style={code}>.env.local</code>{t('（已 gitignore），经服务端注入，')}<b>{t('不进浏览器。')}</b>
+        {t('密钥仅存本机')} <code dir="ltr" style={code}>.env.local</code>{t('（已 gitignore），经服务端注入，')}<b>{t('不进浏览器。')}</b>
       </p>
     </nav>
   );
@@ -428,7 +428,7 @@ function GroupRow({ title, on, active, onSelect }: {
   const [hovered, hoverProps] = useHover();
   return (
     <button type="button" onClick={onSelect} {...hoverProps}
-      style={{ ...navRowStyle(active, hovered), paddingLeft: 19 }}>
+      style={{ ...navRowStyle(active, hovered), paddingInlineStart: 19 }}>
       <span style={dot(on)} />
       <span style={navLabel}>{t(title)}</span>
     </button>

@@ -264,7 +264,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
             <button key={a.key} title={t('点击移除')} onClick={run(a.remove)} style={appliedRow}
               onMouseEnter={(e) => { e.currentTarget.style.background = theme.bg; }}
               onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}>
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{a.label}</span>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'start' }}>{a.label}</span>
               <span style={{ color: theme.textDim, flexShrink: 0 }}>×</span>
             </button>
           ))}
@@ -341,7 +341,7 @@ function Item({ label, icon, shortcut, disabled, danger, pro, chevron, onClick }
   return (
     <button disabled={disabled} onClick={onClick}
       style={{
-        display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', background: 'none', border: 'none',
+        display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'start', background: 'none', border: 'none',
         borderRadius: 6, padding: '7px 9px', fontSize: 12.5, cursor: disabled ? 'default' : 'pointer',
         color: disabled ? theme.textDim : danger ? theme.accent : theme.text, opacity: disabled ? 0.45 : 1,
       }}

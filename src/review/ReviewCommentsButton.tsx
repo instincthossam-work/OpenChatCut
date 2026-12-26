@@ -186,7 +186,7 @@ function AddCommentForm({ text, setText, busy, onAdd }: {
   const t = useT();
   return (
     <div style={{ padding: 10, borderBottom: `0.5px solid ${theme.border}` }}>
-      <textarea autoFocus value={text} onChange={(event) => setText(event.target.value)}
+      <textarea dir="auto" autoFocus value={text} onChange={(event) => setText(event.target.value)}
         placeholder={t('在当前帧添加审阅评论')} style={textarea} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 7 }}>
         <span style={{ flex: 1, fontSize: 10, color: theme.textMuted }}>
@@ -229,8 +229,8 @@ function CommentCard({ comment, ...props }: CommentListProps & { comment: Review
         {formatFrame(comment.anchor.frame, props.state.fps)}
         {comment.anchor.itemId ? ` · ${t('片段')}` : ` · ${t('时间线')}`}
       </button>
-      <p style={{ margin: '7px 0', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{comment.text}</p>
-      {comment.replies.map((entry) => <div key={entry.id} style={replyRow}>{entry.text}</div>)}
+      <p dir="auto" style={{ margin: '7px 0', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{comment.text}</p>
+      {comment.replies.map((entry) => <div key={entry.id} dir="auto" style={replyRow}>{entry.text}</div>)}
       {props.replyingTo === comment.id && (
         <ReplyForm {...props} commentId={comment.id} />
       )}
@@ -312,7 +312,7 @@ const anchorButton: CSSProperties = {
   fontSize: 10, cursor: 'pointer',
 };
 const replyRow: CSSProperties = {
-  marginTop: 5, padding: '6px 7px', borderLeft: `2px solid ${theme.border}`,
+  marginTop: 5, padding: '6px 7px', borderInlineStart: `2px solid ${theme.border}`,
   color: theme.textDim, background: themeAlpha.ink(0.025), whiteSpace: 'pre-wrap',
 };
 const replyInput: CSSProperties = {

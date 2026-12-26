@@ -10,6 +10,7 @@ import { modelValue, type SettingsField, type SettingsVendorPage } from './setti
 import { ModelCapabilityEditor } from './ModelCapabilityEditor';
 import { MODEL_CAPABILITY_OVERRIDES_KEY } from '../../../shared/model-capabilities';
 import { normalizeLlmProvider } from '../../../shared/llm-providers';
+import { documentLocaleTag } from '../../i18n/documentLocaleTag';
 
 interface XaiOauthStatus {
   found: boolean;
@@ -94,7 +95,7 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
   };
   const loggedIn = status?.found === true;
   const expiryText = loggedIn && status.expiresAt > 0
-    ? `${t('会话有效期至')} ${new Date(status.expiresAt).toLocaleString()}`
+    ? `${t('会话有效期至')} ${new Date(status.expiresAt).toLocaleString(documentLocaleTag())}`
     : '';
   const modelId = (ctx.values.LLM_XAI_OAUTH_MODEL
     ?? modelValue(ctx.status, 'LLM_XAI_OAUTH_MODEL')) || 'grok-4.6';
@@ -109,7 +110,7 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
             {loggedIn ? t('已登录') : t('未登录')}
           </span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <div style={card}>
         <div style={{ fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 4 }}>

@@ -224,7 +224,7 @@ export function MissingMediaBanner({ count, onOpen, onRemoveAll }: MissingMediaB
       display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
       margin: '0 10px 8px', padding: '8px 10px', borderRadius: 4,
       background: theme.panelAlt, border: `0.5px solid ${theme.border}`,
-      borderLeft: `2px solid ${theme.accent}`, fontSize: 12, color: theme.textMuted,
+      borderInlineStart: `2px solid ${theme.accent}`, fontSize: 12, color: theme.textMuted,
     }}>
       <span style={{ flex: 1, minWidth: 140 }}>
         {t('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', { n: count })}

@@ -93,7 +93,7 @@ function ValueRow({ label, value, prominent = false }: {
   return (
     <div style={valueRow}>
       <span style={valueLabel}>{label}</span>
-      <code tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>
+      <code dir="ltr" tabIndex={0} style={{ ...valueCode, ...(prominent ? prominentCode : {}) }}>{value}</code>
       <CopyButton value={value} />
     </div>
   );

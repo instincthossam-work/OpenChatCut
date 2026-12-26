@@ -634,7 +634,7 @@ export default {
   '无法连接 Antigravity 服务，请确认开发服务正在运行。': 'Cannot connect to Antigravity service. Please verify the dev server is running.',
   '无法读取 Antigravity 模型列表，请稍后重试。': 'Cannot read Antigravity model list. Please try again later.',
   '风险提示 · Risk Warning': 'Risk Warning',
-  'أفهم ذلك / I understand': 'I understand',
+  '我明白': 'I understand',
   '请先确认上方的风险提示': 'Please acknowledge the risk warning above first',
   '需确认提示': 'Acknowledgment required',
   '已就绪': 'Ready',

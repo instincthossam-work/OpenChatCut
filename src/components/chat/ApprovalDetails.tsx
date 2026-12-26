@@ -20,19 +20,21 @@ export function ApprovalDetails({
       {details?.map((detail, index) => (
         <div key={`${detail.kind}-${detail.label}-${index}`} style={{ display: 'grid', gap: 2 }}>
           <span style={{ color: theme.textDim, fontSize: 10.5 }}>{t(detail.label)}</span>
-          <code style={{ color: theme.text, fontFamily: mono, fontSize: 11, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+          {/* Approval values are commands, paths and URLs: the user decides from
+              them, so they must read in their real order inside the Arabic UI. */}
+          <code dir="ltr" style={{ color: theme.text, fontFamily: mono, fontSize: 11, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
             {detail.value}
           </code>
         </div>
       ))}
       {operationId && (
         <div style={{ color: theme.textDim, fontFamily: mono, fontSize: 10.5, overflowWrap: 'anywhere' }}>
-          {t('操作 ID')} {operationId}
+          {t('操作 ID')} <span dir="ltr">{operationId}</span>
         </div>
       )}
       {argsDigest && (
         <div style={{ color: theme.textDim, fontFamily: mono, fontSize: 10.5, overflowWrap: 'anywhere' }}>
-          {t('参数摘要')} {argsDigest}
+          {t('参数摘要')} <span dir="ltr">{argsDigest}</span>
         </div>
       )}
     </div>

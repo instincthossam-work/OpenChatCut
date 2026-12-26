@@ -292,7 +292,7 @@ export const PreviewPanel = memo(function PreviewPanel({
             {t('选择模式：在画面上拖框选区作为引用')}
           </span>
         )}
-        <div className="cc-preview-header-actions" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="cc-preview-header-actions" style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <ReviewCommentsButton
             projectId={projectId}
             timelineId={timelineId}

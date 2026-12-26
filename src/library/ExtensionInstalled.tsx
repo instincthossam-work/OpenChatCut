@@ -1,4 +1,5 @@
 import { useT } from '../i18n/locale';
+import { documentLocaleTag } from '../i18n/documentLocaleTag';
 import type { InstalledPack } from '../plugins/store';
 import { theme } from '../theme';
 import { EXTENSION_TYPE_LABEL, packCounts, secondaryButton } from './ExtensionCenterModel';
@@ -61,7 +62,7 @@ function InstalledCard({ pack, props }: { pack: InstalledPack; props: InstalledP
             <span style={{ color: theme.textStrong, fontSize: 12.5, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.name}</span>
             <span style={{ color: theme.textDim, fontSize: 10, whiteSpace: 'nowrap' }}>v{pack.version}</span>
           </div>
-          <div style={{ color: theme.textDim, fontSize: 10, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.author || t('未知作者')} · <SourceLabel pack={pack} /> · {new Date(pack.installedAt).toLocaleDateString()}</div>
+          <div style={{ color: theme.textDim, fontSize: 10, marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pack.author || t('未知作者')} · <SourceLabel pack={pack} /> · {new Date(pack.installedAt).toLocaleDateString(documentLocaleTag())}</div>
         </div>
         <ExtensionToggle checked={pack.enabled} disabled={busy} onChange={() => props.onToggle(pack)} />
         <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>

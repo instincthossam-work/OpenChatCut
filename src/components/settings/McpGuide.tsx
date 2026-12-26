@@ -252,7 +252,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
               {t('Streamable HTTP · 与内置 Agent 共享编辑工具')}
             </span>
           </div>
-          <button type="button" onClick={onClose} style={{ marginLeft: 'auto', padding: '3px 9px' }}>{t('关闭')}</button>
+          <button type="button" onClick={onClose} style={{ marginInlineStart: 'auto', padding: '3px 9px' }}>{t('关闭')}</button>
         </div>
 
         <div style={cardStyle}>
@@ -273,7 +273,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
                     <span style={{ fontSize: 12, fontWeight: 600 }}>{t(snippet.name)}</span>
                     <span style={{ color: theme.textMuted, fontSize: 11.5 }}>{t(snippet.desc)}</span>
                   </div>
-                  <div style={{ marginLeft: 'auto' }}>
+                  <div style={{ marginInlineStart: 'auto' }}>
                     {snippet.mode === 'connect' ? (
                       <ConnectButton
                         client={snippet.client}

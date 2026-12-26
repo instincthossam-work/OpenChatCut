@@ -4,7 +4,8 @@ import type { TimelineItem } from '../../editor/types';
 import { backgroundFillStrengthOf } from '../../editor/backgroundFill';
 import { KEYFRAME_PROPS, getKeyframePropertyDefinition } from '../../editor/keyframeRegistry';
 import { inspectorMixedValue } from '../../editor/inspectorBatch';
-import { useT } from '../../i18n/locale';
+import { getLocale, localeDirection, useT } from '../../i18n/locale';
+import { nextInspectorTab } from './inspectorTabKeys';
 import { hasFlexCrop, type FlexCropEdge } from '../../editor/flexCrop';
 import { PropSchemaField } from './PropSchemaField';
 import { TransformControl, VolumeControl } from './InspectorKeyframeControls';
@@ -31,19 +32,10 @@ const TAB_DEFS: ReadonlyArray<{ id: InspectorTab; label: string }> = [
   { id: 'audio', label: '音频' },
   { id: 'animation', label: '动画' },
 ];
-function nextInspectorTab(
-  current: InspectorTab,
-  key: string,
-  available: Record<InspectorTab, boolean>,
-): InspectorTab | null {
-  const tabs = TAB_DEFS.filter((tab) => available[tab.id]).map((tab) => tab.id);
-  const index = tabs.indexOf(current);
-  if (key === 'Home') return tabs[0] ?? null;
-  if (key === 'End') return tabs.at(-1) ?? null;
-  if (key === 'ArrowRight' || key === 'ArrowDown') return tabs[(index + 1) % tabs.length] ?? null;
-  if (key === 'ArrowLeft' || key === 'ArrowUp') return tabs[(index - 1 + tabs.length) % tabs.length] ?? null;
-  return null;
-}
+
+/** The tabs that are enabled for this selection, in the order they are rendered. */
+const tabsFor = (available: Record<InspectorTab, boolean>): InspectorTab[] =>
+  TAB_DEFS.filter((tab) => available[tab.id]).map((tab) => tab.id);
 const isMixed = <T,>(panel: InspectorPanelProps, read: (item: TimelineItem) => T): boolean =>
   inspectorMixedValue(panel.selectedItems, read).mixed;
 
@@ -93,7 +85,7 @@ function InspectorTabBar({ id, activeTab, available, onChange }: {
 }) {
   const t = useT();
   const selectFromKey = (event: KeyboardEvent, current: InspectorTab) => {
-    const next = nextInspectorTab(current, event.key, available);
+    const next = nextInspectorTab(current, event.key, tabsFor(available), localeDirection(getLocale()) === 'rtl');
     if (!next) return;
     event.preventDefault();
     onChange(next);

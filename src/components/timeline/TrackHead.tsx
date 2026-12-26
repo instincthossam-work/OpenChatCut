@@ -68,7 +68,7 @@ export function TrackHead({
       <div className="cc-track-head-controls">
         <span className="cc-track-name" title={t('{name}（{id}）', { name: nameTitle, id: trackId })} style={{ background: tagColor }}>
           <span className="cc-track-name-title">{trackName}</span>
-          {customName && <span className="cc-track-name-custom">{customName}</span>}
+          {customName && <span dir="auto" className="cc-track-name-custom">{customName}</span>}
         </span>
         <button style={flagBtn(hidden)} title={hidden ? t('显示轨道') : t('隐藏轨道')} onClick={isCaption ? onToggleCaptions : () => commands.toggleTrackFlag(trackId, 'hidden')}><Icon name={hidden ? 'eyeOff' : 'eye'} size={14} /></button>
         {!isCaption && <button style={flagBtn(muted)} title={muted ? t('取消静音') : t('静音轨道')} onClick={() => commands.toggleTrackFlag(trackId, 'muted')}><Icon name={muted ? 'volumeOff' : 'volume'} size={14} /></button>}

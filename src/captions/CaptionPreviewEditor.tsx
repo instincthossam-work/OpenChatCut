@@ -253,8 +253,7 @@ export function CaptionPreviewEditor({ trackId, state, captions, playerRef, onUp
       <div style={{ ...block, pointerEvents: 'none' }}>
         <div style={{ position: 'relative', pointerEvents: 'auto', maxWidth: '100%', transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}>
           {editing ? (
-            <textarea
-              dir="auto"
+            <textarea dir="auto"
               ref={editorRef}
               value={draft}
               autoFocus
