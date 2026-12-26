@@ -225,6 +225,8 @@ export default {
   '橙色边框': 'Orange frame',
   '深蓝边框': 'Navy frame',
   '白色边框': 'White frame',
+  '水平翻转画面': 'Flip image horizontally (mirror)',
+  '修正自拍镜像；字幕和标志不翻转': 'Fixes mirrored selfies; captions and logo stay readable',
   '显示场景编号': 'Show scene number',
   '在左上角显示当前场景编号，例如 2/5': 'Shows the current scene number at the top left, like 2/5',
   '品牌文字': 'Brand text',
