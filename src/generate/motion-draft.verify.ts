@@ -59,6 +59,7 @@ const draft: MotionDraft = {
   vignette: 'strong',
   grain: 'light',
   progressBar: 'bottom',
+  progressBarColor: 'yellow',
   frameBorder: 'orange',
   flipHorizontal: true,
   imageRotation: 90,
@@ -118,7 +119,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceDelay: 'later', musicStart: 'chorus', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
-  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
+  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', progressBarColor: 'pink', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -159,6 +160,7 @@ assert.equal(hostile.colorGrade, 'none', 'unknown color grade falls back');
 assert.equal(hostile.vignette, 'none', 'unknown vignette falls back');
 assert.equal(hostile.grain, 'none', 'unknown grain falls back');
 assert.equal(hostile.progressBar, 'none', 'unknown progress bar falls back');
+assert.equal(hostile.progressBarColor, 'orange', 'unknown progress bar color falls back');
 assert.equal(hostile.frameBorder, 'none', 'unknown frame border falls back');
 assert.equal(hostile.flipHorizontal, false, 'non-boolean flip flag falls back');
 assert.equal(hostile.imageRotation, 0, 'unknown rotation falls back');

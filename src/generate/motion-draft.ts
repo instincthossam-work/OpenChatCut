@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceDelay, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceDelay, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -71,6 +71,8 @@ export interface MotionDraft {
   grain: MotionGrain;
   /** Playback progress bar on the finished clip. */
   progressBar: MotionProgressBar;
+  /** Progress-bar colour (orange = the original bar). */
+  progressBarColor: MotionProgressBarColor;
   /** Brand frame border around the finished clip. */
   frameBorder: MotionFrameBorder;
   /** Mirror the stills horizontally (selfie fix). */
@@ -114,6 +116,7 @@ const COLOR_GRADES: MotionColorGrade[] = ['none', 'vivid', 'warm', 'cool', 'mono
 const VIGNETTES: MotionVignette[] = ['none', 'light', 'strong'];
 const GRAINS: MotionGrain[] = ['none', 'light', 'strong'];
 const PROGRESS_BARS: MotionProgressBar[] = ['none', 'bottom', 'top'];
+const PROGRESS_BAR_COLORS: MotionProgressBarColor[] = ['orange', 'navy', 'white', 'yellow'];
 const FRAME_BORDERS: MotionFrameBorder[] = ['none', 'orange', 'navy', 'white'];
 const IMAGE_ROTATIONS: MotionImageRotation[] = [0, 90, 180, 270];
 const IMAGE_TONES: MotionImageTone[] = ['none', 'brighter', 'darker', 'contrast'];
@@ -137,7 +140,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   };
 }
 
@@ -236,6 +239,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.grain as MotionGrain) : base.grain,
     progressBar: PROGRESS_BARS.includes(d.progressBar as MotionProgressBar)
       ? (d.progressBar as MotionProgressBar) : base.progressBar,
+    progressBarColor: PROGRESS_BAR_COLORS.includes(d.progressBarColor as MotionProgressBarColor)
+      ? (d.progressBarColor as MotionProgressBarColor) : base.progressBarColor,
     frameBorder: FRAME_BORDERS.includes(d.frameBorder as MotionFrameBorder)
       ? (d.frameBorder as MotionFrameBorder) : base.frameBorder,
     flipHorizontal: d.flipHorizontal === true,
@@ -303,6 +308,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     vignette: draft.vignette,
     grain: draft.grain,
     progressBar: draft.progressBar,
+    progressBarColor: draft.progressBarColor,
     frameBorder: draft.frameBorder,
     flipHorizontal: draft.flipHorizontal,
     imageRotation: draft.imageRotation,
