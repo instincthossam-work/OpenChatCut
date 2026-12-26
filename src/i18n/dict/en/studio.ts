@@ -208,4 +208,8 @@ export default {
   '暖色调': 'Warm',
   '冷色调': 'Cool',
   '黑白色调': 'Black & white',
+  '暗角强度': 'Vignette',
+  '无暗角效果': 'No vignette',
+  '轻微暗角效果': 'Light vignette',
+  '强烈暗角效果': 'Strong vignette',
 };
