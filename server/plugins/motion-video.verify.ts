@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -241,6 +241,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', imageRotation: 'sideways' },
   { src: '/media/uploads/hero.png', imageTone: 'neon' },
   { src: '/media/uploads/hero.png', imageSharpness: 'crisp' },
+  { src: '/media/uploads/hero.png', imageDenoise: 'clean' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -594,6 +595,29 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, imageSharpness: 'strong',
 }).includes('unsharp=5:5:1.6:5:5:0.0'), 'sequence passes image sharpness');
+
+// Image denoise: parsed (default none), none keeps the original
+// filter byte for byte, light/strong put nlmeans on the source
+// still after rotate/flip and before fitting (so it cleans the
+// still, not every output frame), sequence passes it.
+for (const imageDenoise of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', imageDenoise,
+  }).imageDenoise, imageDenoise);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'none', 'none', 'none'),
+  'explicit no image denoise equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'none', 'none', 'light')
+  .startsWith('nlmeans=s=7:p=5:r=9,scale='), 'light denoise before fitting');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'none', 'none', 'none', true, 90, 'none', 'none', 'strong')
+  .startsWith('transpose=1,hflip,nlmeans=s=10:p=5:r=9,scale='),
+  'strong denoise after rotate/flip on bars');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, imageDenoise: 'strong',
+}).includes('nlmeans=s=10:p=5:r=9'), 'sequence passes image denoise');
 
 // Progress bar: parsed (default none), none adds no bar source, bottom
 // slides an orange strip in over the clip total, top pins it to y=0,
@@ -1514,6 +1538,36 @@ try {
     `light sharpness steepens edge ${sharpLight} vs ${sharpNone}`);
   assert.ok(sharpStrong > sharpLight + 3,
     `strong sharpness steepens edge more ${sharpStrong} vs ${sharpLight}`);
+  // Real image-denoise renders on a noisy still (dark/light halves
+  // + noise=alls=25): flat-area luma stdev falls with strength
+  // (measured 16.0 -> 11.1 -> 5.7 on the source still).
+  const noisyImg = join(dir, 'noisy.png');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'color=c=0x404040:size=400x800',
+    '-f', 'lavfi', '-i', 'color=c=0xc0c0c0:size=400x800',
+    '-filter_complex', '[0][1]hstack,noise=alls=25:allf=t',
+    '-frames:v', '1', noisyImg],
+  { stdio: 'ignore' });
+  const flatStdev = async (imageDenoise: 'none' | 'light' | 'strong') => {
+    const out = join(dir, `denoise-${imageDenoise}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: noisyImg, motion: 'static' }],
+      outputPath: out, durationSeconds: 1, ratio: '1:1', imageDenoise,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=200:200:100:440,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    const mean = raw.reduce((a, b) => a + b, 0) / raw.length;
+    return Math.sqrt(raw.reduce((a, b) => a + (b - mean) ** 2, 0) / raw.length);
+  };
+  const denoiseNone = await flatStdev('none');
+  const denoiseLight = await flatStdev('light');
+  const denoiseStrong = await flatStdev('strong');
+  assert.ok(denoiseLight < denoiseNone - 1,
+    `light denoise calms noise ${denoiseLight} vs ${denoiseNone}`);
+  assert.ok(denoiseStrong < denoiseLight - 1,
+    `strong denoise calms noise more ${denoiseStrong} vs ${denoiseLight}`);
   // Real progress-bar render on a blue still: orange pixels in the
   // bottom row grow with clip time (quarter, half, near-full), and a
   // top bar leaves the bottom row clean.
