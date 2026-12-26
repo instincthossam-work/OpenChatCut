@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { theme } from '../../theme';
 import { Icon } from '../icons';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import type { AgentRetry, DisplayMessage } from '../../agent/agent-session';
 import { parseWidgets } from './widget-parse';
 import { WidgetCard } from './WidgetCard';
@@ -83,7 +84,7 @@ export function ChatMessage({ msg, streaming, running = false, retry, onRetry, o
   if (msg.role === 'user') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', margin: '16px 0' }}>
-        <div style={{ maxWidth: '86%', background: theme.hover, color: theme.text, borderRadius: 6, padding: '9px 14px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>{msg.text}</div>
+        <div dir="auto" style={{ maxWidth: '86%', background: theme.hover, color: theme.text, borderRadius: 6, padding: '9px 14px', whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.5 }}>{msg.text}</div>
         {retry && onRetry && (
           <button type="button" onClick={() => onRetry(retry)} title={t('重试请求')} disabled={running}
             style={{ marginTop: 5, border: 'none', background: 'transparent', color: theme.textDim, borderRadius: 6, padding: '3px 6px', fontSize: 12, cursor: running ? 'default' : 'pointer', opacity: running ? 0.4 : 1, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -108,12 +109,12 @@ export function ChatMessage({ msg, streaming, running = false, retry, onRetry, o
         {/* Tool name + summary + error in a wrappable block: minWidth:0 to allow it to shrink within the flex parent,
 overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in the panel, no longer cut off when a single line overflows.*/}
         <span style={{ minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.45 }}>
-          <span style={{ fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 0.2 }}>{tool.name}</span>
+          <span dir="ltr" style={{ fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 0.2 }}>{tool.name}</span>
           {summary && <span style={{ opacity: 0.8 }}> · {summary}</span>}
           {!ok && <span style={{ color: theme.danger }}>：{String(r!.error)}</span>}
           {!ok && onOpenSettings && isMissingModelPacksResult(r) && (
             <button type="button" onClick={() => onOpenSettings(missingPacksSettingsRoute(r))}
-              style={{ marginLeft: 8, border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>
+              style={{ marginInlineStart: 8, border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>
               {t('去设置安装')}
             </button>
           )}
@@ -145,7 +146,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
         display: 'flex', alignItems: 'center', gap: 10, margin: '10px 0', padding: '9px 12px',
         border: `0.5px solid ${theme.border}`, borderRadius: 4, background: theme.panelAlt, fontSize: 12.5, color: theme.textDim,
       }}>
-        <span style={{ flex: 1 }}>{t('已连续执行 {n} 轮工具，先停一下确认方向。', { n: msg.text })}</span>
+        <span style={{ flex: 1 }}>{tCount('已连续执行 {n} 轮工具，先停一下确认方向。', Number(msg.text))}</span>
         {onContinue && (
           <button type="button" onClick={onContinue}
             style={{ border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '4px 14px', fontSize: 12.5, cursor: 'pointer', flexShrink: 0 }}>
@@ -179,7 +180,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
         ),
       )}
       {!streaming && segments.some((segment) => segment.type === 'text' && !!segment.text.trim()) && (
-        <div style={{ marginTop: 6, marginLeft: -5 }}>
+        <div style={{ marginTop: 6, marginInlineStart: -5 }}>
           <button title={copied ? t('已复制') : t('复制文本')} onClick={copy}
             style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 5, borderRadius: 6, lineHeight: 0, color: copied ? theme.text : theme.textDim, display: 'grid', placeItems: 'center' }}
             onMouseEnter={(e) => { e.currentTarget.style.background = theme.panelAlt; e.currentTarget.style.color = theme.text; }}

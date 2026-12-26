@@ -6,6 +6,8 @@ import type { MediaAsset } from '../editor/types';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { fetchAgyImageRoute, type AgyImageRouteStatus } from '../generate/image';
 import { useT } from '../i18n/locale';
+import { isolateLtr, isolateRatios } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import type { ImageGeneration } from './useImageGeneration';
 import './generate-image.css';
 
@@ -90,7 +92,7 @@ function Progress({ generation }: { generation: ImageGeneration }) {
   const seconds = Math.max(0, Math.round((now - state.startedAt) / 1000));
   return <div className="cc-genimg-progress" role="status" aria-live="polite">
     <div className="cc-genimg-bar"><span style={{ width: `${Math.max(4, Math.min(100, state.progress))}%` }} /></div>
-    <span>{t('正在生成… 已用时 {s} 秒', { s: seconds })}{state.step ? ` · ${state.step}` : ''}</span>
+    <span>{t('正在生成… 已用时 {s} 秒', { s: isolateLtr(String(seconds)) })}{state.step ? ` · ${isolateLtr(state.step)}` : ''}</span>
     <small>{t('通过 Antigravity 生成通常需要约 1 分钟，关闭此窗口不会中断生成。')}</small>
   </div>;
 }
@@ -100,7 +102,7 @@ function Outcome({ generation, onClose }: { generation: ImageGeneration; onClose
   const { state } = generation;
   if (state.phase === 'done') {
     return <div className="cc-genimg-done">
-      <span>{t('已将 {n} 张图片加入媒体池（用时 {s} 秒）', { n: state.images.length, s: Math.round(state.elapsedMs / 1000) })}</span>
+      <span>{tCount('已将 {n} 张图片加入媒体池（用时 {s} 秒）', state.images.length, { s: isolateLtr(String(Math.round(state.elapsedMs / 1000))) })}</span>
       <div className="cc-genimg-thumbs">{state.images.map((image) => <img key={image.path} src={image.path} alt={image.name} />)}</div>
     </div>;
   }
@@ -170,7 +172,7 @@ export function GenerateImageDialog({ generation, selectedAssets, onClose }: Gen
         <div className="cc-genimg-row">
           <label className="cc-genimg-field">{t('画幅')}
             <select value={aspectRatio} disabled={running} onChange={(event) => setAspectRatio(event.target.value)}>
-              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
+              {ASPECTS.map(([value, label]) => <option key={value} value={value}>{isolateRatios(t(label))}</option>)}
             </select>
           </label>
           <label className="cc-genimg-field">{t('数量')}
@@ -183,7 +185,7 @@ export function GenerateImageDialog({ generation, selectedAssets, onClose }: Gen
           <input type="checkbox" checked={useReferences && references.length > 0} disabled={running || !references.length}
             onChange={(event) => setUseReferences(event.target.checked)} />
           <span>{references.length
-            ? t('使用所选的 {n} 张图片作为参考（编辑）', { n: references.length })
+            ? tCount('使用所选的 {n} 张图片作为参考（编辑）', references.length)
             : t('先在媒体池中选中图片，可将其作为参考进行编辑')}</span>
         </label>
         <Progress generation={generation} />

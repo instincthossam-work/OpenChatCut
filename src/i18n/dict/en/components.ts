@@ -399,4 +399,5 @@ export default {
   '边框阴影': 'Border shadow',
   '边框颜色': 'Border color',
   '预览画布片段变换': 'Preview canvas clip transform',
+  '版本 {time}': 'Version {time}',
 } as Record<string, string>;

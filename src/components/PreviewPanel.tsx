@@ -23,7 +23,8 @@ import {
 } from '../captions/captionStyleDrag';
 import { appendDroppedManualCaption } from '../captions/manualCaptions';
 import { Icon } from './icons';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { joinList } from '../i18n/listJoin';
 import { ReviewCommentsButton, type ReviewOpenRequest } from '../review/ReviewCommentsButton';
 import { usePreviewProjectDoc } from '../media/previewMedia';
 import {
@@ -287,12 +288,12 @@ export const PreviewPanel = memo(function PreviewPanel({
       <div className="cc-preview-header" style={{ height: 30, padding: '0 12px', display: 'flex', alignItems: 'center', borderBottom: `0.5px solid ${theme.border}`, flexShrink: 0 }}>
         <span style={{ fontSize: 12, color: theme.text }}>{t('预览')}</span>
         {pickMode && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginLeft: 10, fontSize: 11, color: theme.accent }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginInlineStart: 10, fontSize: 11, color: theme.accent }}>
             <Icon name="cursor" size={11} />
             {t('选择模式：在画面上拖框选区作为引用')}
           </span>
         )}
-        <div className="cc-preview-header-actions" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="cc-preview-header-actions" style={{ marginInlineStart: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
           <ReviewCommentsButton
             projectId={projectId}
             timelineId={timelineId}
@@ -404,7 +405,7 @@ export const PreviewPanel = memo(function PreviewPanel({
                 padding: '6px 10px', borderRadius: 6, background: themeAlpha.shadow(0.88),
                 border: `1px solid ${theme.accent}`, color: theme.text, fontSize: 11,
               }}>
-                {t('离线素材：{list}', { list: offlineNames.join('、') })}
+                {t('离线素材：{list}', { list: joinList(offlineNames, getLocale()) })}
               </div>
             )}
             {(pendingProxies > 0 || failedProxies.length > 0) && (

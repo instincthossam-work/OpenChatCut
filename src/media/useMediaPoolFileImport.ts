@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { MediaAsset } from '../editor/types';
 import type { t as translate } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import {
   canPickMediaFolder,
   collectDroppedFiles,
@@ -47,13 +48,13 @@ interface MediaPoolFileImportState {
 function directoryNotice(result: DirectoryScanResult, t: typeof translate): string | null {
   const notices: string[] = [];
   if (result.limitReached) {
-    notices.push(t('文件夹导入不完整：仅检查前 {n} 个文件。', { n: DIRECTORY_SCAN_MAX_FILES }));
+    notices.push(tCount('文件夹导入不完整：仅检查前 {n} 个文件。', DIRECTORY_SCAN_MAX_FILES));
   }
   if (result.depthReached) {
-    notices.push(t('文件夹导入不完整：已跳过超出 {n} 层的内容。', { n: DIRECTORY_SCAN_MAX_DEPTH }));
+    notices.push(tCount('文件夹导入不完整：已跳过超出 {n} 层的内容。', DIRECTORY_SCAN_MAX_DEPTH));
   }
   if (result.unsupportedFiles > 0) {
-    notices.push(t('已跳过 {n} 个不支持的文件。', { n: result.unsupportedFiles }));
+    notices.push(tCount('已跳过 {n} 个不支持的文件。', result.unsupportedFiles));
   }
   return notices.length ? notices.join(' ') : null;
 }

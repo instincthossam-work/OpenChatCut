@@ -12,6 +12,8 @@ import {
 } from '../audio/soundLibrary';
 import { Icon } from '../components/icons';
 import { tData, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
+import { searchFold } from '../i18n/searchText';
 import { setLibraryDrag } from './drag';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
 
@@ -31,14 +33,9 @@ interface SoundBrowserProps {
 
 function matchesQuery(s: SoundEffect, q: string): boolean {
   if (!q) return true;
-  const tokens = q
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{Letter}\p{Number}]+/u)
-    .filter(Boolean);
+  const tokens = q.split(/\s+/).map(searchFold).filter(Boolean);
   if (!tokens.length) return true;
-  const hay = [
+  const hay = searchFold([
     s.name,
     tData(s.name),
     s.desc,
@@ -46,12 +43,8 @@ function matchesQuery(s: SoundEffect, q: string): boolean {
     ...s.keywords,
     SOUND_GROUPS.find((g) => g.id === s.group)?.name ?? '',
     SOUND_GROUPS.find((g) => g.id === s.group)?.nameEn ?? '',
-  ]
-    .join(' ')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-  return tokens.every((t) => hay.includes(t));
+  ].join(' '));
+  return tokens.every((token) => hay.includes(token));
 }
 
 function toAsset(s: SoundEffect, fps: number): AudioAsset {
@@ -154,6 +147,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
         <input
           id="cc-sound-library-search"
           type="search"
+          dir="auto"
           placeholder={t('搜索音效')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -230,7 +224,7 @@ export const SoundBrowser = memo(function SoundBrowser({ fps, onAdd }: SoundBrow
         </div>
       )}
 
-      <div className="cc-sound-hint">{t('单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效', { n: list.length })}</div>
+      <div className="cc-sound-hint">{tCount('单击试听 · 双击/点 + 或拖到时间线音轨 · 共 {n} 个音效', list.length)}</div>
     </div>
   );
 });

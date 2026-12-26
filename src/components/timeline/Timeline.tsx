@@ -142,7 +142,12 @@ The playhead line/triangle is pointerEvents:none, click it to click the ruler - 
             const kindLabel = meta.kind === 'video' ? '视频' : meta.kind === 'audio' ? '音乐' : '字幕';
             // Stable title (类型+序号) plus optional custom name as a second row,
             // so track naming never drifts when AI creates tracks with its own labels.
-            const titleName = locale === 'en' ? alias : `${t(kindLabel)}${alias.slice(1)}`;
+            // Arabic puts a space between the track name and its number: glued,
+            // "الترجمة المرئية1" reads as one malformed word.
+            const titleNumber = alias.slice(1);
+            const titleName = locale === 'en' ? alias
+              : locale === 'ar' ? `${t(kindLabel)} ${titleNumber}`
+                : `${t(kindLabel)}${titleNumber}`;
             const customName = config.name || undefined;
             const deletePlan = trackDeletePlan(state, trackId);
             return (

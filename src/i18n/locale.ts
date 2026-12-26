@@ -21,6 +21,11 @@ export function localeDirection(locale: Locale): 'rtl' | 'ltr' {
   return RTL_LOCALES.has(locale) ? 'rtl' : 'ltr';
 }
 
+/** The direction the document is laid out in right now. */
+export function documentDirection(): 'rtl' | 'ltr' {
+  return localeDirection(current);
+}
+
 const STORAGE_KEY = 'cc.locale';
 const DOCUMENT_LANG: Record<Locale, string> = {
   zh: 'zh-CN',

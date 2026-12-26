@@ -127,7 +127,7 @@ button, input, select { font: inherit; }
   background:rgba(var(--cc-accent-rgb),0.5);
 }
 .cc-preview-hover-frame {
-  position:absolute; right:10px; bottom:10px; z-index:10; pointer-events:none;
+  position:absolute; inset-inline-end:10px; bottom:10px; z-index:10; pointer-events:none;
   width:clamp(72px,22%,132px); overflow:hidden; border-radius:5px;
   border:1px solid var(--cc-accent); background:var(--cc-panel);
   box-shadow:0 4px 14px rgba(var(--cc-shadow-rgb),0.24);
@@ -140,7 +140,7 @@ button, input, select { font: inherit; }
 .cc-timeline-clip.is-audio-muted .cc-audio-waveform { opacity:.28; filter:saturate(.25); }
 .cc-timeline-clip.is-audio-muted .cc-clip-label { opacity:.58; }
 .cc-clip-muted-indicator {
-  position:absolute; top:4px; left:5px; z-index:4; width:18px; height:18px;
+  position:absolute; top:4px; inset-inline-start:5px; z-index:4; width:18px; height:18px;
   display:grid; place-items:center; border:0.5px solid color-mix(in srgb,var(--cc-text-strong) 38%,transparent);
   border-radius:4px; background:color-mix(in srgb,var(--cc-bg) 78%,transparent);
   color:var(--cc-text-strong); pointer-events:none;
@@ -165,7 +165,7 @@ button, input, select { font: inherit; }
   user-select:none;
 }
 .cc-window-controls {
-  position:absolute; left:12px; top:50%; z-index:2;
+  position:absolute; inset-inline-start:12px; top:50%; z-index:2;
   display:flex; align-items:center; gap:8px; height:12px;
   transform:translateY(-50%);
   app-region:no-drag;
@@ -355,7 +355,7 @@ button, input, select { font: inherit; }
 .cc-skill-card-wrap .cc-creative-mode-icon { width:24px; height:24px; }
 .cc-skill-card-wrap .cc-creative-mode-icon svg { width:13px; height:13px; }
 .cc-skill-card-wrap .cc-creative-mode-copy small { -webkit-line-clamp:2; }
-.cc-skill-actions { position:absolute; top:4px; right:5px; display:flex; gap:2px; opacity:0; transition:opacity 0.12s ease; }
+.cc-skill-actions { position:absolute; top:4px; inset-inline-end:5px; display:flex; gap:2px; opacity:0; transition:opacity 0.12s ease; }
 .cc-skill-card-wrap:hover .cc-skill-actions { opacity:1; }
 .cc-skill-actions button { padding:0 5px; height:18px; border:0.5px solid var(--cc-border-light); border-radius:4px; background:var(--cc-panel); color:var(--cc-text-dim); font-size:10.5px; line-height:16px; cursor:pointer; }
 .cc-skill-actions button:hover { color:var(--cc-text); border-color:var(--cc-border); }
@@ -404,23 +404,23 @@ button, input, select { font: inherit; }
   border-color:var(--cc-border-light); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb),.35);
 }
 .cc-template-add { width:100%; display:block; padding:0; border:0; background:none; color:inherit; cursor:inherit; text-align:left; }
-.cc-template-thumb { position:relative; width:100%; height:67.5px; overflow:hidden; background:var(--cc-bg); }
+.cc-template-thumb { position:relative; width:100%; height:64px; overflow:hidden; background:var(--cc-bg); }
 .cc-template-thumb img { position:absolute; inset:0; width:100%; height:100%; display:block; }
 .cc-template-thumb-backdrop { object-fit:cover; filter:blur(16px) brightness(.5); transform:scale(1.25); }
 .cc-template-thumb-image { object-fit:cover; transition:transform 180ms ease; }
 .cc-template-thumb-image.portrait { object-fit:contain; }
 .cc-template-card:hover .cc-template-thumb-image,.cc-template-card:focus-within .cc-template-thumb-image { transform:scale(1.035); }
 .cc-template-thumb-missing { position:absolute; inset:0; display:grid; place-items:center; color:var(--cc-text-dim); font-size:20px; }
-.cc-template-meta { min-width:0; display:flex; align-items:center; gap:6px; box-sizing:border-box; padding:6px 8px 7px; }
-.cc-template-name { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10.5px; line-height:1.3; }
+.cc-template-meta { min-width:0; display:flex; align-items:flex-start; gap:6px; box-sizing:border-box; padding:3px 8px; }
+.cc-template-name { min-width:0; flex:1; overflow:hidden; font-size:9.5px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
 .cc-template-ratio { flex-shrink:0; padding:.5px 4px; border:.5px solid var(--cc-border); border-radius:4px; color:var(--cc-text-dim); font-size:8.5px; line-height:1.4; }
 .cc-template-favorite,.cc-template-more {
   position:absolute; top:5px; width:22px; height:22px; display:grid; place-items:center;
   padding:0; border:0; border-radius:50%; background:rgba(var(--cc-shadow-rgb),.67); color:var(--cc-text-strong);
   opacity:0; cursor:pointer; transition:opacity 100ms ease;
 }
-.cc-template-favorite { left:5px; }
-.cc-template-more { right:5px; font-size:13px; line-height:1; }
+.cc-template-favorite { inset-inline-start:5px; }
+.cc-template-more { inset-inline-end:5px; font-size:13px; line-height:1; }
 .cc-template-card:hover .cc-template-favorite,.cc-template-card:hover .cc-template-more,
 .cc-template-card:focus-within .cc-template-favorite,.cc-template-card:focus-within .cc-template-more,
 .cc-template-card.favorite .cc-template-favorite,.cc-template-card.menu-open .cc-template-more { opacity:1; }
@@ -433,7 +433,7 @@ button, input, select { font: inherit; }
 /* Compact 3-col grid — thumbs smaller than earlier 16/10 full-bleed cards */
 .cc-resource-grid { position:relative; width:100%; min-height:0; }
 .cc-resource-virtual-row {
-  position:absolute; left:0; width:100%; display:grid; column-gap:8px; justify-content:space-evenly;
+  position:absolute; inset-inline-start:0; width:100%; display:grid; column-gap:8px; justify-content:space-evenly;
 }
 .cc-resource-list-item:hover { border-color:var(--cc-accent) !important; }
 .cc-resource-card {
@@ -578,10 +578,10 @@ button, input, select { font: inherit; }
 
 .cc-media-pool { position:relative; display:flex; flex:1; min-height:0; flex-direction:column; overflow:hidden; padding:9px 7px 0 12px; background:var(--cc-panel); color:var(--cc-text); }
 .cc-media-toolbar { position:relative; z-index:5; display:flex; align-items:center; gap:4px; margin-bottom:10px; }
-.cc-media-search { height:24px; min-width:0; flex:1; display:flex; align-items:center; gap:0; margin-right:5px; padding:0 0 0 7px; border:0.5px solid var(--cc-border); border-radius:4px; background:var(--cc-panel); color:var(--cc-text-dim); }
+.cc-media-search { height:24px; min-width:0; flex:1; display:flex; align-items:center; gap:0; margin-inline-end:5px; padding-block:0; padding-inline:0 7px; border:0.5px solid var(--cc-border); border-radius:4px; background:var(--cc-panel); color:var(--cc-text-dim); }
 @container library-panel (max-width:320px) {
   .cc-media-toolbar { flex-wrap:wrap; }
-  .cc-media-search { flex:1 0 100%; margin-right:0; }
+  .cc-media-search { flex:1 0 100%; margin-inline-end:0; }
 }
 .cc-media-search:focus-within { border-color:var(--cc-border); color:var(--cc-text-muted); }
 .cc-media-search input { width:100%; height:24px; min-width:0; padding:0; border:0; outline:0; background:transparent; color:var(--cc-text); font-size:12px; line-height:12px; }
@@ -594,8 +594,8 @@ button, input, select { font: inherit; }
 .cc-media-popover button, .cc-media-popover select { width:100%; min-width:120px; display:block; padding:7px 9px; border:0; border-radius:4px; background:transparent; color:rgba(var(--cc-ink-rgb), 0.81); text-align:left; cursor:pointer; font-size:12px; }
 .cc-media-popover button:hover, .cc-media-popover button.selected { background:var(--cc-hover); color:var(--cc-text-strong); }
 .cc-media-popover select { margin-top:3px; border:0.5px solid var(--cc-border); background:var(--cc-hover); }
-.cc-media-sort-menu, .cc-media-filter-menu, .cc-media-actions-menu { top:38px; right:0; }
-.cc-media-toolbar-menu-fixed { position:fixed; right:auto; z-index:1000; }
+.cc-media-sort-menu, .cc-media-filter-menu, .cc-media-actions-menu { top:38px; inset-inline-end:0; }
+.cc-media-toolbar-menu-fixed { position:fixed; inset-inline-end:auto; z-index:1000; }
  .cc-media-actions-menu button,.cc-media-menu-label { display:flex; align-items:center; gap:7px; }
 .cc-media-solid-icon { width:16px; height:16px; display:grid; place-items:center; border:0.5px solid var(--cc-border); border-radius:3px; font-size:9px; font-weight:700; }
 .cc-media-upload-pct { min-width:36px; color:var(--cc-text-dim); font-size:11px; font-variant-numeric:tabular-nums; }
@@ -619,11 +619,11 @@ button, input, select { font: inherit; }
 .cc-media-blank-menu select { min-width:92px; border:0.5px solid var(--cc-border); border-radius:3px; background:var(--cc-inset); color:var(--cc-text); padding:3px 5px; font-size:11px; }
 .cc-media-grid.list { display:block; }
 .cc-media-virtual-canvas { position:relative; width:100%; }
-.cc-media-virtual-row { position:absolute; left:0; width:100%; display:grid; }
+.cc-media-virtual-row { position:absolute; inset-inline-start:0; width:100%; display:grid; }
 .cc-media-grid.grid .cc-asset-card { width:100%; max-width:104px; height:84px; }
-.cc-asset-kind-mark { left:4px; right:auto; font-size:9px; font-weight:700; letter-spacing:.3px; }
+.cc-asset-kind-mark { inset-inline-start:4px; inset-inline-end:auto; font-size:9px; font-weight:700; letter-spacing:.3px; }
 .cc-asset-preview-failed {
-  position:absolute; left:4px; bottom:4px; width:16px; height:16px; display:grid; place-items:center;
+  position:absolute; inset-inline-start:4px; bottom:4px; width:16px; height:16px; display:grid; place-items:center;
   border-radius:50%; background:var(--cc-danger); color:var(--cc-on-accent); font-size:10px; font-weight:700; pointer-events:none;
 }
 .cc-asset-card, .cc-folder-card { position:relative; min-width:0; color:var(--cc-text-muted); }
@@ -664,14 +664,14 @@ button, input, select { font: inherit; }
 .cc-asset-card.selected .cc-asset-thumb-wrap { border-color:var(--cc-text); box-shadow:0 0 0 0.5px var(--cc-text); }
 .cc-asset-thumb { position:relative; z-index:0; width:100%; height:100%; display:grid; place-items:center; padding:0; border:0; background:var(--cc-hover); color:var(--cc-text-muted); cursor:pointer; overflow:hidden; }
 .cc-asset-thumb img, .cc-asset-thumb video { width:100%; height:100%; display:block; object-fit:cover; }
-.cc-asset-duration { position:absolute; right:4px; bottom:4px; padding:2px 4px; border:0.5px solid var(--cc-border); border-radius:4px; background:color-mix(in srgb, var(--cc-panel-alt) 91%, transparent); color:var(--cc-text); font-size:10px; line-height:1.25; font-variant-numeric:tabular-nums; pointer-events:none; }
-.cc-asset-ratio { position:absolute; left:4px; bottom:4px; padding:2px 4px; border:0.5px solid var(--cc-border); border-radius:4px; background:color-mix(in srgb, var(--cc-panel-alt) 91%, transparent); color:var(--cc-text); font-size:10px; line-height:1.25; font-variant-numeric:tabular-nums; pointer-events:none; }
-.cc-asset-audio-mark { position:absolute; top:5px; left:5px; color:var(--cc-text); pointer-events:none; }
-.cc-asset-favorite { position:absolute; top:4px; left:4px; z-index:2; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:color-mix(in srgb,var(--cc-panel) 79%,transparent); color:var(--cc-text-muted); opacity:.76; cursor:pointer; }
+.cc-asset-duration { position:absolute; inset-inline-end:4px; bottom:4px; padding:2px 4px; border:0.5px solid var(--cc-border); border-radius:4px; background:color-mix(in srgb, var(--cc-panel-alt) 91%, transparent); color:var(--cc-text); font-size:10px; line-height:1.25; font-variant-numeric:tabular-nums; pointer-events:none; }
+.cc-asset-ratio { position:absolute; inset-inline-start:4px; bottom:4px; padding:2px 4px; border:0.5px solid var(--cc-border); border-radius:4px; background:color-mix(in srgb, var(--cc-panel-alt) 91%, transparent); color:var(--cc-text); font-size:10px; line-height:1.25; font-variant-numeric:tabular-nums; pointer-events:none; }
+.cc-asset-audio-mark { position:absolute; top:5px; inset-inline-start:5px; color:var(--cc-text); pointer-events:none; }
+.cc-asset-favorite { position:absolute; top:4px; inset-inline-start:4px; z-index:2; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:color-mix(in srgb,var(--cc-panel) 79%,transparent); color:var(--cc-text-muted); opacity:.76; cursor:pointer; }
 .cc-asset-favorite:hover { color:var(--cc-text); background:var(--cc-panel); opacity:1; }
 .cc-asset-favorite[aria-pressed="true"] { color:var(--cc-accent); opacity:1; }
-.cc-asset-more { position:absolute; top:4px; right:4px; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:color-mix(in srgb, var(--cc-panel) 79%, transparent); color:var(--cc-text); opacity:0; cursor:pointer; }
-.cc-asset-transcribe { position:absolute; top:4px; right:30px; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:color-mix(in srgb, var(--cc-panel) 79%, transparent); color:var(--cc-text); opacity:0; cursor:pointer; }
+.cc-asset-more { position:absolute; top:4px; inset-inline-end:4px; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:color-mix(in srgb, var(--cc-panel) 79%, transparent); color:var(--cc-text); opacity:0; cursor:pointer; }
+.cc-asset-transcribe { position:absolute; top:4px; inset-inline-end:30px; width:24px; height:24px; display:grid; place-items:center; padding:0; border:0; border-radius:4px; background:color-mix(in srgb, var(--cc-panel) 79%, transparent); color:var(--cc-text); opacity:0; cursor:pointer; }
 .cc-asset-card:hover .cc-asset-transcribe { opacity:.85; }
 .cc-asset-card:hover .cc-asset-transcribe:hover { opacity:1; background:var(--cc-panel); }
 .cc-asset-transcribe-status { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:2; display:grid; place-items:center; min-width:22px; height:22px; padding:0 6px; border-radius:999px; background:color-mix(in srgb, var(--cc-panel) 82%, transparent); color:var(--cc-text); font-size:11px; font-weight:600; line-height:1; }
@@ -695,14 +695,14 @@ button, input, select { font: inherit; }
 .cc-transcript-viewer-count { font-size:11px; color:var(--cc-text-muted); font-variant-numeric:tabular-nums; }
 .cc-transcript-viewer-body { overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding:2px 14px 12px; }
 .cc-transcript-viewer-paragraph { margin:0; font-size:13px; line-height:1.7; color:var(--cc-text); }
-.cc-transcript-viewer-time { display:inline-block; min-width:42px; margin-right:8px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--cc-text-muted); }
+.cc-transcript-viewer-time { display:inline-block; min-width:42px; margin-inline-end:8px; font-size:11px; font-variant-numeric:tabular-nums; color:var(--cc-text-muted); }
 .cc-transcript-viewer-empty { margin:16px 0; color:var(--cc-text-muted); text-align:center; }
 @keyframes cc-transcribe-spin { to { transform: rotate(360deg); } }
-.cc-asset-used-dot { position:absolute; top:6px; right:6px; width:8px; height:8px; border:1px solid var(--cc-panel); border-radius:50%; background:var(--cc-accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--cc-accent) 32%, transparent); pointer-events:none; }
+.cc-asset-used-dot { position:absolute; top:6px; inset-inline-end:6px; width:8px; height:8px; border:1px solid var(--cc-panel); border-radius:50%; background:var(--cc-accent); box-shadow:0 0 0 1px color-mix(in srgb, var(--cc-accent) 32%, transparent); pointer-events:none; }
 .cc-asset-card:hover .cc-asset-more { opacity:1; }
 .cc-folder-card:hover .cc-folder-more { opacity:1; }
 .cc-asset-card:hover .cc-asset-used-dot { opacity:0; }
-.cc-asset-card:has(.cc-asset-audio-mark) .cc-asset-favorite { left:24px; }
+.cc-asset-card:has(.cc-asset-audio-mark) .cc-asset-favorite { inset-inline-start:24px; }
 .cc-asset-name { width:100%; display:block; padding:7px 4px 0; overflow:hidden; border:0; background:transparent; color:var(--cc-text-muted); cursor:pointer; text-align:left; text-overflow:ellipsis; white-space:nowrap; font-size:12px; line-height:1.25; }
 .cc-asset-name:hover { color:var(--cc-text); }
 /* portal menu (avoids overflow clip from .cc-media-grid) */
@@ -733,16 +733,25 @@ button, input, select { font: inherit; }
 .cc-asset-menu-destination-buttons button { min-width:0; justify-content:center; gap:5px; padding-inline:5px; }
 .cc-media-menu-item-icon { display:grid; place-items:center; }
 .cc-media-menu-item-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The two destination buttons share one row of a narrow menu. In Arabic the
+   labels are long - "محادثة الذكاء الاصطناعي" and "الخط الزمني" - so half a row
+   left "محا…" and "الخ…", which name nothing. RTL stacks them, so each label
+   gets the whole width and starts at the reading edge. */
+[dir="rtl"] .cc-asset-menu-destination-buttons { grid-template-columns:1fr; }
+[dir="rtl"] .cc-asset-menu-destination-buttons button { justify-content:flex-start; }
+/* Stacking alone still cut the longest label ("محادثة الذكاء الاصطناعي" became
+   "محادثة الذكاء الا…"), so in RTL the label wraps instead of trimming. */
+[dir="rtl"] .cc-asset-menu-destination-buttons .cc-media-menu-item-label { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.35; }
 .cc-media-grid.list .cc-asset-card { height:28px; flex:0 0 28px; display:flex; align-items:center; gap:6px; border-radius:4px; }
 .cc-media-grid.list .cc-asset-card:hover { background:var(--cc-hover); }
 .cc-media-grid.list .cc-asset-thumb-wrap { width:20px; height:20px; flex:0 0 20px; margin:0; overflow:visible; border:0; border-radius:0; background:transparent; }
 .cc-media-grid.list .cc-asset-thumb { background:transparent; color:var(--cc-text-muted); }
 .cc-media-grid.list .cc-asset-thumb img,.cc-media-grid.list .cc-asset-thumb video { display:none; }
 .cc-media-grid.list .cc-asset-duration,.cc-media-grid.list .cc-asset-ratio,.cc-media-grid.list .cc-asset-audio-mark { display:none; }
-.cc-media-grid.list .cc-asset-name { min-width:0; flex:1; margin-right:86px; padding:0; color:var(--cc-text-muted); font-size:13px; font-weight:500; line-height:20px; }
-.cc-media-grid.list .cc-asset-favorite { top:2px; left:auto; right:30px; background:transparent; }
-.cc-media-grid.list .cc-asset-more { top:2px; right:2px; background:transparent; }
-.cc-media-grid.list .cc-asset-used-dot { top:10px; right:60px; }
+.cc-media-grid.list .cc-asset-name { min-width:0; flex:1; margin-inline-end:86px; padding:0; color:var(--cc-text-muted); font-size:13px; font-weight:500; line-height:20px; }
+.cc-media-grid.list .cc-asset-favorite { top:2px; inset-inline:auto 30px; background:transparent; }
+.cc-media-grid.list .cc-asset-more { top:2px; inset-inline-end:2px; background:transparent; }
+.cc-media-grid.list .cc-asset-used-dot { top:10px; inset-inline-end:60px; }
 .cc-asset-delete-detail { margin:0; line-height:1.5; }
 .cc-media-grid.list .cc-folder-card,.cc-media-grid.list .cc-add-solid-canvas-card {
   width:100%; height:28px; display:flex; flex-direction:row; align-items:center; justify-content:flex-start;
@@ -833,8 +842,8 @@ button, input, select { font: inherit; }
    The data-tip carries the copy and pops it downwards (the toolbar is at the top of the timeline panel); use -r to right-align the text near the right edge to prevent overflow.
    Replacement elements such as input/select do not support ::after, and those elements still retain their native titles. */
 .cc-tip { position:relative; }
-.cc-tip::after { content:attr(data-tip); position:absolute; top:calc(100% + 7px); left:0; z-index:90; width:max-content; max-width:300px; padding:4px 8px; border:0.5px solid var(--cc-border); border-radius:6px; background:var(--cc-hover); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); color:var(--cc-text); font-size:11px; font-weight:400; line-height:1.5; white-space:normal; text-align:left; pointer-events:none; opacity:0; visibility:hidden; transition:opacity 70ms ease-out; }
-.cc-tip-r::after { left:auto; right:0; }
+.cc-tip::after { content:attr(data-tip); position:absolute; top:calc(100% + 7px); inset-inline-start:0; z-index:90; width:max-content; max-width:300px; padding:4px 8px; border:0.5px solid var(--cc-border); border-radius:6px; background:var(--cc-hover); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); color:var(--cc-text); font-size:11px; font-weight:400; line-height:1.5; white-space:normal; text-align:left; pointer-events:none; opacity:0; visibility:hidden; transition:opacity 70ms ease-out; }
+.cc-tip-r::after { inset-inline-start:auto; inset-inline-end:0; }
 @media (hover:hover) and (pointer:fine) {
   .cc-tip:hover::after { opacity:1; visibility:visible; }
 }
@@ -862,7 +871,7 @@ button, input, select { font: inherit; }
 .cc-track-create > summary { width:24px; height:24px; display:grid; place-items:center; border-radius:4px; color:var(--cc-text-muted); cursor:pointer; list-style:none; }
 .cc-track-create > summary::-webkit-details-marker { display:none; }
 .cc-track-create > summary:hover,.cc-track-create[open] > summary { background:var(--cc-hover); color:var(--cc-text); }
-.cc-track-create-menu { position:absolute; top:30px; left:0; z-index:95; width:184px; padding:5px; border:0.5px solid var(--cc-border); border-radius:6px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
+.cc-track-create-menu { position:absolute; top:30px; inset-inline-start:0; z-index:95; width:184px; padding:5px; border:0.5px solid var(--cc-border); border-radius:6px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
 .cc-track-create-title { padding:3px 7px 6px; color:var(--cc-text-dim); font-size:10px; }
 .cc-track-create-menu button { width:100%; min-height:30px; display:flex; align-items:center; gap:8px; padding:4px 7px; border:0; border-radius:4px; background:transparent; color:var(--cc-text); font-size:12px; text-align:left; cursor:pointer; }
 .cc-track-create-menu button:hover:not(:disabled) { background:var(--cc-hover); }
@@ -870,7 +879,7 @@ button, input, select { font: inherit; }
 .cc-track-create-menu button:disabled { color:var(--cc-text-dim); cursor:default; }
 .cc-track-create-menu button small { margin-left:auto; color:var(--cc-text-dim); font-size:10px; }
 .cc-track-create-separator { height:0.5px; margin:4px 3px; background:var(--cc-border); }
-.cc-mic-group { height:28px; display:flex; align-items:center; padding-right:3px; border:0.5px solid var(--cc-border); border-radius:4px; color:var(--cc-text-muted); }
+.cc-mic-group { height:28px; display:flex; align-items:center; padding-inline-end:3px; border:0.5px solid var(--cc-border); border-radius:4px; color:var(--cc-text-muted); }
 .cc-timeline-timecode { min-width:174px; color:rgba(var(--cc-ink-rgb), 0.78); text-align:center; font-size:14px; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
 .cc-timeline-zoom { width:92px; height:3px; margin:0; accent-color:var(--cc-text); cursor:pointer; }
 .cc-aspect-select { position:relative; width:24px; height:24px; display:grid; place-items:center; color:var(--cc-text-muted); cursor:pointer; }
@@ -980,6 +989,9 @@ button, input, select { font: inherit; }
 .cc-caption-style-list button,.cc-caption-style-save,.cc-caption-translate,.cc-caption-language-menu button { width:100%; min-height:28px; display:flex; align-items:center; gap:8px; padding:3px 6px; border:0; border-radius:4px; background:transparent; color:var(--cc-text-muted); font-size:11.5px; line-height:1.2; text-align:left; cursor:pointer; }
 .cc-caption-style-list button:hover,.cc-caption-style-save:hover,.cc-caption-translate:hover,.cc-caption-language-menu button:hover { background:var(--cc-hover); color:var(--cc-text); }
 .cc-caption-style-list button.active { background:color-mix(in srgb, var(--cc-accent) 8%, var(--cc-panel)); color:var(--cc-text-strong); box-shadow:inset 2px 0 0 var(--cc-accent); }
+/* The preset name is a flex child: without min-width it cannot ellipsize, so a
+   long Arabic name grew the row instead of clipping. */
+.cc-caption-style-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cc-caption-style-swatch { width:22px; height:18px; flex:0 0 22px; display:grid; place-items:center; overflow:hidden; border:0.5px solid var(--cc-border-light); border-radius:3px; font-size:10px; font-weight:700; line-height:1; }
 .cc-caption-style-save,.cc-caption-translate { flex:0 0 auto; min-height:32px; border-top:0.5px solid var(--cc-border); border-radius:0; padding:5px 10px; font-size:11.5px; }
 .cc-caption-style-save:disabled,.cc-caption-translate:disabled { color:var(--cc-text-dim); cursor:default; }
@@ -1027,6 +1039,11 @@ button, input, select { font: inherit; }
 .cc-export-destination-copy small { color:var(--cc-text-dim); font-size:9.5px; }
 .cc-export-destination-copy strong { margin-top:1px; color:var(--cc-text-strong); font:10.5px/1.25 Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace; }
 .cc-export-destination-copy i { margin-top:2px; color:var(--cc-text-dim); font-size:9.5px; font-style:normal; }
+/* The export rail's tabs trim every line to one row. Chinese labels fit; the
+   Arabic subtitle label did not and read "ملف الترجمة ال…", so the tile did not
+   name the export it produces. In RTL the label wraps instead of trimming. */
+[dir="rtl"] .cc-export-tab strong,
+[dir="rtl"] .cc-export-tab small { white-space:normal; overflow:visible; text-overflow:clip; }
 .cc-export-destination button { height:30px; padding:0 10px; border:0.5px solid var(--cc-border-light); border-radius:4px; background:var(--cc-panel); color:var(--cc-text); font-size:10.5px; cursor:pointer; }
 .cc-export-destination button:hover:not(:disabled) { border-color:var(--cc-text-dim); background:var(--cc-hover); }
 .cc-export-destination button:disabled { cursor:default; opacity:.5; }
@@ -1115,11 +1132,11 @@ button, input, select { font: inherit; }
 .cc-caption-translate span:first-child { font-size:11px; opacity:0.75; }
 .cc-caption-translate span:last-child { margin-left:auto; font-size:13px; line-height:1; color:var(--cc-text-muted); }
 .cc-caption-translate-wrap { position:relative; flex:0 0 auto; }
-.cc-caption-language-menu { position:absolute; left:calc(100% + 4px); bottom:0; width:128px; padding:4px; border:0.5px solid var(--cc-border); border-radius:5px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
+.cc-caption-language-menu { position:absolute; inset-inline-start:calc(100% + 4px); bottom:0; width:128px; padding:4px; border:0.5px solid var(--cc-border); border-radius:5px; background:var(--cc-panel-alt); box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.67); }
 .cc-caption-language-menu.is-drill { position:static; width:auto; min-height:0; overflow-y:auto; border:0; border-radius:0; box-shadow:none; }
 .cc-caption-language-menu button { min-height:26px; padding:3px 8px; font-size:12px; }
 .cc-caption-style-error { padding:6px 10px; border-top:0.5px solid var(--cc-border); color:#e98d82; font-size:10px; line-height:1.35; }
-.cc-audio-waveform { position:absolute; z-index:0; top:2px; left:3px; width:calc(100% - 6px); height:calc(100% - 20px); overflow:visible; pointer-events:none; opacity:.9; }
+.cc-audio-waveform { position:absolute; z-index:0; top:2px; inset-inline-start:3px; width:calc(100% - 6px); height:calc(100% - 20px); overflow:visible; pointer-events:none; opacity:.9; }
 .cc-audio-waveform path { fill:none; stroke:#174b2c; stroke-width:1.05; vector-effect:non-scaling-stroke; }
 /* Clip media preview layer (ClipMediaLayers): video thumbnail frame bar + true peak sound wave.
    The sound wave color follows the dark green stroke of the audio clip; the sound wave band of the video clip is padded with an audio color.
@@ -1438,7 +1455,7 @@ button, input, select { font: inherit; }
 }
 .cc-tx-spacer { flex:1; min-width:8px; }
 .cc-tx-popover {
-  position:absolute; top:42px; left:12px; width:280px; z-index:20;
+  position:absolute; top:42px; inset-inline-start:12px; width:280px; z-index:20;
   background:var(--cc-panel-alt); border:0.5px solid var(--cc-border); border-radius:5px; padding:12px;
   box-shadow:0 8px 24px rgba(var(--cc-shadow-rgb), 0.5);
 }
@@ -1620,7 +1637,7 @@ button, input, select { font: inherit; }
 }
 .cc-tx-gap-main:hover { color:var(--cc-text-muted); }
 .cc-tx-gap-del {
-  flex-shrink:0; width:36px; height:34px; border:0; border-left:0.5px solid var(--cc-border);
+  flex-shrink:0; width:36px; height:34px; border:0; border-inline-start:0.5px solid var(--cc-border);
   background:transparent; color:var(--cc-text-dim); cursor:pointer;
   display:grid; place-items:center; font-size:11px;
 }
@@ -1741,7 +1758,10 @@ button, input, select { font: inherit; }
 .cc-cap-time-field { display:inline-flex; align-items:center; gap:4px; color:var(--cc-text-dim); font-size:10.5px; }
 .cc-cap-time-field .cc-cap-input { width:58px; font-variant-numeric:tabular-nums; }
 .cc-cap-manual-list { display:flex; flex-direction:column; gap:4px; }
-.cc-cap-manual-row { display:grid; grid-template-columns:64px 64px minmax(90px, 1fr); align-items:center; gap:4px; }
+/* The two time fields hold a label, a 58px number box and a unit, which never fit a
+   fixed 64px column — and an Arabic label is wider than the Chinese one. Size them
+   to their content instead of clipping. */
+.cc-cap-manual-row { display:grid; grid-template-columns:max-content max-content minmax(90px, 1fr); align-items:center; gap:4px; }
 .cc-cap-manual-actions { grid-column:1 / -1; }
 .cc-cap-manual-actions,.cc-cap-cue-actions { display:flex; align-items:center; gap:4px; }
 .cc-cap-cues { display:flex; flex-direction:column; gap:6px; padding-bottom:8px; }
@@ -1757,7 +1777,7 @@ button, input, select { font: inherit; }
 .cc-cap-cue-time:hover,.cc-cap-cue-text:hover { color:var(--cc-text-strong); }
 .cc-cap-cue-edit { flex:1; min-width:0; display:flex; flex-direction:column; gap:5px; padding:3px 2px 6px; }
 @container (min-width:500px) {
-  .cc-cap-manual-row { grid-template-columns:64px 64px minmax(100px, 1fr) auto; }
+  .cc-cap-manual-row { grid-template-columns:max-content max-content minmax(100px, 1fr) auto; }
   .cc-cap-manual-actions { grid-column:auto; }
 }
 
@@ -1767,7 +1787,7 @@ button, input, select { font: inherit; }
   container:preview-workspace / inline-size;
 }
 .cc-inspector {
-  width:320px; border-left:0.5px solid var(--cc-border); background:var(--cc-panel);
+  width:320px; border-inline-start:0.5px solid var(--cc-border); background:var(--cc-panel);
   display:flex; flex-direction:column; min-height:0;
   flex:0 0 320px;
   overflow:hidden;
@@ -1837,6 +1857,13 @@ button, input, select { font: inherit; }
   .cc-insp-row { grid-template-columns:36px minmax(44px, 1fr) 54px; gap:4px; }
 }
 .cc-insp-label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--cc-text-muted); }
+/* The inspector row gives its label a fixed 44px. That fits the two-character
+   Chinese labels; the Arabic transform labels do not fit and read "المقيا…", so
+   three rows in a column look identical. In RTL the label column is wider. */
+[dir="rtl"] .cc-insp-row { grid-template-columns:64px minmax(54px, 1fr) 76px; }
+/* Widening alone still cut the qualifier ("المقياس الأفـ…"), so in RTL the label
+   wraps to a second line instead of trimming. */
+[dir="rtl"] .cc-insp-label { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.2; }
 .cc-insp-val {
   display:flex; align-items:center; justify-content:flex-end; gap:3px; min-width:0;
   text-align:right; font-variant-numeric:tabular-nums; color:var(--cc-text-muted); font-size:10.5px;
@@ -2092,7 +2119,7 @@ button, input, select { font: inherit; }
 /* Text / MG style bar above the transform outline (same chrome as caption edit). */
 .cc-preview-text-edit-bar {
   position:absolute; z-index:6; pointer-events:auto;
-  bottom:auto; left:auto;
+  bottom:auto; inset-inline-start:auto;
 }
 .cc-preview-text-edit-hint {
   display:inline-flex; align-items:center; height:26px; padding:0 10px;
@@ -2119,10 +2146,92 @@ button, input, select { font: inherit; }
    numeric fields stay LTR so values never render scrambled. */
 [dir="rtl"] .cc-timeline,
 [dir="rtl"] .cc-timeline-ruler,
-[dir="rtl"] .cc-timeline-timecode { direction: ltr; }
+[dir="rtl"] .cc-timeline-timecode,
+[dir="rtl"] .cc-cap-cue-time { direction: ltr; }
 [dir="rtl"] input[type="number"],
 [dir="rtl"] code,
 [dir="rtl"] pre { direction: ltr; unicode-bidi: embed; }
+
+/* Shell mirroring for Arabic. `dir="rtl"` flips flex order and text runs, but a
+   physical edge does not move with it, so every shell surface that borders or
+   anchors one side needs its counterpart here. Timeline chrome is deliberately
+   absent: it stays LTR (see the rule above), so its sticky left edges are right
+   as they are. */
+[dir="rtl"] .cc-library-panel { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-export-sidebar { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-transcript-viewer-panel { right:auto; left:20px; }
+
+/* Text runs follow the reading direction. Menus, cards, lists and inspector
+   values are left-aligned in the LTR shell, so Arabic flips the alignment; the
+   numeric read-outs flip the other way to keep hugging the panel edge. */
+[dir="rtl"] :is(.cc-composer-more-item, .cc-chat-starter-list button, .cc-creative-mode-row,
+  .cc-sequence-row, .cc-template-add, .cc-resource-card, .cc-audiofx-card,
+  .cc-media-popover button, .cc-media-popover select, .cc-media-blank-menu > button,
+  .cc-media-blank-menu > label, .cc-folder-card, .cc-add-solid-canvas-card,
+  .cc-asset-name, .cc-asset-menu-portal button, .cc-tip::after,
+  .cc-track-create-menu button, .cc-caption-cue-menu button, .cc-menu-drill-header,
+  .cc-caption-style-list button, .cc-caption-style-save, .cc-export-tab,
+  .cc-widget-visual, .cc-cap-head-btn, .cc-cap-style, .cc-cap-cue-time,
+  .cc-cap-cue-text, .cc-insp-header, .cc-md th, .cc-md td) { text-align: right; }
+
+[dir="rtl"] :is(.cc-sound-dur, .cc-slip-two-up-limit, .cc-tx-section-head > .cc-tx-muted,
+  .cc-insp-val, .cc-insp-scalar, .cc-insp-number) { text-align: left; }
+
+[dir="rtl"] .cc-composer-more-item { text-align: right; }
+[dir="rtl"] .cc-sound-dur { text-align: left; }
+[dir="rtl"] .cc-caption-style-list button,
+[dir="rtl"] .cc-caption-style-save,
+[dir="rtl"] .cc-caption-translate,
+[dir="rtl"] .cc-caption-language-menu button { text-align: right; }
+[dir="rtl"] .cc-insp-scalar,
+[dir="rtl"] .cc-insp-number { text-align: left; }
+[dir="rtl"] .cc-md th,
+[dir="rtl"] .cc-md td { text-align: right; }
+
+/* Directional glyphs. `prev` and `next` are horizontal chevrons and undo and
+   redo mean back and forward, so Arabic mirrors all four; every other icon is
+   symmetric or vertical and stays as drawn. A pair must move together:
+   mirroring redo alone left undo and redo pointing the same way, which is what
+   src/components/icons.rtlDirection.verify.ts now refuses. */
+/* A text arrow is not mirrored by bidi, and the starter cards carry one as a
+   literal glyph. Mirror it, and slide it toward the card's own edge on hover
+   (the LTR rule slides it right; Arabic slides it left). */
+[dir="rtl"] .cc-chat-starter-arrow { transform: scaleX(-1) translateX(-3px); }
+[dir="rtl"] .cc-chat-starter-list button:hover .cc-chat-starter-arrow { transform: scaleX(-1) translateX(0); }
+
+[dir="rtl"] svg[data-icon="prev"],
+[dir="rtl"] svg[data-icon="next"],
+[dir="rtl"] svg[data-icon="undo"],
+[dir="rtl"] svg[data-icon="redo"] { transform: scaleX(-1); }
+
+/* Markdown inside chat: the list indent and the quote bar sit on the leading
+   edge, so Arabic puts them on the right. */
+[dir="rtl"] .cc-md ul,
+[dir="rtl"] .cc-md ol { padding-left:0; padding-right:22px; }
+[dir="rtl"] .cc-md blockquote { padding-left:0; padding-right:12px; border-left:0; border-right:2px solid var(--cc-border); }
+
+/* Arabic: inline gaps, list indents and panel dividers that sit on the leading
+   edge. Values are copied from the LTR rule each one mirrors. Absolutely
+   positioned chrome (menus, badges, window controls) is deliberately absent:
+   it needs a screenshot from the running editor, not a guess. */
+[dir="rtl"] .cc-topbar-actions { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-slip-two-up-head b { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-track-create-menu button small { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-caption-preset-del { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-close { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-local-badge { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-export-bitrate-custom span { padding-right:0; padding-left:8px; }
+[dir="rtl"] .cc-export-qa-card ul { padding-left:0; padding-right:17px; }
+[dir="rtl"] .cc-caption-translate span:last-child { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-proposal-op-impact { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-proposal-foot-right { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-widget-other-input { margin-left:0; margin-right:2px; }
+[dir="rtl"] .cc-widget-submit { margin-left:0; margin-right:auto; }
+[dir="rtl"] .cc-tx-gap-del { border-left:0; border-right:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-cap-pill { border-right:0; border-left:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-cap-pill:last-child { border-right:0; border-left:0; }
+[dir="rtl"] .cc-inspector { border-left:0; border-right:0.5px solid var(--cc-border); }
+[dir="rtl"] .cc-capedit-custom { margin-left:0; margin-right:2px; }
 /* Mixed Arabic + numeric spec lines (export header/footer): keep the spec
    order (1920×1080, 30 fps, 10.0 Mbps) from bidi-swapping, aligned to the
    inline end so they still sit on the Arabic reading side. */
@@ -2130,6 +2239,8 @@ button, input, select { font: inherit; }
 /* Ellipsis-truncated labels: base direction from the first strong character,
    so Latin provider/template names clip at their end instead of losing their
    first letters, while Arabic labels keep clipping on the left. */
+[dir="rtl"] .cc-clip-label,
+[dir="rtl"] .cc-cap-cue-text,
 [dir="rtl"] .cc-track-name-title,
 [dir="rtl"] .cc-track-name-custom,
 [dir="rtl"] .cc-sequence-name,
@@ -2138,5 +2249,32 @@ button, input, select { font: inherit; }
 [dir="rtl"] .cc-media-menu-item-label,
 [dir="rtl"] .cc-export-tab strong,
 [dir="rtl"] .cc-export-tab small { unicode-bidi: plaintext; }
+/* A caption cue centres its label. Centred, a label wider than the cue lost its
+   beginning - the words that name the cue - and kept the tail, so an Arabic cue
+   read "… المنتج الجديد" and every cue in the lane looked the same. In an RTL
+   document the cue starts at the reading edge instead, and `plaintext` keeps a
+   Latin label left-aligned in the same lane. */
+/* The track-create menu's rows are icon-then-label flex lines laid out
+   left-to-right, so each Arabic label started right after its icon and ended
+   wherever the word ended: four labels with four different right edges in a
+   184px menu. Reversing the row puts the icon on the reading edge and every
+   label starts there, so they share one edge again. */
+[dir="rtl"] .cc-track-create-menu button { flex-direction: row-reverse; justify-content: flex-start; }
+/* The menu's title kept its left alignment while its rows moved to the reading
+   edge, so the heading sat on the opposite side from everything it heads. */
+[dir="rtl"] .cc-track-create-title { text-align: right; }
+[dir="rtl"] .cc-caption-track-cue { justify-content: flex-start; }
+/* The track name is the one label that says what a lane holds, and Arabic
+   names it in more letters than Chinese does: «الترجمة المرئية» clipped to
+   «الترجمة الـ…» inside the 72px pill. Arabic track names take a second line
+   instead of an ellipsis; the pill keeps its width, so the controls stay put. */
+[dir="rtl"] .cc-track-name-title {
+  white-space:normal;
+  display:-webkit-box;
+  -webkit-box-orient:vertical;
+  -webkit-line-clamp:2;
+  line-height:1.15;
+}
+[dir="rtl"] .cc-caption-track-cue > span { text-align: start; unicode-bidi: plaintext; }
 /* The Latin brand lockup must never mirror or clip inside the RTL topbar. */
 [dir="rtl"] .cc-chat-brand-copy { direction: ltr; }

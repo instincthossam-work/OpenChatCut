@@ -3,13 +3,14 @@
 // Actions and presets/names/busy states are all here. The name is input inline, without window.prompt (Electron does not support it).
 // Exception for the error line: it is also written by the "Turn on captions" button outside the menu (there is no text script for this track), so it is passed in by Timeline.
 import { useEffect, useState } from 'react';
-import { CAPTION_STYLES } from './styles';
+import { CAPTION_STYLES, defaultCaptionTemplate } from './styles';
 import { buildTranslation } from './translate';
 import type { CaptionsData, CaptionTemplate } from './types';
 import { deleteCaptionPreset, listCaptionPresets, saveCaptionPreset, type CaptionPreset } from './presetStore';
 import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
-import { useT } from '../i18n/locale';
+import { documentDirection, useT } from '../i18n/locale';
+import { formatUiDate } from '../i18n/numberFormat';
 import { captionsForTrack } from './captionTrack';
 import { newManualCaptions } from './manualCaptions';
 import { captionTemplatePatch } from './captionTemplatePatch';
@@ -41,7 +42,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
   }, []);
 
   const applyStyle = (template: CaptionTemplate) => {
-    const captions = captionsForTrack(state, trackId) ?? newManualCaptions();
+    const captions = captionsForTrack(state, trackId) ?? newManualCaptions(defaultCaptionTemplate(documentDirection()));
     const patch = { enabled: true, ...captionTemplatePatch(captions, template) };
     if (current) commands.updateCaptions(patch, trackId);
     else commands.setCaptions({ ...captions, ...patch }, trackId);
@@ -79,7 +80,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
     }
   };
   const applyPreset = (preset: CaptionPreset) => {
-    const captions = captionsForTrack(state, trackId) ?? newManualCaptions();
+    const captions = captionsForTrack(state, trackId) ?? newManualCaptions(defaultCaptionTemplate(documentDirection()));
     const patch: Partial<CaptionsData> = {
       enabled: true,
       ...captionTemplatePatch(captions, preset.template ?? captions.template, preset.styleOverride),
@@ -129,8 +130,8 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
         {CAPTION_STYLES.map((style) => {
           return (
             <button type="button" key={style.id} className={current?.template === style.id ? 'active' : ''} onClick={() => applyStyle(style.id)}>
-              <span className="cc-caption-style-swatch" style={{ background: style.highlightBackground ?? '#292929', color: style.highlightBackground ? style.highlightColor : style.color, fontFamily: style.fontFamily, WebkitTextStroke: style.strokeWidth ? `${Math.min(1, style.strokeWidth)}px ${style.strokeColor}` : undefined }}>Aa</span>
-              <span>{t(style.labelZh)}</span>
+              <span className="cc-caption-style-swatch" aria-hidden="true" style={{ background: style.highlightBackground ?? '#292929', color: style.highlightBackground ? style.highlightColor : style.color, fontFamily: style.fontFamily, WebkitTextStroke: style.strokeWidth ? `${Math.min(1, style.strokeWidth)}px ${style.strokeColor}` : undefined }}>Aa</span>
+              <span className="cc-caption-style-name">{t(style.labelZh)}</span>
             </button>
           );
         })}
@@ -173,7 +174,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
           className="cc-caption-style-save"
           disabled={!current}
           title={current ? t('把当前模板/覆盖样式保存为用户预设') : t('请先启用字幕')}
-          onClick={() => setNameDraft(`我的样式 ${new Date().toLocaleDateString()}`)}
+          onClick={() => setNameDraft(`${t('我的样式')} ${formatUiDate(Date.now(), { dateStyle: 'short' })}`)}
         >
           {t('＋ 保存当前样式...')}
         </button>

@@ -164,12 +164,12 @@ export function ChatComposer(props: ChatComposerProps) {
     const active = mode === m;
     return (
       <button onClick={() => { onModeChange(m); closePop(); }}
-        style={{ display: 'block', width: '100%', textAlign: 'left', background: active ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '6px 9px', cursor: 'pointer', color: theme.text }}
+        style={{ display: 'block', width: '100%', textAlign: 'start', background: active ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '6px 9px', cursor: 'pointer', color: theme.text }}
         onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = theme.panel; }}
         onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'none'; }}>
         <div style={{ fontSize: 12, fontWeight: 550, display: 'flex', alignItems: 'center' }}>
           {label}
-          {active && <span style={{ marginLeft: 'auto', color: theme.accent, display: 'inline-flex' }}><Icon name="check" size={12} strokeWidth={2.4} /></span>}
+          {active && <span style={{ marginInlineStart: 'auto', color: theme.accent, display: 'inline-flex' }}><Icon name="check" size={12} strokeWidth={2.4} /></span>}
         </div>
         <div style={{ fontSize: 10.5, color: theme.textDim, marginTop: 1, lineHeight: 1.45 }}>{desc}</div>
       </button>
@@ -178,11 +178,11 @@ export function ChatComposer(props: ChatComposerProps) {
 
   const refRow = (r: RefItem) => (
     <button key={r.id} onClick={() => insert(r)}
-      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', background: 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}
+      style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'start', background: 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}
       onMouseEnter={(e) => { e.currentTarget.style.background = theme.panel; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}>
       <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name={REF_ICON[r.kind]} size={15} /></span>
-      <span style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+      <span dir="auto" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
     </button>
   );
 
@@ -253,7 +253,7 @@ export function ChatComposer(props: ChatComposerProps) {
           && <div style={{ fontSize: 12, color: theme.textDim, padding: '6px 10px' }}>{empty}</div>}
         {entries.map((entry, index) => (
           <button key={entry.key} onClick={entry.action}
-            style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'left', background: index === refIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}
+            style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', textAlign: 'start', background: index === refIndex ? theme.panel : 'none', border: 'none', borderRadius: 3, padding: '7px 10px', cursor: 'pointer', color: theme.text }}
             onMouseEnter={() => setRefIndex(index)}
             onMouseLeave={() => { if (index === refIndex) setRefIndex(-1); }}>
             <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name={entry.icon} size={15} /></span>
@@ -343,6 +343,7 @@ export function ChatComposer(props: ChatComposerProps) {
       <textarea
         ref={taRef}
         data-cc-chat-composer
+        dir="auto"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(event) => {

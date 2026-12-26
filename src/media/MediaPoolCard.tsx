@@ -4,11 +4,13 @@ import { MusicAnalysisBadge } from '../audio/intelligence/MusicAnalysisBadge';
 import type { MusicAnalysisCardState } from '../audio/intelligence/useMusicAnalysisCards';
 import type { MediaAsset, MediaFolder } from '../editor/types';
 import { isTimelineMediaAssetKind } from '../editor/mediaTypes';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { labelSeparator } from '../i18n/listJoin';
 import { theme } from '../theme';
 import { setMediaAssetDrag } from './drag';
 import { assetIdsFromFolderDrop } from './folderDrop';
 import { durationLabel, mediaRatioLabel } from './mediaPoolFormat';
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
 import { MgThumb } from './MgThumb';
 import { usePreviewMediaSource } from './previewMedia';
 import { assetCanTranscribe } from '../transcript/transcribe-jobs';
@@ -253,13 +255,13 @@ function AssetBadges(props: MediaAssetCardProps) {
       {asset.kind === 'audio' && <span className="cc-asset-audio-mark"><Icon name="volume" size={13} strokeWidth={1.4} /></span>}
       {(asset.kind === 'gif' || asset.kind === 'svg') && <span className="cc-asset-audio-mark cc-asset-kind-mark">{asset.kind.toUpperCase()}</span>}
       {props.used && <span className="cc-asset-used-dot" title={t('正在时间线中使用')} aria-label={t('正在时间线中使用')} />}
-      {aspectLabel && <span className="cc-asset-ratio">{aspectLabel}</span>}
-      {isTimelineMediaAssetKind(asset.kind) && <span className="cc-asset-duration">{durationLabel(asset.durationInFrames, props.fps)}</span>}
+      {aspectLabel && <span className="cc-asset-ratio">{isolateLtr(aspectLabel)}</span>}
+      {isTimelineMediaAssetKind(asset.kind) && <span className="cc-asset-duration">{isolateLtr(durationLabel(asset.durationInFrames, props.fps))}</span>}
       <button
         type="button"
         className="cc-asset-favorite"
         aria-pressed={!!asset.favorite}
-        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}：${asset.name}`}
+        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}${labelSeparator(getLocale())}${isolateAuto(asset.name)}`}
         title={asset.favorite ? t('取消收藏') : t('收藏')}
         onClick={(event) => {
           event.stopPropagation();

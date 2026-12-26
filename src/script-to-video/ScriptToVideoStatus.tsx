@@ -1,4 +1,6 @@
 // Progress / outcome / voice-acknowledgement panels of the Script → Video wizard.
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import { useEffect, useState } from 'react';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { Icon } from '../components/icons';
@@ -79,7 +81,7 @@ export function RunOutcome({ state, onClose }: { state: ScriptToVideoRunState; o
   if (state.phase === 'done') {
     const { result } = state;
     return <div className="cc-genimg-done" role="status">
-      <span>{t('已在新序列「{name}」中生成 {n} 个场景（{s} 秒）。', { name: result.name, n: result.plan.scenes.length, s: result.durationSeconds })}</span>
+      <span>{tCount('已在新序列「{name}」中生成 {n} 个场景（{s} 秒）。', result.plan.scenes.length, { name: isolateAuto(result.name), s: isolateLtr(String(result.durationSeconds)) })}</span>
       <span className="cc-s2v-caps">{t('画面：素材 {stock} · 图片 {image} · 卡片 {offline}', result.visuals)}</span>
       {result.warnings.length > 0 && <ul className="cc-s2v-warnings">
         {result.warnings.map((warning) => <li key={warning}>{t(WARNING_LABEL[warning])}</li>)}

@@ -96,6 +96,7 @@ assert.equal(renderStep['continue-on-error'], undefined);
 const dataModules = new Set([
   'src/i18n/dict/ru/index.ts', // Translation dictionary data, no application logic.
   'src/i18n/dict/en/settings.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/ar/counted.ts', // Arabic counted forms: dictionary data, no application logic.
   // Extension-pack source data (shader / template code strings) for build-extension-packs.mjs.
   'scripts/extensions/data-effects.mjs',
   'scripts/extensions/data-motion.mjs',

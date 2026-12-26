@@ -140,12 +140,17 @@ function englishKeys() {
   return keys;
 }
 
+// Call expressions that translate their first argument. tCount is the counted
+// form (src/i18n/count.ts): it resolves the same dictionary key, so a Chinese
+// literal passed to it is translated text, not a raw string.
+const TRANSLATOR_CALLEES = new Set(['t', 'tData', 'tCount']);
+
 function isInsideTranslation(file, node) {
   for (let parent = file.parents.get(node); parent; parent = file.parents.get(parent)) {
     if (
       parent.type === 'CallExpression'
       && parent.callee.type === 'Identifier'
-      && (parent.callee.name === 't' || parent.callee.name === 'tData')
+      && TRANSLATOR_CALLEES.has(parent.callee.name)
     ) {
       return true;
     }
@@ -335,7 +340,7 @@ const translationIssues = sourceFiles.flatMap((filePath) => {
     if (
       node.type === 'CallExpression'
       && node.callee.type === 'Identifier'
-      && node.callee.name === 't'
+      && TRANSLATOR_CALLEES.has(node.callee.name)
       && node.arguments[0]
     ) {
       for (const literal of translationKeyLiterals(node.arguments[0])) {

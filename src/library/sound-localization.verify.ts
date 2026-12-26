@@ -31,7 +31,7 @@ assert.doesNotMatch(browserSource, /\{g\.name\}/, 'sound group chips must not re
 assert.match(browserSource, /tData\(s\.name\)/, 'Chinese sound names must participate in search');
 assert.match(browserSource, /const displayName = tData\(sound\.name\)/, 'sound rows must derive a localized display name');
 assert.match(browserSource, /cc-sound-name[^>]*>\{displayName\}/, 'sound rows must render the localized display name');
-assert.match(browserSource, /\{ n: list\.length \}/, 'the footer must report the active search/category result count');
+assert.match(browserSource, /tCount\('[^']*\{n\}[^']*', list\.length\)/, 'the footer must report the active search/category result count, in the count\'s own Arabic form');
 assert.doesNotMatch(
   browserSource,
   /\{ n: SOUND_EFFECTS\.length \}/,

@@ -48,7 +48,11 @@ const done = render({ phase: 'done', elapsedMs: 1000, result: {
   visuals: { stock: 1, image: 0, offline: 0 }, voiced: 1, captionTiming: 'tts', captionWordCount: 1, itemCount: 3,
   warnings: ['bgm_unavailable'],
 } }, ready, 'القهوة');
-assert.match(done, /已在新序列「القهوة」中生成 1 个场景（31.5 秒）。/);
+// The sequence name and the seconds are wrapped in zero-width isolate marks so
+// they keep their order inside an Arabic sentence. The marks are invisible, so
+// the visible text is compared with them removed.
+const visible = (html: string) => html.replace(/[\u2066\u2067\u2068\u2069]/g, '');
+assert.match(visible(done), /已在新序列「القهوة」中生成 1 个场景（31.5 秒）。/);
 assert.match(done, /没有可用的背景音乐。/);
 
 const failed = render({ phase: 'error', code: 'voice_not_acknowledged', message: 'x' }, ready, 'القهوة');

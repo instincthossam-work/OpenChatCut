@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import {
@@ -136,8 +137,8 @@ function PackMetadata({ pack }: { pack: ModelPackCatalogEntry }) {
   const t = useT();
   return <>
     <div style={{ marginTop: 3, fontSize: 11, color: theme.textDim }}>
-      {formatBytes(pack.sizeBytes)} · {pack.license} · {t('建议内存 {memory}', {
-        memory: formatBytes(pack.recommendedMemoryBytes),
+      {isolateLtr(formatBytes(pack.sizeBytes))} · {isolateLtr(pack.license)} · {t('建议内存 {memory}', {
+        memory: isolateLtr(formatBytes(pack.recommendedMemoryBytes)),
       })}
     </div>
     <div style={{ marginTop: 5, fontSize: 11.5, color: theme.text }}>
@@ -154,9 +155,9 @@ function PackProgress({ pack }: { pack: ModelPackCatalogEntry }) {
     <div style={progressTrack}><div style={{ ...progressFill, width: `${percent}%` }} /></div>
     <div style={{ marginTop: 3, fontSize: 10.5, color: theme.textDim }}>
       {t('安装中 {pct}%（{done}/{total} 个文件）', {
-        pct: percent,
-        done: pack.task?.filesDone ?? 0,
-        total: pack.task?.filesTotal ?? pack.files.length,
+        pct: isolateLtr(String(percent)),
+        done: isolateLtr(String(pack.task?.filesDone ?? 0)),
+        total: isolateLtr(String(pack.task?.filesTotal ?? pack.files.length)),
       })}
     </div>
   </div>;

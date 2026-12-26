@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { tData, useT } from '../i18n/locale';
 import { ratioLabel } from '../editor/types';
+import { isolateRatios } from '../i18n/bidi';
 import type { Tpl } from '../types';
 import { Icon } from '../components/icons';
 import { setLibraryDrag } from './drag';
@@ -86,7 +87,7 @@ export const TemplateCard = memo(function TemplateCard({
           )}
         </div>
         <div className="cc-template-meta">
-          <span className="cc-template-name">{tData(template.name)}</span>
+          <span className="cc-template-name">{isolateRatios(tData(template.name))}</span>
           <span className="cc-template-ratio">{ratioLabel(template.width, template.height)}</span>
         </div>
       </div>

@@ -96,6 +96,13 @@ export const ARABIC_CAPTION_TEMPLATES = [
 
 export const CAPTION_STYLE_BY_ID = Object.fromEntries(CAPTION_STYLES.map((style) => [style.id, style])) as Record<CaptionTemplate, CaptionStyle>;
 
+/** Template a brand-new caption lane starts on. An RTL page starts on the
+ * Arabic preset, so the font the panel names is the font the captions use;
+ * otherwise the Chinese-friendly bar stays the default. */
+export function defaultCaptionTemplate(direction: 'rtl' | 'ltr'): CaptionTemplate {
+  return direction === 'rtl' ? 'ar-subtitle-bar' : 'black-bar';
+}
+
 /** Template id used when a stored one is unknown to this build. */
 export const FALLBACK_CAPTION_TEMPLATE: CaptionTemplate = 'plain';
 

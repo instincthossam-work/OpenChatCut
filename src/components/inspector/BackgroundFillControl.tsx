@@ -73,7 +73,7 @@ function BackgroundFillStrengthPicker({
             className={!mixed && strength === value ? 'selected' : ''}
             onClick={() => onChange(value)}>
             <span className={`cc-bg-fill-preview ${preview}`} aria-hidden />
-            <small>{translate(label)} {value}%</small>
+            <small>{translate(label)} <span dir="ltr">{value}%</span></small>
           </button>
         ))}
       </div>

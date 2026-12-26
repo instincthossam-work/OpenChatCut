@@ -1,6 +1,7 @@
 import type { CapabilityKey } from '../../agent/capabilities';
 import { currentCaps } from '../../agent/capabilities';
 import type { Locale } from '../../i18n/locale';
+import { listSeparator } from '../../i18n/listJoin';
 
 /**
  * Capabilities whose absence blocks common creative tasks (captions,
@@ -26,6 +27,6 @@ export function missingCreativeCaps(): readonly CapabilityKey[] {
 
 export function formatCapabilityNames(names: readonly string[], locale: Locale): string {
   return locale === 'zh'
-    ? names.join('、')
+    ? names.join(listSeparator('zh'))
     : new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(names);
 }

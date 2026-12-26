@@ -1,7 +1,10 @@
+import { isolateLtr } from '../i18n/bidi';
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
+import { joinList } from '../i18n/listJoin';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
   MAX_VIDEO_BITRATE_MBPS,
@@ -83,7 +86,7 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
         <Segmented options={EXPORT_RESOLUTION_OPTIONS.map((value) => ({ value, label: resolutionLabel(value) }))} value={video.resolution} onChange={video.setResolution} />
       </Row>
       <Row label={t('帧率')}>
-        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: `${value} fps` }))} value={video.fps} onChange={video.setFps} />
+        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: isolateLtr(`${value} fps`) }))} value={video.fps} onChange={video.setFps} />
       </Row>
       {video.codec !== 'prores' && (
         <Row label={t('码率')}>
@@ -145,7 +148,7 @@ function MotionGraphicsTab({ count }: { count: number }) {
   return (
     <InfoCard
       icon="sparkles"
-      title={count ? t('{n} 个动态图层', { n: count }) : t('没有可导出的动态图层')}
+      title={count ? tCount('{n} 个动态图层', count) : t('没有可导出的动态图层')}
       text={count
         ? t('逐个生成带透明通道的 ProRes 4444 MOV，方便在其他工程中复用。')
         : t('先在时间线上添加 MG 动画，再从这里生成透明素材。')}
@@ -269,7 +272,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       <InfoCard icon="video" title={t('生成剪映草稿')}
         text={t('把时间线上的视频、音轨与字幕写入本地草稿库，用剪映或 CapCut 打开即可继续剪辑。')} />
       <Row label={t('草稿名称')}>
-        <input className="cc-export-select" value={draftName}
+        <input className="cc-export-select" dir="auto" value={draftName}
           onChange={(event) => setDraftName(event.target.value)} disabled={busy} />
       </Row>
       <Row label={t('目标草稿库')}>
@@ -286,7 +289,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       {store === 'jianying' && <p className="cc-export-footnote">{jianyingStoreHint(windowsHost)}</p>}
       {store === 'custom' && (
         <Row label={t('草稿库路径')}>
-          <input className="cc-export-select" placeholder="~/Movies/.../com.lveditor.draft"
+          <input className="cc-export-select" dir="ltr" placeholder="~/Movies/.../com.lveditor.draft"
             value={customDir}
             onChange={(event) => {
               setCustomDir(event.target.value);
@@ -313,7 +316,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
               <br />
               <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{outcome.draftPath}</bdi></span>
               {outcome.warnings.length > 0 && (
-                <><br />{outcome.warnings.join('；')}</>
+                <><br />{joinList(outcome.warnings, getLocale())}</>
               )}
             </p>
           </div>

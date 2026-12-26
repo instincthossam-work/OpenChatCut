@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { formatUiDate } from '../../i18n/numberFormat';
 import { VendorIcon } from './vendorIcons';
 import { FieldRow, ON, TestConnectionRow, type FieldCtx } from './settingsVendorPane';
 import { modelValue, type SettingsField, type SettingsVendorPage } from './settingsSchema';
@@ -94,7 +95,7 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
   };
   const loggedIn = status?.found === true;
   const expiryText = loggedIn && status.expiresAt > 0
-    ? `${t('会话有效期至')} ${new Date(status.expiresAt).toLocaleString()}`
+    ? `${t('会话有效期至')} ${formatUiDate(status.expiresAt)}`
     : '';
   const modelId = (ctx.values.LLM_XAI_OAUTH_MODEL
     ?? modelValue(ctx.status, 'LLM_XAI_OAUTH_MODEL')) || 'grok-4.6';
@@ -109,18 +110,18 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
             {loggedIn ? t('已登录') : t('未登录')}
           </span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <div style={card}>
         <div style={{ fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {loggedIn && status.email && <span>{status.email}</span>}
+          {loggedIn && status.email && <span dir="ltr">{status.email}</span>}
           {expiryText && <span style={note}>{expiryText}</span>}
-          {status?.error && <span style={{ color: '#f77' }}>{status.error}</span>}
-          {actionError && <span style={{ color: '#f77' }}>{actionError}</span>}
+          {status?.error && <span dir="auto" style={{ color: '#f77' }}>{status.error}</span>}
+          {actionError && <span dir="auto" style={{ color: '#f77' }}>{actionError}</span>}
           {!loggedIn && (
             <>
               <span>{t('请先在终端运行官方 Grok CLI 登录，再回到这里导入登录状态：')}</span>
-              <span><span style={code}>npm i -g @xai-official/grok && grok login</span></span>
+              <span><span dir="ltr" style={code}>npm i -g @xai-official/grok && grok login</span></span>
               <span style={note}>{t('订阅（SuperGrok 或 X Premium+）登录成功后，grok login 会把会话写入本机。')}</span>
             </>
           )}

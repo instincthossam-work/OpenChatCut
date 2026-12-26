@@ -1,4 +1,5 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
 import { useT } from '../i18n/locale';
 import { ExportDestinationBar } from './ExportDestinationBar';
 import { ExportFooter } from './ExportDialogFooter';
@@ -26,7 +27,7 @@ function ExportMainHeader({ model }: { model: ExportDialogModel }) {
   const activeTab = EXPORT_TABS.find((entry) => entry.key === model.tab) ?? EXPORT_TABS[0];
   return (
     <div className="cc-export-main-header">
-      <div><h3>{t(activeTab.label)}</h3><p>{activeTab.summary}</p></div>
+      <div><h3>{t(activeTab.label)}</h3><p>{t(activeTab.summary)}</p></div>
       <RenderBadge tab={model.tab} renderEngine={model.workflow.renderEngine}
         engine={model.workflow.engineInfo} reason={model.workflow.engineReason} />
     </div>
@@ -51,7 +52,7 @@ function BackgroundExportJobs({ model }: { model: ExportDialogModel }) {
           <div className="cc-export-progress-meta" key={job.id}>
             <button type="button" onClick={() => viewJob(job.id)}
               aria-pressed={selectedJobId === job.id}>
-              {job.label} · {job.progress.phase} · {job.progress.percent}%
+              {isolateAuto(job.label)} · {isolateLtr(job.progress.phase)} · <span dir="ltr">{job.progress.percent}%</span>
             </button>
             {!terminal && (
               <button type="button" onClick={() => cancelJob(job.id)}>{t('取消')}</button>

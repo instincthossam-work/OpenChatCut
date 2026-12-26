@@ -125,6 +125,7 @@ export function Icon({ name, size = 16, color = 'currentColor', strokeWidth = 1.
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? color : 'none'}
       stroke={fill ? 'none' : color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round"
+      data-icon={name}
       style={{ display: 'block', flexShrink: 0 }} aria-hidden>
       <path d={P[name]} />
     </svg>
@@ -148,12 +149,14 @@ export function OpenChatCutWordmark({ width = 126 }: { width?: number }) {
       width={width}
       height={width / 4}
       viewBox="0 0 504 126"
-      style={{ display: 'block', flexShrink: 0 }}
+      style={{ display: 'block', flexShrink: 0, direction: 'ltr' }}
     >
       <rect x="0" y="13" width="166" height="92" rx="14" fill="currentColor" />
       <text
         fontFamily="Inter, Geist, system-ui, sans-serif"
         dominantBaseline="alphabetic"
+        direction="ltr"
+        unicodeBidi="isolate"
       >
         <tspan x="83" y="82" textAnchor="middle" fill="var(--cc-panel)" fontSize="58" fontWeight="850" letterSpacing="-0.045em">
           OPEN

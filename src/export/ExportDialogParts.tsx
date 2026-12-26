@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/locale';
+import { isolateLtr } from '../i18n/bidi';
 import { Icon, type IconName } from '../components/icons';
 import type { ExportQaIssue } from './quality';
 import type { ExportQaUiState } from './useExportWorkflow';
@@ -43,7 +44,8 @@ function qaIssueLabel(issue: ExportQaIssue, translate: ReturnType<typeof useT>):
   const label = translate(QA_ISSUE_LABELS[issue.code] ?? issue.message);
   if (issue.startSeconds === undefined) return label;
   const end = issue.endSeconds ?? issue.startSeconds;
-  return `${label} · ${issue.startSeconds.toFixed(2)}–${end.toFixed(2)}s`;
+  // A time range is one left-to-right run; in Arabic the en dash would reorder it.
+  return `${label} · ${isolateLtr(`${issue.startSeconds.toFixed(2)}–${end.toFixed(2)}s`)}`;
 }
 
 export function ExportQaCard({ qa }: { qa: ExportQaUiState }) {

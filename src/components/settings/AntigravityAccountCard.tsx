@@ -1,3 +1,4 @@
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import type { AntigravitySettingsController } from './useAntigravitySettings';
@@ -65,12 +66,12 @@ export function AntigravityAccountCard({
           <div style={summaryDetail}>{detail}</div>
           {state === 'signed-in' && status?.account && (
             <div style={metadata}>
-              {status.account.email && <span>{t('账号')}: {status.account.email}</span>}
-              {status.account.planType && <span>{t('套餐')}: {status.account.planType}</span>}
+              {status.account.email && <span>{t('账号')}: {isolateLtr(status.account.email)}</span>}
+              {status.account.planType && <span>{t('套餐')}: {isolateLtr(status.account.planType)}</span>}
             </div>
           )}
         </div>
-        {status?.version && <span style={versionTag}>v{status.version}</span>}
+        {status?.version && <span dir="ltr" style={versionTag}>v{status.version}</span>}
       </div>
 
       <RiskWarningBox acknowledged={acknowledged} onToggleAcknowledge={onToggleAcknowledge ?? (() => {})} />
@@ -97,9 +98,9 @@ export function AntigravityAccountCard({
         )}
       </div>
       {(controller.error ?? status?.error) && (
-        <div role="alert" style={errorText}>{controller.error ?? status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{controller.error ?? status?.error}</div>
       )}
-      {controller.modelError && <div role="alert" style={errorText}>{controller.modelError}</div>}
+      {controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
   );
 }

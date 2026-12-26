@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { theme } from '../../theme';
+import { isolateLtr } from '../../i18n/bidi';
 import { t, useT } from '../../i18n/locale';
 import { Icon } from '../icons';
 import { VendorIcon } from './vendorIcons';
@@ -329,7 +330,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <SettingsVersionControl
-              versionLabel={t('当前版本号：{version}', { version: formatDisplayVersion(CURRENT_APP_VERSION) })}
+              versionLabel={t('当前版本号：{version}', { version: isolateLtr(formatDisplayVersion(CURRENT_APP_VERSION)) })}
               actionLabel={updateAction.label}
               disabled={updateAction.disabled}
               onAction={() => { runUpstreamUpdateCommand(updateAction.command); }}
@@ -428,7 +429,7 @@ function GroupRow({ title, on, active, onSelect }: {
   const [hovered, hoverProps] = useHover();
   return (
     <button type="button" onClick={onSelect} {...hoverProps}
-      style={{ ...navRowStyle(active, hovered), paddingLeft: 19 }}>
+      style={{ ...navRowStyle(active, hovered), paddingInlineStart: 19 }}>
       <span style={dot(on)} />
       <span style={navLabel}>{t(title)}</span>
     </button>

@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import type { CaptionsData } from './types';
 import type { TimelineItem } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { buildCues, cueTextPatch, fmtCueMs } from './captionCues';
+import { isComposingKey } from './captionKeyboard';
 
 // Sentence-by-sentence caption editing: List the pagination results of the same pipeline in the rendering layer (resolve→overrides→paginate) as
 // A list of sentences that can be clicked/changed. Changes written back to wordOverrides (with agent edit_captions
@@ -39,7 +41,7 @@ export function CaptionCueEditor({ captions, items, fps, onUpdate, onSeekMs }: C
   return (
     <div className="cc-cap-bilingual">
       <button type="button" className="cc-cap-bilingual-toggle" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span>{t('逐句编辑')}{rows.length > 0 ? t('（{n} 句）', { n: rows.length }) : ''}</span>
+        <span>{t('逐句编辑')}{rows.length > 0 ? tCount('（{n} 句）', rows.length) : ''}</span>
         <span className="cc-cap-hint">{open ? t('收起') : t('展开')}</span>
       </button>
       {open && multiLane && (
@@ -71,6 +73,7 @@ export function CaptionCueEditor({ captions, items, fps, onUpdate, onSeekMs }: C
                       rows={2}
                       onChange={(e) => setDraft(e.target.value)}
                       onKeyDown={(e) => {
+                        if (isComposingKey(e)) return;
                         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(k, draft); }
                         if (e.key === 'Escape') setEditIdx(null);
                       }}

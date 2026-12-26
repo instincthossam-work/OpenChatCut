@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MediaAsset } from '../editor/types';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { labelSeparator } from '../i18n/listJoin';
 import { exportMediaAsset } from './assetExport';
 
 interface AssetExportButtonProps {
@@ -27,7 +28,7 @@ export function AssetExportButton({ asset, fps, onError, onComplete }: AssetExpo
     }
   };
   return (
-    <button type="button" disabled={busy} title={label} aria-label={`${label}：${asset.name}`}
+    <button type="button" disabled={busy} title={label} aria-label={`${label}${labelSeparator(getLocale())}${asset.name}`}
       onClick={(event) => { event.stopPropagation(); void run(); }}>
       {busy ? t('导出中…') : label}
     </button>

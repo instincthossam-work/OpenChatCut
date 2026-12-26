@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import type { CaptionLayout, CaptionsData, CaptionTemplate } from './types';
 import { captionStyleFor, type CaptionStyle, type CaptionStyleOverride } from './styles';
 import { fontFamilyCss } from '../fonts/googleFontCatalog';
-import { captionDirectionStyle, directionalFlexEdge, type CaptionDirection } from './captionDirection';
+import { resolveCaptionDirection, captionDirectionStyle, directionalFlexEdge, type CaptionDirection } from './captionDirection';
 
 /** Bundled Arabic face: RTL pages fall back to it when the preset font has no Arabic glyphs. */
 const RTL_FALLBACK_FONT = 'Cairo';
@@ -276,4 +276,13 @@ export function containerStyle(
     return { ...placed, top: finiteNumber(height, 0) * 0.08, transform: `translate(${offsetX}px, ${offsetY}px) ${visualTransform}` };
   }
   return { ...placed, bottom: finiteNumber(height, 0) * 0.08, transform: `translate(${offsetX}px, ${-offsetY}px) ${visualTransform}` };
+}
+
+/**
+ * Direction of one caption block as the preview must paint it: the same rule the
+ * render uses (explicit setting wins, otherwise the cue's own text decides), so a
+ * selected or dragged caption does not jump to the other edge.
+ */
+export function captionPreviewDirection(preset: CaptionStyle, text: string): CaptionDirection {
+  return resolveCaptionDirection(preset.direction, [{ text }]);
 }

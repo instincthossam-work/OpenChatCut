@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { analyzeAutoGrade, type AutoGradeResponse } from '../color/autoGrade';
 import type { t as translate } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { showAppToast } from '../ui/appToast';
 import { sourceWindowForTimelineRange } from './sourceLimit';
 import type { EditorCommands } from './store';
@@ -118,7 +119,7 @@ function useAnalyzeSelectedColor(
       const failedCount = targets.length - result.recommendations.length;
       setSession({ recommendations: result.recommendations, failedCount });
       showAppToast(failedCount
-        ? t('已预览 {n} 个片段，{failed} 个分析失败', { n: result.recommendations.length, failed: failedCount })
+        ? tCount('已预览 {n} 个片段，{failed} 个分析失败', result.recommendations.length, { failed: failedCount })
         : t('自动校色预览已生成，可确认应用或取消'));
     } catch (error) {
       showAppToast(t('自动校色分析失败：{error}', {
@@ -145,7 +146,7 @@ function useApplyAutoGrade(
     })), 'Apply automatic color correction');
     const applied = session.recommendations.length;
     setSession(null);
-    showAppToast(t('已将自动校色应用到 {n} 个片段', { n: applied }));
+    showAppToast(tCount('已将自动校色应用到 {n} 个片段', applied));
   }, [session, commands, setSession, t]);
 }
 

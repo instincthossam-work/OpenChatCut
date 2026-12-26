@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { TimelineItem } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import type { TranscriptWord } from '../transcript/types';
 import {
   appendManualCue, appendManualLane, isManualCaptionEntry,
@@ -35,7 +36,7 @@ export function ManualCaptionEditor({ captions, items, onUpdate, getPlayheadMs, 
   return (
     <div className="cc-cap-bilingual">
       <button type="button" className="cc-cap-bilingual-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-        <span>{t('手动字幕')}{lanes.length ? t('（{n} 车道）', { n: lanes.length }) : ''}</span>
+        <span>{t('手动字幕')}{lanes.length ? tCount('（{n} 车道）', lanes.length) : ''}</span>
         <span className="cc-cap-hint">{open ? t('收起') : t('展开')}</span>
       </button>
       {open && <ManualLanePanel {...{ captions, lanes, lane, laneId, setLaneId, addLane, onUpdate, getPlayheadMs, onSeekMs }} />}
@@ -111,7 +112,7 @@ function ManualCueRow({ captions, lane, cue, index, onUpdate, onSeekMs }: Omit<P
     <div className="cc-cap-manual-row">
       <input className="cc-cap-input" aria-label={t('开始秒数')} type="number" min="0" step="0.1" value={start} onChange={(event) => setStart(event.target.value)} onClick={() => onSeekMs?.(cue.start)} />
       <input className="cc-cap-input" aria-label={t('结束秒数')} type="number" min="0.1" step="0.1" value={end} onChange={(event) => setEnd(event.target.value)} />
-      <input className="cc-cap-input cc-cap-manual-text" aria-label={t('字幕文字')} value={text} onChange={(event) => setText(event.target.value)} />
+      <input className="cc-cap-input cc-cap-manual-text" dir="auto" aria-label={t('字幕文字')} value={text} onChange={(event) => setText(event.target.value)} />
       <div className="cc-cap-manual-actions">
         <button type="button" className="cc-cap-btn sm" onClick={save}>{t('保存')}</button>
         <button type="button" className="cc-cap-btn sm ghost" onClick={() => onUpdate(removeManualCue(captions, lane.id, index))}>{t('删除')}</button>

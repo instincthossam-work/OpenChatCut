@@ -51,10 +51,11 @@ export function SkillsTabPanel({
         <input
           type="search"
           value={query}
+          dir="auto"
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('搜索技能（名称 / 说明）')}
           style={{
-            width: '100%', padding: '6px 9px 6px 26px', borderRadius: 5,
+            width: '100%', paddingBlock: 6, paddingInline: '26px 9px', borderRadius: 5,
             border: `0.5px solid ${theme.borderLight}`, background: theme.inset,
             color: theme.text, fontSize: 12, outline: 'none',
           }}
@@ -65,7 +66,7 @@ export function SkillsTabPanel({
         <button
           type="button"
           onClick={() => onCreativeModeChange(null)}
-          style={{ textAlign: 'left', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
+          style={{ textAlign: 'start', padding: '7px 10px', borderRadius: 6, border: `0.5px solid ${theme.accent}`, background: theme.panelAlt, cursor: 'pointer', color: theme.text }}
         >
           <div style={{ fontSize: 12, fontWeight: 600 }}>{t('当前：{name}', { name: skillName(active) })}</div>
           <div style={{ fontSize: 11, color: theme.textDim, marginTop: 1 }}>{t('点击取消创作模式，回到自由创作')}</div>
@@ -182,12 +183,13 @@ function SkillEditDialog({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <strong style={{ fontSize: 14 }}>{t('修改技能')} · {skill.slug}</strong>
-          <button type="button" onClick={onClose} style={{ marginLeft: 'auto', padding: '3px 9px' }}>{t('取消')}</button>
+          <button type="button" onClick={onClose} style={{ marginInlineStart: 'auto', padding: '3px 9px' }}>{t('取消')}</button>
         </div>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
           {t('名称')}
           <input
             value={name}
+            dir="auto"
             onChange={(event) => setName(event.target.value)}
             style={{ padding: '5px 8px', borderRadius: 4, border: `0.5px solid ${theme.borderLight}`, background: theme.inset, color: theme.text, fontSize: 12 }}
           />

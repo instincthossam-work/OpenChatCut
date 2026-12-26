@@ -68,7 +68,7 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
 }) {
   const t = useT();
   return <div style={{ position: 'relative' }}>
-    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingRight: onDelete ? 28 : 12 }}
+    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingInlineEnd: onDelete ? 28 : 12 }}
       onMouseEnter={(event) => { if (!selected) event.currentTarget.style.background = themeAlpha.ink(0.035); }}
       onMouseLeave={(event) => { if (!selected) event.currentTarget.style.background = selected ? themeAlpha.ink(0.06) : 'transparent'; }}>
       <div style={thumbnailUrl || colors?.length ? thumb : noneThumb}>
@@ -76,11 +76,11 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
           ? <img src={thumbnailUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
           : colors?.map((color, index) => <span key={index} style={{ flex: 1, background: color }} />)}
       </div>
-      <span style={rowName}>{name}</span><div style={{ flex: 1 }} />
+      <span dir="auto" style={rowName}>{name}</span><div style={{ flex: 1 }} />
       {selected && <span style={dot} />}
     </button>
     {onDelete && <button onClick={onDelete} title={t('删除此风格')}
-      style={{ ...iconBtn, position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
+      style={{ ...iconBtn, position: 'absolute', insetInlineEnd: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
       <Icon name="x" size={11} />
     </button>}
   </div>;
@@ -113,7 +113,7 @@ function OwnedStyleList({ model }: { model: Model }) {
       <span>{t('我的风格')}</span>
       {!!library.sceneOptions.length && <select value={library.sceneFilter}
         onChange={(event) => library.setSceneFilter(event.target.value)}
-        style={{ ...textInput, marginLeft: 'auto', width: 128, padding: '4px 6px' }}>
+        style={{ ...textInput, marginInlineStart: 'auto', width: 128, padding: '4px 6px' }}>
         <option value="">{t('全部场景')}</option>
         {library.sceneOptions.map((scenario) => <option key={scenario} value={scenario}>{scenario}</option>)}
       </select>}
@@ -143,9 +143,9 @@ function MetadataSection({ model }: { model: Model }) {
   return <section>
     <div style={sectionTitle}>{t('风格资料')}</div>
     <div style={{ display: 'grid', gap: 7 }}>
-      <input value={metadata.name} onChange={(event) => metadata.setName(event.target.value)} placeholder={t('风格名称')} style={textInput} />
-      <input value={metadata.scenarios} onChange={(event) => metadata.setScenarios(event.target.value)} placeholder={t('适用场景，用逗号分隔')} style={textInput} />
-      <input value={metadata.thumbnail} onChange={(event) => metadata.setThumbnail(event.target.value)} placeholder={t('缩略图 URL（仅用于风格选择器）')} style={textInput} />
+      <input value={metadata.name} dir="auto" onChange={(event) => metadata.setName(event.target.value)} placeholder={t('风格名称')} style={textInput} />
+      <input value={metadata.scenarios} dir="auto" onChange={(event) => metadata.setScenarios(event.target.value)} placeholder={t('适用场景，用逗号分隔')} style={textInput} />
+      <input value={metadata.thumbnail} dir="ltr" onChange={(event) => metadata.setThumbnail(event.target.value)} placeholder={t('缩略图 URL（仅用于风格选择器）')} style={textInput} />
       <div style={{ display: 'flex', gap: 6 }}>
         <button onClick={() => { void metadata.save(); }} style={primaryBtn}>{t('保存资料')}</button>
         {metadata.thumbnail && <button onClick={() => { void metadata.clearThumbnail(); }} style={ghostBtn}>{t('清除缩略图')}</button>}
@@ -164,7 +164,7 @@ function ColorsSection({ model, locale }: { model: Model; locale: Locale }) {
         <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(value) ? value : '#000000'}
           onChange={(event) => model.setColor(role, event.target.value)} style={colorInput(value)} />
         <span title={role} style={colorLabel}>{COLOR_LABEL[role] ? t(COLOR_LABEL[role]) : localizeDesignRole(role, locale)}</span>
-        <input value={value} placeholder="#—" onChange={(event) => model.setColor(role, event.target.value)} style={hexInput} />
+        <input value={value} dir="ltr" placeholder="#—" onChange={(event) => model.setColor(role, event.target.value)} style={hexInput} />
       </label>;
     })}</div>
   </section>;
@@ -221,9 +221,9 @@ function FontField({ label, role, value, onChange }: {
   return <div ref={boxRef} style={fontField}>
     <span title={role} style={fontLabel}>{t(label)}</span>
     <div style={{ position: 'relative' }}>
-      <input value={value} placeholder={t('如 Inter / 得意黑')} onFocus={() => setOpen(true)}
+      <input value={value} dir="auto" placeholder={t('如 Inter / 得意黑')} onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)} onChange={(event) => { onChange(event.target.value); setOpen(true); }}
-        onKeyDown={(event) => { if (event.key === 'Escape') close(); }} style={{ ...textInput, paddingRight: 26 }} />
+        onKeyDown={(event) => { if (event.key === 'Escape') close(); }} style={{ ...textInput, paddingInlineEnd: 26 }} />
       <button type="button" aria-label={t('从清单选择字体')}
         onMouseDown={(event) => { event.preventDefault(); setOpen((current) => !current); }} style={caretBtn}>▾</button>
     </div>
@@ -293,7 +293,7 @@ export function DesignStylePanelFooter({ model, onApply, onClose }: {
   const imported = (entry: OwnedStyle) => { model.selectOwned(entry); void library.refreshOwned(); };
   return <div style={footer}>
     {model.savingName !== null && <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-      <input autoFocus value={model.savingName} placeholder={t('风格名称')}
+      <input autoFocus dir="auto" value={model.savingName} placeholder={t('风格名称')}
         onChange={(event) => model.setSavingName(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') void model.saveOwned(); if (event.key === 'Escape') model.setSavingName(null); }}
         style={{ ...textInput, flex: 1 }} />
@@ -315,7 +315,7 @@ export function DesignStylePanelFooter({ model, onApply, onClose }: {
 
 const backdrop: CSSProperties = { position: 'fixed', inset: 0, background: 'transparent', zIndex: 60 };
 const card: CSSProperties = {
-  position: 'fixed', left: 6, top: 92, width: 352, maxWidth: 'calc(100vw - 12px)',
+  position: 'fixed', insetInlineStart: 6, top: 92, width: 352, maxWidth: 'calc(100vw - 12px)',
   maxHeight: 'calc(100vh - 120px)', display: 'flex', flexDirection: 'column',
   background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.border}`, borderRadius: 4,
   boxShadow: `0 18px 48px ${themeAlpha.shadow(0.34)}, 0 1px 0 ${themeAlpha.ink(0.04)} inset`,
@@ -323,11 +323,11 @@ const card: CSSProperties = {
 const header: CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: `0.5px solid ${theme.border}` };
 const body: CSSProperties = { padding: '12px 12px 14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 };
 const footer: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderTop: `0.5px solid ${theme.border}` };
-const sectionTitle: CSSProperties = { fontSize: 11, fontWeight: 500, color: theme.textDim, paddingLeft: 8, marginBottom: 6, letterSpacing: 0.2 };
+const sectionTitle: CSSProperties = { fontSize: 11, fontWeight: 500, color: theme.textDim, paddingInlineStart: 8, marginBottom: 6, letterSpacing: 0.2 };
 const styleList: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 2 };
 const styleRowBtn: CSSProperties = {
   display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 'none', color: theme.text,
-  borderRadius: 4, padding: '5px 12px 5px 8px', cursor: 'pointer', textAlign: 'left', transition: 'background 0.12s',
+  borderRadius: 4, padding: '5px 12px 5px 8px', cursor: 'pointer', textAlign: 'start', transition: 'background 0.12s',
 };
 const thumb: CSSProperties = { display: 'flex', width: 64, height: 36, borderRadius: 4, overflow: 'hidden', flexShrink: 0, border: `0.5px solid ${theme.border}` };
 const noneThumb: CSSProperties = { ...thumb, background: `linear-gradient(to top right, transparent calc(50% - 1px), ${theme.border} calc(50% - 1px), ${theme.border} calc(50% + 1px), transparent calc(50% + 1px))` };
@@ -345,6 +345,6 @@ const primaryBtn: CSSProperties = { background: theme.accent, border: 'none', co
 const fontGrid: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 };
 const fontField: CSSProperties = { position: 'relative', display: 'flex', flexDirection: 'column', gap: 4 };
 const fontLabel: CSSProperties = { fontSize: 11.5, color: theme.textDim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
-const caretBtn: CSSProperties = { position: 'absolute', right: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 11, padding: '2px 5px', lineHeight: 1 };
+const caretBtn: CSSProperties = { position: 'absolute', insetInlineEnd: 4, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 11, padding: '2px 5px', lineHeight: 1 };
 const fontMenu: CSSProperties = { position: 'absolute', top: '100%', left: 0, right: 0, marginTop: 4, zIndex: 5, maxHeight: 224, overflowY: 'auto', background: theme.panelAlt, border: `0.5px solid ${theme.border}`, borderRadius: 4, boxShadow: `0 12px 32px ${themeAlpha.shadow(0.4)}`, padding: '2px 0 6px' };
-const fontOption: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%', background: 'none', border: 'none', color: theme.text, cursor: 'pointer', padding: '6px 10px', fontSize: 13, textAlign: 'left' };
+const fontOption: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%', background: 'none', border: 'none', color: theme.text, cursor: 'pointer', padding: '6px 10px', fontSize: 13, textAlign: 'start' };

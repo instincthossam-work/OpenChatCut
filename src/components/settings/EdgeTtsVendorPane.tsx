@@ -2,6 +2,8 @@
 // must be accepted before the provider (and its test button) does anything.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { theme } from '../../theme';
+import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { useT } from '../../i18n/locale';
 import { EDGE_DEFAULT_VOICE } from '../../../shared/edge-tts-voices';
 import { VendorIcon } from './vendorIcons';
@@ -55,7 +57,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
       audioUrl.current = URL.createObjectURL(blob);
       void new Audio(audioUrl.current).play().catch(() => undefined);
       const words = Number(response.headers.get('X-Edge-Word-Count') ?? 0);
-      setResult({ ok: true, message: t('试听成功 · {voice} · {n} 个词时间戳', { voice: voiceId, n: words }) });
+      setResult({ ok: true, message: tCount('试听成功 · {voice} · {n} 个词时间戳', words, { voice: isolateLtr(voiceId) }) });
     } catch (error) {
       setResult({ ok: false, message: error instanceof Error ? error.message : String(error) });
     } finally {
@@ -71,7 +73,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
           <span style={{ fontSize: 11, color: on ? ON : theme.textDim }}>{acknowledged ? t('已就绪') : t('需确认提示')}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <RiskWarningBox acknowledged={acknowledged} onToggleAcknowledge={toggleAcknowledge}
         warningAr={EDGE_RISK_WARNING_AR} warningEn={EDGE_RISK_WARNING_EN} />

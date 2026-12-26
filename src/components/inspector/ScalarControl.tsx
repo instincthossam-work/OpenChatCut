@@ -71,6 +71,7 @@ export function ScalarControl({
         aria-label={ariaLabel}
         autoFocus
         className="cc-insp-number"
+        dir="ltr"
         max={max * inputScale}
         min={min * inputScale}
         step={step * inputScale}
@@ -115,6 +116,7 @@ export function ScalarControl({
     <button
       aria-label={ariaLabel}
       className="cc-insp-scalar"
+      dir="ltr"
       disabled={disabled}
       title={title}
       type="button"

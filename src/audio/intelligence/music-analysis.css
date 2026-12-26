@@ -37,17 +37,17 @@
   animation: cc-music-analysis-pulse 1s ease-in-out infinite alternate;
 }
 .cc-media-grid.grid .cc-asset-card { height: 104px; }
-.cc-asset-card:has(.cc-music-analysis-trigger) .cc-asset-name { padding-right: 4px; }
+.cc-asset-card:has(.cc-music-analysis-trigger) .cc-asset-name { padding-inline-end: 4px; }
 .cc-media-grid.list .cc-music-analysis-trigger {
-  left: auto;
+  inset-inline-start: auto;
   top: 5px;
-  right: 58px;
+  inset-inline-end: 58px;
   bottom: auto;
   max-width: 104px;
 }
 .cc-media-grid.list .cc-asset-card:has(.cc-music-analysis-trigger) .cc-asset-name {
-  margin-right: 168px;
-  padding-right: 0;
+  margin-inline-end: 168px;
+  padding-inline-end: 0;
 }
 .cc-music-analysis-popover {
   position: fixed;
@@ -215,3 +215,6 @@
   .cc-music-analysis-trigger[data-state="running"] .cc-music-analysis-dot { animation: none; }
   .cc-music-analysis-switch::after { transition: none; }
 }
+
+/* Arabic: the score column is numeric and hugs the trailing edge in LTR. */
+[dir="rtl"] .cc-music-analysis-section-scores { text-align: left; }

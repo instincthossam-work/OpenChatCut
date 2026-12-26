@@ -1,6 +1,7 @@
 // Provider configuration page, field rendering, and connection tests.
 import { useState } from 'react';
 import { theme, themeAlpha } from '../../theme';
+import { isolateLtr } from '../../i18n/bidi';
 import { t, useT } from '../../i18n/locale';
 import { VendorIcon } from './vendorIcons';
 import { Icon } from '../icons';
@@ -123,7 +124,7 @@ export function VendorPane({ page, hint, ctx }: {
           <b style={{ fontSize: 13 }}>{t(page.title)}</b>
           <span style={{ fontSize: 11, color: on ? ON : theme.textDim }}>{on ? t('已配置') : t('未配置')}</span>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>{t(hint)}</div>
       </div>
       <section style={fieldCardBox}>
         {page.note && <div style={pageNote}>{t(page.note)}</div>}
@@ -155,7 +156,7 @@ function LocalModelsPane({ page, fields, ctx }: {
           {page.icon ? <Icon name={page.icon} size={18} /> : <VendorIcon vendor={page.vendor} size={18} />}
           <b style={{ fontSize: 13 }}>{t(title)}</b>
         </div>
-        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>
+        <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingInlineStart: 26 }}>
           {t('本地模型按需安装，索引、转写和分析都在本机完成。')}
         </div>
       </div>
@@ -295,7 +296,7 @@ export function FieldRow({ field, ctx }: { field: SettingsField; ctx: FieldCtx }
           : field.discoverableModel ? ctx.modelOptions[field.name] ?? [] : [];
   const options = field.name === 'CODEX_REASONING_EFFORT'
     ? codexReasoningOptions(ctx, (effort) => effort
-      ? t('模型默认（{name}）', { name: effort })
+      ? t('模型默认（{name}）', { name: isolateLtr(effort) })
       : t('模型默认'))
     : field.name === 'COPILOT_REASONING_EFFORT'
       ? copilotReasoningOptions(ctx, t('模型默认'))
@@ -353,6 +354,7 @@ function ModelInput({ field, shown, models, reveal, loading, configured, stagedC
           stagedClear={stagedClear} onStage={onStage} />
       </div>
       <select
+        dir="ltr"
         value=""
         aria-label={t('选择模型')}
         title={t('选择模型')}
@@ -393,8 +395,8 @@ function ToggleSwitch({ field, shown, onStage }: {
         background: on ? ON : theme.border, transition: 'background .18s ease',
       }}>
         <span style={{
-          position: 'absolute', top: 2, left: on ? 15 : 2, width: 13, height: 13,
-          borderRadius: '50%', background: theme.textStrong, transition: 'left .18s ease',
+          position: 'absolute', top: 2, insetInlineStart: on ? 15 : 2, width: 13, height: 13,
+          borderRadius: '50%', background: theme.textStrong, transition: 'inset-inline-start .18s ease',
           boxShadow: `0 1px 3px ${themeAlpha.shadow(0.4)}`,
         }} />
       </span>
@@ -415,6 +417,10 @@ function TextInput({ field, shown, reveal, configured, stagedClear, onStage }: T
     <>
       <input
         type={field.kind === 'secret' && !reveal ? 'password' : 'text'}
+        // Keys and endpoints are machine values: they must read left to right even
+        // inside the Arabic shell. A plain text field may hold JSON or prose, so it
+        // follows its own content instead.
+        dir={field.kind === 'secret' ? 'ltr' : 'auto'}
         autoComplete="off" spellCheck={false} list={listId}
         value={displayValue}
         onChange={(e) => onStage(field, e.target.value)}
@@ -453,7 +459,7 @@ function DirectoryInput({ field, shown, stagedClear, onStage }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'stretch', gap: 7 }}>
-        <input type="text" autoComplete="off" spellCheck={false} value={shown}
+        <input type="text" dir="ltr" autoComplete="off" spellCheck={false} value={shown}
           onChange={(e) => onStage(field, e.target.value)}
           placeholder={fieldPlaceholder(field, false, stagedClear)}
           style={{ ...(stagedClear ? { ...input, border: `0.5px solid ${WARN}` } : input), minWidth: 0 }} />

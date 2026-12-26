@@ -31,7 +31,7 @@ assert.match(
 );
 assert.match(
   cssSource,
-  /\.cc-asset-ratio\s*\{[^}]*position:\s*absolute;[^}]*left:\s*4px;[^}]*bottom:\s*4px;/s,
+  /\.cc-asset-ratio\s*\{[^}]*position:\s*absolute;[^}]*inset-inline-start:\s*4px;[^}]*bottom:\s*4px;/s,
   '素材比例应固定在缩略图左下角',
 );
 assert.match(

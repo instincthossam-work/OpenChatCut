@@ -171,6 +171,7 @@ export function PreviewTextEditBar({
       {editing && hasText && (
         <div className="cc-preview-text-edit-draft" onPointerDown={(event) => event.stopPropagation()}>
           <textarea
+            dir="auto"
             ref={editorRef}
             value={draft}
             rows={2}

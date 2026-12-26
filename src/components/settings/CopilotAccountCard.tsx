@@ -1,3 +1,4 @@
+import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import type { CopilotSettingsController } from './useCopilotSettings';
@@ -56,13 +57,13 @@ export function CopilotAccountCard({ controller }: {
           <div style={summaryDetail}>{detail}</div>
           {state === 'signed-in' && status?.account && (
             <div style={metadata}>
-              {status.account.login && <span>{t('账号')}: {status.account.login}</span>}
-              {status.account.authType && <span>{t('登录方式')}: {status.account.authType}</span>}
-              {status.account.host && <span>{t('主机')}: {status.account.host}</span>}
+              {status.account.login && <span>{t('账号')}: {isolateLtr(status.account.login)}</span>}
+              {status.account.authType && <span>{t('登录方式')}: {isolateLtr(status.account.authType)}</span>}
+              {status.account.host && <span>{t('主机')}: {isolateLtr(status.account.host)}</span>}
             </div>
           )}
         </div>
-        {status?.version && <span style={versionTag}>v{status.version}</span>}
+        {status?.version && <span dir="ltr" style={versionTag}>v{status.version}</span>}
       </div>
       <div style={actions}>
         <button type="button" style={button} disabled={controller.loading}
@@ -77,9 +78,9 @@ export function CopilotAccountCard({ controller }: {
         )}
       </div>
       {(controller.error ?? status?.error) && (
-        <div role="alert" style={errorText}>{controller.error ?? status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{controller.error ?? status?.error}</div>
       )}
-      {controller.modelError && <div role="alert" style={errorText}>{controller.modelError}</div>}
+      {controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
   );
 }

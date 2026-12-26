@@ -47,6 +47,8 @@ import {
   hasMotionCaptions,
   type MotionSrtImport,
 } from '../generate/motion-srt';
+import { isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import {
   pickStudioHistory, resolveStudioHistoryShortcut, touchStudioHistoryOrder,
   type StudioHistoryId,
@@ -466,15 +468,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     applyBulk('srt', applied.scenes);
     if (fitDurations) {
       setMessage(applied.durationsFitted
-        ? t('已导入 {n} 条字幕并按其时间调整场景时长', { n: applied.appliedCues })
-        : t('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变',
-          { n: applied.appliedCues }));
+        ? tCount('已导入 {n} 条字幕并按其时间调整场景时长', applied.appliedCues)
+        : tCount('已导入 {n} 条字幕，但无法按其时间调整时长（字幕少于场景或时长超限），时长未变', applied.appliedCues));
       return;
     }
     setMessage(applied.skippedCues > 0
       ? t('已导入 {n} 条字幕，{m} 条超出视频时长未导入',
         { n: applied.appliedCues, m: applied.skippedCues })
-      : t('已导入 {n} 条字幕到场景', { n: applied.appliedCues }));
+      : tCount('已导入 {n} 条字幕到场景', applied.appliedCues));
   };
   const importDraftFile = async (file: File | undefined) => {
     if (!file) return;
@@ -484,7 +485,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     if (libraryFile) {
       const merged = mergeMotionDraftLibrary(libraryFile);
       applyLibraryChange('library-import', '', merged.library);
-      setMessage(t('已导入 {n} 个草稿到草稿库', { n: merged.importedCount }));
+      setMessage(tCount('已导入 {n} 个草稿到草稿库', merged.importedCount));
       return;
     }
     const imported = parseMotionDraftFile(raw);
@@ -773,7 +774,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {draftLibrary.map((entry) => (
                 <div key={entry.name} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{entry.name}</bdi></span>
-                  <small>{t('已选 {n} 个场景', { n: entry.draft.scenes.length })}</small>
+                  <small>{tCount('已选 {n} 个场景', entry.draft.scenes.length)}</small>
                   <span style={{ marginInlineStart: 'auto', display: 'flex', gap: 2 }}>
                     <button type="button" style={{ fontSize: 12 }}
                       onClick={() => { replaceDraft('open', entry.draft); setMessage(t('已打开草稿「{name}」', { name: entry.name })); }}>
@@ -801,7 +802,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               return (
                 <div key={a.id} style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
                   <span dir="auto" style={{ unicodeBidi: 'plaintext' }}><bdi>{a.name}</bdi></span>
-                  {used > 0 && <small>{t('已用 {n} 次', { n: used })}</small>}
+                  {used > 0 && <small>{tCount('已用 {n} 次', used)}</small>}
                   <button type="button" disabled={motionScenes.length >= MOTION_SCENE_LIMIT}
                     onClick={() => setMotionScenes((cur) => addScene(cur, a.src, a.name, newSceneId))}
                     style={{ fontSize: 12, marginInlineStart: 'auto' }}>
@@ -887,7 +888,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             </div>
           )}
           {poolImages.length === 0 && <small>{t('素材池中还没有图片——先生成或导入一张')}</small>}
-          {motionScenes.length > 0 && <small>{t('已选 {n} 个场景', { n: motionScenes.length })} — {t('字幕将烧录到视频本身')} — {t('总时长约 {n} 秒', { n: motionTotal })}</small>}
+          {motionScenes.length > 0 && <small>{tCount('已选 {n} 个场景', motionScenes.length)} — {t('字幕将烧录到视频本身')} — {tCount('总时长约 {n} 秒', motionTotal)}</small>}
           {motionScenes.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <textarea value={motionScript} onChange={(e) => setMotionScript(e.target.value)} rows={3}
@@ -929,7 +930,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 }}>
                   <strong>{t('SRT 导入预览：{name}', { name: srtPreview.fileName })}</strong>
                   <small>
-                    {t('将导入 {n} 条字幕', { n: srtPreview.result.appliedCues })}
+                    {tCount('将导入 {n} 条字幕', srtPreview.result.appliedCues)}
                     {srtPreview.result.skippedCues > 0
                       && ` — ${t('{m} 条超出视频时长将被跳过', { m: srtPreview.result.skippedCues })}`}
                     {srtPreview.fitDurations && !srtPreview.result.durationsFitted
@@ -981,7 +982,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           )}
           {motionAudio && audioSeconds > 0 && (
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <small>{t('音频时长约 {n} 秒', { n: Math.round(audioSeconds * 10) / 10 })}</small>
+              <small>{tCount('音频时长约 {n} 秒', Math.round(audioSeconds * 10) / 10)}</small>
               <button type="button" disabled={motionScenes.length === 0} onClick={fitToAudio}
                 style={{ fontSize: 12 }}>
                 {t('按音频时长分配场景')}
@@ -995,7 +996,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           </select>
           {motionMusic && (
             <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
-              {t('音乐音量 {n}%', { n: motionMusicVolume })}
+              {t('音乐音量 {n}%', { n: isolateLtr(String(motionMusicVolume)) })}
               <input type="range" min={0} max={100} value={motionMusicVolume}
                 onChange={(e) => setMotionMusicVolume(Number(e.target.value))} />
               <small>{t('音乐将循环并淡入淡出，位于人声之下')}</small>

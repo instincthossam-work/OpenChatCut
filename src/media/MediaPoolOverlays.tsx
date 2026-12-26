@@ -6,6 +6,8 @@ import { useT } from '../i18n/locale';
 import { theme } from '../theme';
 import { AssetExportButton } from './AssetExportButton';
 import { folderPath } from './mediaPoolFormat';
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import { AssetMenuDestinations } from './AssetMenuDestinations';
 import { RemoveBackgroundMenuButton } from './RemoveBackgroundMenuButton';
 import type { MediaSortKey, MediaTypeFilter } from './mediaPoolFilter';
@@ -196,7 +198,7 @@ function AssetMenuActions(props: AssetMenuPortalProps & { asset: MediaAsset }) {
         <span>{t('移动到')}</span>
         <select aria-label={t('移动 {name}', { name: asset.name })} value={asset.folderId ?? ''} onChange={(event) => props.onMove(event.target.value || undefined)}>
           <option value="">Master</option>
-          {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{folderPath(folder, props.folders)}</option>)}
+          {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{isolateAuto(folderPath(folder, props.folders))}</option>)}
         </select>
       </label>
       <AssetMenuDestinations assetName={asset.name} onAddTimeline={props.onAddTimeline} onAddChat={props.onAddChat} />
@@ -224,10 +226,10 @@ export function MissingMediaBanner({ count, onOpen, onRemoveAll }: MissingMediaB
       display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap',
       margin: '0 10px 8px', padding: '8px 10px', borderRadius: 4,
       background: theme.panelAlt, border: `0.5px solid ${theme.border}`,
-      borderLeft: `2px solid ${theme.accent}`, fontSize: 12, color: theme.textMuted,
+      borderInlineStart: `2px solid ${theme.accent}`, fontSize: 12, color: theme.textMuted,
     }}>
       <span style={{ flex: 1, minWidth: 140 }}>
-        {t('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', { n: count })}
+        {tCount('有 {n} 个素材丢失或无法加载。选择文件夹搜索，或从行内重新链接。', count)}
       </span>
       <button type="button" onClick={onOpen} style={bannerButton}>{t('重新链接离线素材')}</button>
       {onRemoveAll && (

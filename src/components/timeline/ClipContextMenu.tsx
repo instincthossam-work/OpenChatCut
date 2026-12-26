@@ -8,6 +8,8 @@ import { TRANSITION_LABELS, ZOOM_SHAPE_LABELS, type TimelineItem, type TimelineS
 import { ALL_FX, LUT_EFFECTS } from '../../gl/fx/effects';
 import { Icon, type IconName } from '../icons';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { contextReferenceItems } from './clipContextSelection';
 import { startBackgroundRemoval } from '../../background-removal/runBackgroundRemoval';
 import { getBackgroundRemovalHost } from '../../background-removal/removalHost';
@@ -81,7 +83,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
   // If only one selected but right-clicked a media clip, still require multi-select
   const multicamReady = multicamIds.length >= 2;
   const multicamHint = multicamReady
-    ? t('对 {n} 个片段按时间码、采集时钟或音频依次对齐', { n: multicamIds.length })
+    ? tCount('对 {n} 个片段按时间码、采集时钟或音频依次对齐', multicamIds.length)
     : batchN < 2 && selectedIds.length < 2
       ? t('先框选 2 个及以上视频/音频片段')
       : t('多机位同步只支持带媒体的视频/音频片段');
@@ -234,9 +236,8 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       )}
       {multicamGroup && (
         <div style={{ padding: '0 9px 6px', fontSize: 10.5, color: theme.textDim, lineHeight: 1.3 }}>
-          {t('多机位组 · {n} 机位 · {method}', {
-            n: multicamGroup.angles.length,
-            method: multicamGroup.syncMethod,
+          {tCount('多机位组 · {n} 机位 · {method}', multicamGroup.angles.length, {
+            method: isolateLtr(multicamGroup.syncMethod),
           })}
         </div>
       )}
@@ -256,7 +257,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       <Item label={t('复制')} icon="copy" shortcut="⌘C" onClick={run(() => commands.duplicateItem(item.id))} />
       <Item label={t('切分')} icon="scissors" shortcut="C" disabled={!inside} onClick={run(() => commands.splitItem(item.id, playhead))} />
       <Sep />
-      <Item label={applied.length ? t('已应用效果（{n}）', { n: applied.length }) : t('已应用效果')} icon="filter" chevron disabled={applied.length === 0}
+      <Item label={applied.length ? tCount('已应用效果（{n}）', applied.length) : t('已应用效果')} icon="filter" chevron disabled={applied.length === 0}
         onClick={applied.length ? () => setShowApplied((v) => !v) : undefined} />
       {showApplied && applied.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 6px 6px 35px' }}>
@@ -291,7 +292,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       )}
       <Sep />
       <Item
-        label={batchN > 1 ? t('添加到 AI 对话框（{n}）', { n: batchN }) : t('添加到 AI 对话框')}
+        label={batchN > 1 ? tCount('添加到 AI 对话框（{n}）', batchN) : t('添加到 AI 对话框')}
         icon="sparkles"
         onClick={run(() => onAddToChat(referenceItems))}
       />
@@ -303,7 +304,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
       <Item label={t('去除背景并替换片段')} icon="swap" disabled={!canRemoveBg || !canRelink} onClick={run(() => removeBackground(true))} />
       <Sep />
       <Item
-        label={batchN > 1 ? t('删除（{n}）', { n: batchN }) : t('删除')}
+        label={batchN > 1 ? tCount('删除（{n}）', batchN) : t('删除')}
         icon="trash"
         danger
         shortcut="⌫"
@@ -313,7 +314,7 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
         })}
       />
       <Item
-        label={batchN > 1 ? t('波纹删除（{n}）', { n: batchN }) : t('波纹删除（合缝）')}
+        label={batchN > 1 ? tCount('波纹删除（{n}）', batchN) : t('波纹删除（合缝）')}
         icon="trash"
         danger
         shortcut="⇧⌫"

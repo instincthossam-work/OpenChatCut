@@ -397,6 +397,7 @@ const overrides: Record<string, string> = {
   'Bucket 名': 'Nome bucket',
   '模板 ID（可选）': 'ID template (opzionale)',
   '默认模板不带 ffmpeg；转码 / 抽帧类任务需自建含 ffmpeg 的模板并填其 ID。': 'Il template predefinito non include ffmpeg; per transcodifica o estrazione frame crea un template con ffmpeg e inserisci il suo ID.',
+  '约 {size}': 'circa {size}',
   '已指定': 'Personalizzato',
   '橙色': 'Arancione',
   '黄色': 'Giallo',
