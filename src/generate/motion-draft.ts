@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -31,6 +31,8 @@ export interface MotionDraft {
   musicDucking: boolean;
   /** Even out voice loudness automatically. */
   voiceNormalize: boolean;
+  /** Voice playback speed preset (normal = as recorded). */
+  voiceSpeed: MotionVoiceSpeed;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade: boolean;
   motion: MotionKind;
@@ -113,6 +115,7 @@ const IMAGE_ROTATIONS: MotionImageRotation[] = [0, 90, 180, 270];
 const IMAGE_TONES: MotionImageTone[] = ['none', 'brighter', 'darker', 'contrast'];
 const IMAGE_SHARPNESSES: MotionImageSharpness[] = ['none', 'light', 'strong'];
 const IMAGE_DENOISES: MotionImageDenoise[] = ['none', 'light', 'strong'];
+const VOICE_SPEEDS: MotionVoiceSpeed[] = ['slow', 'normal', 'fast', 'faster'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -122,7 +125,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -177,6 +180,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? clamp(Math.round(d.voiceVolume), 0, 150) : base.voiceVolume,
     musicDucking: d.musicDucking === true,
     voiceNormalize: d.voiceNormalize === true,
+    voiceSpeed: VOICE_SPEEDS.includes(d.voiceSpeed as MotionVoiceSpeed)
+      ? (d.voiceSpeed as MotionVoiceSpeed) : base.voiceSpeed,
     audioFade: d.audioFade === true,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
@@ -260,6 +265,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     voiceVolume: draft.voiceVolume,
     musicDucking: draft.musicDucking,
     voiceNormalize: draft.voiceNormalize,
+    voiceSpeed: draft.voiceSpeed,
     audioFade: draft.audioFade,
     motion: draft.motion,
     ratio: draft.ratio,

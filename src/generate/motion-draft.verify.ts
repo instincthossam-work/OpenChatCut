@@ -31,6 +31,7 @@ const draft: MotionDraft = {
   voiceVolume: 130,
   musicDucking: true,
   voiceNormalize: true,
+  voiceSpeed: 'fast',
   audioFade: true,
   motion: 'zoom-out',
   ratio: '16:9',
@@ -112,7 +113,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
+  captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
   motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
@@ -128,6 +129,7 @@ assert.equal(hostile.musicVolume, 100);
 assert.equal(hostile.voiceVolume, 150, 'voice volume clamped to 150');
 assert.equal(hostile.musicDucking, false, 'non-boolean ducking flag falls back');
 assert.equal(hostile.voiceNormalize, false, 'non-boolean normalize flag falls back');
+assert.equal(hostile.voiceSpeed, 'normal', 'unknown voice speed falls back');
 assert.equal(hostile.audioFade, false, 'non-boolean audio fade flag falls back');
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
