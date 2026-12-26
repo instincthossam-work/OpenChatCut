@@ -88,6 +88,18 @@ export type MotionImageFit = (typeof MOTION_IMAGE_FITS)[number];
  * center = original, top keeps heads in portrait, etc. */
 export const MOTION_CROP_FOCUSES = ['center', 'top', 'bottom', 'left', 'right'] as const;
 export type MotionCropFocus = (typeof MOTION_CROP_FOCUSES)[number];
+/** Colour-grade preset for the stills (none = original colours).
+ * Applied per scene before captions/logo, so text and branding stay
+ * true-colour while the footage gets the look. */
+export const MOTION_COLOR_GRADES = ['none', 'vivid', 'warm', 'cool', 'mono'] as const;
+export type MotionColorGrade = (typeof MOTION_COLOR_GRADES)[number];
+const MOTION_COLOR_GRADE_FILTERS: Record<MotionColorGrade, string> = {
+  none: '',
+  vivid: 'eq=saturation=1.35:contrast=1.06',
+  warm: 'colorchannelmixer=rr=1.12:gg=1.02:bb=0.82',
+  cool: 'colorchannelmixer=rr=0.88:gg=1.02:bb=1.18',
+  mono: 'hue=s=0',
+};
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -165,6 +177,8 @@ export interface MotionVideoRequest {
   motionIntensity: MotionIntensity;
   /** Output frame rate (default 30, the original). */
   frameRate: MotionFrameRate;
+  /** Colour-grade preset for the stills (default none). */
+  colorGrade: MotionColorGrade;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -485,6 +499,15 @@ function parseCropFocus(value: unknown): MotionCropFocus {
   return focus;
 }
 
+function parseColorGrade(value: unknown): MotionColorGrade {
+  if (value === undefined || value === null || value === '') return 'none';
+  const grade = String(value) as MotionColorGrade;
+  if (!MOTION_COLOR_GRADES.includes(grade)) {
+    throw new Error(`colorGrade must be one of ${MOTION_COLOR_GRADES.join(', ')}`);
+  }
+  return grade;
+}
+
 export function parseMotionIntensity(value: unknown): MotionIntensity {
   if (value === undefined || value === null || value === '') return 'normal';
   const intensity = String(value) as MotionIntensity;
@@ -569,6 +592,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     cropFocus: parseCropFocus(b.cropFocus),
     motionIntensity: parseMotionIntensity(b.motionIntensity),
     frameRate: parseMotionFrameRate(b.frameRate),
+    colorGrade: parseColorGrade(b.colorGrade),
     totalSeconds,
   };
 }
@@ -601,6 +625,8 @@ export function motionFilter(
   frameRate: MotionFrameRate = MOTION_FPS,
   /** Cover-crop focal point (default center, the original crop). */
   cropFocus: MotionCropFocus = 'center',
+  /** Colour-grade preset (default none, original colours). */
+  colorGrade: MotionColorGrade = 'none',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -620,6 +646,10 @@ export function motionFilter(
     static: `z='1':x='${centerX}':y='${centerY}'`,
   }[motion];
   const zoompan = `zoompan=${zp}:d=${frames}:s=${width}x${height}:fps=${frameRate}`;
+  // Grade last in the scene chain (after the camera move, before the
+  // format conversion); none adds nothing, keeping the original filter.
+  const grade = MOTION_COLOR_GRADE_FILTERS[colorGrade];
+  const gradeChain = grade ? `${grade},` : '';
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
     // cover copy of itself — the classic shorts look for a still whose
@@ -631,7 +661,7 @@ export function motionFilter(
       `[fitbg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase,`
         + `crop=${width * 2}:${height * 2},gblur=sigma=40,eq=brightness=-0.08[fitblur${i}]`,
       `[fitfg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease[fitimg${i}]`,
-      `[fitblur${i}][fitimg${i}]overlay=(W-w)/2:(H-h)/2,${zoompan},format=yuv420p`,
+      `[fitblur${i}][fitimg${i}]overlay=(W-w)/2:(H-h)/2,${zoompan},${gradeChain}format=yuv420p`,
     ].join(';');
   }
   if (imageFit === 'bars') {
@@ -639,7 +669,7 @@ export function motionFilter(
       `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease`,
       `pad=${width * 2}:${height * 2}:(ow-iw)/2:(oh-ih)/2:color=black`,
       zoompan,
-      'format=yuv420p',
+      `${gradeChain}format=yuv420p`,
     ].join(',');
   }
   // Focal point shifts the cover-crop window so e.g. a face at the top
@@ -656,7 +686,7 @@ export function motionFilter(
     `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
     `crop=${width * 2}:${height * 2}${cropXY}`,
     zoompan,
-    'format=yuv420p',
+    `${gradeChain}format=yuv420p`,
   ].join(',');
 }
 
@@ -703,11 +733,13 @@ export function motionSequenceFilter(args: {
   motionIntensity?: MotionIntensity;
   /** Output frame rate (default 30, the original). */
   frameRate?: MotionFrameRate;
+  /** Colour-grade preset for the stills (default none). */
+  colorGrade?: MotionColorGrade;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -850,6 +882,7 @@ export async function renderMotionSequence(args: {
   cropFocus?: MotionCropFocus;
   motionIntensity?: MotionIntensity;
   frameRate?: MotionFrameRate;
+  colorGrade?: MotionColorGrade;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -896,6 +929,7 @@ export async function renderMotionSequence(args: {
       cropFocus: args.cropFocus,
       motionIntensity: args.motionIntensity,
       frameRate: args.frameRate,
+      colorGrade: args.colorGrade,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
@@ -1023,6 +1057,7 @@ export function motionVideoPlugin(): Plugin {
             cropFocus: request.cropFocus,
             motionIntensity: request.motionIntensity,
             frameRate: request.frameRate,
+            colorGrade: request.colorGrade,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -1052,6 +1087,7 @@ export function motionVideoPlugin(): Plugin {
             cropFocus: request.cropFocus,
             motionIntensity: request.motionIntensity,
             frameRate: request.frameRate,
+            colorGrade: request.colorGrade,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

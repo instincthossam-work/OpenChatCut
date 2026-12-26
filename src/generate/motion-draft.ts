@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionClipFade,
-  MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
+  MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
@@ -57,6 +57,8 @@ export interface MotionDraft {
   motionIntensity: MotionIntensity;
   /** Output frame rate (24/30/60). */
   frameRate: MotionFrameRate;
+  /** Colour-grade preset for the stills. */
+  colorGrade: MotionColorGrade;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -76,6 +78,7 @@ const IMAGE_FITS: MotionImageFit[] = ['crop', 'blur', 'bars'];
 const CROP_FOCUSES: MotionCropFocus[] = ['center', 'top', 'bottom', 'left', 'right'];
 const MOTION_INTENSITIES: MotionIntensity[] = ['subtle', 'normal', 'strong'];
 const FRAME_RATES: MotionFrameRate[] = [24, 30, 60];
+const COLOR_GRADES: MotionColorGrade[] = ['none', 'vivid', 'warm', 'cool', 'mono'];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -88,6 +91,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
+    colorGrade: 'none',
   };
 }
 
@@ -172,6 +176,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.motionIntensity as MotionIntensity) : base.motionIntensity,
     frameRate: FRAME_RATES.includes(d.frameRate as MotionFrameRate)
       ? (d.frameRate as MotionFrameRate) : base.frameRate,
+    colorGrade: COLOR_GRADES.includes(d.colorGrade as MotionColorGrade)
+      ? (d.colorGrade as MotionColorGrade) : base.colorGrade,
   };
 }
 
@@ -214,6 +220,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     cropFocus: draft.cropFocus,
     motionIntensity: draft.motionIntensity,
     frameRate: draft.frameRate,
+    colorGrade: draft.colorGrade,
   };
 }
 
