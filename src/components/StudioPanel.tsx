@@ -11,7 +11,7 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionProgressBar, type MotionVignette,
+  type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionVignette,
   type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
@@ -128,6 +128,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionGrain>(initialDraft.grain);
   const [progressBar, setProgressBar] =
     useState<MotionProgressBar>(initialDraft.progressBar);
+  const [frameBorder, setFrameBorder] =
+    useState<MotionFrameBorder>(initialDraft.frameBorder);
   const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
   const [brandText, setBrandText] = useState(initialDraft.brandText);
   const [hookText, setHookText] = useState(initialDraft.hookText);
@@ -148,7 +150,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
+      imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
       sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
@@ -157,7 +159,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText, hookText, ctaText]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, sceneCounter, brandText, hookText, ctaText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -177,7 +179,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
-    setProgressBar(draft.progressBar); setSceneCounter(draft.sceneCounter);
+    setProgressBar(draft.progressBar); setFrameBorder(draft.frameBorder);
+    setSceneCounter(draft.sceneCounter);
     setBrandText(draft.brandText); setHookText(draft.hookText); setCtaText(draft.ctaText);
   };
   const currentDraft = (): MotionDraft => ({
@@ -190,7 +193,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
+    imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder,
     sceneCounter, brandText, hookText, ctaText,
   });
 
@@ -545,7 +548,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText, hookText, ctaText,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, frameBorder, sceneCounter, brandText, hookText, ctaText,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1135,6 +1138,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               </select>
             </label>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('品牌边框')}
+              <select value={frameBorder}
+                onChange={(e) => setFrameBorder(e.target.value as MotionFrameBorder)}
+                aria-label={t('品牌边框')} style={{ fontSize: 12 }}>
+                <option value="none">{t('无边框')}</option>
+                <option value="orange">{t('橙色边框')}</option>
+                <option value="navy">{t('深蓝边框')}</option>
+                <option value="white">{t('白色边框')}</option>
+              </select>
+            </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               <input type="checkbox" checked={sceneCounter}
                 onChange={(e) => setSceneCounter(e.target.checked)} />
               {t('显示场景编号')}
@@ -1474,6 +1488,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       height: '0.8%', minHeight: 2,
                       background: '#f97316', pointerEvents: 'none',
                       ...(progressBar === 'top' ? { top: 0 } : { bottom: 0 }),
+                    }} />
+                  )}
+                  {frameBorder !== 'none' && (
+                    <div aria-hidden style={{
+                      position: 'absolute', inset: 0, boxSizing: 'border-box',
+                      border: `1.5cqw solid ${{ orange: '#f97316', navy: '#0b1f3a', white: '#ffffff' }[frameBorder]}`,
+                      pointerEvents: 'none',
                     }} />
                   )}
                 </div>
