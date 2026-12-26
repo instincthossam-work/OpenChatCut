@@ -33,6 +33,25 @@ export function clauseSeparator(locale: Locale): string {
 }
 
 /** Join items the way the interface language writes a list. */
+/**
+ * The mark between a label and the value joined to it at runtime
+ * (the favourite button's name, a download button's name, an alert body).
+ * Chinese writes it as a fullwidth colon; every other locale writes the
+ * ASCII colon the dictionary strings already use.
+ */
+const LABEL: Record<Locale, string> = {
+  zh: '\uff1a',
+  en: ': ',
+  it: ': ',
+  ru: ': ',
+  ar: ': ',
+};
+
+export function labelSeparator(locale: Locale): string {
+  return LABEL[locale] ?? LABEL.en;
+}
+
+/** Join items the way the interface language writes a list. */
 export function joinList(items: readonly string[], locale: Locale): string {
   return items.join(listSeparator(locale));
 }

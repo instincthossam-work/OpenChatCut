@@ -4,7 +4,8 @@ import { MusicAnalysisBadge } from '../audio/intelligence/MusicAnalysisBadge';
 import type { MusicAnalysisCardState } from '../audio/intelligence/useMusicAnalysisCards';
 import type { MediaAsset, MediaFolder } from '../editor/types';
 import { isTimelineMediaAssetKind } from '../editor/mediaTypes';
-import { useT } from '../i18n/locale';
+import { getLocale, useT } from '../i18n/locale';
+import { labelSeparator } from '../i18n/listJoin';
 import { theme } from '../theme';
 import { setMediaAssetDrag } from './drag';
 import { assetIdsFromFolderDrop } from './folderDrop';
@@ -260,7 +261,7 @@ function AssetBadges(props: MediaAssetCardProps) {
         type="button"
         className="cc-asset-favorite"
         aria-pressed={!!asset.favorite}
-        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}：${isolateAuto(asset.name)}`}
+        aria-label={`${asset.favorite ? t('取消收藏') : t('收藏')}${labelSeparator(getLocale())}${isolateAuto(asset.name)}`}
         title={asset.favorite ? t('取消收藏') : t('收藏')}
         onClick={(event) => {
           event.stopPropagation();

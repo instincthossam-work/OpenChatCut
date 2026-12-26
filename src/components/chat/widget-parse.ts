@@ -1,3 +1,6 @@
+import { getLocale } from '../../i18n/locale';
+import { labelSeparator, listSeparator } from '../../i18n/listJoin';
+
 export interface WidgetOption {
   value: string;
   display: string;
@@ -238,25 +241,26 @@ function richDisplay(field: FormRichChoice, value: string): string {
 
 export function formatWidgetAnswer(fields: WidgetField[], values: WidgetValues, messagePrefix?: string): string {
   const lines: string[] = [];
+  const locale = getLocale();
   for (const field of fields) {
     const value = values[field.id];
     if (value === undefined) continue;
     if (field.kind === 'multi') {
       const selected = Array.isArray(value) ? value : [value];
       const displays = selected.map((entry) => field.options.find((option) => option.value === entry)?.display ?? entry).filter(Boolean);
-      if (displays.length) lines.push(`- ${field.label}：${displays.join('、')}`);
+      if (displays.length) lines.push(`- ${field.label}${labelSeparator(locale)}${displays.join(listSeparator(locale))}`);
     } else if (field.kind === 'visual' || field.kind === 'voice' || field.kind === 'scenario') {
       const selected = Array.isArray(value) ? value : [value];
       const displays = selected.map((entry) => richDisplay(field, entry)).filter(Boolean);
-      if (displays.length) lines.push(`- ${field.label}：${displays.join('、')}`);
+      if (displays.length) lines.push(`- ${field.label}${labelSeparator(locale)}${displays.join(listSeparator(locale))}`);
     } else if (field.kind === 'text') {
       const text = typeof value === 'string' ? value.trim() : '';
-      if (text) lines.push(`- ${field.label}：${text}`);
+      if (text) lines.push(`- ${field.label}${labelSeparator(locale)}${text}`);
     } else {
       const selected = typeof value === 'string' ? value : '';
       const single = field as FormSingle;
       const display = single.options.find((option) => option.value === selected)?.display ?? selected;
-      if (display) lines.push(`- ${field.label}：${display}`);
+      if (display) lines.push(`- ${field.label}${labelSeparator(locale)}${display}`);
     }
   }
   return [messagePrefix?.trim(), ...lines].filter(Boolean).join('\n');

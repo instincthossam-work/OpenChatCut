@@ -2,7 +2,8 @@ import { useMemo, useState, type RefObject } from 'react';
 import type { SequenceLibraryOption } from './sequenceOptions';
 import type { PlayerRef } from '@remotion/player';
 import { theme } from '../theme';
-import { documentDirection, useT } from '../i18n/locale';
+import { documentDirection, getLocale, useT } from '../i18n/locale';
+import { labelSeparator } from '../i18n/listJoin';
 import type { Tpl } from '../types';
 import type { MediaAsset, MediaAssetRelinkPatch, MediaFolder, TimelineItem, TimelineState, TrackId, TransitionType, ZoomShape } from '../editor/types';
 import type { MobileUploadRecord } from '../media/mobileUploadApi';
@@ -186,7 +187,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
       setMainTab('字幕');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      window.alert(`${t('SRT 导入失败')}：${t(detail)}`);
+      window.alert(`${t('SRT 导入失败')}${labelSeparator(getLocale())}${t(detail)}`);
     }
   };
 
