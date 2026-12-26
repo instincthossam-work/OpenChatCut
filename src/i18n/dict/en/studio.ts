@@ -216,4 +216,8 @@ export default {
   '无颗粒效果': 'No grain',
   '轻微颗粒效果': 'Light grain',
   '强烈颗粒效果': 'Strong grain',
+  '播放进度条': 'Progress bar',
+  '无进度条': 'No progress bar',
+  '底部进度条': 'Progress bar at bottom',
+  '顶部进度条': 'Progress bar at top',
 };
