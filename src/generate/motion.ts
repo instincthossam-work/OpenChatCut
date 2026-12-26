@@ -20,6 +20,8 @@ export type MotionClipFade = 'none' | 'black' | 'white';
 /** Still fitting when its aspect differs from the frame: crop (cover,
  * original), blur (whole image over blurred copy), bars (over black). */
 export type MotionImageFit = 'crop' | 'blur' | 'bars';
+/** Which part survives the cover crop (crop fit only; center = original). */
+export type MotionCropFocus = 'center' | 'top' | 'bottom' | 'left' | 'right';
 /** Camera-move strength for all scenes (normal = the original move). */
 export type MotionIntensity = 'subtle' | 'normal' | 'strong';
 /** Output frame rate: 24 cinematic / 30 default / 60 smooth. */
@@ -74,6 +76,7 @@ export interface SubmitMotionVideoArgs {
   logoOpacity?: number;
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
+  cropFocus?: MotionCropFocus;
   motionIntensity?: MotionIntensity;
   frameRate?: MotionFrameRate;
 }
@@ -121,6 +124,7 @@ export async function submitMotionVideo(
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
       imageFit: args.imageFit,
+      cropFocus: args.cropFocus,
       motionIntensity: args.motionIntensity,
       frameRate: args.frameRate,
     }),

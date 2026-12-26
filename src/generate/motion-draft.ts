@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionClipFade,
-  MotionFrameRate, MotionImageFit, MotionIntensity,
+  MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
@@ -51,6 +51,8 @@ export interface MotionDraft {
   logoOpacity: number;
   clipFade: MotionClipFade;
   imageFit: MotionImageFit;
+  /** Cover-crop focal point (crop fit only). */
+  cropFocus: MotionCropFocus;
   /** Camera-move strength for all scenes. */
   motionIntensity: MotionIntensity;
   /** Output frame rate (24/30/60). */
@@ -71,6 +73,7 @@ const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-r
 const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CLIP_FADES: MotionClipFade[] = ['none', 'black', 'white'];
 const IMAGE_FITS: MotionImageFit[] = ['crop', 'blur', 'bars'];
+const CROP_FOCUSES: MotionCropFocus[] = ['center', 'top', 'bottom', 'left', 'right'];
 const MOTION_INTENSITIES: MotionIntensity[] = ['subtle', 'normal', 'strong'];
 const FRAME_RATES: MotionFrameRate[] = [24, 30, 60];
 const CAPTION_MAX = 280;
@@ -84,7 +87,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
-    clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal', frameRate: 30,
+    clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   };
 }
 
@@ -163,6 +166,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.clipFade as MotionClipFade) : base.clipFade,
     imageFit: IMAGE_FITS.includes(d.imageFit as MotionImageFit)
       ? (d.imageFit as MotionImageFit) : base.imageFit,
+    cropFocus: CROP_FOCUSES.includes(d.cropFocus as MotionCropFocus)
+      ? (d.cropFocus as MotionCropFocus) : base.cropFocus,
     motionIntensity: MOTION_INTENSITIES.includes(d.motionIntensity as MotionIntensity)
       ? (d.motionIntensity as MotionIntensity) : base.motionIntensity,
     frameRate: FRAME_RATES.includes(d.frameRate as MotionFrameRate)
@@ -206,6 +211,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     logoOpacity: draft.logoOpacity,
     clipFade: draft.clipFade,
     imageFit: draft.imageFit,
+    cropFocus: draft.cropFocus,
     motionIntensity: draft.motionIntensity,
     frameRate: draft.frameRate,
   };

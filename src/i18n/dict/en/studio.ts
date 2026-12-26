@@ -196,4 +196,10 @@ export default {
   '24 电影感': '24 cinematic',
   '30 正常帧率': '30 standard',
   '60 流畅': '60 smooth',
+  '裁剪焦点': 'Crop focus',
+  '居中裁剪': 'Center',
+  '靠上裁剪': 'Top',
+  '靠下裁剪': 'Bottom',
+  '靠左裁剪': 'Left',
+  '靠右裁剪': 'Right',
 };

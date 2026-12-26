@@ -24,7 +24,7 @@ assert.deepEqual(ok, {
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
-  clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal', frameRate: 30,
+  clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -161,6 +161,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', quality: '4k' },
   { src: '/media/uploads/hero.png', clipFade: 'pink' },
   { src: '/media/uploads/hero.png', imageFit: 'stretch' },
+  { src: '/media/uploads/hero.png', cropFocus: 'diagonal' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -373,6 +374,28 @@ const barsFilter = motionFilter('static', '9:16', 2, 'standard', 'bars');
 assert.ok(barsFilter.includes('force_original_aspect_ratio=decrease'), barsFilter);
 assert.ok(barsFilter.includes('pad=1440:2560:(ow-iw)/2:(oh-ih)/2:color=black'), barsFilter);
 assert.ok(!motionFilter('static', '9:16', 2).includes('pad='), 'crop stays the original');
+
+// Crop focus: parsed (default center), center keeps the bare crop
+// filter, top/bottom/left/right shift the crop window to that edge.
+for (const cropFocus of ['center', 'top', 'bottom', 'left', 'right'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', cropFocus,
+  }).cropFocus, cropFocus);
+}
+assert.ok(motionFilter('static', '9:16', 2).includes('crop=1440:2560,zoompan'),
+  'center focus is the original bare crop');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'top')
+  .includes('crop=1440:2560:(iw-ow)/2:0,zoompan'));
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'bottom')
+  .includes('crop=1440:2560:(iw-ow)/2:ih-oh,zoompan'));
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'left')
+  .includes('crop=1440:2560:0:(ih-oh)/2,zoompan'));
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'right')
+  .includes('crop=1440:2560:iw-ow:(ih-oh)/2,zoompan'));
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, cropFocus: 'top',
+}).includes('crop=1440:2560:(iw-ow)/2:0'), 'sequence passes crop focus');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -999,6 +1022,35 @@ try {
       `${imageFit} top band ${bandMean(fitOut, 20)}`);
     assert.ok(bandMean(fitOut, 600) > 50,
       `${imageFit} centre band ${bandMean(fitOut, 600)} (red image)`);
+  }
+  // Real crop-focus renders: tall still (400x1600, top half red,
+  // bottom half blue) into 16:9 — focus top keeps red, bottom blue,
+  // centre straddles both.
+  const tallImg = join(dir, 'tall.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=red:size=400x800',
+    '-f', 'lavfi', '-i', 'color=c=blue:size=400x800',
+    '-filter_complex', '[0][1]vstack', '-frames:v', '1', tallImg], { stdio: 'ignore' });
+  const channelMean = (file: string, channel: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', file, '-frames:v', '1',
+      '-vf', 'crop=200:200:540:260,format=rgb24', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let sum = 0; let n = 0;
+    for (let i = channel; i < raw.length; i += 3) { sum += raw[i]; n++; }
+    return sum / n;
+  };
+  for (const [cropFocus, redOk] of [
+    ['top', true], ['bottom', false],
+  ] as const) {
+    const focusOut = join(dir, `focus-${cropFocus}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: tallImg, motion: 'static' }],
+      outputPath: focusOut, durationSeconds: 1, ratio: '16:9', cropFocus,
+    });
+    const red = channelMean(focusOut, 0);
+    const blue = channelMean(focusOut, 2);
+    assert.ok(redOk ? red > 150 && blue < 80 : blue > 150 && red < 80,
+      `${cropFocus} focus centre red=${red} blue=${blue}`);
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });

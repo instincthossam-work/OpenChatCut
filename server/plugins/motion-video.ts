@@ -84,6 +84,10 @@ export const MOTION_CLIP_FADE_SECONDS = 0.5;
  * of itself, bars = whole image over black. */
 export const MOTION_IMAGE_FITS = ['crop', 'blur', 'bars'] as const;
 export type MotionImageFit = (typeof MOTION_IMAGE_FITS)[number];
+/** Which part of the still survives the cover crop (crop fit only):
+ * center = original, top keeps heads in portrait, etc. */
+export const MOTION_CROP_FOCUSES = ['center', 'top', 'bottom', 'left', 'right'] as const;
+export type MotionCropFocus = (typeof MOTION_CROP_FOCUSES)[number];
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -155,6 +159,8 @@ export interface MotionVideoRequest {
   clipFade: MotionClipFade;
   /** Still fitting when its aspect differs from the frame (default crop). */
   imageFit: MotionImageFit;
+  /** Cover-crop focal point (default center, the original crop). */
+  cropFocus: MotionCropFocus;
   /** Camera-move strength for all scenes (default normal, the original). */
   motionIntensity: MotionIntensity;
   /** Output frame rate (default 30, the original). */
@@ -470,6 +476,15 @@ function parseImageFit(value: unknown): MotionImageFit {
   return fit;
 }
 
+function parseCropFocus(value: unknown): MotionCropFocus {
+  if (value === undefined || value === null || value === '') return 'center';
+  const focus = String(value) as MotionCropFocus;
+  if (!MOTION_CROP_FOCUSES.includes(focus)) {
+    throw new Error(`cropFocus must be one of ${MOTION_CROP_FOCUSES.join(', ')}`);
+  }
+  return focus;
+}
+
 export function parseMotionIntensity(value: unknown): MotionIntensity {
   if (value === undefined || value === null || value === '') return 'normal';
   const intensity = String(value) as MotionIntensity;
@@ -551,6 +566,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     logoOpacity: parseLogoOpacity(b.logoOpacity),
     clipFade: parseClipFade(b.clipFade),
     imageFit: parseImageFit(b.imageFit),
+    cropFocus: parseCropFocus(b.cropFocus),
     motionIntensity: parseMotionIntensity(b.motionIntensity),
     frameRate: parseMotionFrameRate(b.frameRate),
     totalSeconds,
@@ -583,6 +599,8 @@ export function motionFilter(
   motionIntensity: MotionIntensity = 'normal',
   /** Output frame rate (default 30, the original). */
   frameRate: MotionFrameRate = MOTION_FPS,
+  /** Cover-crop focal point (default center, the original crop). */
+  cropFocus: MotionCropFocus = 'center',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -624,9 +642,19 @@ export function motionFilter(
       'format=yuv420p',
     ].join(',');
   }
+  // Focal point shifts the cover-crop window so e.g. a face at the top
+  // of a wide still survives a portrait crop; center keeps the
+  // original bare crop filter byte for byte.
+  const cropXY = {
+    center: '',
+    top: ':(iw-ow)/2:0',
+    bottom: ':(iw-ow)/2:ih-oh',
+    left: ':0:(ih-oh)/2',
+    right: ':iw-ow:(ih-oh)/2',
+  }[cropFocus];
   return [
     `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
-    `crop=${width * 2}:${height * 2}`,
+    `crop=${width * 2}:${height * 2}${cropXY}`,
     zoompan,
     'format=yuv420p',
   ].join(',');
@@ -669,6 +697,8 @@ export function motionSequenceFilter(args: {
   clipFade?: MotionClipFade;
   /** Still fitting when its aspect differs from the frame (default crop). */
   imageFit?: MotionImageFit;
+  /** Cover-crop focal point (default center). */
+  cropFocus?: MotionCropFocus;
   /** Camera-move strength for all scenes (default normal). */
   motionIntensity?: MotionIntensity;
   /** Output frame rate (default 30, the original). */
@@ -677,7 +707,7 @@ export function motionSequenceFilter(args: {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -817,6 +847,7 @@ export async function renderMotionSequence(args: {
   logoOpacity?: number;
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
+  cropFocus?: MotionCropFocus;
   motionIntensity?: MotionIntensity;
   frameRate?: MotionFrameRate;
 }): Promise<void> {
@@ -862,6 +893,7 @@ export async function renderMotionSequence(args: {
       logoOpacity: args.logoOpacity,
       clipFade: args.clipFade,
       imageFit: args.imageFit,
+      cropFocus: args.cropFocus,
       motionIntensity: args.motionIntensity,
       frameRate: args.frameRate,
     }),
@@ -988,6 +1020,7 @@ export function motionVideoPlugin(): Plugin {
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
             imageFit: request.imageFit,
+            cropFocus: request.cropFocus,
             motionIntensity: request.motionIntensity,
             frameRate: request.frameRate,
           });
@@ -1016,6 +1049,7 @@ export function motionVideoPlugin(): Plugin {
             logoOpacity: request.logoOpacity,
             clipFade: request.clipFade,
             imageFit: request.imageFit,
+            cropFocus: request.cropFocus,
             motionIntensity: request.motionIntensity,
             frameRate: request.frameRate,
             motion: request.motion,
