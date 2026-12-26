@@ -11,7 +11,8 @@ import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
   submitMotionVideo, type MotionCaptionColor, type MotionCaptionPosition,
-  type MotionClipFade, type MotionFrameRate, type MotionImageFit, type MotionIntensity,
+  type MotionClipFade, type MotionCropFocus, type MotionFrameRate, type MotionImageFit,
+  type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionTransition,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
@@ -114,6 +115,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const [logoOpacity, setLogoOpacity] = useState(initialDraft.logoOpacity);
   const [clipFade, setClipFade] = useState<MotionClipFade>(initialDraft.clipFade);
   const [imageFit, setImageFit] = useState<MotionImageFit>(initialDraft.imageFit);
+  const [cropFocus, setCropFocus] = useState<MotionCropFocus>(initialDraft.cropFocus);
   const [motionIntensity, setMotionIntensity] =
     useState<MotionIntensity>(initialDraft.motionIntensity);
   const [frameRate, setFrameRate] =
@@ -134,14 +136,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       captionSize, captionPosition, captionBoxed, captionColor,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-      imageFit, motionIntensity, frameRate,
+      imageFit, cropFocus, motionIntensity, frameRate,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
-    motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit,
+    motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
     motionIntensity, frameRate]);
 
   const applyDraft = (draft: MotionDraft) => {
@@ -159,6 +161,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
     setLogoSize(draft.logoSize); setLogoOpacity(draft.logoOpacity);
     setClipFade(draft.clipFade); setImageFit(draft.imageFit);
+    setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
   };
   const currentDraft = (): MotionDraft => ({
@@ -171,7 +174,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
-    imageFit, motionIntensity, frameRate,
+    imageFit, cropFocus, motionIntensity, frameRate,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -525,7 +528,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, motionIntensity, frameRate,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1038,6 +1041,20 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="bars">{t('黑边')}</option>
               </select>
             </label>
+            {imageFit === 'crop' && (
+              <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+                {t('裁剪焦点')}
+                <select value={cropFocus}
+                  onChange={(e) => setCropFocus(e.target.value as MotionCropFocus)}
+                  aria-label={t('裁剪焦点')} style={{ fontSize: 12 }}>
+                  <option value="center">{t('居中裁剪')}</option>
+                  <option value="top">{t('靠上裁剪')}</option>
+                  <option value="bottom">{t('靠下裁剪')}</option>
+                  <option value="left">{t('靠左裁剪')}</option>
+                  <option value="right">{t('靠右裁剪')}</option>
+                </select>
+              </label>
+            )}
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
               {t('相机运动强度')}
               <select value={motionIntensity}
@@ -1228,6 +1245,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       position: 'absolute', inset: 0, width: '100%',
                       height: '100%',
                       objectFit: imageFit === 'crop' ? 'cover' : 'contain',
+                      objectPosition: imageFit === 'crop'
+                        ? { center: '50% 50%', top: '50% 0%', bottom: '50% 100%',
+                            left: '0% 50%', right: '100% 50%' }[cropFocus]
+                        : '50% 50%',
                     }} />
                   )}
                   {motionLogo && (() => {
