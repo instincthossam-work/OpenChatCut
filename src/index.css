@@ -2193,6 +2193,12 @@ button, input, select { font: inherit; }
    symmetric or vertical and stays as drawn. A pair must move together:
    mirroring redo alone left undo and redo pointing the same way, which is what
    src/components/icons.rtlDirection.verify.ts now refuses. */
+/* A text arrow is not mirrored by bidi, and the starter cards carry one as a
+   literal glyph. Mirror it, and slide it toward the card's own edge on hover
+   (the LTR rule slides it right; Arabic slides it left). */
+[dir="rtl"] .cc-chat-starter-arrow { transform: scaleX(-1) translateX(-3px); }
+[dir="rtl"] .cc-chat-starter-list button:hover .cc-chat-starter-arrow { transform: scaleX(-1) translateX(0); }
+
 [dir="rtl"] svg[data-icon="prev"],
 [dir="rtl"] svg[data-icon="next"],
 [dir="rtl"] svg[data-icon="undo"],
