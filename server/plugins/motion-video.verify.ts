@@ -25,6 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
+  colorGrade: 'none',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -162,6 +163,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', clipFade: 'pink' },
   { src: '/media/uploads/hero.png', imageFit: 'stretch' },
   { src: '/media/uploads/hero.png', cropFocus: 'diagonal' },
+  { src: '/media/uploads/hero.png', colorGrade: 'sepia' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -396,6 +398,32 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, cropFocus: 'top',
 }).includes('crop=1440:2560:(iw-ow)/2:0'), 'sequence passes crop focus');
+
+// Color grade: parsed (default none), none keeps the original filter
+// byte for byte, each preset appends its grade before format=yuv420p
+// (captions/logo are applied later, so they stay ungraded), and the
+// sequence passes it through for every fit.
+for (const colorGrade of ['none', 'vivid', 'warm', 'cool', 'mono'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', colorGrade,
+  }).colorGrade, colorGrade);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none'),
+  'explicit none equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'vivid')
+  .includes('eq=saturation=1.35:contrast=1.06,format=yuv420p'), 'vivid grade');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'warm')
+  .includes('colorchannelmixer=rr=1.12:gg=1.02:bb=0.82,format=yuv420p'), 'warm grade');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'cool')
+  .includes('colorchannelmixer=rr=0.88:gg=1.02:bb=1.18,format=yuv420p'), 'cool grade');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'mono')
+  .includes('hue=s=0,format=yuv420p'), 'mono grade on bars fit');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, colorGrade: 'mono',
+}).includes('hue=s=0'), 'sequence passes color grade');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1052,6 +1080,37 @@ try {
     assert.ok(redOk ? red > 150 && blue < 80 : blue > 150 && red < 80,
       `${cropFocus} focus centre red=${red} blue=${blue}`);
   }
+  // Real color-grade renders: one muted colour still (0xB45A3C) graded
+  // four ways — mono collapses the channels, warm widens the red-blue
+  // gap, cool narrows/reverses it, vivid widens the channel spread.
+  const gradeImg = join(dir, 'grade.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=0xB45A3C:size=800x800',
+    '-frames:v', '1', gradeImg], { stdio: 'ignore' });
+  const graded: Record<string, [number, number, number]> = {};
+  for (const colorGrade of ['none', 'vivid', 'warm', 'cool', 'mono'] as const) {
+    const gradeOut = join(dir, `grade-${colorGrade}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: gradeImg, motion: 'static' }],
+      outputPath: gradeOut, durationSeconds: 1, ratio: '1:1', colorGrade,
+    });
+    graded[colorGrade] = [0, 1, 2].map((c) => {
+      const raw = execFileSync(ffmpegBin(), [
+        '-v', 'error', '-ss', '0.5', '-i', gradeOut, '-frames:v', '1',
+        '-vf', 'crop=200:200:440:440,format=rgb24', '-f', 'rawvideo', '-',
+      ], { maxBuffer: 1024 * 1024 });
+      let sum = 0; let n = 0;
+      for (let i = c; i < raw.length; i += 3) { sum += raw[i]; n++; }
+      return sum / n;
+    }) as [number, number, number];
+  }
+  const spread = (v: [number, number, number]) => Math.max(...v) - Math.min(...v);
+  assert.ok(spread(graded.mono) < 12, `mono channels collapse ${graded.mono}`);
+  assert.ok(spread(graded.vivid) > spread(graded.none) + 15,
+    `vivid spread ${spread(graded.vivid)} vs none ${spread(graded.none)}`);
+  assert.ok(graded.warm[0] - graded.warm[2] > graded.none[0] - graded.none[2] + 15,
+    `warm red-blue gap ${graded.warm} vs none ${graded.none}`);
+  assert.ok(graded.cool[0] - graded.cool[2] < graded.none[0] - graded.none[2] - 15,
+    `cool red-blue gap ${graded.cool} vs none ${graded.none}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
