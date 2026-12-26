@@ -130,6 +130,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionProgressBar>(initialDraft.progressBar);
   const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
   const [brandText, setBrandText] = useState(initialDraft.brandText);
+  const [hookText, setHookText] = useState(initialDraft.hookText);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -147,7 +148,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
-      sceneCounter, brandText,
+      sceneCounter, brandText, hookText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -155,7 +156,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText, hookText]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -176,7 +177,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
     setProgressBar(draft.progressBar); setSceneCounter(draft.sceneCounter);
-    setBrandText(draft.brandText);
+    setBrandText(draft.brandText); setHookText(draft.hookText);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -189,7 +190,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
-    sceneCounter, brandText,
+    sceneCounter, brandText, hookText,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -543,7 +544,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter, brandText, hookText,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1146,6 +1147,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 aria-label={t('品牌文字')} style={{ fontSize: 12, width: 150 }} />
               <small>{t('在顶部居中显示，例如账号名；留空则不显示')}</small>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('开头标题')}
+              <input type="text" value={hookText} maxLength={80}
+                onChange={(e) => setHookText(e.target.value)}
+                placeholder="مش حساب هيتقفل.. دي مهارة هتفضل معاك" dir="auto"
+                aria-label={t('开头标题')} style={{ fontSize: 12, width: 190 }} />
+              <small>{t('仅在第一个场景居中大字显示；留空则不显示')}</small>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1414,6 +1423,23 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       textShadow: '0 0 0.12em rgba(0,0,0,0.8), 0 0.03em 0.08em rgba(0,0,0,0.8)',
                       pointerEvents: 'none',
                     }}>{brandText.trim()}</div>
+                  )}
+                  {hookText.trim() && previewIndex === 0 && (
+                    <div aria-hidden dir="auto" style={{
+                      // Hook title as burned center-screen on scene one.
+                      position: 'absolute', inset: 0, display: 'flex',
+                      alignItems: 'center', justifyContent: 'center',
+                      paddingInline: '8%', boxSizing: 'border-box',
+                      pointerEvents: 'none',
+                    }}>
+                      <span style={{
+                        background: '#000', color: '#fff', fontWeight: 700,
+                        fontSize: '8.5cqw', lineHeight: 1.25, textAlign: 'center',
+                        padding: '0.12em 0.3em',
+                        boxDecorationBreak: 'clone',
+                        WebkitBoxDecorationBreak: 'clone',
+                      }}>{hookText.trim()}</span>
+                    </div>
                   )}
                   {progressBar !== 'none' && (
                     <div aria-hidden style={{
