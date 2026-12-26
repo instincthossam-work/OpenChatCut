@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -19,6 +19,11 @@ export interface CaptionPreviewStyle {
   fontSizeCqw: number;
   color: string;
   outlineColor: string;
+  /** Outline width as a fraction of font size (em) for the CSS
+   * text-shadow stand-in: normal 0.05em is the original preview,
+   * light/strong scale it by the server's 0.5/1.75 outline factors.
+   * Boxed captions scale their box padding by the same ratio. */
+  outlineEm: number;
   /** Opaque box colour when boxed, else null (outline-only look). */
   boxColor: string | null;
   /** Flex alignment placing the caption top / middle / bottom. */
@@ -49,12 +54,17 @@ const COLORS: Record<MotionCaptionColor, { color: string; outlineColor: string }
   navy: { color: '#0B1F3A', outlineColor: '#FFFFFF' },
 };
 
+const OUTLINE_EMS: Record<MotionCaptionOutline, number> = {
+  light: 0.025, normal: 0.05, strong: 0.0875,
+};
+
 export function captionPreviewStyle(args: {
   ratio: MotionRatio;
   captionSize: MotionCaptionSize;
   captionPosition: MotionCaptionPosition;
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
+  captionOutline: MotionCaptionOutline;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -63,6 +73,7 @@ export function captionPreviewStyle(args: {
     fontSizeCqw: Math.round(SIZE_FACTORS[args.captionSize] * 1000) / 10,
     color,
     outlineColor,
+    outlineEm: OUTLINE_EMS[args.captionOutline],
     boxColor: args.captionBoxed ? outlineColor : null,
     alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
     marginHCqw: 6,

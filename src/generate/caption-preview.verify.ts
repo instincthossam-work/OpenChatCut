@@ -6,24 +6,33 @@ import { captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText, resolveC
 // height, navy flips outline/box to white, boxed uses the outline colour.
 const base = captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'white',
+  captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
 });
 assert.equal(base.aspectRatio, '720 / 1280');
 assert.equal(base.fontSizeCqw, 7, 'medium = 7% of frame width');
 assert.equal(base.color, '#FFFFFF');
 assert.equal(base.outlineColor, '#000000');
 assert.equal(base.boxColor, null, 'unboxed keeps outline-only look');
+assert.equal(base.outlineEm, 0.05, 'normal outline = original preview shadow');
+for (const [captionOutline, outlineEm] of [
+  ['light', 0.025], ['normal', 0.05], ['strong', 0.0875],
+] as const) {
+  assert.equal(captionPreviewStyle({
+    ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
+    captionBoxed: false, captionColor: 'white', captionOutline,
+  }).outlineEm, outlineEm, `${captionOutline} outline preview width`);
+}
 assert.equal(base.alignItems, 'flex-end');
 assert.equal(base.marginHCqw, 6);
 assert.equal(base.marginVCqw, 16, '9% of 1280 height = 16% of 720 width');
 
 assert.equal(captionPreviewStyle({
   ratio: '16:9', captionSize: 'small', captionPosition: 'top',
-  captionBoxed: true, captionColor: 'orange',
+  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal',
 }).fontSizeCqw, 5);
 const large = captionPreviewStyle({
   ratio: '16:9', captionSize: 'large', captionPosition: 'top',
-  captionBoxed: true, captionColor: 'orange',
+  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal',
 });
 assert.equal(large.fontSizeCqw, 9);
 assert.equal(large.alignItems, 'flex-start');
@@ -33,7 +42,7 @@ assert.equal(large.marginVCqw, 5.0625, '9% of 720 height in 1280-width units');
 
 const navy = captionPreviewStyle({
   ratio: '1:1', captionSize: 'medium', captionPosition: 'middle',
-  captionBoxed: true, captionColor: 'navy',
+  captionBoxed: true, captionColor: 'navy', captionOutline: 'normal',
 });
 assert.equal(navy.color, '#0B1F3A');
 assert.equal(navy.outlineColor, '#FFFFFF', 'navy flips outline to white');
@@ -43,13 +52,13 @@ assert.equal(navy.marginVCqw, 0, 'centred captions have no vertical margin');
 
 assert.equal(captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'yellow',
+  captionBoxed: false, captionColor: 'yellow', captionOutline: 'normal',
 }).color, '#FFE600');
 
 // 4:5 feed portrait preview mirrors the 720x900 render frame.
 const feed = captionPreviewStyle({
   ratio: '4:5', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'white',
+  captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
 });
 assert.equal(feed.aspectRatio, '720 / 900');
 assert.equal(feed.marginVCqw, 11.25, '9% of 900 height = 11.25% of 720 width');
