@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', captionOutline: 'normal', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -165,6 +165,56 @@ assert.ok(assStrongAll?.includes(',3,9,0,7,29,29,38,1'), 'counter outline unchan
 assert.ok(assStrongAll?.includes(',1,4,0,8,43,43,38,1'), 'brand outline unchanged');
 assert.ok(assStrongAll?.includes(',3,13,0,5,58,58,0,1'), 'hook outline unchanged');
 assert.ok(assStrongAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA outline unchanged');
+// Caption shadow: parsed (default none), none ASS byte-identical to
+// the original, light/strong depth scales with font size (720 wide:
+// medium font 50 -> 0/2/4, small 36 -> 0/1/3, large 65 -> 0/3/5).
+for (const captionShadow of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionShadow,
+  }).captionShadow, captionShadow);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'none',
+}), assDefault, 'no shadow equals the original ASS');
+const assShadowLight = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'light',
+});
+assert.ok(assShadowLight?.includes(',1,4,2,2,43,43,115,1'), assShadowLight);
+const assShadowStrong = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'strong',
+});
+assert.ok(assShadowStrong?.includes(',1,4,4,2,43,43,115,1'), assShadowStrong);
+for (const [captionSize, light, strong] of [
+  ['small', 1, 3], ['large', 3, 5],
+] as const) {
+  for (const [captionShadow, depth] of [['light', light], ['strong', strong]] as const) {
+    const assSized = buildMotionAss({
+      captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+      captionSize, captionShadow,
+    });
+    assert.ok(assSized?.includes(`,${depth},2,43,43,115,1`),
+      `${captionSize} ${captionShadow} shadow ${depth}: ${assSized}`);
+  }
+}
+// Boxed captions keep the shadow (of the box); outline stays padding.
+const assBoxedShadow = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionBoxed: true, captionShadow: 'strong',
+});
+assert.ok(assBoxedShadow?.includes(',3,6,4,2,43,43,115,1'), assBoxedShadow);
+// Shadow touches the caption style only: counter, brand, hook and CTA
+// keep Shadow 0 under strong.
+const assShadowAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionShadow: 'strong', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assShadowAll?.includes(',1,4,4,2,43,43,115,1'), 'caption shadow strong');
+assert.ok(assShadowAll?.includes(',3,9,0,7,29,29,38,1'), 'counter shadow unchanged');
+assert.ok(assShadowAll?.includes(',1,4,0,8,43,43,38,1'), 'brand shadow unchanged');
+assert.ok(assShadowAll?.includes(',3,13,0,5,58,58,0,1'), 'hook shadow unchanged');
+assert.ok(assShadowAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA shadow unchanged');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -266,6 +316,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { src: '/media/uploads/hero.png', captionColor: 'pink' },
   { src: '/media/uploads/hero.png', captionOutline: 'huge' },
+  { src: '/media/uploads/hero.png', captionShadow: 'huge' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -2045,6 +2096,30 @@ try {
   assert.ok(outlineLight > 200, `light outline dark pixels ${outlineLight}`);
   assert.ok(outlineStrong > outlineLight * 1.4,
     `strong outline dark pixels ${outlineStrong} vs light ${outlineLight}`);
+  // Real caption-shadow renders: white caption on a white still. The
+  // shadow is semi-transparent black (BackColour &H80000000), so it
+  // lands as mid-gray (60-200), distinct from the black outline
+  // (<60) both renders share — strong must lay down far more gray.
+  const shadowGrayPixels = async (captionShadow: 'none' | 'strong') => {
+    const out = join(dir, `shadow-${captionShadow}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: whiteImg, motion: 'static', caption: 'ظل الترجمة القوي بيبان' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionShadow,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=720:320:0:960,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    let gray = 0;
+    for (const px of raw) if (px >= 60 && px < 200) gray++;
+    return gray;
+  };
+  const shadowNone = await shadowGrayPixels('none');
+  const shadowStrong = await shadowGrayPixels('strong');
+  assert.ok(shadowStrong > 1000, `strong shadow gray pixels ${shadowStrong}`);
+  assert.ok(shadowStrong > shadowNone * 1.8,
+    `strong shadow gray pixels ${shadowStrong} vs none ${shadowNone}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

@@ -76,6 +76,15 @@ export type MotionCaptionOutline = (typeof MOTION_CAPTION_OUTLINES)[number];
 export const MOTION_CAPTION_OUTLINE_FACTORS: Record<MotionCaptionOutline, number> = {
   light: 0.5, normal: 1, strong: 1.75,
 };
+/** Burned-caption drop shadow (none = the original ASS Shadow 0, so
+ * the default style is byte-identical). Depth scales with font size
+ * like the outline: light max(1, fontSize/25), strong
+ * max(2, fontSize/12) — at 720 wide: small 0/1/3px, medium 0/2/4px,
+ * large 0/3/5px. libass draws it offset down-right in BackColour,
+ * already semi-transparent black (&H80000000) in the Caption style.
+ * Captions only — counter, brand, hook and CTA keep Shadow 0. */
+export const MOTION_CAPTION_SHADOWS = ['none', 'light', 'strong'] as const;
+export type MotionCaptionShadow = (typeof MOTION_CAPTION_SHADOWS)[number];
 /** Scene-join look; every kind keeps the same crossfade overlap/timing. */
 export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
 export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
@@ -304,6 +313,7 @@ export interface MotionVideoRequest {
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
   captionOutline: MotionCaptionOutline;
+  captionShadow: MotionCaptionShadow;
   /** How scenes join (default fade, the original crossfade). */
   transition: MotionTransition;
   /** Join overlap speed (default normal = the original 0.5s). */
@@ -420,6 +430,7 @@ export function buildMotionAss(args: {
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
   captionOutline?: MotionCaptionOutline;
+  captionShadow?: MotionCaptionShadow;
   /** Join overlap seconds (default the original 0.5s). */
   transitionSeconds?: number;
   /** Output resolution; caption metrics scale with the frame. */
@@ -505,6 +516,11 @@ export function buildMotionAss(args: {
     : Math.max(2, Math.round(fontSize / 12));
   const outline = Math.max(1, Math.round(
     baseOutline * MOTION_CAPTION_OUTLINE_FACTORS[args.captionOutline ?? 'normal']));
+  const shadow = {
+    none: 0,
+    light: Math.max(1, Math.round(fontSize / 25)),
+    strong: Math.max(2, Math.round(fontSize / 12)),
+  }[args.captionShadow ?? 'none'];
   return [
     '[Script Info]',
     'ScriptType: v4.00+',
@@ -514,7 +530,7 @@ export function buildMotionAss(args: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},0,${alignment},${marginH},${marginH},${marginV},1`,
+    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},${shadow},${alignment},${marginH},${marginH},${marginV},1`,
     // Counter badge: white bold on an opaque black box (BorderStyle 3,
     // outline = box padding), top-left clear of the default logo corner.
     ...(args.sceneCounter
@@ -934,6 +950,15 @@ export function parseCaptionOutline(value: unknown): MotionCaptionOutline {
   return outline;
 }
 
+export function parseCaptionShadow(value: unknown): MotionCaptionShadow {
+  if (value === undefined || value === null || value === '') return 'none';
+  const shadow = String(value) as MotionCaptionShadow;
+  if (!MOTION_CAPTION_SHADOWS.includes(shadow)) {
+    throw new Error(`captionShadow must be one of ${MOTION_CAPTION_SHADOWS.join(', ')}`);
+  }
+  return shadow;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -984,6 +1009,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionBoxed: parseCaptionBoxed(b.captionBoxed),
     captionColor: parseCaptionColor(b.captionColor),
     captionOutline: parseCaptionOutline(b.captionOutline),
+    captionShadow: parseCaptionShadow(b.captionShadow),
     transition: parseTransition(b.transition),
     transitionSpeed,
     logoSrc: parseLogoSrc(b.logoSrc),
@@ -1384,6 +1410,7 @@ export async function renderMotionSequence(args: {
   captionBoxed?: boolean;
   captionColor?: MotionCaptionColor;
   captionOutline?: MotionCaptionOutline;
+  captionShadow?: MotionCaptionShadow;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   logoPath?: string;
@@ -1422,6 +1449,7 @@ export async function renderMotionSequence(args: {
     captionBoxed: args.captionBoxed,
     captionColor: args.captionColor,
     captionOutline: args.captionOutline,
+    captionShadow: args.captionShadow,
     transitionSeconds: overlap,
     sceneCounter: args.sceneCounter,
     brandText: args.brandText,
@@ -1604,6 +1632,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
             captionOutline: request.captionOutline,
+            captionShadow: request.captionShadow,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             logoPath,
@@ -1652,6 +1681,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxed: request.captionBoxed,
             captionColor: request.captionColor,
             captionOutline: request.captionOutline,
+            captionShadow: request.captionShadow,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             hasLogo: Boolean(logoPath),
