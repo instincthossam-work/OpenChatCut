@@ -128,6 +128,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionGrain>(initialDraft.grain);
   const [progressBar, setProgressBar] =
     useState<MotionProgressBar>(initialDraft.progressBar);
+  const [sceneCounter, setSceneCounter] = useState(initialDraft.sceneCounter);
   const crossfadeSeconds = motionCrossfadeSeconds(motionTransitionSpeed);
   const [previewSceneIndex, setPreviewSceneIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -145,6 +146,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
+      sceneCounter,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, audioFade,
@@ -152,7 +154,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     captionSize, captionPosition, captionBoxed, captionColor,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
-    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar]);
+    motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter]);
 
   const applyDraft = (draft: MotionDraft) => {
     setMotionScenes(draft.scenes); setMotionAudio(draft.audioSrc);
@@ -172,7 +174,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCropFocus(draft.cropFocus);
     setMotionIntensity(draft.motionIntensity); setFrameRate(draft.frameRate);
     setColorGrade(draft.colorGrade); setVignette(draft.vignette); setGrain(draft.grain);
-    setProgressBar(draft.progressBar);
+    setProgressBar(draft.progressBar); setSceneCounter(draft.sceneCounter);
   };
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
@@ -185,6 +187,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
+    sceneCounter,
   });
 
   // Touch order across the three studio histories, so Ctrl+Z inside
@@ -538,7 +541,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           captionSize, captionPosition, captionBoxed, captionColor,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
-          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar,
+          logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, sceneCounter,
         }, state);
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       } else if (selected.kind === 'video') {
@@ -1127,6 +1130,12 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="top">{t('顶部进度条')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              <input type="checkbox" checked={sceneCounter}
+                onChange={(e) => setSceneCounter(e.target.checked)} />
+              {t('显示场景编号')}
+              <small>{t('在左上角显示当前场景编号，例如 2/5')}</small>
+            </label>
             <label style={{ fontSize: 12 }}>
               {t(motionScenes.length > 1 ? '每张图片时长（秒）' : '时长（秒）')}
               <input type="number" min={1} max={30} value={motionSeconds}
@@ -1377,6 +1386,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         }),
                     }}>{previewText}</span>
                   </div>
+                  {sceneCounter && (
+                    <div aria-hidden dir="ltr" style={{
+                      // Counter badge as burned top-left in the export.
+                      position: 'absolute', top: '3%', left: '4%',
+                      background: '#000', color: '#fff', fontWeight: 700,
+                      fontSize: '4.5cqw', lineHeight: 1.2,
+                      padding: '0.1em 0.35em', pointerEvents: 'none',
+                    }}>{previewIndex + 1}/{motionScenes.length}</div>
+                  )}
                   {progressBar !== 'none' && (
                     <div aria-hidden style={{
                       // Static mid-clip stand-in for the growing bar
