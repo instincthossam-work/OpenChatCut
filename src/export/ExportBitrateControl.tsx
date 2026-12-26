@@ -1,5 +1,4 @@
 import { useT } from '../i18n/locale';
-import { isolateLtr } from '../i18n/bidi';
 import {
   MAX_VIDEO_BITRATE_MBPS,
   MIN_VIDEO_BITRATE_MBPS,
@@ -58,7 +57,7 @@ export function ExportBitrateControl({
           <span>Mbps</span>
         </label>
       )}
-      <small>{t('预计视频码率：{value} Mbps', { value: isolateLtr((resolvedBps / 1_000_000).toFixed(1)) })}</small>
+      <small>{t('预计视频码率：{value} Mbps', { value: (resolvedBps / 1_000_000).toFixed(1) })}</small>
     </div>
   );
 }
