@@ -32,6 +32,8 @@ export type MotionColorGrade = 'none' | 'vivid' | 'warm' | 'cool' | 'mono';
 export type MotionVignette = 'none' | 'light' | 'strong';
 /** Film grain for the stills (none = clean frame). */
 export type MotionGrain = 'none' | 'light' | 'strong';
+/** Playback progress bar on the finished clip (none = no bar). */
+export type MotionProgressBar = 'none' | 'bottom' | 'top';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -88,6 +90,7 @@ export interface SubmitMotionVideoArgs {
   colorGrade?: MotionColorGrade;
   vignette?: MotionVignette;
   grain?: MotionGrain;
+  progressBar?: MotionProgressBar;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -139,6 +142,7 @@ export async function submitMotionVideo(
       colorGrade: args.colorGrade,
       vignette: args.vignette,
       grain: args.grain,
+      progressBar: args.progressBar,
     }),
   });
   const result = await response.json().catch(() => ({})) as {

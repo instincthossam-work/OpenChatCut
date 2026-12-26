@@ -123,6 +123,13 @@ const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
   light: 'noise=alls=8:allf=t',
   strong: 'noise=alls=18:allf=t',
 };
+/** Playback progress bar burned onto the finished clip (none = no bar,
+ * the original): an orange bar grows left-to-right with clip time, the
+ * retention cue shorts editors add so viewers see the end coming.
+ * Applied over captions/logo, under the whole-clip fade. */
+export const MOTION_PROGRESS_BARS = ['none', 'bottom', 'top'] as const;
+export type MotionProgressBar = (typeof MOTION_PROGRESS_BARS)[number];
+export const MOTION_PROGRESS_BAR_COLOR = '0xf97316';
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -206,6 +213,8 @@ export interface MotionVideoRequest {
   vignette: MotionVignette;
   /** Film grain for the stills (default none). */
   grain: MotionGrain;
+  /** Playback progress bar on the finished clip (default none). */
+  progressBar: MotionProgressBar;
   /** Whole clip length after crossfades. */
   totalSeconds: number;
 }
@@ -553,6 +562,15 @@ export function parseGrain(value: unknown): MotionGrain {
   return grain;
 }
 
+export function parseProgressBar(value: unknown): MotionProgressBar {
+  if (value === undefined || value === null || value === '') return 'none';
+  const bar = String(value) as MotionProgressBar;
+  if (!MOTION_PROGRESS_BARS.includes(bar)) {
+    throw new Error(`progressBar must be one of ${MOTION_PROGRESS_BARS.join(', ')}`);
+  }
+  return bar;
+}
+
 export function parseMotionIntensity(value: unknown): MotionIntensity {
   if (value === undefined || value === null || value === '') return 'normal';
   const intensity = String(value) as MotionIntensity;
@@ -640,6 +658,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     colorGrade: parseColorGrade(b.colorGrade),
     vignette: parseVignette(b.vignette),
     grain: parseGrain(b.grain),
+    progressBar: parseProgressBar(b.progressBar),
     totalSeconds,
   };
 }
@@ -792,6 +811,8 @@ export function motionSequenceFilter(args: {
   vignette?: MotionVignette;
   /** Film grain for the stills (default none). */
   grain?: MotionGrain;
+  /** Playback progress bar over captions/logo (default none). */
+  progressBar?: MotionProgressBar;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
@@ -834,6 +855,16 @@ export function motionSequenceFilter(args: {
     videoLabel = 'vlogo';
   }
   const clipTotal = motionTotalSeconds(args.scenes.map((sc) => sc.durationSeconds), overlap);
+  if (args.progressBar && args.progressBar !== 'none') {
+    // A full-width orange strip slides in from the left so its right
+    // edge tracks clip time (drawbox w has no per-frame t; overlay x
+    // does). Over captions/logo, under the whole-clip fade below.
+    const { width, height } = motionDimensions(args.ratio, args.quality);
+    const barHeight = Math.max(6, Math.round(height * 0.008));
+    parts.push(`color=c=${MOTION_PROGRESS_BAR_COLOR}:s=${width}x${barHeight}:r=${frameRate}:d=${clipTotal.toFixed(3)}[progbar]`);
+    parts.push(`[${videoLabel}][progbar]overlay=x='-W+W*t/${clipTotal.toFixed(3)}':y=${args.progressBar === 'top' ? '0' : 'H-h'}[vprog]`);
+    videoLabel = 'vprog';
+  }
   if (args.clipFade && args.clipFade !== 'none') {
     // Fade the finished frame (captions + logo included) in from and out
     // to black/white; capped at half the clip so a 1s clip never overlaps.
@@ -942,6 +973,7 @@ export async function renderMotionSequence(args: {
   colorGrade?: MotionColorGrade;
   vignette?: MotionVignette;
   grain?: MotionGrain;
+  progressBar?: MotionProgressBar;
 }): Promise<void> {
   const sceneSeconds = args.scenes.map((s) => s.durationSeconds ?? args.durationSeconds);
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -991,9 +1023,11 @@ export async function renderMotionSequence(args: {
       colorGrade: args.colorGrade,
       vignette: args.vignette,
       grain: args.grain,
+      progressBar: args.progressBar,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
-      : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
+      : args.progressBar && args.progressBar !== 'none' ? '[vprog]'
+        : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
     ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-t', total.toFixed(3),
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '18',
@@ -1121,6 +1155,7 @@ export function motionVideoPlugin(): Plugin {
             colorGrade: request.colorGrade,
             vignette: request.vignette,
             grain: request.grain,
+            progressBar: request.progressBar,
           });
           const info = await stat(partPath);
           if (!info.isFile() || info.size === 0) throw new Error('motion render produced no file');
@@ -1153,6 +1188,7 @@ export function motionVideoPlugin(): Plugin {
             colorGrade: request.colorGrade,
             vignette: request.vignette,
             grain: request.grain,
+            progressBar: request.progressBar,
             motion: request.motion,
             ratio: request.ratio,
             quality: request.quality,

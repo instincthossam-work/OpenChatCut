@@ -55,6 +55,7 @@ const draft: MotionDraft = {
   colorGrade: 'warm',
   vignette: 'strong',
   grain: 'light',
+  progressBar: 'bottom',
 };
 
 // Round-trip keeps everything, including a repeated image as two scenes.
@@ -104,7 +105,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
-  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro',
+  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -141,6 +142,7 @@ assert.equal(hostile.frameRate, 30, 'unknown frame rate falls back');
 assert.equal(hostile.colorGrade, 'none', 'unknown color grade falls back');
 assert.equal(hostile.vignette, 'none', 'unknown vignette falls back');
 assert.equal(hostile.grain, 'none', 'unknown grain falls back');
+assert.equal(hostile.progressBar, 'none', 'unknown progress bar falls back');
 
 // Duplicate scene ids collapse to the first occurrence.
 const dup = parseMotionDraft(JSON.stringify({
