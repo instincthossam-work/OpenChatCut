@@ -91,6 +91,8 @@ export interface SubmitMotionVideoArgs {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  /** Burn a scene counter (e.g. 2/5) at the top left. */
+  sceneCounter?: boolean;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -143,6 +145,7 @@ export async function submitMotionVideo(
       vignette: args.vignette,
       grain: args.grain,
       progressBar: args.progressBar,
+      sceneCounter: args.sceneCounter,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
