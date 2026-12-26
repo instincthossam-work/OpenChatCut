@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -215,6 +215,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceVolume: -0.1 },
   { src: '/media/uploads/hero.png', musicDucking: 'yes' },
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
+  { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -332,6 +333,26 @@ const normUnderMusic = motionSequenceFilter({
 assert.ok(normUnderMusic.includes('loudnorm=') && normUnderMusic.includes('sidechaincompress'),
   normUnderMusic);
 assert.ok(!voiceOnly.includes('loudnorm'), 'no loudnorm by default');
+// Voice speed: parsed for every preset, atempo on the voice chain
+// before loudnorm/padding, normal adds no filter at all.
+for (const voiceSpeed of ['slow', 'normal', 'fast', 'faster'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceSpeed,
+  }).voiceSpeed, voiceSpeed);
+}
+const speedFast = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceSpeed: 'faster', voiceNormalize: true,
+});
+assert.ok(speedFast.includes('aresample=44100,atempo=1.300,loudnorm='), speedFast);
+const speedNormal = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceSpeed: 'normal',
+});
+assert.ok(!speedNormal.includes('atempo'), 'normal speed adds no filter');
+assert.equal(speedNormal, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'normal speed filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -1146,6 +1167,34 @@ try {
     `fade-out tail ${segPeak(audioFadeOut, 3.9, 4)} vs mid ${fadeMid}`);
   assert.ok(segPeak(hardOut, 0, 0.1) > segPeak(hardOut, 1.5, 2.5) * 0.8,
     'hard start keeps full level at the head');
+  // Real voice-speed render: 2s tone then silence on a 4s clip. At
+  // faster (1.3x) the tone ends ~1.54s so 1.8-2.0s is silent; at slow
+  // (0.9x) it runs to ~2.22s so 2.05-2.2s still sounds; raw 2.05-2.2s
+  // is already silent.
+  const burst = join(dir, 'voice-burst.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=2',
+    '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', burst], { stdio: 'ignore' });
+  const speedOut = async (voiceSpeed: 'slow' | 'faster' | undefined, name: string) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: burst, voiceSpeed,
+      outputPath: out, durationSeconds: 4, ratio: '9:16',
+    });
+    return out;
+  };
+  const fasterOut = await speedOut('faster', 'voice-faster.mp4');
+  const voiceSlowOut = await speedOut('slow', 'voice-slow.mp4');
+  const burstRawOut = await speedOut(undefined, 'voice-burst-raw.mp4');
+  assert.ok(segPeak(fasterOut, 0.5, 1.4) > 1000, 'faster tone present early');
+  assert.ok(segPeak(fasterOut, 1.8, 2.0) < 100,
+    `faster tone ended early, peak ${segPeak(fasterOut, 1.8, 2.0)}`);
+  assert.ok(segPeak(voiceSlowOut, 2.05, 2.2) > 1000,
+    `slow tone still sounding, peak ${segPeak(voiceSlowOut, 2.05, 2.2)}`);
+  assert.ok(segPeak(burstRawOut, 2.05, 2.2) < 100, 'raw tone already ended');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
