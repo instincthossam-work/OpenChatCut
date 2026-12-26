@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none',
+  colorGrade: 'none', vignette: 'none',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -164,6 +164,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', imageFit: 'stretch' },
   { src: '/media/uploads/hero.png', cropFocus: 'diagonal' },
   { src: '/media/uploads/hero.png', colorGrade: 'sepia' },
+  { src: '/media/uploads/hero.png', vignette: 'cinema' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -424,6 +425,27 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, colorGrade: 'mono',
 }).includes('hue=s=0'), 'sequence passes color grade');
+
+// Vignette: parsed (default none), none keeps the original filter byte
+// for byte, light/strong append after the grade before format=yuv420p
+// (captions/logo later, so they stay bright), sequence passes it.
+for (const vignette of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', vignette,
+  }).vignette, vignette);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none'),
+  'explicit no vignette equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'light')
+  .includes('vignette=angle=0.4,format=yuv420p'), 'light vignette');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'mono', 'strong')
+  .includes('hue=s=0,vignette=angle=0.75,format=yuv420p'), 'strong vignette after grade on bars');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, vignette: 'strong',
+}).includes('vignette=angle=0.75'), 'sequence passes vignette');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1111,6 +1133,32 @@ try {
     `warm red-blue gap ${graded.warm} vs none ${graded.none}`);
   assert.ok(graded.cool[0] - graded.cool[2] < graded.none[0] - graded.none[2] - 15,
     `cool red-blue gap ${graded.cool} vs none ${graded.none}`);
+  // Real vignette renders on the same still: corners darken with
+  // strength while the centre stays put.
+  const vigMean = async (vignette: 'none' | 'light' | 'strong', crop: string) => {
+    const out = join(dir, `vig-${vignette}-${crop.replace(/:/g, '_')}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: gradeImg, motion: 'static' }],
+      outputPath: out, durationSeconds: 1, ratio: '1:1', vignette,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', `crop=${crop},format=gray`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let sum = 0; for (const b of raw) sum += b;
+    return sum / raw.length;
+  };
+  const cornerNone = await vigMean('none', '80:80:0:0');
+  const cornerLight = await vigMean('light', '80:80:0:0');
+  const cornerStrong = await vigMean('strong', '80:80:0:0');
+  const centreStrong = await vigMean('strong', '200:200:440:440');
+  const centreNone = await vigMean('none', '200:200:440:440');
+  assert.ok(cornerLight < cornerNone - 8,
+    `light vignette darkens corner ${cornerLight} vs ${cornerNone}`);
+  assert.ok(cornerStrong < cornerLight - 8,
+    `strong vignette darkens corner more ${cornerStrong} vs ${cornerLight}`);
+  assert.ok(Math.abs(centreStrong - centreNone) < 6,
+    `vignette leaves centre alone ${centreStrong} vs ${centreNone}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
