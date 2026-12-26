@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -239,6 +239,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', flipHorizontal: 'yes' },
   { src: '/media/uploads/hero.png', imageRotation: 45 },
   { src: '/media/uploads/hero.png', imageRotation: 'sideways' },
+  { src: '/media/uploads/hero.png', imageTone: 'neon' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -549,6 +550,27 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, grain: 'strong',
 }).includes('noise=alls=18:allf=t'), 'sequence passes grain');
+
+// Image tone: parsed (default none), none keeps the original filter
+// byte for byte, brighter/darker/contrast put eq before the grade,
+// sequence passes it.
+for (const imageTone of ['none', 'brighter', 'darker', 'contrast'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', imageTone,
+  }).imageTone, imageTone);
+}
+assert.equal(
+  motionFilter('static', '9:16', 2),
+  motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'none'),
+  'explicit no image tone equals the default filter');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'crop', 0, 'normal', 30, 'center', 'none', 'none', 'none', false, 0, 'brighter')
+  .includes('eq=brightness=0.08:contrast=1.03,format=yuv420p'), 'brighter tone');
+assert.ok(motionFilter('static', '9:16', 2, 'standard', 'bars', 0, 'normal', 30, 'center', 'mono', 'none', 'none', false, 0, 'contrast')
+  .includes('eq=contrast=1.18:saturation=1.12,hue=s=0,format=yuv420p'), 'contrast tone before grade on bars');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, imageTone: 'darker',
+}).includes('eq=brightness=-0.08:contrast=1.03'), 'sequence passes image tone');
 
 // Progress bar: parsed (default none), none adds no bar source, bottom
 // slides an orange strip in over the clip total, top pins it to y=0,
@@ -1401,6 +1423,36 @@ try {
     `strong grain spreads luma more ${grainStrong.stdev} vs ${grainLight.stdev}`);
   assert.ok(Math.abs(grainStrong.mean - grainNone.mean) < 6,
     `grain leaves mean alone ${grainStrong.mean} vs ${grainNone.mean}`);
+  // Real image-tone renders on the same still: brighter lifts the
+  // centre mean, darker drops it, contrast widens the channel spread
+  // (red up, blue down on this muted red still).
+  const toneStats = async (imageTone: 'none' | 'brighter' | 'darker' | 'contrast') => {
+    const out = join(dir, `tone-${imageTone}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: gradeImg, motion: 'static' }],
+      outputPath: out, durationSeconds: 1, ratio: '1:1', imageTone,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=200:200:440:440,format=rgb24', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    const means = [0, 1, 2].map((c) => {
+      let sum = 0; let n = 0;
+      for (let i = c; i < raw.length; i += 3) { sum += raw[i]; n++; }
+      return sum / n;
+    });
+    return { mean: (means[0] + means[1] + means[2]) / 3, spread: Math.max(...means) - Math.min(...means) };
+  };
+  const toneNone = await toneStats('none');
+  const toneBrighter = await toneStats('brighter');
+  const toneDarker = await toneStats('darker');
+  const toneContrast = await toneStats('contrast');
+  assert.ok(toneBrighter.mean > toneNone.mean + 8,
+    `brighter lifts mean ${toneBrighter.mean} vs ${toneNone.mean}`);
+  assert.ok(toneDarker.mean < toneNone.mean - 8,
+    `darker drops mean ${toneDarker.mean} vs ${toneNone.mean}`);
+  assert.ok(toneContrast.spread > toneNone.spread + 8,
+    `contrast widens spread ${toneContrast.spread} vs ${toneNone.spread}`);
   // Real progress-bar render on a blue still: orange pixels in the
   // bottom row grow with clip time (quarter, half, near-full), and a
   // top bar leaves the bottom row clean.

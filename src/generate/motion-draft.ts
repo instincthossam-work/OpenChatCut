@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageRotation, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
+  MotionFrameBorder, MotionGrain, MotionImageRotation, MotionImageTone, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -71,6 +71,8 @@ export interface MotionDraft {
   flipHorizontal: boolean;
   /** Clockwise rotation for sideways stills (0 = as shot). */
   imageRotation: MotionImageRotation;
+  /** Brightness/contrast fix for the stills. */
+  imageTone: MotionImageTone;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -104,6 +106,7 @@ const GRAINS: MotionGrain[] = ['none', 'light', 'strong'];
 const PROGRESS_BARS: MotionProgressBar[] = ['none', 'bottom', 'top'];
 const FRAME_BORDERS: MotionFrameBorder[] = ['none', 'orange', 'navy', 'white'];
 const IMAGE_ROTATIONS: MotionImageRotation[] = [0, 90, 180, 270];
+const IMAGE_TONES: MotionImageTone[] = ['none', 'brighter', 'darker', 'contrast'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -119,7 +122,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   };
 }
 
@@ -217,6 +220,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     flipHorizontal: d.flipHorizontal === true,
     imageRotation: IMAGE_ROTATIONS.includes(d.imageRotation as MotionImageRotation)
       ? (d.imageRotation as MotionImageRotation) : base.imageRotation,
+    imageTone: IMAGE_TONES.includes(d.imageTone as MotionImageTone)
+      ? (d.imageTone as MotionImageTone) : base.imageTone,
     sceneCounter: d.sceneCounter === true,
     brandText: typeof d.brandText === 'string'
       ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
@@ -273,6 +278,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     frameBorder: draft.frameBorder,
     flipHorizontal: draft.flipHorizontal,
     imageRotation: draft.imageRotation,
+    imageTone: draft.imageTone,
     sceneCounter: draft.sceneCounter,
     brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
     hookText: draft.hookText.slice(0, HOOK_TEXT_MAX),

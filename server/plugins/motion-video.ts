@@ -120,6 +120,21 @@ const MOTION_VIGNETTE_FILTERS: Record<MotionVignette, string> = {
  * text stays clean. Temporal noise (allf=t) so it dances like film
  * instead of freezing; strengths measured on a solid still
  * (luma stdev ~5 light, ~11 strong before encoding). */
+/** Brightness/contrast fix for the stills (none = as shot, the
+ * original): brighter lifts a dark phone/AI still, darker tames a
+ * blown-out one, contrast adds punch to a flat one. Applied per
+ * scene before the colour grade, before captions/logo, so text and
+ * branding keep their true levels. eq values measured on a muted
+ * still: brightness +-0.08 moves the mean ~20 levels without
+ * clipping the mid-tones. */
+export const MOTION_IMAGE_TONES = ['none', 'brighter', 'darker', 'contrast'] as const;
+export type MotionImageTone = (typeof MOTION_IMAGE_TONES)[number];
+const MOTION_IMAGE_TONE_FILTERS: Record<MotionImageTone, string> = {
+  none: '',
+  brighter: 'eq=brightness=0.08:contrast=1.03',
+  darker: 'eq=brightness=-0.08:contrast=1.03',
+  contrast: 'eq=contrast=1.18:saturation=1.12',
+};
 export const MOTION_GRAINS = ['none', 'light', 'strong'] as const;
 export type MotionGrain = (typeof MOTION_GRAINS)[number];
 const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
@@ -238,6 +253,8 @@ export interface MotionVideoRequest {
   vignette: MotionVignette;
   /** Film grain for the stills (default none). */
   grain: MotionGrain;
+  /** Brightness/contrast fix for the stills (default none). */
+  imageTone: MotionImageTone;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
   /** Brand frame border around the finished clip (default none). */
@@ -714,6 +731,15 @@ export function parseGrain(value: unknown): MotionGrain {
   return grain;
 }
 
+export function parseImageTone(value: unknown): MotionImageTone {
+  if (value === undefined || value === null || value === '') return 'none';
+  const tone = String(value) as MotionImageTone;
+  if (!MOTION_IMAGE_TONES.includes(tone)) {
+    throw new Error(`imageTone must be one of ${MOTION_IMAGE_TONES.join(', ')}`);
+  }
+  return tone;
+}
+
 export function parseProgressBar(value: unknown): MotionProgressBar {
   if (value === undefined || value === null || value === '') return 'none';
   const bar = String(value) as MotionProgressBar;
@@ -819,6 +845,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     colorGrade: parseColorGrade(b.colorGrade),
     vignette: parseVignette(b.vignette),
     grain: parseGrain(b.grain),
+    imageTone: parseImageTone(b.imageTone),
     progressBar: parseProgressBar(b.progressBar),
     frameBorder: parseFrameBorder(b.frameBorder),
     flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
@@ -869,6 +896,8 @@ export function motionFilter(
   flipHorizontal = false,
   /** Clockwise rotation before fitting (default 0, as shot). */
   imageRotation: MotionImageRotation = 0,
+  /** Brightness/contrast fix (default none, as shot). */
+  imageTone: MotionImageTone = 'none',
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -893,7 +922,8 @@ export function motionFilter(
   const grade = MOTION_COLOR_GRADE_FILTERS[colorGrade];
   const vig = MOTION_VIGNETTE_FILTERS[vignette];
   const grn = MOTION_GRAIN_FILTERS[grain];
-  const gradeChain = [grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
+  const tone = MOTION_IMAGE_TONE_FILTERS[imageTone];
+  const gradeChain = [tone, grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
   // Rotate then flip the source still first, so crop focus and pan
   // directions act on the upright image the user sees; captions/logo
   // are burned later and stay readable. Both off add nothing
@@ -998,11 +1028,13 @@ export function motionSequenceFilter(args: {
   flipHorizontal?: boolean;
   /** Clockwise rotation for sideways stills (default 0). */
   imageRotation?: MotionImageRotation;
+  /** Brightness/contrast fix for the stills (default none). */
+  imageTone?: MotionImageTone;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1171,6 +1203,7 @@ export async function renderMotionSequence(args: {
   frameBorder?: MotionFrameBorder;
   flipHorizontal?: boolean;
   imageRotation?: MotionImageRotation;
+  imageTone?: MotionImageTone;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1232,6 +1265,7 @@ export async function renderMotionSequence(args: {
       frameBorder: args.frameBorder,
       flipHorizontal: args.flipHorizontal,
       imageRotation: args.imageRotation,
+      imageTone: args.imageTone,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
@@ -1368,6 +1402,7 @@ export function motionVideoPlugin(): Plugin {
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,
+            imageTone: request.imageTone,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1408,6 +1443,7 @@ export function motionVideoPlugin(): Plugin {
             frameBorder: request.frameBorder,
             flipHorizontal: request.flipHorizontal,
             imageRotation: request.imageRotation,
+            imageTone: request.imageTone,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
