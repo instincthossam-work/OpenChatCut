@@ -1,0 +1,15 @@
+/* Unmodified Tajawal TTFs from Google Fonts, pinned ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9; OFL-1.1. */
+@font-face {
+  font-family: 'Tajawal';
+  src: url('./Tajawal-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Tajawal';
+  src: url('./Tajawal-Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
