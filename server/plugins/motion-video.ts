@@ -230,6 +230,8 @@ export interface MotionVideoRequest {
   progressBar: MotionProgressBar;
   /** Brand frame border around the finished clip (default none). */
   frameBorder: MotionFrameBorder;
+  /** Mirror the stills horizontally (selfie fix; captions/logo stay). */
+  flipHorizontal: boolean;
   /** Burn a scene counter (e.g. 2/5) at the top left (default false). */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -528,6 +530,12 @@ function parseSceneCounter(value: unknown): boolean {
   return value;
 }
 
+function parseFlipHorizontal(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('flipHorizontal must be a boolean');
+  return value;
+}
+
 function parseBrandText(value: unknown): string {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') throw new Error('brandText must be a string');
@@ -790,6 +798,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     grain: parseGrain(b.grain),
     progressBar: parseProgressBar(b.progressBar),
     frameBorder: parseFrameBorder(b.frameBorder),
+    flipHorizontal: parseFlipHorizontal(b.flipHorizontal),
     sceneCounter: parseSceneCounter(b.sceneCounter),
     brandText: parseBrandText(b.brandText),
     hookText: parseHookText(b.hookText),
@@ -832,6 +841,8 @@ export function motionFilter(
   vignette: MotionVignette = 'none',
   /** Film grain (default none, clean frame). */
   grain: MotionGrain = 'none',
+  /** Mirror the still before fitting (default false, original). */
+  flipHorizontal = false,
 ): string {
   const { width, height } = motionDimensions(ratio, quality);
   const frames = Math.max(1, Math.round(durationSeconds * frameRate));
@@ -857,6 +868,10 @@ export function motionFilter(
   const vig = MOTION_VIGNETTE_FILTERS[vignette];
   const grn = MOTION_GRAIN_FILTERS[grain];
   const gradeChain = [grade, vig, grn].filter(Boolean).map((f) => `${f},`).join('');
+  // Flip the source still first, so crop focus and pan directions act
+  // on the mirrored image the user sees; captions/logo are burned
+  // later and stay readable. Off adds nothing (original filter).
+  const flip = flipHorizontal ? 'hflip,' : '';
   if (imageFit === 'blur') {
     // Whole image (contain) centred over a blurred, slightly darkened
     // cover copy of itself — the classic shorts look for a still whose
@@ -864,7 +879,7 @@ export function motionFilter(
     // composed 2x frame, same as crop.
     const i = sceneIndex;
     return [
-      `split=2[fitbg${i}][fitfg${i}]`,
+      `${flip}split=2[fitbg${i}][fitfg${i}]`,
       `[fitbg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase,`
         + `crop=${width * 2}:${height * 2},gblur=sigma=40,eq=brightness=-0.08[fitblur${i}]`,
       `[fitfg${i}]scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease[fitimg${i}]`,
@@ -873,7 +888,7 @@ export function motionFilter(
   }
   if (imageFit === 'bars') {
     return [
-      `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease`,
+      `${flip}scale=${width * 2}:${height * 2}:force_original_aspect_ratio=decrease`,
       `pad=${width * 2}:${height * 2}:(ow-iw)/2:(oh-ih)/2:color=black`,
       zoompan,
       `${gradeChain}format=yuv420p`,
@@ -890,7 +905,7 @@ export function motionFilter(
     right: ':iw-ow:(ih-oh)/2',
   }[cropFocus];
   return [
-    `scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
+    `${flip}scale=${width * 2}:${height * 2}:force_original_aspect_ratio=increase`,
     `crop=${width * 2}:${height * 2}${cropXY}`,
     zoompan,
     `${gradeChain}format=yuv420p`,
@@ -950,11 +965,13 @@ export function motionSequenceFilter(args: {
   progressBar?: MotionProgressBar;
   /** Brand frame border over captions/logo/progress (default none). */
   frameBorder?: MotionFrameBorder;
+  /** Mirror the stills horizontally (default false). */
+  flipHorizontal?: boolean;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
-    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain)}`
+    return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal)}`
       + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
@@ -1121,6 +1138,7 @@ export async function renderMotionSequence(args: {
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
   frameBorder?: MotionFrameBorder;
+  flipHorizontal?: boolean;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1180,6 +1198,7 @@ export async function renderMotionSequence(args: {
       grain: args.grain,
       progressBar: args.progressBar,
       frameBorder: args.frameBorder,
+      flipHorizontal: args.flipHorizontal,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
       : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
@@ -1314,6 +1333,7 @@ export function motionVideoPlugin(): Plugin {
             grain: request.grain,
             progressBar: request.progressBar,
             frameBorder: request.frameBorder,
+            flipHorizontal: request.flipHorizontal,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1352,6 +1372,7 @@ export function motionVideoPlugin(): Plugin {
             grain: request.grain,
             progressBar: request.progressBar,
             frameBorder: request.frameBorder,
+            flipHorizontal: request.flipHorizontal,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,

@@ -67,6 +67,8 @@ export interface MotionDraft {
   progressBar: MotionProgressBar;
   /** Brand frame border around the finished clip. */
   frameBorder: MotionFrameBorder;
+  /** Mirror the stills horizontally (selfie fix). */
+  flipHorizontal: boolean;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -114,7 +116,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   };
 }
 
@@ -209,6 +211,7 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.progressBar as MotionProgressBar) : base.progressBar,
     frameBorder: FRAME_BORDERS.includes(d.frameBorder as MotionFrameBorder)
       ? (d.frameBorder as MotionFrameBorder) : base.frameBorder,
+    flipHorizontal: d.flipHorizontal === true,
     sceneCounter: d.sceneCounter === true,
     brandText: typeof d.brandText === 'string'
       ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
@@ -263,6 +266,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     grain: draft.grain,
     progressBar: draft.progressBar,
     frameBorder: draft.frameBorder,
+    flipHorizontal: draft.flipHorizontal,
     sceneCounter: draft.sceneCounter,
     brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
     hookText: draft.hookText.slice(0, HOOK_TEXT_MAX),
