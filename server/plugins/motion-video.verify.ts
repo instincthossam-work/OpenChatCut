@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false,
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -123,6 +123,22 @@ const assNavyBoxed = buildMotionAss({
 });
 assert.ok(assNavyBoxed?.includes(',50,&H003A1F0B,&H000000FF,&H00FFFFFF,'), assNavyBoxed);
 assert.ok(assDefault?.includes(',50,&H00FFFFFF,&H000000FF,&H00000000,'), assDefault);
+// Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
+// captions at all, and off keeps the ASS byte-identical (no extra style).
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', sceneCounter: true,
+}).sceneCounter, true);
+const assCounter = buildMotionAss({
+  captions: [undefined, undefined], ratio: '9:16', sceneSeconds: [2, 2],
+  sceneCounter: true,
+});
+assert.ok(assCounter?.includes('Style: SceneCounter,Cairo,32,'), assCounter); // 720*0.045
+assert.ok(assCounter?.includes(',3,9,0,7,29,29,38,1'), assCounter);
+assert.ok(assCounter?.includes('Dialogue: 1,0:00:00.00,0:00:01.75,SceneCounter,,0,0,0,,1/2'), assCounter);
+assert.ok(assCounter?.includes('Dialogue: 1,0:00:01.75,0:00:03.50,SceneCounter,,0,0,0,,2/2'), assCounter);
+assert.equal(buildMotionAss({ captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], sceneCounter: false }),
+  assDefault, 'counter off equals the original ASS');
+assert.ok(!assDefault?.includes('SceneCounter'), 'no counter style by default');
 
 for (const bad of [
   { src: '/media/uploads/../secret.png' },
@@ -167,6 +183,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', vignette: 'cinema' },
   { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', progressBar: 'side' },
+  { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', motionIntensity: 'warp' },
   { src: '/media/uploads/hero.png', frameRate: 25 },
   { src: '/media/uploads/hero.png', frameRate: 'fast' },
@@ -1275,6 +1292,35 @@ try {
   });
   assert.ok(orangeInRow(barTopOut, '2', 4) > 300, 'top bar grows at the top');
   assert.equal(orangeInRow(barTopOut, '2', 1275), 0, 'top bar leaves bottom clean');
+  // Real scene-counter render: two blue stills, no captions — the black
+  // badge with white digits must sit top-left in both scenes, and the
+  // bottom-left stays clean blue.
+  const counterOut = join(dir, 'counter.mp4');
+  await renderMotionSequence({
+    scenes: [
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+      { inputPath: barImg, motion: 'static', durationSeconds: 2 },
+    ],
+    outputPath: counterOut, durationSeconds: 2, ratio: '9:16', sceneCounter: true,
+  });
+  const badgePixels = (at: string, y: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', at, '-i', counterOut, '-frames:v', '1',
+      '-vf', `crop=220:110:0:${y},format=rgb24`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let black = 0; let white = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) {
+      if (raw[i] < 40 && raw[i + 1] < 40 && raw[i + 2] < 40) black++;
+      if (raw[i] > 200 && raw[i + 1] > 200 && raw[i + 2] > 200) white++;
+    }
+    return { black, white };
+  };
+  for (const at of ['0.5', '3']) {
+    const badge = badgePixels(at, 0);
+    assert.ok(badge.black > 800, `counter badge box at ${at}s ${badge.black}`);
+    assert.ok(badge.white > 30, `counter digits at ${at}s ${badge.white}`);
+  }
+  assert.equal(badgePixels('0.5', 1170).black, 0, 'counter leaves bottom-left clean');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
