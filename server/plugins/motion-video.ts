@@ -134,6 +134,15 @@ const MOTION_GRAIN_FILTERS: Record<MotionGrain, string> = {
 export const MOTION_PROGRESS_BARS = ['none', 'bottom', 'top'] as const;
 export type MotionProgressBar = (typeof MOTION_PROGRESS_BARS)[number];
 export const MOTION_PROGRESS_BAR_COLOR = '0xf97316';
+/** Brand frame border burned around the finished clip (none = no
+ * border, the original): a solid colour frame in the Qualenova navy /
+ * orange palette (or white) so a feed of shorts reads as one brand.
+ * Applied over captions/logo/progress bar, under the whole-clip fade. */
+export const MOTION_FRAME_BORDERS = ['none', 'orange', 'navy', 'white'] as const;
+export type MotionFrameBorder = (typeof MOTION_FRAME_BORDERS)[number];
+export const MOTION_FRAME_BORDER_COLORS: Record<Exclude<MotionFrameBorder, 'none'>, string> = {
+  orange: '0xf97316', navy: '0x0b1f3a', white: '0xffffff',
+};
 /** Camera-move strength for every scene: total zoom travel (zoom-in
  * 1 -> 1+zoom, zoom-out the reverse), pan travel as a fraction of the
  * pan range either side of centre, and the fixed zoom pans run at.
@@ -219,6 +228,8 @@ export interface MotionVideoRequest {
   grain: MotionGrain;
   /** Playback progress bar on the finished clip (default none). */
   progressBar: MotionProgressBar;
+  /** Brand frame border around the finished clip (default none). */
+  frameBorder: MotionFrameBorder;
   /** Burn a scene counter (e.g. 2/5) at the top left (default false). */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -681,6 +692,15 @@ export function parseProgressBar(value: unknown): MotionProgressBar {
   return bar;
 }
 
+export function parseFrameBorder(value: unknown): MotionFrameBorder {
+  if (value === undefined || value === null || value === '') return 'none';
+  const border = String(value) as MotionFrameBorder;
+  if (!MOTION_FRAME_BORDERS.includes(border)) {
+    throw new Error(`frameBorder must be one of ${MOTION_FRAME_BORDERS.join(', ')}`);
+  }
+  return border;
+}
+
 export function parseMotionIntensity(value: unknown): MotionIntensity {
   if (value === undefined || value === null || value === '') return 'normal';
   const intensity = String(value) as MotionIntensity;
@@ -769,6 +789,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     vignette: parseVignette(b.vignette),
     grain: parseGrain(b.grain),
     progressBar: parseProgressBar(b.progressBar),
+    frameBorder: parseFrameBorder(b.frameBorder),
     sceneCounter: parseSceneCounter(b.sceneCounter),
     brandText: parseBrandText(b.brandText),
     hookText: parseHookText(b.hookText),
@@ -927,6 +948,8 @@ export function motionSequenceFilter(args: {
   grain?: MotionGrain;
   /** Playback progress bar over captions/logo (default none). */
   progressBar?: MotionProgressBar;
+  /** Brand frame border over captions/logo/progress (default none). */
+  frameBorder?: MotionFrameBorder;
 }): string {
   const frameRate = args.frameRate ?? MOTION_FPS;
   const parts = args.scenes.map((scene, i) => {
@@ -978,6 +1001,15 @@ export function motionSequenceFilter(args: {
     parts.push(`color=c=${MOTION_PROGRESS_BAR_COLOR}:s=${width}x${barHeight}:r=${frameRate}:d=${clipTotal.toFixed(3)}[progbar]`);
     parts.push(`[${videoLabel}][progbar]overlay=x='-W+W*t/${clipTotal.toFixed(3)}':y=${args.progressBar === 'top' ? '0' : 'H-h'}[vprog]`);
     videoLabel = 'vprog';
+  }
+  if (args.frameBorder && args.frameBorder !== 'none') {
+    // Solid brand frame around the finished clip: thickness scales
+    // with frame width so 720 and 1080 look the same. Over captions,
+    // logo and the progress bar, under the whole-clip fade below.
+    const { width } = motionDimensions(args.ratio, args.quality);
+    const thickness = Math.max(6, Math.round(width * 0.015));
+    parts.push(`[${videoLabel}]drawbox=x=0:y=0:w=iw:h=ih:color=${MOTION_FRAME_BORDER_COLORS[args.frameBorder]}:t=${thickness}[vborder]`);
+    videoLabel = 'vborder';
   }
   if (args.clipFade && args.clipFade !== 'none') {
     // Fade the finished frame (captions + logo included) in from and out
@@ -1088,6 +1120,7 @@ export async function renderMotionSequence(args: {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  frameBorder?: MotionFrameBorder;
   sceneCounter?: boolean;
   brandText?: string;
   hookText?: string;
@@ -1146,9 +1179,11 @@ export async function renderMotionSequence(args: {
       vignette: args.vignette,
       grain: args.grain,
       progressBar: args.progressBar,
+      frameBorder: args.frameBorder,
     }),
     '-map', args.clipFade && args.clipFade !== 'none' ? '[vfade]'
-      : args.progressBar && args.progressBar !== 'none' ? '[vprog]'
+      : args.frameBorder && args.frameBorder !== 'none' ? '[vborder]'
+        : args.progressBar && args.progressBar !== 'none' ? '[vprog]'
         : args.logoPath ? '[vlogo]' : ass ? '[vcap]' : '[vout]',
     ...(args.audioPath || args.musicPath ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '160k'] : []),
     '-t', total.toFixed(3),
@@ -1278,6 +1313,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            frameBorder: request.frameBorder,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,
@@ -1315,6 +1351,7 @@ export function motionVideoPlugin(): Plugin {
             vignette: request.vignette,
             grain: request.grain,
             progressBar: request.progressBar,
+            frameBorder: request.frameBorder,
             sceneCounter: request.sceneCounter,
             brandText: request.brandText,
             hookText: request.hookText,

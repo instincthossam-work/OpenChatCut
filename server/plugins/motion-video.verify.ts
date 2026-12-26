@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -235,6 +235,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', vignette: 'cinema' },
   { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', progressBar: 'side' },
+  { src: '/media/uploads/hero.png', frameBorder: 'gold' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -576,6 +577,39 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '9:16', hasAudio: false, progressBar: 'top',
 }).includes("overlay=x='-W+W*t/2.000':y=0[vprog]"), 'top progress bar');
+
+// Frame border: parsed (default none), none adds no drawbox and equals
+// the default filter, colours map to the brand palette with thickness
+// scaling by width, after the progress bar, before the clip fade.
+for (const frameBorder of ['none', 'orange', 'navy', 'white'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', frameBorder,
+  }).frameBorder, frameBorder);
+}
+assert.ok(!noBar.includes('drawbox'), 'no frame border by default');
+assert.equal(noBar, motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, frameBorder: 'none',
+}), 'explicit no frame border equals the default filter');
+const bordered = motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, progressBar: 'bottom',
+  frameBorder: 'orange', clipFade: 'black',
+});
+assert.ok(bordered.includes(
+  '[vprog]drawbox=x=0:y=0:w=iw:h=ih:color=0xf97316:t=11[vborder]'),
+  'orange border 11px at 720 wide, over the progress bar');
+assert.ok(bordered.indexOf('[vborder]') < bordered.indexOf('fade=t=in'),
+  'frame border under the clip fade');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', quality: 'high', hasAudio: false, frameBorder: 'navy',
+}).includes('drawbox=x=0:y=0:w=iw:h=ih:color=0x0b1f3a:t=16[vborder]'),
+  'navy border scales to 16px at 1080 wide');
+assert.ok(motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '1:1', hasAudio: false, frameBorder: 'white',
+}).includes('color=0xffffff'), 'white border');
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1350,6 +1384,21 @@ try {
   });
   assert.ok(orangeInRow(barTopOut, '2', 4) > 300, 'top bar grows at the top');
   assert.equal(orangeInRow(barTopOut, '2', 1275), 0, 'top bar leaves bottom clean');
+  const borderOut = join(dir, 'border-orange.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: barImg, motion: 'static' }],
+    outputPath: borderOut, durationSeconds: 2, ratio: '9:16', frameBorder: 'orange',
+  });
+  assert.ok(orangeInRow(borderOut, '1', 5) > 700, 'border top edge orange');
+  assert.ok(orangeInRow(borderOut, '1', 1275) > 700, 'border bottom edge orange');
+  assert.equal(orangeInRow(borderOut, '1', 640), 22,
+    'border sides only at mid-height (2x11px)');
+  const borderNavyOut = join(dir, 'border-navy.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: barImg, motion: 'static' }],
+    outputPath: borderNavyOut, durationSeconds: 2, ratio: '9:16', frameBorder: 'navy',
+  });
+  assert.equal(orangeInRow(borderNavyOut, '1', 5), 0, 'navy border is not orange');
   // Real scene-counter render: two blue stills, no captions — the black
   // badge with white digits must sit top-left in both scenes, and the
   // bottom-left stays clean blue.

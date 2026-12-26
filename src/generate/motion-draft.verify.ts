@@ -56,6 +56,7 @@ const draft: MotionDraft = {
   vignette: 'strong',
   grain: 'light',
   progressBar: 'bottom',
+  frameBorder: 'orange',
   sceneCounter: true,
   brandText: '@premiumai.store',
   hookText: 'مش حساب هيتقفل',
@@ -109,7 +110,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   captionColor: 'pink', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
-  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
+  motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', frameBorder: 'gold', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
 }));
 assert.ok(hostile);
 assert.equal(hostile.scenes.length, 12, 'scene cap');
@@ -147,6 +148,7 @@ assert.equal(hostile.colorGrade, 'none', 'unknown color grade falls back');
 assert.equal(hostile.vignette, 'none', 'unknown vignette falls back');
 assert.equal(hostile.grain, 'none', 'unknown grain falls back');
 assert.equal(hostile.progressBar, 'none', 'unknown progress bar falls back');
+assert.equal(hostile.frameBorder, 'none', 'unknown frame border falls back');
 assert.equal(hostile.sceneCounter, false, 'non-boolean scene counter flag falls back');
 assert.equal(hostile.brandText.length, 60, 'brand text capped at 60');
 assert.ok(!hostile.brandText.includes('\n'), 'brand text single line');

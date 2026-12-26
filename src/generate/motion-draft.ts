@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionGrain, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
+  MotionFrameBorder, MotionGrain, MotionProgressBar, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionVignette,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -65,6 +65,8 @@ export interface MotionDraft {
   grain: MotionGrain;
   /** Playback progress bar on the finished clip. */
   progressBar: MotionProgressBar;
+  /** Brand frame border around the finished clip. */
+  frameBorder: MotionFrameBorder;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter: boolean;
   /** Brand text burned top-center for the whole clip (empty = none). */
@@ -96,6 +98,7 @@ const COLOR_GRADES: MotionColorGrade[] = ['none', 'vivid', 'warm', 'cool', 'mono
 const VIGNETTES: MotionVignette[] = ['none', 'light', 'strong'];
 const GRAINS: MotionGrain[] = ['none', 'light', 'strong'];
 const PROGRESS_BARS: MotionProgressBar[] = ['none', 'bottom', 'top'];
+const FRAME_BORDERS: MotionFrameBorder[] = ['none', 'orange', 'navy', 'white'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -111,7 +114,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+    colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   };
 }
 
@@ -204,6 +207,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.grain as MotionGrain) : base.grain,
     progressBar: PROGRESS_BARS.includes(d.progressBar as MotionProgressBar)
       ? (d.progressBar as MotionProgressBar) : base.progressBar,
+    frameBorder: FRAME_BORDERS.includes(d.frameBorder as MotionFrameBorder)
+      ? (d.frameBorder as MotionFrameBorder) : base.frameBorder,
     sceneCounter: d.sceneCounter === true,
     brandText: typeof d.brandText === 'string'
       ? d.brandText.replace(/\s+/g, ' ').trim().slice(0, BRAND_TEXT_MAX) : '',
@@ -257,6 +262,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     vignette: draft.vignette,
     grain: draft.grain,
     progressBar: draft.progressBar,
+    frameBorder: draft.frameBorder,
     sceneCounter: draft.sceneCounter,
     brandText: draft.brandText.slice(0, BRAND_TEXT_MAX),
     hookText: draft.hookText.slice(0, HOOK_TEXT_MAX),
