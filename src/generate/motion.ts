@@ -34,6 +34,8 @@ export type MotionVignette = 'none' | 'light' | 'strong';
 export type MotionGrain = 'none' | 'light' | 'strong';
 /** Playback progress bar on the finished clip (none = no bar). */
 export type MotionProgressBar = 'none' | 'bottom' | 'top';
+/** Progress-bar colour (orange = the original bar). */
+export type MotionProgressBarColor = 'orange' | 'navy' | 'white' | 'yellow';
 /** Brand frame border around the finished clip (none = no border). */
 export type MotionFrameBorder = 'none' | 'orange' | 'navy' | 'white';
 /** Clockwise rotation for sideways phone stills (0 = as shot). */
@@ -113,6 +115,7 @@ export interface SubmitMotionVideoArgs {
   vignette?: MotionVignette;
   grain?: MotionGrain;
   progressBar?: MotionProgressBar;
+  progressBarColor?: MotionProgressBarColor;
   frameBorder?: MotionFrameBorder;
   /** Mirror the stills horizontally (selfie fix). */
   flipHorizontal?: boolean;
@@ -187,6 +190,7 @@ export async function submitMotionVideo(
       vignette: args.vignette,
       grain: args.grain,
       progressBar: args.progressBar,
+      progressBarColor: args.progressBarColor,
       frameBorder: args.frameBorder,
       flipHorizontal: args.flipHorizontal,
       imageRotation: args.imageRotation,
@@ -213,4 +217,50 @@ export async function submitMotionVideo(
     src: result.path,
     durationInFrames: Math.max(1, Math.round(seconds * state.fps)),
   };
+}
+
+/** Every output ratio the motion studio can render, factory order:
+ * shorts first, then feed, square, wide. */
+export const MOTION_ALL_RATIOS: readonly MotionRatio[] = ['9:16', '4:5', '1:1', '16:9'];
+
+export interface MotionVariantFailure {
+  ratio: MotionRatio;
+  error: string;
+}
+
+export interface MotionVariantsResult {
+  assets: MediaAsset[];
+  failures: MotionVariantFailure[];
+}
+
+/**
+ * Render the same motion draft in every ratio, one after another
+ * (the local ffmpeg render is the bottleneck; parallel renders would
+ * fight for the same CPU). Each asset is named with its ratio so the
+ * pool stays readable. A failed ratio does not lose the ones that
+ * already rendered: it is reported in failures and the rest continue.
+ */
+export async function submitMotionVideoVariants(
+  args: SubmitMotionVideoArgs,
+  state: TimelineState,
+  onProgress?: (ratio: MotionRatio, index: number, total: number) => void,
+): Promise<MotionVariantsResult> {
+  const assets: MediaAsset[] = [];
+  const failures: MotionVariantFailure[] = [];
+  for (const [index, ratio] of MOTION_ALL_RATIOS.entries()) {
+    onProgress?.(ratio, index, MOTION_ALL_RATIOS.length);
+    try {
+      assets.push(await submitMotionVideo({
+        ...args,
+        ratio,
+        name: `${args.name?.trim() || 'Motion video'} ${ratio}`,
+      }, state));
+    } catch (error) {
+      failures.push({
+        ratio,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  return { assets, failures };
 }
