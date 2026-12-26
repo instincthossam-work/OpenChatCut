@@ -25,7 +25,7 @@ assert.deepEqual(ok, {
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
-  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
+  colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', frameBorder: 'none', flipHorizontal: false, sceneCounter: false, brandText: '', hookText: '', ctaText: '',
   totalSeconds: 5,
 });
 // Multi-scene + audio: per-scene motion override, crossfade math.
@@ -236,6 +236,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', grain: 'retro' },
   { src: '/media/uploads/hero.png', progressBar: 'side' },
   { src: '/media/uploads/hero.png', frameBorder: 'gold' },
+  { src: '/media/uploads/hero.png', flipHorizontal: 'yes' },
   { src: '/media/uploads/hero.png', sceneCounter: 'yes' },
   { src: '/media/uploads/hero.png', brandText: 42 },
   { src: '/media/uploads/hero.png', brandText: 'x'.repeat(61) },
@@ -610,6 +611,25 @@ assert.ok(motionSequenceFilter({
   scenes: [{ motion: 'static', durationSeconds: 2 }],
   ratio: '1:1', hasAudio: false, frameBorder: 'white',
 }).includes('color=0xffffff'), 'white border');
+
+// Flip horizontal: parsed (default false), off adds no hflip and equals
+// the default filter, on flips the still first in every fit mode so
+// captions/logo burned later stay readable.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', flipHorizontal: true,
+}).flipHorizontal, true);
+assert.ok(!noBar.includes('hflip'), 'no flip by default');
+assert.equal(noBar, motionSequenceFilter({
+  scenes: [{ motion: 'static', durationSeconds: 2 }],
+  ratio: '9:16', hasAudio: false, flipHorizontal: false,
+}), 'explicit no flip equals the default filter');
+for (const imageFit of ['crop', 'blur', 'bars'] as const) {
+  const flipped = motionSequenceFilter({
+    scenes: [{ motion: 'static', durationSeconds: 2 }],
+    ratio: '9:16', hasAudio: false, imageFit, flipHorizontal: true,
+  });
+  assert.ok(flipped.includes('[0:v]hflip,'), `flip first for ${imageFit} fit`);
+}
 
 // Motion intensity: parsed (missing/empty -> normal, bogus rejected),
 // normal reproduces the original zoom/pan expressions byte for byte,
@@ -1399,6 +1419,38 @@ try {
     outputPath: borderNavyOut, durationSeconds: 2, ratio: '9:16', frameBorder: 'navy',
   });
   assert.equal(orangeInRow(borderNavyOut, '1', 5), 0, 'navy border is not orange');
+  // Real flip render: left-red/right-blue still; flipped, the left
+  // half of the frame is blue and the right half red (and the plain
+  // render keeps red left), proving the mirror really lands.
+  const flipImg = join(dir, 'flip.png');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'color=c=red:size=400x800',
+    '-f', 'lavfi', '-i', 'color=c=blue:size=400x800',
+    '-filter_complex', '[0][1]hstack', '-frames:v', '1', flipImg],
+  { stdio: 'ignore' });
+  const halfColour = (file: string, x: number) => {
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', file, '-frames:v', '1',
+      '-vf', `crop=100:100:${x}:590,format=rgb24`, '-f', 'rawvideo', '-',
+    ], { maxBuffer: 1024 * 1024 });
+    let r = 0; let b = 0;
+    for (let i = 0; i + 2 < raw.length; i += 3) { r += raw[i]; b += raw[i + 2]; }
+    return { r: r / (raw.length / 3), b: b / (raw.length / 3) };
+  };
+  const plainOut = join(dir, 'flip-plain.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: flipImg, motion: 'static' }],
+    outputPath: plainOut, durationSeconds: 1, ratio: '9:16',
+  });
+  assert.ok(halfColour(plainOut, 50).r > 150, 'plain render red on the left');
+  const flipOut = join(dir, 'flip-on.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: flipImg, motion: 'static' }],
+    outputPath: flipOut, durationSeconds: 1, ratio: '9:16',
+    flipHorizontal: true,
+  });
+  assert.ok(halfColour(flipOut, 50).b > 150, 'flipped render blue on the left');
+  assert.ok(halfColour(flipOut, 570).r > 150, 'flipped render red on the right');
   // Real scene-counter render: two blue stills, no captions — the black
   // badge with white digits must sit top-left in both scenes, and the
   // bottom-left stays clean blue.
