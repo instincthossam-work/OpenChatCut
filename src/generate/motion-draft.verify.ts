@@ -32,6 +32,7 @@ const draft: MotionDraft = {
   musicDucking: true,
   voiceNormalize: true,
   voiceSpeed: 'fast',
+  voiceDelay: 'one',
   audioFade: true,
   motion: 'zoom-out',
   ratio: '16:9',

@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
@@ -216,6 +216,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicDucking: 'yes' },
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
   { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
+  { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -353,6 +354,27 @@ assert.ok(!speedNormal.includes('atempo'), 'normal speed adds no filter');
 assert.equal(speedNormal, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'normal speed filter byte-identical to default');
+// Voice delay: parsed for every preset, adelay on the voice chain
+// after loudnorm and before padding, none adds no filter at all.
+for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceDelay,
+  }).voiceDelay, voiceDelay);
+}
+const delayOne = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceDelay: 'one', voiceNormalize: true,
+});
+assert.ok(delayOne.includes('aresample=44100,adelay=1000:all=1,apad')
+  || delayOne.includes('adelay=1000:all=1,apad'), delayOne);
+assert.ok(delayOne.indexOf('loudnorm=') < delayOne.indexOf('adelay='),
+  'delay after loudnorm so silence never skews measurement');
+const delayNone = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceDelay: 'none',
+});
+assert.ok(!delayNone.includes('adelay'), 'no delay adds no filter');
+assert.equal(delayNone, speedNormal, 'no-delay filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -1195,6 +1217,21 @@ try {
   assert.ok(segPeak(voiceSlowOut, 2.05, 2.2) > 1000,
     `slow tone still sounding, peak ${segPeak(voiceSlowOut, 2.05, 2.2)}`);
   assert.ok(segPeak(burstRawOut, 2.05, 2.2) < 100, 'raw tone already ended');
+  // Real voice-delay render: same 2s tone + silence on a 4s clip.
+  // Delayed 1s the head is silent and the tone runs 1-3s, so 2.5-2.9s
+  // sounds where the raw clip is already silent.
+  const delayOut = join(dir, 'voice-delay-one.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: burst, voiceDelay: 'one',
+    outputPath: delayOut, durationSeconds: 4, ratio: '9:16',
+  });
+  assert.ok(segPeak(delayOut, 0, 0.9) < 100,
+    `delayed head silent, peak ${segPeak(delayOut, 0, 0.9)}`);
+  assert.ok(segPeak(delayOut, 1.2, 1.9) > 1000, 'delayed tone present after 1s');
+  assert.ok(segPeak(delayOut, 2.5, 2.9) > 1000,
+    `delayed tone still sounding, peak ${segPeak(delayOut, 2.5, 2.9)}`);
+  assert.ok(segPeak(burstRawOut, 2.5, 2.9) < 100, 'raw silent where delayed sounds');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {

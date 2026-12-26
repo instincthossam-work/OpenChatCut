@@ -46,6 +46,8 @@ export type MotionImageSharpness = 'none' | 'light' | 'strong';
 export type MotionImageDenoise = 'none' | 'light' | 'strong';
 /** Voice playback speed (normal = as recorded; pitch preserved). */
 export type MotionVoiceSpeed = 'slow' | 'normal' | 'fast' | 'faster';
+/** Voice start delay (none = starts with the clip; hook lands first). */
+export type MotionVoiceDelay = 'none' | 'half' | 'one' | 'two';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -76,6 +78,8 @@ export interface SubmitMotionVideoArgs {
   voiceNormalize?: boolean;
   /** Voice playback speed preset (normal = as recorded). */
   voiceSpeed?: MotionVoiceSpeed;
+  /** Voice start delay preset (none = starts with the clip). */
+  voiceDelay?: MotionVoiceDelay;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -153,6 +157,7 @@ export async function submitMotionVideo(
       musicDucking: args.musicDucking,
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
+      voiceDelay: args.voiceDelay,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
