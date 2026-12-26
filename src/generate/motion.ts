@@ -93,6 +93,8 @@ export interface SubmitMotionVideoArgs {
   progressBar?: MotionProgressBar;
   /** Burn a scene counter (e.g. 2/5) at the top left. */
   sceneCounter?: boolean;
+  /** Brand text burned top-center for the whole clip (e.g. @handle). */
+  brandText?: string;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -146,6 +148,7 @@ export async function submitMotionVideo(
       grain: args.grain,
       progressBar: args.progressBar,
       sceneCounter: args.sceneCounter,
+      brandText: args.brandText?.trim() || undefined,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
