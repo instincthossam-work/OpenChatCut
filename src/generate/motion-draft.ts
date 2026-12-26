@@ -1,6 +1,6 @@
 import type {
   MotionCaptionColor, MotionCaptionPosition, MotionCaptionSize, MotionClipFade,
-  MotionImageFit, MotionIntensity,
+  MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
   MotionRatio, MotionTransition, MotionTransitionSpeed,
@@ -53,6 +53,8 @@ export interface MotionDraft {
   imageFit: MotionImageFit;
   /** Camera-move strength for all scenes. */
   motionIntensity: MotionIntensity;
+  /** Output frame rate (24/30/60). */
+  frameRate: MotionFrameRate;
 }
 
 export const MOTION_DRAFT_KEY = 'cc.studio.motionDraft.v1';
@@ -70,6 +72,7 @@ const LOGO_SIZES: MotionLogoSize[] = ['small', 'medium', 'large'];
 const CLIP_FADES: MotionClipFade[] = ['none', 'black', 'white'];
 const IMAGE_FITS: MotionImageFit[] = ['crop', 'blur', 'bars'];
 const MOTION_INTENSITIES: MotionIntensity[] = ['subtle', 'normal', 'strong'];
+const FRAME_RATES: MotionFrameRate[] = [24, 30, 60];
 const CAPTION_MAX = 280;
 const SCRIPT_MAX = 8000;
 
@@ -81,7 +84,7 @@ export function emptyMotionDraft(): MotionDraft {
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
-    clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal',
+    clipFade: 'none', imageFit: 'crop', motionIntensity: 'normal', frameRate: 30,
   };
 }
 
@@ -162,6 +165,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.imageFit as MotionImageFit) : base.imageFit,
     motionIntensity: MOTION_INTENSITIES.includes(d.motionIntensity as MotionIntensity)
       ? (d.motionIntensity as MotionIntensity) : base.motionIntensity,
+    frameRate: FRAME_RATES.includes(d.frameRate as MotionFrameRate)
+      ? (d.frameRate as MotionFrameRate) : base.frameRate,
   };
 }
 
@@ -202,6 +207,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     clipFade: draft.clipFade,
     imageFit: draft.imageFit,
     motionIntensity: draft.motionIntensity,
+    frameRate: draft.frameRate,
   };
 }
 

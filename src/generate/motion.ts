@@ -22,6 +22,8 @@ export type MotionClipFade = 'none' | 'black' | 'white';
 export type MotionImageFit = 'crop' | 'blur' | 'bars';
 /** Camera-move strength for all scenes (normal = the original move). */
 export type MotionIntensity = 'subtle' | 'normal' | 'strong';
+/** Output frame rate: 24 cinematic / 30 default / 60 smooth. */
+export type MotionFrameRate = 24 | 30 | 60;
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -73,6 +75,7 @@ export interface SubmitMotionVideoArgs {
   clipFade?: MotionClipFade;
   imageFit?: MotionImageFit;
   motionIntensity?: MotionIntensity;
+  frameRate?: MotionFrameRate;
 }
 
 const newId = () => crypto.randomUUID?.() ?? `generated_${Date.now()}_${Math.random().toString(36).slice(2)}`;
@@ -119,6 +122,7 @@ export async function submitMotionVideo(
       clipFade: args.clipFade,
       imageFit: args.imageFit,
       motionIntensity: args.motionIntensity,
+      frameRate: args.frameRate,
     }),
   });
   const result = await response.json().catch(() => ({})) as {
