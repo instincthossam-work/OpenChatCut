@@ -202,4 +202,10 @@ export default {
   '靠下裁剪': 'Bottom',
   '靠左裁剪': 'Left',
   '靠右裁剪': 'Right',
+  '色彩分级': 'Colour grade',
+  '原始色彩': 'Original colours',
+  '鲜艳色彩': 'Vivid',
+  '暖色调': 'Warm',
+  '冷色调': 'Cool',
+  '黑白色调': 'Black & white',
 };
