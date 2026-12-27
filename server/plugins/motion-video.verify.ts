@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -457,6 +457,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceDeess: 'studio' },
   { src: '/media/uploads/hero.png', voiceWarmth: 'studio' },
   { src: '/media/uploads/hero.png', voiceGate: 'studio' },
+  { src: '/media/uploads/hero.png', voiceReverb: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -802,6 +803,36 @@ assert.ok(!gateOff.includes('agate='), 'gate off adds no filter');
 assert.equal(gateOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'gate off filter byte-identical to default');
+// Voice reverb: parsed for every preset, aecho taps after
+// gate/trim/compression and before speed/loudnorm, off adds none.
+for (const voiceReverb of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceReverb,
+  }).voiceReverb, voiceReverb);
+}
+const reverbStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceGate: 'light', voiceCompression: 'light',
+  voiceReverb: 'strong', voiceSpeed: 'fast',
+});
+assert.ok(reverbStrong.includes(
+  'aecho=1:1:50|110|190|290:0.32|0.22|0.14|0.07,alimiter=limit=0.95,atempo='),
+  reverbStrong);
+const reverbLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceReverb: 'light',
+});
+assert.ok(reverbLight.includes(
+  'aresample=44100,aecho=1:1:40|90|150:0.18|0.10|0.05,alimiter=limit=0.95,apad'),
+  reverbLight);
+const reverbOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceReverb: 'off',
+});
+assert.ok(!reverbOff.includes('aecho='), 'reverb off adds no filter');
+assert.equal(reverbOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'reverb off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1983,6 +2014,40 @@ try {
     `strong gate cuts pause RMS ${quietOff} -> ${quietStrong}`);
   assert.ok(loudStrong > loudOff * 0.85 && loudStrong < loudOff * 1.15,
     `strong gate keeps speech ${loudOff} -> ${loudStrong}`);
+  // Real voice reverb render: 0.5s tone then silence on a 3s clip.
+  // Dry tail must be silent, light tail audible but faint, strong
+  // tail clearly louder, and the tone itself near its dry level.
+  const dryTake = join(dir, 'voice-dry.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=0.5',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=2.5',
+    '-filter_complex', '[0:a]volume=0.5[tone];[tone][1:a]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', dryTake], { stdio: 'ignore' });
+  const reverbOut = async (
+    voiceReverb: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: dryTake, voiceReverb,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const reverbOffOut = await reverbOut('off', 'voice-reverb-off.mp4');
+  const reverbLightOut = await reverbOut('light', 'voice-reverb-light.mp4');
+  const reverbStrongOut = await reverbOut('strong', 'voice-reverb-strong.mp4');
+  const tailOff = segRms(reverbOffOut, 0.6, 1.1);
+  const tailLight = segRms(reverbLightOut, 0.6, 1.1);
+  const tailStrong = segRms(reverbStrongOut, 0.6, 1.1);
+  const dryToneOff = segRms(reverbOffOut, 0.05, 0.45);
+  const dryToneStrong = segRms(reverbStrongOut, 0.05, 0.45);
+  assert.ok(tailLight > tailOff * 5 + 10,
+    `light reverb tail audible ${tailOff} -> ${tailLight}`);
+  assert.ok(tailStrong > tailLight * 2,
+    `strong reverb tail louder ${tailLight} -> ${tailStrong}`);
+  assert.ok(dryToneStrong > dryToneOff * 0.7 && dryToneStrong < dryToneOff * 1.4,
+    `strong reverb keeps tone ${dryToneOff} -> ${dryToneStrong}`);
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
