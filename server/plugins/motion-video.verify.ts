@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -454,6 +454,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceTrimSilence: 'yes' },
   { src: '/media/uploads/hero.png', voiceCompression: 'studio' },
   { src: '/media/uploads/hero.png', voiceDenoise: 'studio' },
+  { src: '/media/uploads/hero.png', voiceDeess: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -711,6 +712,35 @@ assert.ok(!denoiseOff.includes('afftdn'), 'denoise off adds no filter');
 assert.equal(denoiseOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'denoise off filter byte-identical to default');
+// Voice de-ess: parsed for every preset, deesser after clarity and
+// before trim/compression, off adds no filter.
+for (const voiceDeess of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceDeess,
+  }).voiceDeess, voiceDeess);
+}
+const deessStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceDeess: 'strong', voiceClarity: 'light',
+  voiceTrimSilence: true, voiceCompression: 'light',
+});
+assert.ok(deessStrong.includes(
+  'equalizer=f=3500:t=q:w=1:g=3,deesser=i=0.4:m=0.5,silenceremove='),
+  deessStrong);
+const deessLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceDeess: 'light',
+});
+assert.ok(deessLight.includes('aresample=44100,deesser=i=0.25:m=0.3,apad'),
+  deessLight);
+const deessOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceDeess: 'off',
+});
+assert.ok(!deessOff.includes('deesser'), 'de-ess off adds no filter');
+assert.equal(deessOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'de-ess off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1785,6 +1815,42 @@ try {
     `strong denoise cuts noise RMS ${noiseOff} -> ${noiseStrong}`);
   assert.ok(toneStrong > toneOff * 0.8,
     `strong denoise keeps tone ${toneOff} -> ${toneStrong}`);
+  // Real voice de-ess render: 3s of highpassed white noise (harsh
+  // s/sh ess) then 3s of tone (speech stand-in) on a 6s clip. Light
+  // must cut the ess RMS by at least 35%, strong by at least 60%,
+  // and the tone must survive strong de-ess at near-full level.
+  const essyTake = join(dir, 'voice-essy.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'anoisesrc=d=3:c=white:a=0.5:r=44100',
+    '-f', 'lavfi', '-i', 'sine=frequency=200:duration=3',
+    '-filter_complex',
+    '[0:a]highpass=f=6000[ess];[ess][1:a]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', essyTake], { stdio: 'ignore' });
+  const deessOut = async (
+    voiceDeess: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: essyTake, voiceDeess,
+      outputPath: out, durationSeconds: 6, ratio: '9:16',
+    });
+    return out;
+  };
+  const deessOffOut = await deessOut('off', 'voice-deess-off.mp4');
+  const deessLightOut = await deessOut('light', 'voice-deess-light.mp4');
+  const deessStrongOut = await deessOut('strong', 'voice-deess-strong.mp4');
+  const essOff = segRms(deessOffOut, 0.5, 2.5);
+  const essLight = segRms(deessLightOut, 0.5, 2.5);
+  const essStrong = segRms(deessStrongOut, 0.5, 2.5);
+  const deessToneOff = segRms(deessOffOut, 3.5, 5.5);
+  const deessToneStrong = segRms(deessStrongOut, 3.5, 5.5);
+  assert.ok(essLight < essOff * 0.65,
+    `light de-ess cuts ess RMS ${essOff} -> ${essLight}`);
+  assert.ok(essStrong < essOff * 0.4,
+    `strong de-ess cuts ess RMS ${essOff} -> ${essStrong}`);
+  assert.ok(deessToneStrong > deessToneOff * 0.8,
+    `strong de-ess keeps tone ${deessToneOff} -> ${deessToneStrong}`);
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds

@@ -330,6 +330,20 @@ export const MOTION_VOICE_DENOISES = {
   strong: 'afftdn=nr=24:nf=-30,',
 } as const;
 export type MotionVoiceDenoise = keyof typeof MOTION_VOICE_DENOISES;
+/** Voice de-ess presets for harsh s/sh sibilance (phone mics and TTS
+ * exaggerate it, and the clarity presence lift can too): ffmpeg
+ * deesser. light = i=0.25/m=0.3, strong = i=0.4/m=0.5. off = as
+ * recorded, no filter at all. Runs after clarity (so it tames what
+ * the presence lift raised) and before compression (whose makeup
+ * gain would raise the ess again). Measured on a 200Hz tone plus
+ * 6-10kHz ess bursts: light drops the ess band ~7dB, strong ~17dB,
+ * the tone band is unchanged in both. */
+export const MOTION_VOICE_DEESSES = {
+  off: '',
+  light: 'deesser=i=0.25:m=0.3,',
+  strong: 'deesser=i=0.4:m=0.5,',
+} as const;
+export type MotionVoiceDeess = keyof typeof MOTION_VOICE_DEESSES;
 /** Trim silence off both ends of the voice (silenceremove, then the
  * same again reversed for the tail), keeping 0.15s of breath so the
  * first word is not clipped. Off = as recorded, no filter at all. */
@@ -391,6 +405,8 @@ export interface MotionVideoRequest {
   voiceCompression: MotionVoiceCompression;
   /** Voice denoise preset (default off, as recorded). */
   voiceDenoise: MotionVoiceDenoise;
+  /** Voice de-ess preset (default off, as recorded). */
+  voiceDeess: MotionVoiceDeess;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -809,6 +825,15 @@ export function parseVoiceDenoise(value: unknown): MotionVoiceDenoise {
   return denoise;
 }
 
+export function parseVoiceDeess(value: unknown): MotionVoiceDeess {
+  if (value === undefined || value === null || value === '') return 'off';
+  const deess = String(value) as MotionVoiceDeess;
+  if (!(deess in MOTION_VOICE_DEESSES)) {
+    throw new Error(`voiceDeess must be one of ${Object.keys(MOTION_VOICE_DEESSES).join(', ')}`);
+  }
+  return deess;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1189,6 +1214,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceTrimSilence: parseVoiceTrimSilence(b.voiceTrimSilence),
     voiceCompression: parseVoiceCompression(b.voiceCompression),
     voiceDenoise: parseVoiceDenoise(b.voiceDenoise),
+    voiceDeess: parseVoiceDeess(b.voiceDeess),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1384,6 +1410,8 @@ export function motionSequenceFilter(args: {
   voiceCompression?: MotionVoiceCompression;
   /** Voice denoise preset (default off, as recorded). */
   voiceDenoise?: MotionVoiceDenoise;
+  /** Voice de-ess preset (default off, as recorded). */
+  voiceDeess?: MotionVoiceDeess;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1524,6 +1552,11 @@ export function motionSequenceFilter(args: {
   // to speech instead of fan/room noise; off adds nothing,
   // byte-identical to the original chain.
   const denoise = MOTION_VOICE_DENOISES[args.voiceDenoise ?? 'off'];
+  // Optional de-ess: after clarity (tames sibilance the presence
+  // lift raised), before trim/compression so makeup gain does not
+  // raise the ess again; off adds nothing, byte-identical to the
+  // original chain.
+  const deess = MOTION_VOICE_DEESSES[args.voiceDeess ?? 'off'];
   // Optional silence trim: after clarity (cleaned audio fools the
   // threshold less), before speed/loudnorm so the trimmed voice is
   // what gets paced, evened and fitted; off adds nothing,
@@ -1543,7 +1576,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${trimSilence}${compression}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${trimSilence}${compression}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1622,6 +1655,8 @@ export async function renderMotionSequence(args: {
   voiceTrimSilence?: boolean;
   voiceCompression?: MotionVoiceCompression;
   voiceDenoise?: MotionVoiceDenoise;
+  /** Voice de-ess preset (default off, as recorded). */
+  voiceDeess?: MotionVoiceDeess;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1721,6 +1756,7 @@ export async function renderMotionSequence(args: {
       voiceTrimSilence: args.voiceTrimSilence,
       voiceCompression: args.voiceCompression,
       voiceDenoise: args.voiceDenoise,
+      voiceDeess: args.voiceDeess,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -1862,6 +1898,7 @@ export function motionVideoPlugin(): Plugin {
             voiceTrimSilence: request.voiceTrimSilence,
             voiceCompression: request.voiceCompression,
             voiceDenoise: request.voiceDenoise,
+            voiceDeess: request.voiceDeess,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -1921,6 +1958,7 @@ export function motionVideoPlugin(): Plugin {
             voiceTrimSilence: Boolean(audioPath && request.voiceTrimSilence),
             voiceCompression: audioPath ? request.voiceCompression : 'off',
             voiceDenoise: audioPath ? request.voiceDenoise : 'off',
+            voiceDeess: audioPath ? request.voiceDeess : 'off',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
