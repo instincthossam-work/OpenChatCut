@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceDelay, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDelay, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -37,6 +37,8 @@ export interface MotionDraft {
   voiceClarity: MotionVoiceClarity;
   /** Trim silence off both ends of the voice. */
   voiceTrimSilence: boolean;
+  /** Voice compression preset (off = as recorded). */
+  voiceCompression: MotionVoiceCompression;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -144,6 +146,7 @@ const IMAGE_SHARPNESSES: MotionImageSharpness[] = ['none', 'light', 'strong'];
 const IMAGE_DENOISES: MotionImageDenoise[] = ['none', 'light', 'strong'];
 const VOICE_SPEEDS: MotionVoiceSpeed[] = ['slow', 'normal', 'fast', 'faster'];
 const VOICE_CLARITIES: MotionVoiceClarity[] = ['off', 'light', 'strong'];
+const VOICE_COMPRESSIONS: MotionVoiceCompression[] = ['off', 'light', 'strong'];
 const VOICE_DELAYS: MotionVoiceDelay[] = ['none', 'half', 'one', 'two'];
 const MUSIC_STARTS: MotionMusicStart[] = ['start', 'skip5', 'skip15', 'skip30'];
 const CAPTION_MAX = 280;
@@ -155,7 +158,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceDelay: 'none', musicStart: 'start', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -215,6 +218,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     voiceClarity: VOICE_CLARITIES.includes(d.voiceClarity as MotionVoiceClarity)
       ? (d.voiceClarity as MotionVoiceClarity) : base.voiceClarity,
     voiceTrimSilence: d.voiceTrimSilence === true,
+    voiceCompression: VOICE_COMPRESSIONS.includes(d.voiceCompression as MotionVoiceCompression)
+      ? (d.voiceCompression as MotionVoiceCompression) : base.voiceCompression,
     voiceDelay: VOICE_DELAYS.includes(d.voiceDelay as MotionVoiceDelay)
       ? (d.voiceDelay as MotionVoiceDelay) : base.voiceDelay,
     musicStart: MUSIC_STARTS.includes(d.musicStart as MotionMusicStart)
@@ -319,6 +324,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     voiceSpeed: draft.voiceSpeed,
     voiceClarity: draft.voiceClarity,
     voiceTrimSilence: draft.voiceTrimSilence,
+    voiceCompression: draft.voiceCompression,
     voiceDelay: draft.voiceDelay,
     musicStart: draft.musicStart,
     audioFade: draft.audioFade,
