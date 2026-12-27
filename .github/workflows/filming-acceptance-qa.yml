@@ -1,0 +1,63 @@
+# QA-only exact frozen product evidence; no publishing or deployment.
+name: Filming acceptance QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/filming-acceptance-qa.yml'
+      - 'scripts/filming-acceptance-qa.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: filming-acceptance-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/filming-acceptance-20261227' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check exact head SHA
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+          git merge-base --is-ancestor 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD
+          test "$(git diff --name-only 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD | sort)" = "$(printf '.github/workflows/filming-acceptance-qa.yml\nscripts/filming-acceptance-qa.mjs\n')"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      # Same runner-only FFmpeg installation used in the repository's ci.yml.
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run actual 12-second silent vertical editor acceptance
+        shell: bash
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -n "$chrome"
+          "$chrome" --version
+          ffmpeg="$(command -v ffmpeg)"
+          ffprobe="$(command -v ffprobe)"
+          test -x "$ffmpeg" && test -x "$ffprobe"
+          "$ffmpeg" -version | head -1
+          "$ffprobe" -version | head -1
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/filming-demo-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" LANG=C.UTF-8 LC_ALL=C.UTF-8 CC_BROWSER_EXECUTABLE="$chrome" DEMO_CHROME="$chrome" OPENCHATCUT_FFMPEG="$ffmpeg" OPENCHATCUT_FFPROBE="$ffprobe" DEMO_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 8m node scripts/filming-acceptance-qa.mjs
+      - name: Upload silent MP4s, decoded frames, screenshots and receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filming-acceptance-qa
+          path: ${{ runner.temp }}/filming-demo-artifacts
+          if-no-files-found: warn
+          retention-days: 7
+
