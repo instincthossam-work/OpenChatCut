@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -467,6 +467,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicWidth: 'wide' },
   { src: '/media/uploads/hero.png', musicFade: 'slow' },
   { src: '/media/uploads/hero.png', musicNormalize: 'yes' },
+  { src: '/media/uploads/hero.png', musicCompression: 'squashed' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -1070,6 +1071,23 @@ assert.ok(musicNorm.includes('loudnorm=I=-23:TP=-2:LRA=11,aresample=44100,volume
   musicNorm);
 assert.ok(musicNorm.includes('sidechaincompress'), 'music normalize works under ducking');
 assert.ok(!musOnly.includes('loudnorm'), 'music normalize off adds no loudnorm');
+// Music compression: parsed, acompressor lands on the music chain
+// before loudnorm/gain (also under ducking), absent by default.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3',
+  musicCompression: 'strong',
+}).musicCompression, 'strong');
+const musicComp = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicCompression: 'strong',
+  musicNormalize: true, musicDucking: true,
+});
+assert.ok(musicComp.includes(
+  'acompressor=threshold=0.125:ratio=4:attack=10:release=250:makeup=2.5,alimiter=limit=0.95,loudnorm='),
+  musicComp);
+assert.ok(musicComp.includes('sidechaincompress'), 'music compression works under ducking');
+assert.ok(!musOnly.includes('acompressor=threshold=0.125'),
+  'music compression off adds no compressor');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2511,6 +2529,35 @@ try {
   const normOnOut = await musicNormOut(true, 'music-norm-on.mp4');
   assert.ok(bandRms(normOnOut, 500, 100) > bandRms(normOffOut, 500, 100) * 4,
     `quiet bed lifted ${bandRms(normOffOut, 500, 100)} -> ${bandRms(normOnOut, 500, 100)}`);
+  // Real music-compression render: a 500Hz bed that is quiet for
+  // 2s then loud for 2s; compression must pull the quiet/loud gap
+  // closer (quiet up, ratio down) at light and more at strong.
+  const swingBed = join(dir, 'music-swing.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:sample_rate=44100:duration=4',
+    '-af', "volume='if(lt(t,2),1,6)':eval=frame", swingBed], { stdio: 'ignore' });
+  const musicCompOut = async (
+    musicCompression: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: swingBed, musicVolume: 1, musicFade: 'none', musicCompression,
+      outputPath: out, durationSeconds: 4, ratio: '9:16',
+    });
+    return out;
+  };
+  const gap = (file: string) =>
+    windowRms(file, 2.5, 1) / Math.max(1, windowRms(file, 0.5, 1));
+  const bedCompOffOut = await musicCompOut('off', 'music-comp-off.mp4');
+  const bedCompLightOut = await musicCompOut('light', 'music-comp-light.mp4');
+  const bedCompStrongOut = await musicCompOut('strong', 'music-comp-strong.mp4');
+  assert.ok(windowRms(bedCompStrongOut, 0.5, 1) > windowRms(bedCompOffOut, 0.5, 1) * 1.5,
+    `quiet part lifted ${windowRms(bedCompOffOut, 0.5, 1)} -> ${windowRms(bedCompStrongOut, 0.5, 1)}`);
+  assert.ok(gap(bedCompLightOut) < gap(bedCompOffOut) * 0.8,
+    `light gap ${gap(bedCompOffOut)} -> ${gap(bedCompLightOut)}`);
+  assert.ok(gap(bedCompStrongOut) < gap(bedCompLightOut) * 0.8,
+    `strong gap ${gap(bedCompLightOut)} -> ${gap(bedCompStrongOut)}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
