@@ -122,6 +122,15 @@ export type MotionCaptionWidth = (typeof MOTION_CAPTION_WIDTHS)[number];
 export const MOTION_CAPTION_WIDTH_MARGINS: Record<MotionCaptionWidth, number> = {
   normal: 0.06, narrow: 0.14, wide: 0.03,
 };
+/** Caption horizontal alignment (center = the original, so the
+ * default ASS style is byte-identical). Right is the natural Arabic
+ * reading start; left keeps short lines clear of the TikTok/Reels
+ * side buttons on the right. Physical sides, not logical: the ASS
+ * alignment code combines this with captionPosition (bottom
+ * 1/2/3, middle 4/5/6, top 7/8/9 for left/center/right).
+ * Captions only — counter, brand, hook and CTA keep their alignment. */
+export const MOTION_CAPTION_ALIGNS = ['center', 'right', 'left'] as const;
+export type MotionCaptionAlign = (typeof MOTION_CAPTION_ALIGNS)[number];
 /** Scene-join look; every kind keeps the same crossfade overlap/timing. */
 export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
 export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
@@ -354,6 +363,7 @@ export interface MotionVideoRequest {
   captionBoxOpacity: MotionCaptionBoxOpacity;
   captionLift: MotionCaptionLift;
   captionWidth: MotionCaptionWidth;
+  captionAlign: MotionCaptionAlign;
   /** How scenes join (default fade, the original crossfade). */
   transition: MotionTransition;
   /** Join overlap speed (default normal = the original 0.5s). */
@@ -474,6 +484,7 @@ export function buildMotionAss(args: {
   captionBoxOpacity?: MotionCaptionBoxOpacity;
   captionLift?: MotionCaptionLift;
   captionWidth?: MotionCaptionWidth;
+  captionAlign?: MotionCaptionAlign;
   /** Join overlap seconds (default the original 0.5s). */
   transitionSeconds?: number;
   /** Output resolution; caption metrics scale with the frame. */
@@ -538,7 +549,11 @@ export function buildMotionAss(args: {
   const sizeFactor = { small: 0.05, medium: 0.07, large: 0.09 }[args.captionSize ?? 'medium'];
   const fontSize = Math.round(width * sizeFactor);
   const position = args.captionPosition ?? 'bottom';
-  const alignment = { bottom: 2, middle: 5, top: 8 }[position];
+  const alignment = {
+    bottom: { left: 1, center: 2, right: 3 },
+    middle: { left: 4, center: 5, right: 6 },
+    top: { left: 7, center: 8, right: 9 },
+  }[position][args.captionAlign ?? 'center'];
   const marginV = position === 'middle' ? 0 : Math.round(
     height * 0.09 * MOTION_CAPTION_LIFT_FACTORS[args.captionLift ?? 'normal']);
   const marginH = Math.round(
@@ -1027,6 +1042,15 @@ export function parseCaptionWidth(value: unknown): MotionCaptionWidth {
   return width;
 }
 
+export function parseCaptionAlign(value: unknown): MotionCaptionAlign {
+  if (value === undefined || value === null || value === '') return 'center';
+  const align = String(value) as MotionCaptionAlign;
+  if (!MOTION_CAPTION_ALIGNS.includes(align)) {
+    throw new Error(`captionAlign must be one of ${MOTION_CAPTION_ALIGNS.join(', ')}`);
+  }
+  return align;
+}
+
 export function parseCaptionBoxOpacity(value: unknown): MotionCaptionBoxOpacity {
   if (value === undefined || value === null || value === '') return 'solid';
   const opacity = String(value) as MotionCaptionBoxOpacity;
@@ -1090,6 +1114,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionBoxOpacity: parseCaptionBoxOpacity(b.captionBoxOpacity),
     captionLift: parseCaptionLift(b.captionLift),
     captionWidth: parseCaptionWidth(b.captionWidth),
+    captionAlign: parseCaptionAlign(b.captionAlign),
     transition: parseTransition(b.transition),
     transitionSpeed,
     logoSrc: parseLogoSrc(b.logoSrc),
@@ -1494,6 +1519,7 @@ export async function renderMotionSequence(args: {
   captionBoxOpacity?: MotionCaptionBoxOpacity;
   captionLift?: MotionCaptionLift;
   captionWidth?: MotionCaptionWidth;
+  captionAlign?: MotionCaptionAlign;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   logoPath?: string;
@@ -1536,6 +1562,7 @@ export async function renderMotionSequence(args: {
     captionBoxOpacity: args.captionBoxOpacity,
     captionLift: args.captionLift,
     captionWidth: args.captionWidth,
+    captionAlign: args.captionAlign,
     transitionSeconds: overlap,
     sceneCounter: args.sceneCounter,
     brandText: args.brandText,
@@ -1722,6 +1749,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxOpacity: request.captionBoxOpacity,
             captionLift: request.captionLift,
             captionWidth: request.captionWidth,
+            captionAlign: request.captionAlign,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             logoPath,
@@ -1774,6 +1802,7 @@ export function motionVideoPlugin(): Plugin {
             captionBoxOpacity: request.captionBoxOpacity,
             captionLift: request.captionLift,
             captionWidth: request.captionWidth,
+            captionAlign: request.captionAlign,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             hasLogo: Boolean(logoPath),
