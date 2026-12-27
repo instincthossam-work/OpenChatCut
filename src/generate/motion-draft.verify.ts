@@ -37,6 +37,7 @@ const draft: MotionDraft = {
   voiceCompression: 'strong',
   voiceDenoise: 'strong',
   voiceDeess: 'strong',
+  voiceWarmth: 'strong',
   voiceDelay: 'one',
   musicStart: 'skip15',
   audioFade: true,
@@ -124,7 +125,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink', captionOutline: 'huge', captionShadow: 'huge', captionBoxOpacity: 'glass', captionLift: 'sky', captionWidth: 'huge', captionAlign: 'diagonal', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceClarity: 'studio', voiceTrimSilence: 'yes', voiceCompression: 'studio', voiceDenoise: 'studio', voiceDeess: 'studio', voiceDelay: 'later', musicStart: 'chorus', audioFade: 'yes',
+  captionColor: 'pink', captionOutline: 'huge', captionShadow: 'huge', captionBoxOpacity: 'glass', captionLift: 'sky', captionWidth: 'huge', captionAlign: 'diagonal', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceClarity: 'studio', voiceTrimSilence: 'yes', voiceCompression: 'studio', voiceDenoise: 'studio', voiceDeess: 'studio', voiceWarmth: 'studio', voiceDelay: 'later', musicStart: 'chorus', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
   motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', progressBarColor: 'pink', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
@@ -146,6 +147,7 @@ assert.equal(hostile.voiceTrimSilence, false, 'non-boolean trim flag falls back'
 assert.equal(hostile.voiceCompression, 'off', 'unknown voice compression falls back');
 assert.equal(hostile.voiceDenoise, 'off', 'unknown voice denoise falls back');
 assert.equal(hostile.voiceDeess, 'off', 'unknown voice de-ess falls back');
+assert.equal(hostile.voiceWarmth, 'off', 'unknown voice warmth falls back');
 assert.equal(hostile.voiceDelay, 'none', 'unknown voice delay falls back');
 assert.equal(hostile.musicStart, 'start', 'unknown music start falls back');
 assert.equal(hostile.audioFade, false, 'non-boolean audio fade flag falls back');
