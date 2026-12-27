@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { openBrowser, type HeadlessBrowser } from '@remotion/renderer';
 import { parseRegistry } from '../../src/library/ExtensionCenterModel.ts';
 import { validatePack } from '../../src/plugins/validate.ts';
+import { fxDefOf, transitionDefOf } from '../../src/plugins/store.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
@@ -101,6 +102,24 @@ for (const entry of parsedRegistry) {
   }
 }
 
+// Manually importable pack: same validation boundary and same real WebGL2 probe as bundled packs.
+const creatorPath = path.resolve(assetsDir, 'importable/shortform-creators-pack.json');
+const creators = validatePack(JSON.parse(fs.readFileSync(creatorPath, 'utf8')));
+assert.ok(creators.ok, creators.ok ? '' : creators.errors.join('; '));
+assert.equal(creators.pack.id, 'shortform-creators-pack');
+assert.equal(creators.pack.items.filter((item) => item.type === 'transition').length, 4);
+assert.equal(creators.pack.items.filter((item) => item.type === 'fx').length, 4);
+for (const item of creators.pack.items) {
+  assert.ok(item.type === 'transition' || item.type === 'fx');
+  assert.ok(!item.thumb, 'no remote thumbnail or asset dependencies');
+  const runtimeDef = item.type === 'transition' ? transitionDefOf(creators.pack, item) : fxDefOf(creators.pack, item);
+  assert.equal(runtimeDef.id, `plugin:${creators.pack.id}/${item.id}`);
+  assert.equal(runtimeDef.frag, item.frag, 'runtime snapshot preserves shader and embedded license');
+  shadersToVerify.push({ packId: creators.pack.id, itemId: item.id, itemName: item.name, type: item.type, frag: item.frag });
+  itemCountsByType[item.type] = (itemCountsByType[item.type] || 0) + 1;
+}
+console.log('✓ Manual creator pack validated: 4 transitions + 4 FX');
+
 console.log('\n--- Item Counts By Type ---');
 for (const [type, count] of Object.entries(itemCountsByType)) {
   console.log(`  ${type.padEnd(14)}: ${count}`);
@@ -164,6 +183,70 @@ void main() {
       return [{ packId: 'system', itemId: 'vs', itemName: 'VS', ok: false, error: gl.getShaderInfoLog(vs) ?? 'VS compile failed' }];
     }
 
+    // The new creator pack must also produce visible pixels (not only compile).
+    const creatorProbe = {
+      pixels(prog: WebGLProgram, kind: string): string | null {
+        gl.useProgram(prog);
+        const vertices = gl.createBuffer()!;
+        const uvs = gl.createBuffer()!;
+        const textures: WebGLTexture[] = [];
+        const a = [22, 62, 94, 128];
+        const b = [191, 37, 87, 255];
+        // Object methods serialize without esbuild's external __name helper.
+        const ops = {
+          close(x: number, y: number) { return Math.abs(x - y) <= 1; },
+          upload(name: string, values: number[]) {
+            const attribute = gl.getAttribLocation(prog, name);
+            gl.bindBuffer(gl.ARRAY_BUFFER, name === 'a_position' ? vertices : uvs);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(attribute);
+            gl.vertexAttribPointer(attribute, 2, gl.FLOAT, false, 0, 0);
+          },
+          texture(name: string, unit: number, rgba: number[]) {
+            const tex = gl.createTexture()!;
+            textures.push(tex);
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
+            gl.uniform1i(gl.getUniformLocation(prog, name), unit);
+          },
+          draw(uniform: string, value: number) {
+            gl.uniform1f(gl.getUniformLocation(prog, uniform), value);
+            gl.viewport(0, 0, 16, 16);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            const rgba = new Uint8Array(16 * 16 * 4);
+            gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+            return rgba;
+          },
+          matches(rgba: Uint8Array, expected: number[]) { return rgba.every((v, i) => ops.close(v, expected[i % 4]!)); },
+        };
+        try {
+          ops.upload('a_position', [-1, -1, 1, -1, -1, 1, 1, 1]);
+          ops.upload('a_texCoord', [0, 0, 1, 0, 0, 1, 1, 1]);
+          if (kind === 'transition') {
+            ops.texture('u_outgoing', 0, a); ops.texture('u_incoming', 1, b);
+            if (!ops.matches(ops.draw('u_progress', 0), a)) return 'transition start does not preserve outgoing pixels';
+            if (!ops.matches(ops.draw('u_progress', 1), b)) return 'transition end does not preserve incoming pixels';
+            const mid = ops.draw('u_progress', 0.5);
+            if (ops.matches(mid, a) || ops.matches(mid, b)) return 'transition middle is identical to an endpoint';
+          } else {
+            ops.texture('u_input', 0, a);
+            if (!ops.matches(ops.draw('u_amount', 0), a)) return 'zero intensity is not identity';
+            const styled = ops.draw('u_amount', 1);
+            if (ops.matches(styled, a)) return 'full intensity is identity';
+            if (!styled.every((v, i) => i % 4 === 3 ? ops.close(v, a[3]!) : v <= a[3]! + 1)) return 'FX alpha is not preserved/premultiplied';
+          }
+          return gl.getError() === gl.NO_ERROR ? null : 'WebGL error during pixel probe';
+        } finally {
+          for (const name of ['a_position', 'a_texCoord']) gl.disableVertexAttribArray(gl.getAttribLocation(prog, name));
+          gl.deleteBuffer(vertices); gl.deleteBuffer(uvs);
+          for (const tex of textures) gl.deleteTexture(tex);
+        }
+      },
+    };
+
     const compileOut: CompileResult[] = [];
 
     for (const s of shaders) {
@@ -188,6 +271,8 @@ void main() {
           gl.linkProgram(prog);
           if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
             compileErr = gl.getProgramInfoLog(prog) ?? 'Program link failed';
+          } else if (s.packId === 'shortform-creators-pack') {
+            compileErr = creatorProbe.pixels(prog, s.type);
           }
           gl.deleteProgram(prog);
         }

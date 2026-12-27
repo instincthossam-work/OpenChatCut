@@ -1,0 +1,110 @@
+{
+  "format": "openchatcut-plugin@1",
+  "id": "shortform-creators-pack",
+  "name": "حزمة مونتاج قصير / Shortform Creators",
+  "version": "1.0.0",
+  "author": "OpenChatCut contributors",
+  "description": "8 original procedural WebGL2 transitions and effects for short videos; no remote media, textures, music, or dependencies. MIT; accompanying LICENSE-creators.txt.",
+  "items": [
+    {
+      "type": "transition",
+      "id": "tr-folded-ribbons",
+      "name": "شرائط متعاكسة / Ribbon Sweep",
+      "desc": "Alternating ribbon wipe; two texture reads, no loops.",
+      "defaultDurationFrames": 18,
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float p = clamp(u_progress, 0.0, 1.0);\n  vec4 a = texture(u_outgoing, uv);\n  vec4 b = texture(u_incoming, uv);\n  if (p <= 0.0) { fragColor = a; return; }\n  if (p >= 1.0) { fragColor = b; return; }\n  float row = floor(uv.y * 5.0);\n  float x = mod(row, 2.0) < 1.0 ? uv.x : 1.0 - uv.x;\n  float onset = p * 1.16 - 0.08;\n  float reveal = smoothstep(x - 0.07, x + 0.07, onset);\n  fragColor = mix(a, b, reveal);\n}\n"
+    },
+    {
+      "type": "transition",
+      "id": "tr-checker-cascade",
+      "name": "مربعات متتابعة / Tile Cascade",
+      "desc": "Staggered diagonal tile reveal; deterministic, no external textures.",
+      "defaultDurationFrames": 18,
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float p = clamp(u_progress, 0.0, 1.0);\n  vec4 a = texture(u_outgoing, uv);\n  vec4 b = texture(u_incoming, uv);\n  if (p <= 0.0) { fragColor = a; return; }\n  if (p >= 1.0) { fragColor = b; return; }\n  vec2 tile = floor(uv * vec2(7.0, 9.0));\n  float delay = (tile.x + tile.y) / 14.0 * 0.67;\n  float k = smoothstep(delay, delay + 0.30, p);\n  fragColor = mix(a, b, k);\n}\n"
+    },
+    {
+      "type": "transition",
+      "id": "tr-amber-lightline",
+      "name": "خط ضوء كهرماني / Amber Line",
+      "desc": "Diagonal soft wipe with restrained, warm edge highlight.",
+      "defaultDurationFrames": 18,
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float p = clamp(u_progress, 0.0, 1.0);\n  vec4 a = texture(u_outgoing, uv);\n  vec4 b = texture(u_incoming, uv);\n  if (p <= 0.0) { fragColor = a; return; }\n  if (p >= 1.0) { fragColor = b; return; }\n  float field = (uv.x + uv.y * 0.58) / 1.58;\n  float edge = p * 1.24 - 0.12;\n  float k = smoothstep(field - 0.05, field + 0.05, edge);\n  vec4 blend = mix(a, b, k);\n  float glow = (1.0 - smoothstep(0.0, 0.07, abs(field - edge))) * sin(p * 3.14159265);\n  fragColor = vec4(mix(blend.rgb, vec3(1.0, 0.62, 0.26) * blend.a, glow * 0.32), blend.a);\n}\n"
+    },
+    {
+      "type": "transition",
+      "id": "tr-corner-bloom",
+      "name": "انفتاح من الزاوية / Corner Bloom",
+      "desc": "Soft diagonal radial reveal from a corner; two texture samples.",
+      "defaultDurationFrames": 18,
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_outgoing;\nuniform sampler2D u_incoming;\nuniform float u_progress;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  float p = clamp(u_progress, 0.0, 1.0);\n  vec4 a = texture(u_outgoing, uv);\n  vec4 b = texture(u_incoming, uv);\n  if (p <= 0.0) { fragColor = a; return; }\n  if (p >= 1.0) { fragColor = b; return; }\n  float dist = length(uv) / 1.41421356;\n  float radius = p * 1.20 - 0.10;\n  float k = smoothstep(dist - 0.09, dist + 0.09, radius);\n  fragColor = mix(a, b, k);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-editorial-poster",
+      "name": "ملصق تحريري / Editorial Poster",
+      "desc": "Six-level color palette with restrained contrast; one sample.",
+      "props": [
+        {
+          "key": "amount",
+          "label": "Intensity / الشدة",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  vec4 c = texture(u_input, uv);\n  float amount = clamp(u_amount, 0.0, 1.0);\n  vec3 straight = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);\n  vec3 styled = floor(clamp(straight, 0.0, 1.0) * 6.0 + 0.5) / 6.0;\n  styled = (styled - 0.5) * 1.08 + 0.5;\n  fragColor = vec4(clamp(mix(straight, styled, amount), 0.0, 1.0) * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-copper-shadows",
+      "name": "ظلال نحاسية / Copper Shadows",
+      "desc": "Warm highlights and cool shadows, using luminance split; one sample.",
+      "props": [
+        {
+          "key": "amount",
+          "label": "Intensity / الشدة",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  vec4 c = texture(u_input, uv);\n  float amount = clamp(u_amount, 0.0, 1.0);\n  vec3 straight = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);\n  float lum = dot(straight, vec3(0.2126, 0.7152, 0.0722));\n  float hi = smoothstep(0.28, 0.85, lum);\n  vec3 styled = straight + mix(vec3(-0.08, 0.01, 0.065), vec3(0.09, 0.035, -0.055), hi);\n  fragColor = vec4(clamp(mix(straight, styled, amount), 0.0, 1.0) * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-print-paper-grain",
+      "name": "حبيبات ورقية / Paper Grain",
+      "desc": "Stable screen-space grain without an external texture or temporal flicker; one sample.",
+      "props": [
+        {
+          "key": "amount",
+          "label": "Intensity / الشدة",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  vec4 c = texture(u_input, uv);\n  float amount = clamp(u_amount, 0.0, 1.0);\n  vec3 straight = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);\n  vec2 cell = floor(uv * vec2(713.0, 997.0));\n  float grain = fract(sin(dot(cell, vec2(41.73, 103.17))) * 23751.119) - 0.5;\n  vec3 styled = straight * 0.96 + 0.025 + grain * 0.075;\n  fragColor = vec4(clamp(mix(straight, styled, amount), 0.0, 1.0) * c.a, c.a);\n}\n"
+    },
+    {
+      "type": "fx",
+      "id": "fx-studio-spotlight",
+      "name": "إضاءة استوديو / Soft Spotlight",
+      "desc": "Soft center-weighted light, designed for titles and portraits; one sample.",
+      "props": [
+        {
+          "key": "amount",
+          "label": "Intensity / الشدة",
+          "default": 0.6,
+          "min": 0,
+          "max": 1,
+          "step": 0.01
+        }
+      ],
+      "frag": "#version 300 es\n/* Original procedural shader for OpenChatCut.\nMIT License\n\nCopyright (c) 2026 OpenChatCut contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n*/\nprecision highp float;\nuniform sampler2D u_input;\nuniform float u_amount;\nin vec2 v_texCoord;\nout vec4 fragColor;\nvoid main() {\n  vec2 uv = v_texCoord;\n  vec4 c = texture(u_input, uv);\n  float amount = clamp(u_amount, 0.0, 1.0);\n  vec3 straight = c.a > 0.0 ? c.rgb / c.a : vec3(0.0);\n  float distanceFromCenter = length((uv - vec2(0.5, 0.48)) * vec2(1.0, 0.9));\n  float shade = smoothstep(0.19, 0.68, distanceFromCenter);\n  vec3 styled = straight * mix(1.10, 0.68, shade);\n  fragColor = vec4(clamp(mix(straight, styled, amount), 0.0, 1.0) * c.a, c.a);\n}\n"
+    }
+  ]
+}
