@@ -479,6 +479,15 @@ export const MOTION_MUSIC_COMPRESSIONS = {
   strong: 'acompressor=threshold=0.125:ratio=4:attack=10:release=250:makeup=2.5,alimiter=limit=0.95,',
 } as const;
 export type MotionMusicCompression = keyof typeof MOTION_MUSIC_COMPRESSIONS;
+/** Music tempo presets (atempo factor, pitch unchanged): slower
+ * calms a bed under a reflective short, faster/faster still lift
+ * the energy or line the beat up with faster cuts. The head trims
+ * total*factor source seconds so the retimed bed still covers the
+ * whole clip; normal = as recorded, no filter, original trim. */
+export const MOTION_MUSIC_TEMPOS = {
+  slower: 0.9, normal: 1, faster: 1.1, fastest: 1.25,
+} as const;
+export type MotionMusicTempo = keyof typeof MOTION_MUSIC_TEMPOS;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -549,6 +558,8 @@ export interface MotionVideoRequest {
   musicNormalize: boolean;
   /** Music compression preset (default off, as recorded). */
   musicCompression: MotionMusicCompression;
+  /** Music tempo preset (default normal, as recorded). */
+  musicTempo: MotionMusicTempo;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1080,6 +1091,15 @@ export function parseMusicCompression(value: unknown): MotionMusicCompression {
   return compression;
 }
 
+export function parseMusicTempo(value: unknown): MotionMusicTempo {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const tempo = String(value) as MotionMusicTempo;
+  if (!(tempo in MOTION_MUSIC_TEMPOS)) {
+    throw new Error(`musicTempo must be one of ${Object.keys(MOTION_MUSIC_TEMPOS).join(', ')}`);
+  }
+  return tempo;
+}
+
 function parseMusicNormalize(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('musicNormalize must be a boolean');
@@ -1462,6 +1482,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicFade: parseMusicFade(b.musicFade),
     musicNormalize: parseMusicNormalize(b.musicNormalize),
     musicCompression: parseMusicCompression(b.musicCompression),
+    musicTempo: parseMusicTempo(b.musicTempo),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1683,6 +1704,8 @@ export function motionSequenceFilter(args: {
   musicNormalize?: boolean;
   /** Music compression preset (off = as recorded). */
   musicCompression?: MotionMusicCompression;
+  /** Music tempo preset (normal = as recorded). */
+  musicTempo?: MotionMusicTempo;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1918,11 +1941,20 @@ export function motionSequenceFilter(args: {
     // loudnorm/gain/fades, so the evened bed is what gets levelled,
     // ducked and mixed; off adds nothing, byte-identical chain.
     const musicCompression = MOTION_MUSIC_COMPRESSIONS[args.musicCompression ?? 'off'];
+    // Optional tempo (atempo, pitch unchanged) right after the head:
+    // the head trims total*factor source seconds (the looped input
+    // never runs out, and the skipped-intro loop covers it too) so
+    // the retimed bed still spans the whole clip and the fades,
+    // ducking and mix see a full-length bed; normal adds nothing and
+    // trims exactly as before, byte-identical chain.
+    const tempoFactor = MOTION_MUSIC_TEMPOS[args.musicTempo ?? 'normal'];
+    const musicTempo = tempoFactor === 1 ? '' : `atempo=${tempoFactor},`;
+    const musicSourceSeconds = total * tempoFactor;
     const musicHead = skipSeconds === 0
-      ? `aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`
+      ? `aresample=44100,atrim=0:${musicSourceSeconds.toFixed(3)},asetpts=N/SR/TB`
       : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
-        + `aloop=loop=-1:size=2147483647,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`;
-    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}volume=${vol}${fadeChain}[music]`);
+        + `aloop=loop=-1:size=2147483647,apad,atrim=0:${musicSourceSeconds.toFixed(3)},asetpts=N/SR/TB`;
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -1993,6 +2025,7 @@ export async function renderMotionSequence(args: {
   musicFade?: MotionMusicFade;
   musicNormalize?: boolean;
   musicCompression?: MotionMusicCompression;
+  musicTempo?: MotionMusicTempo;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2104,6 +2137,7 @@ export async function renderMotionSequence(args: {
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
       musicCompression: args.musicCompression,
+      musicTempo: args.musicTempo,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2257,6 +2291,7 @@ export function motionVideoPlugin(): Plugin {
             musicFade: request.musicFade,
             musicNormalize: request.musicNormalize,
             musicCompression: request.musicCompression,
+            musicTempo: request.musicTempo,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2328,6 +2363,7 @@ export function motionVideoPlugin(): Plugin {
             musicFade: musicPath ? request.musicFade : 'normal',
             musicNormalize: Boolean(musicPath && request.musicNormalize),
             musicCompression: musicPath ? request.musicCompression : 'off',
+            musicTempo: musicPath ? request.musicTempo : 'normal',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
