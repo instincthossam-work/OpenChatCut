@@ -51,6 +51,46 @@ assert.deepEqual(
 );
 assert.equal(spoken[0]?.sourceRevision, sourceRevisionOf(assets[0]!));
 
+// Two Arabic transcripts that differ in one word and share the same Latin
+// suffix: an ASCII-only normalizer erases both, so the pair proves the fold
+// keeps the letters and still tells the two assets apart.
+const arabicAsset = (id: string, word: string): MediaAsset => ({
+  ...asset(id, `rev-${id}`),
+  transcript: [
+    { text: 'كتاب', start: 1_000, end: 1_400 },
+    { text: word, start: 1_500, end: 1_900 },
+    { text: 'OpenChatCut', start: 2_000, end: 2_400 },
+  ],
+});
+const arabicAssets = [arabicAsset('blue', 'أزرق'), arabicAsset('red', 'أحمر')];
+const blueOnly = spokenMediaSearchHits('كتاب أزرق', arabicAssets);
+assert.deepEqual(blueOnly.map((hit) => hit.assetId), ['blue'], 'a pure Arabic query finds the asset that says it');
+assert.deepEqual(
+  { start: blueOnly[0]?.sourceStartMs, end: blueOnly[0]?.sourceEndMs },
+  { start: 1_000, end: 1_900 },
+  'the Arabic hit keeps its own time range',
+);
+assert.deepEqual(
+  spokenMediaSearchHits('كتاب ازرق', arabicAssets).map((hit) => hit.assetId),
+  ['blue'],
+  'a query typed without the hamza finds the same asset',
+);
+assert.deepEqual(
+  spokenMediaSearchHits('أزرق OpenChatCut', arabicAssets).map((hit) => hit.assetId),
+  ['blue'],
+  'a mixed Arabic and Latin query keeps both halves',
+);
+assert.deepEqual(
+  spokenMediaSearchHits('أحمر OpenChatCut', arabicAssets).map((hit) => hit.assetId),
+  ['red'],
+  'the other Arabic word selects the other asset, same Latin suffix',
+);
+assert.deepEqual(
+  spokenMediaSearchHits('كتاب أزرق', [{ ...arabicAssets[0]!, transcriptStale: true }]).length,
+  0,
+  'a stale Arabic transcript does not answer the query',
+);
+
 const visualUnsorted: VisualMediaSearchHit[] = [
   { ...visual[0]!, score: 0.4, sourceStartMs: 8_000, sourceEndMs: 9_000, sampleTimeMs: 8_500 },
   { ...visual[0]!, score: 0.9, sourceStartMs: 2_000, sourceEndMs: 3_000, sampleTimeMs: 2_500 },
