@@ -35,6 +35,8 @@ export interface MotionDraft {
   voiceSpeed: MotionVoiceSpeed;
   /** Voice clarity preset (off = as recorded). */
   voiceClarity: MotionVoiceClarity;
+  /** Trim silence off both ends of the voice. */
+  voiceTrimSilence: boolean;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -153,7 +155,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceDelay: 'none', musicStart: 'start', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -212,6 +214,7 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.voiceSpeed as MotionVoiceSpeed) : base.voiceSpeed,
     voiceClarity: VOICE_CLARITIES.includes(d.voiceClarity as MotionVoiceClarity)
       ? (d.voiceClarity as MotionVoiceClarity) : base.voiceClarity,
+    voiceTrimSilence: d.voiceTrimSilence === true,
     voiceDelay: VOICE_DELAYS.includes(d.voiceDelay as MotionVoiceDelay)
       ? (d.voiceDelay as MotionVoiceDelay) : base.voiceDelay,
     musicStart: MUSIC_STARTS.includes(d.musicStart as MotionMusicStart)
@@ -315,6 +318,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     voiceNormalize: draft.voiceNormalize,
     voiceSpeed: draft.voiceSpeed,
     voiceClarity: draft.voiceClarity,
+    voiceTrimSilence: draft.voiceTrimSilence,
     voiceDelay: draft.voiceDelay,
     musicStart: draft.musicStart,
     audioFade: draft.audioFade,
