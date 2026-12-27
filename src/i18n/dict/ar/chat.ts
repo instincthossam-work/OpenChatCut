@@ -1,6 +1,8 @@
 // AR dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 // Override: components/chat/*. The chat message content ontology (LLM generated text) is not entered into the dictionary, but can only be translated into Chrome.
 export default {
+  'Agent': 'وكيل',
+  'Q&A': 'سؤال وجواب',
   '请按“{name}”工作流处理当前工程：{summary}。先检查素材和时间线，再执行并检查成片。': 'اتبع سير عمل «{name}» للمشروع الحالي: {summary}. افحص الوسائط والخط الزمني أولًا، ثم نفّذ وتحقق من النتيجة.',
   // ── ChatPanel shell ──
   '展开 OpenChatCut Agent': 'توسيع وكيل OpenChatCut',
