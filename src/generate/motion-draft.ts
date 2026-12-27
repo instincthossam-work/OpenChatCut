@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionBoxOpacity, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionClipFade,
+  MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionClipFade,
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
@@ -54,6 +54,8 @@ export interface MotionDraft {
   captionShadow: MotionCaptionShadow;
   /** Boxed-caption background opacity (solid = the original). */
   captionBoxOpacity: MotionCaptionBoxOpacity;
+  /** Caption distance from edge (normal = the original). */
+  captionLift: MotionCaptionLift;
   transition: MotionTransition;
   transitionSpeed: MotionTransitionSpeed;
   logoSrc: string;
@@ -112,6 +114,7 @@ const CAPTION_COLORS: MotionCaptionColor[] = ['white', 'yellow', 'orange', 'navy
 const CAPTION_OUTLINES: MotionCaptionOutline[] = ['light', 'normal', 'strong'];
 const CAPTION_SHADOWS: MotionCaptionShadow[] = ['none', 'light', 'strong'];
 const CAPTION_BOX_OPACITIES: MotionCaptionBoxOpacity[] = ['solid', 'semi', 'faint'];
+const CAPTION_LIFTS: MotionCaptionLift[] = ['normal', 'raised', 'high'];
 const TRANSITIONS: MotionTransition[] = ['fade', 'fadeblack', 'fadewhite', 'slideleft'];
 const TRANSITION_SPEEDS: MotionTransitionSpeed[] = ['fast', 'normal', 'slow'];
 const LOGO_POSITIONS: MotionLogoPosition[] = ['top-right', 'top-left', 'bottom-right', 'bottom-left'];
@@ -146,7 +149,7 @@ export function emptyMotionDraft(): MotionDraft {
     musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-    captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', transition: 'fade', transitionSpeed: 'normal',
+    captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', transition: 'fade', transitionSpeed: 'normal',
     logoSrc: '', logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 100,
     clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
     colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -225,6 +228,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.captionShadow as MotionCaptionShadow) : base.captionShadow,
     captionBoxOpacity: CAPTION_BOX_OPACITIES.includes(d.captionBoxOpacity as MotionCaptionBoxOpacity)
       ? (d.captionBoxOpacity as MotionCaptionBoxOpacity) : base.captionBoxOpacity,
+    captionLift: CAPTION_LIFTS.includes(d.captionLift as MotionCaptionLift)
+      ? (d.captionLift as MotionCaptionLift) : base.captionLift,
     transition: TRANSITIONS.includes(d.transition as MotionTransition)
       ? (d.transition as MotionTransition) : base.transition,
     transitionSpeed: TRANSITION_SPEEDS.includes(d.transitionSpeed as MotionTransitionSpeed)
@@ -311,6 +316,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     captionOutline: draft.captionOutline,
     captionShadow: draft.captionShadow,
     captionBoxOpacity: draft.captionBoxOpacity,
+    captionLift: draft.captionLift,
     transition: draft.transition,
     transitionSpeed: draft.transitionSpeed,
     logoSrc: isDurableSrc(draft.logoSrc) ? draft.logoSrc : '',
