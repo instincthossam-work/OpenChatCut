@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -464,6 +464,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicSoftness: 'muffled' },
   { src: '/media/uploads/hero.png', musicBass: 'boomy' },
   { src: '/media/uploads/hero.png', musicMid: 'scooped' },
+  { src: '/media/uploads/hero.png', musicWidth: 'wide' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -993,6 +994,34 @@ const midOff = motionSequenceFilter({
 });
 assert.ok(!midOff.includes('equalizer'), 'voice space off adds no filter');
 assert.equal(midOff, musOnly, 'voice space off filter byte-identical to default');
+// Music stereo width: parsed for every preset, crossfeed pan lands on
+// the music chain after the tone shaping and before gain/fades (also
+// with a skipped intro and under ducking), off adds no filter at all.
+for (const musicWidth of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicWidth,
+  }).musicWidth, musicWidth);
+}
+const widthStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicWidth: 'strong', musicMid: 'strong', musicDucking: true,
+});
+assert.ok(widthStrong.includes(
+  'equalizer=f=2500:t=q:w=0.8:g=-8,aformat=channel_layouts=stereo,pan=stereo|c0=0.6*c0+0.4*c1|c1=0.4*c0+0.6*c1,volume=0.150,afade=t=in'),
+  widthStrong);
+assert.ok(widthStrong.includes('sidechaincompress'), 'stereo width works under ducking');
+const widthSkip = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'skip5', musicWidth: 'light',
+});
+assert.ok(widthSkip.includes('aloop=loop=-1:size=2147483647,apad,atrim=0:4.000,asetpts=N/SR/TB,aformat=channel_layouts=stereo,pan=stereo|c0=0.75*c0+0.25*c1|c1=0.25*c0+0.75*c1,volume='),
+  widthSkip);
+const widthOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicWidth: 'off',
+});
+assert.ok(!widthOff.includes('pan=stereo'), 'stereo width off adds no filter');
+assert.equal(widthOff, musOnly, 'stereo width off filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2337,6 +2366,47 @@ try {
     `strong voice space dips 2500Hz further ${midBandLight} -> ${midBandStrong}`);
   assert.ok(bandRms(midStrongOut, 500, 100) > bandRms(midOffOut, 500, 100) * 0.8,
     'music body survives strong voice space');
+  // Real music stereo-width render: a hard-left 500Hz bed on a 3s
+  // clip at full volume. Light must shrink the side (L-R) signal,
+  // strong much harder, and the mono body must survive both (centre
+  // content is untouched by crossfeed).
+  const widthBed = join(dir, 'music-width.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'aevalsrc=0.5*sin(2*PI*500*t)|0:s=44100:d=3',
+    widthBed], { stdio: 'ignore' });
+  const sideRms = (file: string) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-vn',
+      '-af', 'pan=mono|c0=0.5*c0-0.5*c1,bandpass=f=500:w=100',
+      '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    let sum = 0; const n = Math.floor(pcm.length / 2);
+    for (let i = 4410; i < n; i++) { const v = pcm.readInt16LE(i * 2); sum += v * v; }
+    return Math.sqrt(sum / Math.max(1, n - 4410));
+  };
+  const widthOut = async (
+    musicWidth: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: widthBed, musicVolume: 1, musicWidth,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const widthOffOut = await widthOut('off', 'music-width-off.mp4');
+  const widthLightOut = await widthOut('light', 'music-width-light.mp4');
+  const widthStrongOut = await widthOut('strong', 'music-width-strong.mp4');
+  const sideRaw = sideRms(widthOffOut);
+  const sideLight = sideRms(widthLightOut);
+  const sideStrong = sideRms(widthStrongOut);
+  assert.ok(sideLight < sideRaw * 0.65,
+    `light narrowing shrinks side signal ${sideRaw} -> ${sideLight}`);
+  assert.ok(sideStrong < sideLight * 0.5,
+    `strong narrowing shrinks side further ${sideLight} -> ${sideStrong}`);
+  assert.ok(bandRms(widthStrongOut, 500, 100) > bandRms(widthOffOut, 500, 100) * 0.8,
+    'music body survives strong narrowing');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
