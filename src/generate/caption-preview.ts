@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionWidth, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -79,6 +79,11 @@ const LIFT_FACTORS: Record<MotionCaptionLift, number> = {
   normal: 1, raised: 1.8, high: 2.8,
 };
 
+// Mirrors the server's caption-width side margins (% of frame width).
+const WIDTH_MARGINS_CQW: Record<MotionCaptionWidth, number> = {
+  normal: 6, narrow: 14, wide: 3,
+};
+
 function boxColorWithOpacity(hex: string, opacity: MotionCaptionBoxOpacity): string {
   if (opacity === 'solid') return hex;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -95,6 +100,7 @@ export function captionPreviewStyle(args: {
   captionShadow: MotionCaptionShadow;
   captionBoxOpacity: MotionCaptionBoxOpacity;
   captionLift: MotionCaptionLift;
+  captionWidth: MotionCaptionWidth;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -107,7 +113,7 @@ export function captionPreviewStyle(args: {
     shadowEm: SHADOW_EMS[args.captionShadow],
     boxColor: args.captionBoxed ? boxColorWithOpacity(outlineColor, args.captionBoxOpacity) : null,
     alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
-    marginHCqw: 6,
+    marginHCqw: WIDTH_MARGINS_CQW[args.captionWidth],
     // Server marginV is 9% of height (0 when centred); express it in
     // frame-width units so one container unit drives the whole preview.
     marginVCqw: args.captionPosition === 'middle' ? 0

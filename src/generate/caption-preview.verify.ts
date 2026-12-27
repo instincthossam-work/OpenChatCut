@@ -6,7 +6,7 @@ import { captionPreviewStyle, logoPreviewStyle, pickCaptionPreviewText, resolveC
 // height, navy flips outline/box to white, boxed uses the outline colour.
 const base = captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: false, captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 });
 assert.equal(base.aspectRatio, '720 / 1280');
 assert.equal(base.fontSizeCqw, 7, 'medium = 7% of frame width');
@@ -21,7 +21,7 @@ for (const [captionShadow, shadowEm] of [
   assert.equal(captionPreviewStyle({
     ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
     captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
-    captionShadow, captionBoxOpacity: 'solid', captionLift: 'normal',
+    captionShadow, captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
   }).shadowEm, shadowEm, `${captionShadow} shadow preview offset`);
 }
 for (const [captionOutline, outlineEm] of [
@@ -29,7 +29,7 @@ for (const [captionOutline, outlineEm] of [
 ] as const) {
   assert.equal(captionPreviewStyle({
     ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
-    captionBoxed: false, captionColor: 'white', captionOutline, captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+    captionBoxed: false, captionColor: 'white', captionOutline, captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
   }).outlineEm, outlineEm, `${captionOutline} outline preview width`);
 }
 assert.equal(base.alignItems, 'flex-end');
@@ -38,11 +38,11 @@ assert.equal(base.marginVCqw, 16, '9% of 1280 height = 16% of 720 width');
 
 assert.equal(captionPreviewStyle({
   ratio: '16:9', captionSize: 'small', captionPosition: 'top',
-  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 }).fontSizeCqw, 5);
 const large = captionPreviewStyle({
   ratio: '16:9', captionSize: 'large', captionPosition: 'top',
-  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: true, captionColor: 'orange', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 });
 assert.equal(large.fontSizeCqw, 9);
 assert.equal(large.alignItems, 'flex-start');
@@ -52,7 +52,7 @@ assert.equal(large.marginVCqw, 5.0625, '9% of 720 height in 1280-width units');
 
 const navy = captionPreviewStyle({
   ratio: '1:1', captionSize: 'medium', captionPosition: 'middle',
-  captionBoxed: true, captionColor: 'navy', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: true, captionColor: 'navy', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 });
 assert.equal(navy.color, '#0B1F3A');
 assert.equal(navy.outlineColor, '#FFFFFF', 'navy flips outline to white');
@@ -62,13 +62,13 @@ assert.equal(navy.marginVCqw, 0, 'centred captions have no vertical margin');
 
 assert.equal(captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'yellow', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: false, captionColor: 'yellow', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 }).color, '#FFE600');
 
 // 4:5 feed portrait preview mirrors the 720x900 render frame.
 const feed = captionPreviewStyle({
   ratio: '4:5', captionSize: 'medium', captionPosition: 'bottom',
-  captionBoxed: false, captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+  captionBoxed: false, captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal',
 });
 assert.equal(feed.aspectRatio, '720 / 900');
 assert.equal(feed.marginVCqw, 11.25, '9% of 900 height = 11.25% of 720 width');
@@ -82,18 +82,18 @@ for (const [captionBoxOpacity, boxColor] of [
   assert.equal(captionPreviewStyle({
     ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
     captionBoxed: true, captionColor: 'white', captionOutline: 'normal',
-    captionShadow: 'none', captionBoxOpacity, captionLift: 'normal',
+    captionShadow: 'none', captionBoxOpacity, captionLift: 'normal', captionWidth: 'normal',
   }).boxColor, boxColor, `${captionBoxOpacity} box preview colour`);
 }
 assert.equal(captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
   captionBoxed: true, captionColor: 'navy', captionOutline: 'normal',
-  captionShadow: 'none', captionBoxOpacity: 'semi', captionLift: 'normal',
+  captionShadow: 'none', captionBoxOpacity: 'semi', captionLift: 'normal', captionWidth: 'normal',
 }).boxColor, 'rgba(255, 255, 255, 0.5)', 'navy semi box is translucent white');
 assert.equal(captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
   captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
-  captionShadow: 'none', captionBoxOpacity: 'faint', captionLift: 'normal',
+  captionShadow: 'none', captionBoxOpacity: 'faint', captionLift: 'normal', captionWidth: 'normal',
 }).boxColor, null, 'unboxed ignores box opacity');
 
 // Caption lift mirrors the server margin factors: raised 1.8x and
@@ -104,14 +104,26 @@ for (const [captionLift, marginVCqw] of [
   assert.equal(captionPreviewStyle({
     ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
     captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
-    captionShadow: 'none', captionBoxOpacity: 'solid', captionLift,
+    captionShadow: 'none', captionBoxOpacity: 'solid', captionLift, captionWidth: 'normal',
   }).marginVCqw, marginVCqw, `${captionLift} lift preview margin`);
 }
 assert.equal(captionPreviewStyle({
   ratio: '9:16', captionSize: 'medium', captionPosition: 'middle',
   captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
-  captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'high',
+  captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'high', captionWidth: 'normal',
 }).marginVCqw, 0, 'centred captions ignore lift');
+
+// Caption width mirrors the server side margins (6/14/3% of width).
+for (const [captionWidth, marginHCqw] of [
+  ['normal', 6], ['narrow', 14], ['wide', 3],
+] as const) {
+  assert.equal(captionPreviewStyle({
+    ratio: '9:16', captionSize: 'medium', captionPosition: 'bottom',
+    captionBoxed: false, captionColor: 'white', captionOutline: 'normal',
+    captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal',
+    captionWidth,
+  }).marginHCqw, marginHCqw, `${captionWidth} width preview margin`);
+}
 
 assert.equal(pickCaptionPreviewText(['', '  ', 'أول ترجمة', 'تانية'], 'مثال'), 'أول ترجمة');
 assert.equal(pickCaptionPreviewText([], 'مثال'), 'مثال');

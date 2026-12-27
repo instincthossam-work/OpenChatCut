@@ -10,7 +10,7 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionBoxOpacity, type MotionCaptionLift, type MotionCaptionPosition, type MotionCaptionShadow,
+  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionBoxOpacity, type MotionCaptionLift, type MotionCaptionWidth, type MotionCaptionPosition, type MotionCaptionShadow,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionProgressBarColor, type MotionVignette,
   type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionMusicStart, type MotionTransition, type MotionVoiceDelay, type MotionVoiceSpeed,
@@ -131,6 +131,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionCaptionBoxOpacity>(initialDraft.captionBoxOpacity);
   const [captionLift, setCaptionLift] =
     useState<MotionCaptionLift>(initialDraft.captionLift);
+  const [captionWidth, setCaptionWidth] =
+    useState<MotionCaptionWidth>(initialDraft.captionWidth);
   const [motionTransition, setMotionTransition] =
     useState<MotionTransition>(initialDraft.transition);
   const [motionTransitionSpeed, setMotionTransitionSpeed] =
@@ -186,7 +188,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
-      captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift,
+      captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -195,7 +197,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, voiceSpeed, voiceDelay, musicStart, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
     motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
@@ -216,6 +218,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCaptionShadow(draft.captionShadow);
     setCaptionBoxOpacity(draft.captionBoxOpacity);
     setCaptionLift(draft.captionLift);
+    setCaptionWidth(draft.captionWidth);
     setMotionTransition(draft.transition);
     setMotionTransitionSpeed(draft.transitionSpeed);
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
@@ -240,7 +243,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -594,7 +597,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
-          captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift,
+          captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
           logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
@@ -1432,6 +1435,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="high">{t('距边缘更高')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕宽度')}
+              <select value={captionWidth}
+                onChange={(e) => setCaptionWidth(e.target.value as MotionCaptionWidth)}
+                aria-label={t('字幕宽度')} style={{ fontSize: 12 }}>
+                <option value="normal">{t('正常宽度')}</option>
+                <option value="narrow">{t('窄字幕')}</option>
+                <option value="wide">{t('宽字幕')}</option>
+              </select>
+            </label>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -1482,7 +1495,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             // style the server renders — see caption-preview.ts.
             const preview = captionPreviewStyle({
               ratio: motionRatio, captionSize, captionPosition,
-              captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift,
+              captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
             });
             const previewIndex = resolveCaptionPreviewSceneIndex(
               previewSceneIndex, motionScenes.length);
