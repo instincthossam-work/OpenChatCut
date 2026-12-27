@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -452,6 +452,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
   { src: '/media/uploads/hero.png', voiceClarity: 'studio' },
   { src: '/media/uploads/hero.png', voiceTrimSilence: 'yes' },
+  { src: '/media/uploads/hero.png', voiceCompression: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -649,6 +650,36 @@ assert.ok(!trimOff.includes('silenceremove'), 'trim off adds no filter');
 assert.equal(trimOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'trim off filter byte-identical to default');
+// Voice compression: parsed for every preset, acompressor after
+// clarity/trim and before atempo/loudnorm, off adds no filter.
+for (const voiceCompression of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceCompression,
+  }).voiceCompression, voiceCompression);
+}
+const compressionStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceTrimSilence: true, voiceCompression: 'strong',
+  voiceSpeed: 'faster', voiceNormalize: true,
+});
+assert.ok(compressionStrong.includes(
+  'areverse,acompressor=threshold=0.063:ratio=6:attack=10:release=200:makeup=4,alimiter=limit=0.95,atempo=1.300,loudnorm='),
+  compressionStrong);
+const compressionLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceCompression: 'light',
+});
+assert.ok(compressionLight.includes(
+  'aresample=44100,acompressor=threshold=0.125:ratio=3:attack=20:release=250:makeup=2,alimiter=limit=0.95,apad'),
+  compressionLight);
+const compressionOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceCompression: 'off',
+});
+assert.ok(!compressionOff.includes('acompressor'), 'compression off adds no filter');
+assert.equal(compressionOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'compression off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1647,6 +1678,37 @@ try {
   });
   assert.ok(statSync(trimSilentOut).size > 0, 'all-silence trimmed take still renders');
   assert.ok(segPeak(trimSilentOut, 0, 3.9) < 100, 'all-silence trimmed take stays silent');
+  // Real voice-compression render: the uneven take (quiet 3s then
+  // loud 3s, raw peaks >8x apart). Light must at least halve the
+  // loud/quiet ratio and lift the quiet part; strong must pull the
+  // ratio under 3x without clipping the loud part.
+  const compressionOut = async (
+    voiceCompression: 'light' | 'strong' | undefined, name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: uneven, voiceCompression,
+      outputPath: out, durationSeconds: 6, ratio: '9:16',
+    });
+    return out;
+  };
+  const compLightOut = await compressionOut('light', 'voice-compression-light.mp4');
+  const compStrongOut = await compressionOut('strong', 'voice-compression-strong.mp4');
+  const compLightQuiet = segPeak(compLightOut, 1, 2.5);
+  const compLightLoud = segPeak(compLightOut, 4, 5.5);
+  const compStrongQuiet = segPeak(compStrongOut, 1, 2.5);
+  const compStrongLoud = segPeak(compStrongOut, 4, 5.5);
+  assert.ok(compLightQuiet > rawQuiet * 1.6,
+    `light compression lifts quiet ${rawQuiet} -> ${compLightQuiet}`);
+  assert.ok(compLightLoud < compLightQuiet * (rawLoud / rawQuiet) / 2,
+    `light compression halves ratio ${compLightQuiet}/${compLightLoud}`);
+  assert.ok(compStrongQuiet > rawQuiet * 2.5,
+    `strong compression lifts quiet ${rawQuiet} -> ${compStrongQuiet}`);
+  assert.ok(compStrongLoud < compStrongQuiet * 3,
+    `strong compression evens peaks ${compStrongQuiet}/${compStrongLoud}`);
+  assert.ok(compStrongLoud < 32000,
+    `strong compression does not clip, peak ${compStrongLoud}`);
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
