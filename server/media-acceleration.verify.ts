@@ -14,6 +14,7 @@ import {
   resolveVaapiDevice,
   selectWorkingH264Encoder,
   shouldFallbackH264Encoder,
+  shouldRetryWithoutHwDecode,
   type H264Encoder,
 } from './media-acceleration.ts';
 import { ffmpegThreadArgs } from './media-process.ts';
@@ -173,4 +174,34 @@ assert.notDeepEqual(hwDecodeArgs('h264_qsv'), ['-hwaccel', 'qsv'], 'QSV decodes 
     await rm(root, { recursive: true, force: true });
   }
 }
+assert.equal(
+  shouldRetryWithoutHwDecode(['-hwaccel', 'd3d11va'], new Error('ffmpeg exit 1: Device creation failed: -1313558101.')),
+  true,
+  'a GPU-less d3d11va failure is retried in software',
+);
+assert.equal(
+  shouldRetryWithoutHwDecode(['-hwaccel', 'cuda'], new Error('ffmpeg exit 1: Cannot load libcuda.so.1')),
+  true,
+  'a missing CUDA library is retried in software',
+);
+assert.equal(
+  shouldRetryWithoutHwDecode(['-hwaccel', 'vaapi'], new Error('ffmpeg exit 1: Failed to initialise VAAPI connection: -1 (unknown libva error)')),
+  true,
+  'a VAAPI init failure is retried in software',
+);
+assert.equal(
+  shouldRetryWithoutHwDecode([], new Error('ffmpeg exit 1: Device creation failed')),
+  false,
+  'a software decode is never retried',
+);
+assert.equal(
+  shouldRetryWithoutHwDecode(['-hwaccel', 'd3d11va'], new Error('ffmpeg exit 1: Invalid data found when processing input')),
+  false,
+  'corrupt media still fails on the first attempt',
+);
+assert.equal(
+  shouldRetryWithoutHwDecode(['-hwaccel', 'd3d11va'], 'ffmpeg exit 1: moov atom not found'),
+  false,
+  'an unreadable container still fails on the first attempt',
+);
 console.log('media acceleration verification passed');
