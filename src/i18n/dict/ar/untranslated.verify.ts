@@ -10,27 +10,32 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const DIR = new URL('.', import.meta.url).pathname;
+const ROOT = new URL('../', import.meta.url).pathname;
+/** English is the source dictionary: its keys are the Chinese text and its values are English. */
+const LOCALES = ['ar', 'it', 'ru'] as const;
 const CJK = /[\u4e00-\u9fff]/;
 const ENTRY = /^\s*'((?:[^'\\]|\\.)*)':\s*'(.*)',?\s*$/;
 
 const problems: string[] = [];
 let checked = 0;
 
-for (const file of readdirSync(DIR).filter((name) => name.endsWith('.ts') && !name.endsWith('.verify.ts'))) {
-  const lines = readFileSync(join(DIR, file), 'utf8').split('\n');
-  lines.forEach((line, index) => {
-    const match = ENTRY.exec(line);
-    if (!match) return;
-    const [, key, value] = match;
-    if (!CJK.test(key)) return;
-    checked += 1;
-    if (key === value) problems.push(`${file}:${index + 1} is still the Chinese key: ${key.slice(0, 60)}`);
-  });
+for (const locale of LOCALES) {
+  const dir = join(ROOT, locale);
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts') && !name.endsWith('.verify.ts'))) {
+    const lines = readFileSync(join(dir, file), 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      const match = ENTRY.exec(line);
+      if (!match) return;
+      const [, key, value] = match;
+      if (!CJK.test(key)) return;
+      checked += 1;
+      if (key === value) problems.push(`${locale}/${file}:${index + 1} is still the Chinese key: ${key.slice(0, 60)}`);
+    });
+  }
 }
 
 if (problems.length) {
   for (const problem of problems) console.error('untranslated.verify: ' + problem);
   process.exit(1);
 }
-console.log(`untranslated.verify: ${checked} Arabic entries, none left as the Chinese key`);
+console.log(`untranslated.verify: ${checked} entries across ${LOCALES.join('/')}, none left as the Chinese key`);
