@@ -76,6 +76,9 @@ function directionNeutral(block, decls, decl) {
 }
 
 function isPhysical(prop, value) {
+  // A progress bar grows from its transform-origin: `left` is a physical edge
+  // written as a value, so the bar fills from the wrong side in RTL.
+  if (prop === 'transform-origin' && /\b(left|right)\b/.test(value)) return true;
   if (!PHYSICAL.some((re) => re.test(prop))) return false;
   if (prop === 'text-align') return value === 'left' || value === 'right';
   if (prop === 'float') return value === 'left' || value === 'right';
