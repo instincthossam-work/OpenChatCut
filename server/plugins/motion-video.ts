@@ -303,6 +303,19 @@ export const MOTION_VOICE_CLARITIES = {
   strong: 'highpass=f=120,equalizer=f=3500:t=q:w=1:g=5,afftdn=nf=-25,',
 } as const;
 export type MotionVoiceClarity = keyof typeof MOTION_VOICE_CLARITIES;
+/** Voice compression presets for phone narration that swings loud
+ * and quiet: acompressor tames the loud parts, makeup gain lifts the
+ * quiet parts, alimiter keeps peaks from clipping. light = gentle
+ * evening (threshold -18dB, 3:1, +6dB makeup); strong pulls quiet
+ * speech up close to loud speech (threshold -24dB, 6:1, +12dB
+ * makeup). off = as recorded, no filter at all. Unlike loudnorm
+ * (whole-take level), this evens moment-to-moment swings. */
+export const MOTION_VOICE_COMPRESSIONS = {
+  off: '',
+  light: 'acompressor=threshold=0.125:ratio=3:attack=20:release=250:makeup=2,alimiter=limit=0.95,',
+  strong: 'acompressor=threshold=0.063:ratio=6:attack=10:release=200:makeup=4,alimiter=limit=0.95,',
+} as const;
+export type MotionVoiceCompression = keyof typeof MOTION_VOICE_COMPRESSIONS;
 /** Trim silence off both ends of the voice (silenceremove, then the
  * same again reversed for the tail), keeping 0.15s of breath so the
  * first word is not clipped. Off = as recorded, no filter at all. */
@@ -360,6 +373,8 @@ export interface MotionVideoRequest {
   voiceClarity: MotionVoiceClarity;
   /** Trim silence off both ends of the voice (default false). */
   voiceTrimSilence: boolean;
+  /** Voice compression preset (default off, as recorded). */
+  voiceCompression: MotionVoiceCompression;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -760,6 +775,15 @@ function parseVoiceTrimSilence(value: unknown): boolean {
   return value;
 }
 
+export function parseVoiceCompression(value: unknown): MotionVoiceCompression {
+  if (value === undefined || value === null || value === '') return 'off';
+  const compression = String(value) as MotionVoiceCompression;
+  if (!(compression in MOTION_VOICE_COMPRESSIONS)) {
+    throw new Error(`voiceCompression must be one of ${Object.keys(MOTION_VOICE_COMPRESSIONS).join(', ')}`);
+  }
+  return compression;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1138,6 +1162,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceSpeed: parseVoiceSpeed(b.voiceSpeed),
     voiceClarity: parseVoiceClarity(b.voiceClarity),
     voiceTrimSilence: parseVoiceTrimSilence(b.voiceTrimSilence),
+    voiceCompression: parseVoiceCompression(b.voiceCompression),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1329,6 +1354,8 @@ export function motionSequenceFilter(args: {
   voiceClarity?: MotionVoiceClarity;
   /** Trim silence off both ends of the voice (default false). */
   voiceTrimSilence?: boolean;
+  /** Voice compression preset (default off, as recorded). */
+  voiceCompression?: MotionVoiceCompression;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1470,6 +1497,11 @@ export function motionSequenceFilter(args: {
   // byte-identical to the original chain. An all-silence take trims
   // to empty and the apad below still fills the clip, never a hang.
   const trimSilence = args.voiceTrimSilence ? MOTION_VOICE_TRIM_SILENCE_FILTER : '';
+  // Optional compression: after clarity/trim so it reacts to the
+  // cleaned speech, before speed/loudnorm so the evened voice is
+  // what gets paced and levelled; off adds nothing, byte-identical
+  // to the original chain.
+  const compression = MOTION_VOICE_COMPRESSIONS[args.voiceCompression ?? 'off'];
   const tempo = MOTION_VOICE_SPEEDS[args.voiceSpeed ?? 'normal'];
   const speed = tempo === 1 ? '' : `atempo=${tempo.toFixed(3)},`;
   // Optional start delay (adelay): after speed/loudnorm so silence
@@ -1478,7 +1510,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${clarity}${trimSilence}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${clarity}${trimSilence}${compression}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1555,6 +1587,7 @@ export async function renderMotionSequence(args: {
   voiceSpeed?: MotionVoiceSpeed;
   voiceClarity?: MotionVoiceClarity;
   voiceTrimSilence?: boolean;
+  voiceCompression?: MotionVoiceCompression;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1652,6 +1685,7 @@ export async function renderMotionSequence(args: {
       voiceSpeed: args.voiceSpeed,
       voiceClarity: args.voiceClarity,
       voiceTrimSilence: args.voiceTrimSilence,
+      voiceCompression: args.voiceCompression,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -1791,6 +1825,7 @@ export function motionVideoPlugin(): Plugin {
             voiceSpeed: request.voiceSpeed,
             voiceClarity: request.voiceClarity,
             voiceTrimSilence: request.voiceTrimSilence,
+            voiceCompression: request.voiceCompression,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -1848,6 +1883,7 @@ export function motionVideoPlugin(): Plugin {
             voiceSpeed: audioPath ? request.voiceSpeed : 'normal',
             voiceClarity: audioPath ? request.voiceClarity : 'off',
             voiceTrimSilence: Boolean(audioPath && request.voiceTrimSilence),
+            voiceCompression: audioPath ? request.voiceCompression : 'off',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
