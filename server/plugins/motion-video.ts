@@ -293,6 +293,16 @@ export const MOTION_VOICE_SPEEDS = {
   slow: 0.9, normal: 1, fast: 1.15, faster: 1.3,
 } as const;
 export type MotionVoiceSpeed = keyof typeof MOTION_VOICE_SPEEDS;
+/** Voice clarity presets for phone-recorded narration: light cuts
+ * low rumble (highpass 80Hz) and lifts presence (+3dB at 3.5kHz);
+ * strong cuts deeper (120Hz), lifts more (+5dB) and denoises
+ * (afftdn). off = as recorded, no filter at all. */
+export const MOTION_VOICE_CLARITIES = {
+  off: '',
+  light: 'highpass=f=80,equalizer=f=3500:t=q:w=1:g=3,',
+  strong: 'highpass=f=120,equalizer=f=3500:t=q:w=1:g=5,afftdn=nf=-25,',
+} as const;
+export type MotionVoiceClarity = keyof typeof MOTION_VOICE_CLARITIES;
 /** Voice start delay presets in seconds: let the hook visual land
  * before narration starts. none = starts with the clip, no filter. */
 export const MOTION_VOICE_DELAYS = {
@@ -340,6 +350,8 @@ export interface MotionVideoRequest {
   voiceNormalize: boolean;
   /** Voice playback speed preset (default normal, as recorded). */
   voiceSpeed: MotionVoiceSpeed;
+  /** Voice clarity preset (default off, as recorded). */
+  voiceClarity: MotionVoiceClarity;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -725,6 +737,15 @@ export function parseVoiceSpeed(value: unknown): MotionVoiceSpeed {
   return speed;
 }
 
+export function parseVoiceClarity(value: unknown): MotionVoiceClarity {
+  if (value === undefined || value === null || value === '') return 'off';
+  const clarity = String(value) as MotionVoiceClarity;
+  if (!(clarity in MOTION_VOICE_CLARITIES)) {
+    throw new Error(`voiceClarity must be one of ${Object.keys(MOTION_VOICE_CLARITIES).join(', ')}`);
+  }
+  return clarity;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1101,6 +1122,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicDucking: parseMusicDucking(b.musicDucking),
     voiceNormalize: parseVoiceNormalize(b.voiceNormalize),
     voiceSpeed: parseVoiceSpeed(b.voiceSpeed),
+    voiceClarity: parseVoiceClarity(b.voiceClarity),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1288,6 +1310,8 @@ export function motionSequenceFilter(args: {
   voiceNormalize?: boolean;
   /** Voice playback speed preset (default normal, as recorded). */
   voiceSpeed?: MotionVoiceSpeed;
+  /** Voice clarity preset (default off, as recorded). */
+  voiceClarity?: MotionVoiceClarity;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1419,6 +1443,10 @@ export function motionSequenceFilter(args: {
   // Optional playback speed (atempo keeps pitch): runs before loudnorm
   // and padding so the sped-up voice is what gets evened and fitted;
   // normal adds nothing, byte-identical to the original chain.
+  // Optional clarity cleanup (rumble cut + presence lift, strong adds
+  // denoise): first on the voice chain so speed/loudnorm work on the
+  // cleaned voice; off adds nothing, byte-identical to the original.
+  const clarity = MOTION_VOICE_CLARITIES[args.voiceClarity ?? 'off'];
   const tempo = MOTION_VOICE_SPEEDS[args.voiceSpeed ?? 'normal'];
   const speed = tempo === 1 ? '' : `atempo=${tempo.toFixed(3)},`;
   // Optional start delay (adelay): after speed/loudnorm so silence
@@ -1427,7 +1455,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${clarity}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1502,6 +1530,7 @@ export async function renderMotionSequence(args: {
   musicDucking?: boolean;
   voiceNormalize?: boolean;
   voiceSpeed?: MotionVoiceSpeed;
+  voiceClarity?: MotionVoiceClarity;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1597,6 +1626,7 @@ export async function renderMotionSequence(args: {
       musicDucking: args.musicDucking,
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
+      voiceClarity: args.voiceClarity,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -1734,6 +1764,7 @@ export function motionVideoPlugin(): Plugin {
             voiceVolume: request.voiceVolume, musicDucking: request.musicDucking,
             voiceNormalize: request.voiceNormalize,
             voiceSpeed: request.voiceSpeed,
+            voiceClarity: request.voiceClarity,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -1789,6 +1820,7 @@ export function motionVideoPlugin(): Plugin {
             musicDucking: Boolean(audioPath && musicPath && request.musicDucking),
             voiceNormalize: Boolean(audioPath && request.voiceNormalize),
             voiceSpeed: audioPath ? request.voiceSpeed : 'normal',
+            voiceClarity: audioPath ? request.voiceClarity : 'off',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),

@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceDelay, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceDelay, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -33,6 +33,8 @@ export interface MotionDraft {
   voiceNormalize: boolean;
   /** Voice playback speed preset (normal = as recorded). */
   voiceSpeed: MotionVoiceSpeed;
+  /** Voice clarity preset (off = as recorded). */
+  voiceClarity: MotionVoiceClarity;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -139,6 +141,7 @@ const IMAGE_TONES: MotionImageTone[] = ['none', 'brighter', 'darker', 'contrast'
 const IMAGE_SHARPNESSES: MotionImageSharpness[] = ['none', 'light', 'strong'];
 const IMAGE_DENOISES: MotionImageDenoise[] = ['none', 'light', 'strong'];
 const VOICE_SPEEDS: MotionVoiceSpeed[] = ['slow', 'normal', 'fast', 'faster'];
+const VOICE_CLARITIES: MotionVoiceClarity[] = ['off', 'light', 'strong'];
 const VOICE_DELAYS: MotionVoiceDelay[] = ['none', 'half', 'one', 'two'];
 const MUSIC_STARTS: MotionMusicStart[] = ['start', 'skip5', 'skip15', 'skip30'];
 const CAPTION_MAX = 280;
@@ -150,7 +153,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -207,6 +210,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
     voiceNormalize: d.voiceNormalize === true,
     voiceSpeed: VOICE_SPEEDS.includes(d.voiceSpeed as MotionVoiceSpeed)
       ? (d.voiceSpeed as MotionVoiceSpeed) : base.voiceSpeed,
+    voiceClarity: VOICE_CLARITIES.includes(d.voiceClarity as MotionVoiceClarity)
+      ? (d.voiceClarity as MotionVoiceClarity) : base.voiceClarity,
     voiceDelay: VOICE_DELAYS.includes(d.voiceDelay as MotionVoiceDelay)
       ? (d.voiceDelay as MotionVoiceDelay) : base.voiceDelay,
     musicStart: MUSIC_STARTS.includes(d.musicStart as MotionMusicStart)
@@ -309,6 +314,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicDucking: draft.musicDucking,
     voiceNormalize: draft.voiceNormalize,
     voiceSpeed: draft.voiceSpeed,
+    voiceClarity: draft.voiceClarity,
     voiceDelay: draft.voiceDelay,
     musicStart: draft.musicStart,
     audioFade: draft.audioFade,

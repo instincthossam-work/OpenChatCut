@@ -62,6 +62,8 @@ export type MotionImageSharpness = 'none' | 'light' | 'strong';
 export type MotionImageDenoise = 'none' | 'light' | 'strong';
 /** Voice playback speed (normal = as recorded; pitch preserved). */
 export type MotionVoiceSpeed = 'slow' | 'normal' | 'fast' | 'faster';
+/** Voice clarity cleanup (off = as recorded; strong adds denoise). */
+export type MotionVoiceClarity = 'off' | 'light' | 'strong';
 /** Voice start delay (none = starts with the clip; hook lands first). */
 export type MotionVoiceDelay = 'none' | 'half' | 'one' | 'two';
 /** Music start (start = from the beginning; skip* jumps past the intro). */
@@ -96,6 +98,8 @@ export interface SubmitMotionVideoArgs {
   voiceNormalize?: boolean;
   /** Voice playback speed preset (normal = as recorded). */
   voiceSpeed?: MotionVoiceSpeed;
+  /** Voice clarity preset (off = as recorded). */
+  voiceClarity?: MotionVoiceClarity;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -184,6 +188,7 @@ export async function submitMotionVideo(
       musicDucking: args.musicDucking,
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
+      voiceClarity: args.voiceClarity,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,

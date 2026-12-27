@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -450,6 +450,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicDucking: 'yes' },
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
   { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
+  { src: '/media/uploads/hero.png', voiceClarity: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -596,6 +597,34 @@ assert.ok(!speedNormal.includes('atempo'), 'normal speed adds no filter');
 assert.equal(speedNormal, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'normal speed filter byte-identical to default');
+// Voice clarity: parsed for every preset, cleanup first on the voice
+// chain (before atempo/loudnorm), off adds no filter at all.
+for (const voiceClarity of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceClarity,
+  }).voiceClarity, voiceClarity);
+}
+const clarityStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceClarity: 'strong', voiceSpeed: 'faster', voiceNormalize: true,
+});
+assert.ok(clarityStrong.includes(
+  'aresample=44100,highpass=f=120,equalizer=f=3500:t=q:w=1:g=5,afftdn=nf=-25,atempo=1.300,loudnorm='),
+  clarityStrong);
+const clarityLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceClarity: 'light',
+});
+assert.ok(clarityLight.includes('aresample=44100,highpass=f=80,equalizer=f=3500:t=q:w=1:g=3,apad'),
+  clarityLight);
+assert.ok(!clarityLight.includes('afftdn'), 'light clarity does not denoise');
+const clarityOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceClarity: 'off',
+});
+assert.equal(clarityOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'off clarity filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1517,6 +1546,45 @@ try {
   assert.ok(segPeak(delayOut, 2.5, 2.9) > 1000,
     `delayed tone still sounding, peak ${segPeak(delayOut, 2.5, 2.9)}`);
   assert.ok(segPeak(burstRawOut, 2.5, 2.9) < 100, 'raw silent where delayed sounds');
+  // Real voice-clarity render: loud 50Hz rumble under a 1kHz voice
+  // tone. Light/strong must cut the rumble band hard while the voice
+  // band survives (band RMS via bandpass+astats on the decoded PCM).
+  const rumble = join(dir, 'voice-rumble.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=50:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3',
+    '-filter_complex', '[0:a]volume=0.8[r];[1:a]volume=0.3[v];[r][v]amix=inputs=2:normalize=0[out]',
+    '-map', '[out]', rumble], { stdio: 'ignore' });
+  const bandRms = (file: string, freq: number, width: number) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-vn', '-af', `bandpass=f=${freq}:w=${width}`,
+      '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    let sum = 0; const n = Math.floor(pcm.length / 2);
+    for (let i = 4410; i < n; i++) { const v = pcm.readInt16LE(i * 2); sum += v * v; }
+    return Math.sqrt(sum / Math.max(1, n - 4410));
+  };
+  const clarityOut = async (voiceClarity: 'light' | 'strong' | undefined, name: string) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: rumble, voiceClarity,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const clarityRawOut = await clarityOut(undefined, 'voice-clarity-raw.mp4');
+  const clarityLightOut = await clarityOut('light', 'voice-clarity-light.mp4');
+  const clarityStrongOut = await clarityOut('strong', 'voice-clarity-strong.mp4');
+  const rumbleRaw = bandRms(clarityRawOut, 50, 20);
+  const rumbleLight = bandRms(clarityLightOut, 50, 20);
+  const rumbleStrong = bandRms(clarityStrongOut, 50, 20);
+  assert.ok(rumbleLight < rumbleRaw * 0.5,
+    `light clarity cuts rumble ${rumbleRaw} -> ${rumbleLight}`);
+  assert.ok(rumbleStrong < rumbleLight * 0.7,
+    `strong clarity cuts rumble further ${rumbleLight} -> ${rumbleStrong}`);
+  assert.ok(bandRms(clarityStrongOut, 1000, 200) > bandRms(clarityRawOut, 1000, 200) * 0.6,
+    'voice band survives strong clarity');
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
