@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceDenoise, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoiceDenoise, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -45,6 +45,7 @@ export interface MotionDraft {
   voiceDeess: MotionVoiceDeess;
   voiceWarmth: MotionVoiceWarmth;
   voiceGate: MotionVoiceGate;
+  voiceReverb: MotionVoiceReverb;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -157,6 +158,7 @@ const VOICE_DENOISES: MotionVoiceDenoise[] = ['off', 'light', 'strong'];
 const VOICE_DEESSES: MotionVoiceDeess[] = ['off', 'light', 'strong'];
 const VOICE_WARMTHS: MotionVoiceWarmth[] = ['off', 'light', 'strong'];
 const VOICE_GATES: MotionVoiceGate[] = ['off', 'light', 'strong'];
+const VOICE_REVERBS: MotionVoiceReverb[] = ['off', 'light', 'strong'];
 const VOICE_DELAYS: MotionVoiceDelay[] = ['none', 'half', 'one', 'two'];
 const MUSIC_STARTS: MotionMusicStart[] = ['start', 'skip5', 'skip15', 'skip30'];
 const CAPTION_MAX = 280;
@@ -168,7 +170,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -238,6 +240,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.voiceWarmth as MotionVoiceWarmth) : base.voiceWarmth,
     voiceGate: VOICE_GATES.includes(d.voiceGate as MotionVoiceGate)
       ? (d.voiceGate as MotionVoiceGate) : base.voiceGate,
+    voiceReverb: VOICE_REVERBS.includes(d.voiceReverb as MotionVoiceReverb)
+      ? (d.voiceReverb as MotionVoiceReverb) : base.voiceReverb,
     voiceDelay: VOICE_DELAYS.includes(d.voiceDelay as MotionVoiceDelay)
       ? (d.voiceDelay as MotionVoiceDelay) : base.voiceDelay,
     musicStart: MUSIC_STARTS.includes(d.musicStart as MotionMusicStart)
@@ -347,6 +351,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     voiceDeess: draft.voiceDeess,
     voiceWarmth: draft.voiceWarmth,
     voiceGate: draft.voiceGate,
+    voiceReverb: draft.voiceReverb,
     voiceDelay: draft.voiceDelay,
     musicStart: draft.musicStart,
     audioFade: draft.audioFade,
