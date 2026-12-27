@@ -502,6 +502,19 @@ export const MOTION_MUSIC_PITCHES = {
   higher: 'asetrate=49501,aresample=44100,atempo=0.890899,',
 } as const;
 export type MotionMusicPitch = keyof typeof MOTION_MUSIC_PITCHES;
+/** Music reverb presets: aecho taps give a dry bed some room — light
+ * for a small-room feel, strong for a hall — with a limiter so the
+ * summed taps never clip. off = as recorded, no filter at all.
+ * Runs after pitch and before tone shaping (bass/mid/softness/
+ * width/compression/normalize) so they all work on the reverbed
+ * bed; the loop/fade/ducking paths are untouched. Universal
+ * ffmpeg filters only. */
+export const MOTION_MUSIC_REVERBS = {
+  off: '',
+  light: 'aecho=1:1:60|130|220:0.16|0.09|0.05,alimiter=limit=0.95,',
+  strong: 'aecho=1:1:70|150|260|400:0.30|0.20|0.12|0.06,alimiter=limit=0.95,',
+} as const;
+export type MotionMusicReverb = keyof typeof MOTION_MUSIC_REVERBS;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -576,6 +589,7 @@ export interface MotionVideoRequest {
   musicTempo: MotionMusicTempo;
   /** Music pitch preset (default off, as recorded). */
   musicPitch: MotionMusicPitch;
+  musicReverb: MotionMusicReverb;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1125,6 +1139,15 @@ export function parseMusicPitch(value: unknown): MotionMusicPitch {
   return pitch;
 }
 
+export function parseMusicReverb(value: unknown): MotionMusicReverb {
+  if (value === undefined || value === null || value === '') return 'off';
+  const reverb = String(value) as MotionMusicReverb;
+  if (!(reverb in MOTION_MUSIC_REVERBS)) {
+    throw new Error(`musicReverb must be one of ${Object.keys(MOTION_MUSIC_REVERBS).join(', ')}`);
+  }
+  return reverb;
+}
+
 function parseMusicNormalize(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('musicNormalize must be a boolean');
@@ -1509,6 +1532,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicCompression: parseMusicCompression(b.musicCompression),
     musicTempo: parseMusicTempo(b.musicTempo),
     musicPitch: parseMusicPitch(b.musicPitch),
+    musicReverb: parseMusicReverb(b.musicReverb),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1734,6 +1758,7 @@ export function motionSequenceFilter(args: {
   musicTempo?: MotionMusicTempo;
   /** Music pitch preset (off = as recorded). */
   musicPitch?: MotionMusicPitch;
+  musicReverb?: MotionMusicReverb;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1983,7 +2008,8 @@ export function motionSequenceFilter(args: {
       : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
         + `aloop=loop=-1:size=2147483647,apad,atrim=0:${musicSourceSeconds.toFixed(3)},asetpts=N/SR/TB`;
     const musicPitch = MOTION_MUSIC_PITCHES[args.musicPitch ?? 'off'];
-    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}volume=${vol}${fadeChain}[music]`);
+    const musicReverb = MOTION_MUSIC_REVERBS[args.musicReverb ?? 'off'];
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -2056,6 +2082,7 @@ export async function renderMotionSequence(args: {
   musicCompression?: MotionMusicCompression;
   musicTempo?: MotionMusicTempo;
   musicPitch?: MotionMusicPitch;
+  musicReverb?: MotionMusicReverb;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2169,6 +2196,7 @@ export async function renderMotionSequence(args: {
       musicCompression: args.musicCompression,
       musicTempo: args.musicTempo,
       musicPitch: args.musicPitch,
+      musicReverb: args.musicReverb,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2324,6 +2352,7 @@ export function motionVideoPlugin(): Plugin {
             musicCompression: request.musicCompression,
             musicTempo: request.musicTempo,
             musicPitch: request.musicPitch,
+            musicReverb: request.musicReverb,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2397,6 +2426,7 @@ export function motionVideoPlugin(): Plugin {
             musicCompression: musicPath ? request.musicCompression : 'off',
             musicTempo: musicPath ? request.musicTempo : 'normal',
             musicPitch: musicPath ? request.musicPitch : 'off',
+            musicReverb: musicPath ? request.musicReverb : 'off',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
