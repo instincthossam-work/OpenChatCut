@@ -82,6 +82,8 @@ export type MotionVoicePitch = 'off' | 'lower' | 'deep' | 'higher';
 export type MotionVoiceDelay = 'none' | 'half' | 'one' | 'two';
 /** Music start (start = from the beginning; skip* jumps past the intro). */
 export type MotionMusicStart = 'start' | 'skip5' | 'skip15' | 'skip30';
+/** Music softness (off = as recorded; lowpass dulls the harsh top end). */
+export type MotionMusicSoftness = 'off' | 'light' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -134,6 +136,8 @@ export interface SubmitMotionVideoArgs {
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
   musicStart?: MotionMusicStart;
+  /** Music softness preset (off = as recorded). */
+  musicSoftness?: MotionMusicSoftness;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -229,6 +233,7 @@ export async function submitMotionVideo(
       voicePitch: args.voicePitch,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
+      musicSoftness: args.musicSoftness,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
