@@ -357,6 +357,21 @@ export const MOTION_VOICE_WARMTHS = {
   strong: 'bass=g=6:f=200:w=0.5,',
 } as const;
 export type MotionVoiceWarmth = keyof typeof MOTION_VOICE_WARMTHS;
+/** Voice noise-gate presets for room noise between sentences (fan,
+ * AC, street bleed in the pauses): ffmpeg agate ducks anything
+ * below the threshold. light = threshold 0.025/range 0.15,
+ * strong = 0.04/0.02. off = as recorded, no filter at all. Runs
+ * after warmth and before trim/compression (so the silence trim
+ * sees gated pauses and makeup gain does not raise the room back).
+ * Measured on a loud tone then a quiet tone 28dB below it: light
+ * drops the quiet part ~16dB, strong ~32dB, the loud part is
+ * unchanged in both. */
+export const MOTION_VOICE_GATES = {
+  off: '',
+  light: 'agate=threshold=0.025:range=0.15:ratio=4:attack=5:release=200,',
+  strong: 'agate=threshold=0.04:range=0.02:ratio=8:attack=5:release=200,',
+} as const;
+export type MotionVoiceGate = keyof typeof MOTION_VOICE_GATES;
 /** Trim silence off both ends of the voice (silenceremove, then the
  * same again reversed for the tail), keeping 0.15s of breath so the
  * first word is not clipped. Off = as recorded, no filter at all. */
@@ -422,6 +437,8 @@ export interface MotionVideoRequest {
   voiceDeess: MotionVoiceDeess;
   /** Voice warmth preset (default off, as recorded). */
   voiceWarmth: MotionVoiceWarmth;
+  /** Voice noise-gate preset (default off, as recorded). */
+  voiceGate: MotionVoiceGate;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -858,6 +875,15 @@ export function parseVoiceWarmth(value: unknown): MotionVoiceWarmth {
   return warmth;
 }
 
+export function parseVoiceGate(value: unknown): MotionVoiceGate {
+  if (value === undefined || value === null || value === '') return 'off';
+  const gate = String(value) as MotionVoiceGate;
+  if (!(gate in MOTION_VOICE_GATES)) {
+    throw new Error(`voiceGate must be one of ${Object.keys(MOTION_VOICE_GATES).join(', ')}`);
+  }
+  return gate;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1240,6 +1266,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceDenoise: parseVoiceDenoise(b.voiceDenoise),
     voiceDeess: parseVoiceDeess(b.voiceDeess),
     voiceWarmth: parseVoiceWarmth(b.voiceWarmth),
+    voiceGate: parseVoiceGate(b.voiceGate),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1439,6 +1466,8 @@ export function motionSequenceFilter(args: {
   voiceDeess?: MotionVoiceDeess;
   /** Voice warmth preset (default off, as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
+  /** Voice noise-gate preset (default off, as recorded). */
+  voiceGate?: MotionVoiceGate;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1588,6 +1617,11 @@ export function motionSequenceFilter(args: {
   // trim/compression so the limiter catches low-end peaks; off
   // adds nothing, byte-identical to the original chain.
   const warmth = MOTION_VOICE_WARMTHS[args.voiceWarmth ?? 'off'];
+  // Optional noise gate: after warmth, before trim/compression so
+  // the silence trim sees gated pauses and makeup gain does not
+  // raise the room noise back; off adds nothing, byte-identical
+  // to the original chain.
+  const gate = MOTION_VOICE_GATES[args.voiceGate ?? 'off'];
   // Optional silence trim: after clarity (cleaned audio fools the
   // threshold less), before speed/loudnorm so the trimmed voice is
   // what gets paced, evened and fitted; off adds nothing,
@@ -1607,7 +1641,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${trimSilence}${compression}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${gate}${trimSilence}${compression}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1690,6 +1724,8 @@ export async function renderMotionSequence(args: {
   voiceDeess?: MotionVoiceDeess;
   /** Voice warmth preset (default off, as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
+  /** Voice noise-gate preset (default off, as recorded). */
+  voiceGate?: MotionVoiceGate;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1791,6 +1827,7 @@ export async function renderMotionSequence(args: {
       voiceDenoise: args.voiceDenoise,
       voiceDeess: args.voiceDeess,
       voiceWarmth: args.voiceWarmth,
+      voiceGate: args.voiceGate,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -1934,6 +1971,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDenoise: request.voiceDenoise,
             voiceDeess: request.voiceDeess,
             voiceWarmth: request.voiceWarmth,
+            voiceGate: request.voiceGate,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -1995,6 +2033,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDenoise: audioPath ? request.voiceDenoise : 'off',
             voiceDeess: audioPath ? request.voiceDeess : 'off',
             voiceWarmth: audioPath ? request.voiceWarmth : 'off',
+            voiceGate: audioPath ? request.voiceGate : 'off',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
