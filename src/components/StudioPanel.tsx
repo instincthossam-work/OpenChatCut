@@ -13,7 +13,7 @@ import {
   submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionBoxOpacity, type MotionCaptionAlign, type MotionCaptionLift, type MotionCaptionWidth, type MotionCaptionPosition, type MotionCaptionShadow,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionProgressBarColor, type MotionVignette,
   type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
-  type MotionLogoPosition, type MotionLogoSize, type MotionMusicBass, type MotionMusicSoftness, type MotionMusicStart, type MotionTransition, type MotionVoiceClarity, type MotionVoiceCompression, type MotionVoiceDeess, type MotionVoiceDelay, type MotionVoiceWarmth, type MotionVoiceGate, type MotionVoiceReverb, type MotionVoicePitch, type MotionVoiceDenoise, type MotionVoiceSpeed,
+  type MotionLogoPosition, type MotionLogoSize, type MotionMusicBass, type MotionMusicMid, type MotionMusicSoftness, type MotionMusicStart, type MotionTransition, type MotionVoiceClarity, type MotionVoiceCompression, type MotionVoiceDeess, type MotionVoiceDelay, type MotionVoiceWarmth, type MotionVoiceGate, type MotionVoiceReverb, type MotionVoicePitch, type MotionVoiceDenoise, type MotionVoiceSpeed,
   type MotionTransitionSpeed,
   type MotionCaptionSize, type MotionQuality,
   type MotionKind, type MotionRatio,
@@ -132,6 +132,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionMusicSoftness>(initialDraft.musicSoftness);
   const [musicBass, setMusicBass] =
     useState<MotionMusicBass>(initialDraft.musicBass);
+  const [musicMid, setMusicMid] =
+    useState<MotionMusicMid>(initialDraft.musicMid);
   const [audioFade, setAudioFade] = useState(initialDraft.audioFade);
   const [motionKind, setMotionKind] = useState<MotionKind>(initialDraft.motion);
   const [motionRatio, setMotionRatio] = useState<MotionRatio>(initialDraft.ratio);
@@ -208,7 +210,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-      voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, audioFade,
+      voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, musicMid, audioFade,
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
@@ -219,7 +221,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
-    musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, audioFade,
+    musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, musicMid, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
     motionTransition, motionTransitionSpeed,
@@ -243,6 +245,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setVoiceDelay(draft.voiceDelay); setMusicStart(draft.musicStart);
     setMusicSoftness(draft.musicSoftness);
     setMusicBass(draft.musicBass);
+    setMusicMid(draft.musicMid);
     setAudioFade(draft.audioFade);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
     setMotionQuality(draft.quality);
@@ -275,7 +278,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-    voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, audioFade,
+    voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, musicMid, audioFade,
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
@@ -629,7 +632,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
           voiceVolume: motionVoiceVolume / 100,
-          musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, audioFade,
+          musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceCompression, voiceDenoise, voiceDeess, voiceWarmth, voiceGate, voiceReverb, voicePitch, voiceDelay, musicStart, musicSoftness, musicBass, musicMid, audioFade,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
@@ -1258,6 +1261,19 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="strong">{t('明显减低频')}</option>
               </select>
               <small>{t('减轻音乐沉重的低频，让人声更清楚')}</small>
+            </label>
+          )}
+          {motionMusic && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('音乐人声空间')}
+              <select value={musicMid}
+                onChange={(e) => setMusicMid(e.target.value as MotionMusicMid)}
+                aria-label={t('音乐人声空间')} style={{ fontSize: 12 }}>
+                <option value="off">{t('原始音乐')}</option>
+                <option value="light">{t('轻微让人声')}</option>
+                <option value="strong">{t('明显让人声')}</option>
+              </select>
+              <small>{t('在音乐里给人声留出位置，解说更清楚')}</small>
             </label>
           )}
           {motionMusic && motionAudio && (

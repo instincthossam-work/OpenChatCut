@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicSoftness, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicMid, MotionMusicSoftness, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -54,6 +54,7 @@ export interface MotionDraft {
   /** Music softness preset (off = as recorded). */
   musicSoftness: MotionMusicSoftness;
   musicBass: MotionMusicBass;
+  musicMid: MotionMusicMid;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade: boolean;
   motion: MotionKind;
@@ -168,6 +169,7 @@ const VOICE_DELAYS: MotionVoiceDelay[] = ['none', 'half', 'one', 'two'];
 const MUSIC_STARTS: MotionMusicStart[] = ['start', 'skip5', 'skip15', 'skip30'];
 const MUSIC_SOFTNESSES: MotionMusicSoftness[] = ['off', 'light', 'strong'];
 const MUSIC_BASSES: MotionMusicBass[] = ['off', 'light', 'strong'];
+const MUSIC_MIDS: MotionMusicMid[] = ['off', 'light', 'strong'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -177,7 +179,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -259,6 +261,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.musicSoftness as MotionMusicSoftness) : base.musicSoftness,
     musicBass: MUSIC_BASSES.includes(d.musicBass as MotionMusicBass)
       ? (d.musicBass as MotionMusicBass) : base.musicBass,
+    musicMid: MUSIC_MIDS.includes(d.musicMid as MotionMusicMid)
+      ? (d.musicMid as MotionMusicMid) : base.musicMid,
     audioFade: d.audioFade === true,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
@@ -370,6 +374,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicStart: draft.musicStart,
     musicSoftness: draft.musicSoftness,
     musicBass: draft.musicBass,
+    musicMid: draft.musicMid,
     audioFade: draft.audioFade,
     motion: draft.motion,
     ratio: draft.ratio,

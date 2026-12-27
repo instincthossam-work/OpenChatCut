@@ -86,6 +86,8 @@ export type MotionMusicStart = 'start' | 'skip5' | 'skip15' | 'skip30';
 export type MotionMusicSoftness = 'off' | 'light' | 'strong';
 /** Music bass cut (off = as recorded; highpass thins the heavy low end). */
 export type MotionMusicBass = 'off' | 'light' | 'strong';
+/** Music voice space (off = as recorded; mid dip leaves room for narration). */
+export type MotionMusicMid = 'off' | 'light' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -142,6 +144,8 @@ export interface SubmitMotionVideoArgs {
   musicSoftness?: MotionMusicSoftness;
   /** Music bass-cut preset (off = as recorded). */
   musicBass?: MotionMusicBass;
+  /** Music voice-space preset (off = as recorded). */
+  musicMid?: MotionMusicMid;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -239,6 +243,7 @@ export async function submitMotionVideo(
       musicStart: args.musicStart,
       musicSoftness: args.musicSoftness,
       musicBass: args.musicBass,
+      musicMid: args.musicMid,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
