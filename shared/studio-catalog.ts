@@ -87,8 +87,8 @@ export interface CinemaPreset {
 export const CINEMA_PRESETS: readonly CinemaPreset[] = [
   { id: 'cam-arri', labelAr: 'كاميرا سينمائية', labelEn: 'Cinema camera', group: 'camera', promptSuffix: 'shot on ARRI Alexa, cinematic color science' },
   { id: 'cam-phone', labelAr: 'تصوير موبايل واقعي', labelEn: 'Realistic phone', group: 'camera', promptSuffix: 'shot on smartphone, natural realistic look' },
-  { id: 'lens-35', labelAr: 'عدسة ٣٥مم', labelEn: '35mm lens', group: 'lens', promptSuffix: '35mm lens, natural perspective' },
-  { id: 'lens-85', labelAr: 'بورتريه ٨٥مم', labelEn: '85mm portrait', group: 'lens', promptSuffix: '85mm portrait lens, shallow depth of field, creamy bokeh' },
+  { id: 'lens-35', labelAr: 'عدسة 35 مم', labelEn: '35mm lens', group: 'lens', promptSuffix: '35mm lens, natural perspective' },
+  { id: 'lens-85', labelAr: 'بورتريه 85 مم', labelEn: '85mm portrait', group: 'lens', promptSuffix: '85mm portrait lens, shallow depth of field, creamy bokeh' },
   { id: 'lens-wide', labelAr: 'زاوية واسعة', labelEn: 'Wide angle', group: 'lens', promptSuffix: 'wide-angle lens, expansive composition' },
   { id: 'light-golden', labelAr: 'إضاءة ذهبية', labelEn: 'Golden hour', group: 'light', promptSuffix: 'golden hour lighting, warm rim light' },
   { id: 'light-neon', labelAr: 'نيون ليلي', labelEn: 'Night neon', group: 'light', promptSuffix: 'night neon lighting, moody contrast' },
