@@ -72,6 +72,8 @@ export type MotionVoiceDenoise = 'off' | 'light' | 'strong';
 export type MotionVoiceDeess = 'off' | 'light' | 'strong';
 /** Voice warmth (off = as recorded; bass shelf adds low-end body). */
 export type MotionVoiceWarmth = 'off' | 'light' | 'strong';
+/** Voice noise gate (off = as recorded; ducks room noise in pauses). */
+export type MotionVoiceGate = 'off' | 'light' | 'strong';
 /** Voice start delay (none = starts with the clip; hook lands first). */
 export type MotionVoiceDelay = 'none' | 'half' | 'one' | 'two';
 /** Music start (start = from the beginning; skip* jumps past the intro). */
@@ -118,6 +120,8 @@ export interface SubmitMotionVideoArgs {
   voiceDeess?: MotionVoiceDeess;
   /** Voice warmth preset (off = as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
+  /** Voice noise-gate preset (off = as recorded). */
+  voiceGate?: MotionVoiceGate;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -212,6 +216,7 @@ export async function submitMotionVideo(
       voiceDenoise: args.voiceDenoise,
       voiceDeess: args.voiceDeess,
       voiceWarmth: args.voiceWarmth,
+      voiceGate: args.voiceGate,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,

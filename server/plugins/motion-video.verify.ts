@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -456,6 +456,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceDenoise: 'studio' },
   { src: '/media/uploads/hero.png', voiceDeess: 'studio' },
   { src: '/media/uploads/hero.png', voiceWarmth: 'studio' },
+  { src: '/media/uploads/hero.png', voiceGate: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -771,6 +772,36 @@ assert.ok(!warmthOff.includes('bass='), 'warmth off adds no filter');
 assert.equal(warmthOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'warmth off filter byte-identical to default');
+// Voice noise gate: parsed for every preset, agate after warmth
+// and before trim/compression, off adds no filter.
+for (const voiceGate of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceGate,
+  }).voiceGate, voiceGate);
+}
+const gateStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceWarmth: 'light', voiceGate: 'strong',
+  voiceTrimSilence: true, voiceCompression: 'light',
+});
+assert.ok(gateStrong.includes(
+  'bass=g=3:f=200:w=0.5,agate=threshold=0.04:range=0.02:ratio=8:attack=5:release=200,silenceremove='),
+  gateStrong);
+const gateLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceGate: 'light',
+});
+assert.ok(gateLight.includes(
+  'aresample=44100,agate=threshold=0.025:range=0.15:ratio=4:attack=5:release=200,apad'),
+  gateLight);
+const gateOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceGate: 'off',
+});
+assert.ok(!gateOff.includes('agate='), 'gate off adds no filter');
+assert.equal(gateOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'gate off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1917,6 +1948,41 @@ try {
   assert.ok(speechStrong > speechOff * 0.85
     && speechStrong < speechOff * 1.15,
     `strong warmth keeps speech band ${speechOff} -> ${speechStrong}`);
+  // Real voice noise-gate render: 3s loud 1kHz tone (speech) then
+  // 3s of the same tone 28dB down (room noise in a pause) on a 6s
+  // clip. Light must cut the quiet RMS to under a third, strong
+  // to under a tenth, and the loud part must stay near its level.
+  const pauseTake = join(dir, 'voice-pause.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3',
+    '-filter_complex', '[0:a]volume=0.5[loud];[1:a]volume=0.02[quiet];[loud][quiet]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', pauseTake], { stdio: 'ignore' });
+  const gateOut = async (
+    voiceGate: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: pauseTake, voiceGate,
+      outputPath: out, durationSeconds: 6, ratio: '9:16',
+    });
+    return out;
+  };
+  const gateOffOut = await gateOut('off', 'voice-gate-off.mp4');
+  const gateLightOut = await gateOut('light', 'voice-gate-light.mp4');
+  const gateStrongOut = await gateOut('strong', 'voice-gate-strong.mp4');
+  const quietOff = segRms(gateOffOut, 3.5, 5.5);
+  const quietLight = segRms(gateLightOut, 3.5, 5.5);
+  const quietStrong = segRms(gateStrongOut, 3.5, 5.5);
+  const loudOff = segRms(gateOffOut, 0.5, 2.5);
+  const loudStrong = segRms(gateStrongOut, 0.5, 2.5);
+  assert.ok(quietLight < quietOff * 0.35,
+    `light gate cuts pause RMS ${quietOff} -> ${quietLight}`);
+  assert.ok(quietStrong < quietOff * 0.1,
+    `strong gate cuts pause RMS ${quietOff} -> ${quietStrong}`);
+  assert.ok(loudStrong > loudOff * 0.85 && loudStrong < loudOff * 1.15,
+    `strong gate keeps speech ${loudOff} -> ${loudStrong}`);
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
