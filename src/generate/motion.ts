@@ -100,6 +100,8 @@ export interface SubmitMotionVideoArgs {
   voiceSpeed?: MotionVoiceSpeed;
   /** Voice clarity preset (off = as recorded). */
   voiceClarity?: MotionVoiceClarity;
+  /** Trim silence off both ends of the voice. */
+  voiceTrimSilence?: boolean;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -189,6 +191,7 @@ export async function submitMotionVideo(
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
       voiceClarity: args.voiceClarity,
+      voiceTrimSilence: args.voiceTrimSilence,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,

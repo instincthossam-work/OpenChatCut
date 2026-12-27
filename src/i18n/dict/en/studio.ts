@@ -291,6 +291,8 @@ export default {
   '轻度清晰': 'Light clarity',
   '强力清晰降噪': 'Strong clarity (denoise)',
   '去掉低频噪音，让人声更清楚': 'Cuts low rumble so speech comes through clearer',
+  '自动剪掉人声首尾静音': 'Trim silence off the voice automatically',
+  '录音开头和结尾的安静部分会被剪掉，声音马上开始': 'Quiet parts at the start and end of the take are cut so speech starts right away',
   '人声延迟': 'Voice start delay',
   '立即开始': 'Starts immediately',
   '延迟 0.5 秒': 'After 0.5s',

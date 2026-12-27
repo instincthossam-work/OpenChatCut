@@ -108,6 +108,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionVoiceSpeed>(initialDraft.voiceSpeed);
   const [voiceClarity, setVoiceClarity] =
     useState<MotionVoiceClarity>(initialDraft.voiceClarity);
+  const [voiceTrimSilence, setVoiceTrimSilence] =
+    useState(initialDraft.voiceTrimSilence);
   const [voiceDelay, setVoiceDelay] =
     useState<MotionVoiceDelay>(initialDraft.voiceDelay);
   const [musicStart, setMusicStart] =
@@ -188,7 +190,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     saveMotionDraft({
       scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
       musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-      voiceNormalize, voiceSpeed, voiceClarity, voiceDelay, musicStart, audioFade,
+      voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceDelay, musicStart, audioFade,
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
@@ -199,7 +201,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
     });
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
-    musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceDelay, musicStart, audioFade,
+    musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceDelay, musicStart, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
     captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
     motionTransition, motionTransitionSpeed,
@@ -212,6 +214,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setMotionVoiceVolume(draft.voiceVolume); setMusicDucking(draft.musicDucking);
     setVoiceNormalize(draft.voiceNormalize); setVoiceSpeed(draft.voiceSpeed);
     setVoiceClarity(draft.voiceClarity);
+    setVoiceTrimSilence(draft.voiceTrimSilence);
     setVoiceDelay(draft.voiceDelay); setMusicStart(draft.musicStart);
     setAudioFade(draft.audioFade);
     setMotionKind(draft.motion); setMotionRatio(draft.ratio);
@@ -245,7 +248,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   const currentDraft = (): MotionDraft => ({
     scenes: motionScenes, audioSrc: motionAudio, musicSrc: motionMusic,
     musicVolume: motionMusicVolume, voiceVolume: motionVoiceVolume, musicDucking,
-    voiceNormalize, voiceSpeed, voiceClarity, voiceDelay, musicStart, audioFade,
+    voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceDelay, musicStart, audioFade,
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
@@ -599,7 +602,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           musicSrc: motionMusic || undefined,
           musicVolume: motionMusicVolume / 100,
           voiceVolume: motionVoiceVolume / 100,
-          musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceDelay, musicStart, audioFade,
+          musicDucking, voiceNormalize, voiceSpeed, voiceClarity, voiceTrimSilence, voiceDelay, musicStart, audioFade,
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
@@ -1044,6 +1047,14 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="strong">{t('强力清晰降噪')}</option>
               </select>
               <small>{t('去掉低频噪音，让人声更清楚')}</small>
+            </label>
+          )}
+          {motionAudio && (
+            <label style={{ fontSize: 12, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={voiceTrimSilence}
+                onChange={(e) => setVoiceTrimSilence(e.target.checked)} />
+              {t('自动剪掉人声首尾静音')}
+              <small>{t('录音开头和结尾的安静部分会被剪掉，声音马上开始')}</small>
             </label>
           )}
           {motionAudio && (

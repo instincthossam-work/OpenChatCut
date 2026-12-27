@@ -303,6 +303,12 @@ export const MOTION_VOICE_CLARITIES = {
   strong: 'highpass=f=120,equalizer=f=3500:t=q:w=1:g=5,afftdn=nf=-25,',
 } as const;
 export type MotionVoiceClarity = keyof typeof MOTION_VOICE_CLARITIES;
+/** Trim silence off both ends of the voice (silenceremove, then the
+ * same again reversed for the tail), keeping 0.15s of breath so the
+ * first word is not clipped. Off = as recorded, no filter at all. */
+const MOTION_VOICE_TRIM_SILENCE_FILTER =
+  'silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,'
+  + 'areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,';
 /** Voice start delay presets in seconds: let the hook visual land
  * before narration starts. none = starts with the clip, no filter. */
 export const MOTION_VOICE_DELAYS = {
@@ -352,6 +358,8 @@ export interface MotionVideoRequest {
   voiceSpeed: MotionVoiceSpeed;
   /** Voice clarity preset (default off, as recorded). */
   voiceClarity: MotionVoiceClarity;
+  /** Trim silence off both ends of the voice (default false). */
+  voiceTrimSilence: boolean;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -746,6 +754,12 @@ export function parseVoiceClarity(value: unknown): MotionVoiceClarity {
   return clarity;
 }
 
+function parseVoiceTrimSilence(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('voiceTrimSilence must be a boolean');
+  return value;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1123,6 +1137,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceNormalize: parseVoiceNormalize(b.voiceNormalize),
     voiceSpeed: parseVoiceSpeed(b.voiceSpeed),
     voiceClarity: parseVoiceClarity(b.voiceClarity),
+    voiceTrimSilence: parseVoiceTrimSilence(b.voiceTrimSilence),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1312,6 +1327,8 @@ export function motionSequenceFilter(args: {
   voiceSpeed?: MotionVoiceSpeed;
   /** Voice clarity preset (default off, as recorded). */
   voiceClarity?: MotionVoiceClarity;
+  /** Trim silence off both ends of the voice (default false). */
+  voiceTrimSilence?: boolean;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1447,6 +1464,12 @@ export function motionSequenceFilter(args: {
   // denoise): first on the voice chain so speed/loudnorm work on the
   // cleaned voice; off adds nothing, byte-identical to the original.
   const clarity = MOTION_VOICE_CLARITIES[args.voiceClarity ?? 'off'];
+  // Optional silence trim: after clarity (cleaned audio fools the
+  // threshold less), before speed/loudnorm so the trimmed voice is
+  // what gets paced, evened and fitted; off adds nothing,
+  // byte-identical to the original chain. An all-silence take trims
+  // to empty and the apad below still fills the clip, never a hang.
+  const trimSilence = args.voiceTrimSilence ? MOTION_VOICE_TRIM_SILENCE_FILTER : '';
   const tempo = MOTION_VOICE_SPEEDS[args.voiceSpeed ?? 'normal'];
   const speed = tempo === 1 ? '' : `atempo=${tempo.toFixed(3)},`;
   // Optional start delay (adelay): after speed/loudnorm so silence
@@ -1455,7 +1478,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${clarity}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${clarity}${trimSilence}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1531,6 +1554,7 @@ export async function renderMotionSequence(args: {
   voiceNormalize?: boolean;
   voiceSpeed?: MotionVoiceSpeed;
   voiceClarity?: MotionVoiceClarity;
+  voiceTrimSilence?: boolean;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1627,6 +1651,7 @@ export async function renderMotionSequence(args: {
       voiceNormalize: args.voiceNormalize,
       voiceSpeed: args.voiceSpeed,
       voiceClarity: args.voiceClarity,
+      voiceTrimSilence: args.voiceTrimSilence,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -1765,6 +1790,7 @@ export function motionVideoPlugin(): Plugin {
             voiceNormalize: request.voiceNormalize,
             voiceSpeed: request.voiceSpeed,
             voiceClarity: request.voiceClarity,
+            voiceTrimSilence: request.voiceTrimSilence,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -1821,6 +1847,7 @@ export function motionVideoPlugin(): Plugin {
             voiceNormalize: Boolean(audioPath && request.voiceNormalize),
             voiceSpeed: audioPath ? request.voiceSpeed : 'normal',
             voiceClarity: audioPath ? request.voiceClarity : 'off',
+            voiceTrimSilence: Boolean(audioPath && request.voiceTrimSilence),
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
