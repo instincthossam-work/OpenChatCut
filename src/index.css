@@ -1876,6 +1876,9 @@ button, input, select { font: inherit; }
 .cc-insp-range::-webkit-slider-runnable-track {
   height:2px; border-radius:999px;
   background:linear-gradient(to right, var(--cc-accent) 0 var(--cc-insp-range-fill), var(--cc-border-light) var(--cc-insp-range-fill) 100%);
+[dir="rtl"] .cc-insp-range::-webkit-slider-runnable-track {
+  background:linear-gradient(to left, var(--cc-accent) 0 var(--cc-insp-range-fill), var(--cc-border-light) var(--cc-insp-range-fill) 100%);
+}
 }
 .cc-insp-range::-webkit-slider-thumb {
   -webkit-appearance:none; width:6px; height:6px; margin-top:-2px; border:0; border-radius:50%;
