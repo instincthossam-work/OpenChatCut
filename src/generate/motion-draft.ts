@@ -57,6 +57,8 @@ export interface MotionDraft {
   musicMid: MotionMusicMid;
   musicWidth: MotionMusicWidth;
   musicFade: MotionMusicFade;
+  /** Even out music loudness automatically. */
+  musicNormalize: boolean;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade: boolean;
   motion: MotionKind;
@@ -183,7 +185,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -271,6 +273,7 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.musicWidth as MotionMusicWidth) : base.musicWidth,
     musicFade: MUSIC_FADES.includes(d.musicFade as MotionMusicFade)
       ? (d.musicFade as MotionMusicFade) : base.musicFade,
+    musicNormalize: d.musicNormalize === true,
     audioFade: d.audioFade === true,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
@@ -385,6 +388,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicMid: draft.musicMid,
     musicWidth: draft.musicWidth,
     musicFade: draft.musicFade,
+    musicNormalize: draft.musicNormalize,
     audioFade: draft.audioFade,
     motion: draft.motion,
     ratio: draft.ratio,

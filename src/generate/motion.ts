@@ -154,6 +154,8 @@ export interface SubmitMotionVideoArgs {
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (normal = original 1s fade). */
   musicFade?: MotionMusicFade;
+  /** Even out music loudness automatically (loudnorm). */
+  musicNormalize?: boolean;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -254,6 +256,7 @@ export async function submitMotionVideo(
       musicMid: args.musicMid,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
+      musicNormalize: args.musicNormalize,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',

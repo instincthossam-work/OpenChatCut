@@ -461,6 +461,10 @@ export const MOTION_MUSIC_FADES = {
   none: 0, short: 0.3, normal: 1, long: 2.5,
 } as const;
 export type MotionMusicFade = keyof typeof MOTION_MUSIC_FADES;
+/** Music loudness target (LUFS) when musicNormalize is on: quieter
+ * than the voice target (-16) so the bed lands under narration at
+ * the same music-volume setting whatever file he picked. */
+export const MOTION_MUSIC_NORMALIZE_LUFS = -23;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -527,6 +531,8 @@ export interface MotionVideoRequest {
   musicWidth: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
   musicFade: MotionMusicFade;
+  /** Even out music loudness with loudnorm (default false). */
+  musicNormalize: boolean;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1049,6 +1055,12 @@ export function parseMusicFade(value: unknown): MotionMusicFade {
   return fade;
 }
 
+function parseMusicNormalize(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new Error('musicNormalize must be a boolean');
+  return value;
+}
+
 function parseAudioFade(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
@@ -1423,6 +1435,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicMid: parseMusicMid(b.musicMid),
     musicWidth: parseMusicWidth(b.musicWidth),
     musicFade: parseMusicFade(b.musicFade),
+    musicNormalize: parseMusicNormalize(b.musicNormalize),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1640,6 +1653,8 @@ export function motionSequenceFilter(args: {
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
   musicFade?: MotionMusicFade;
+  /** Even out music loudness (loudnorm) before the gain. */
+  musicNormalize?: boolean;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1865,11 +1880,17 @@ export function motionSequenceFilter(args: {
     // gets levelled, ducked and mixed; aformat first so a mono bed
     // upmixes instead of failing the pan. off adds nothing.
     const widthCut = MOTION_MUSIC_WIDTHS[args.musicWidth ?? 'off'];
+    // Optional loudness evening: single-pass loudnorm to the music
+    // target after the tone shaping and before gain/fades, so a
+    // quiet or hot bed lands at the same level under the voice at
+    // the same volume setting; off adds nothing, byte-identical.
+    const musicNormalize = args.musicNormalize
+      ? `loudnorm=I=${MOTION_MUSIC_NORMALIZE_LUFS}:TP=-2:LRA=11,aresample=44100,` : '';
     const musicHead = skipSeconds === 0
       ? `aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`
       : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
         + `aloop=loop=-1:size=2147483647,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`;
-    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${midCut}${softness}${widthCut}volume=${vol}${fadeChain}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${midCut}${softness}${widthCut}${musicNormalize}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -1938,6 +1959,7 @@ export async function renderMotionSequence(args: {
   musicMid?: MotionMusicMid;
   musicWidth?: MotionMusicWidth;
   musicFade?: MotionMusicFade;
+  musicNormalize?: boolean;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2047,6 +2069,7 @@ export async function renderMotionSequence(args: {
       musicMid: args.musicMid,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
+      musicNormalize: args.musicNormalize,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2198,6 +2221,7 @@ export function motionVideoPlugin(): Plugin {
             musicMid: request.musicMid,
             musicWidth: request.musicWidth,
             musicFade: request.musicFade,
+            musicNormalize: request.musicNormalize,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2267,6 +2291,7 @@ export function motionVideoPlugin(): Plugin {
             musicMid: musicPath ? request.musicMid : 'off',
             musicWidth: musicPath ? request.musicWidth : 'off',
             musicFade: musicPath ? request.musicFade : 'normal',
+            musicNormalize: Boolean(musicPath && request.musicNormalize),
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
