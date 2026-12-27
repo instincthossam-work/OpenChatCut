@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { SettingsModal } from './SettingsModal';
 import { theme } from '../../theme';
 import { t, useT } from '../../i18n/locale';
 import { Icon } from '../icons';
@@ -156,16 +157,6 @@ function useCloseGuard(dirty: boolean, onClose: () => void): { requestClose: () 
   return { requestClose, warn };
 }
 
-function useEscape(handler: () => void): void {
-  const ref = useRef(handler);
-  useEffect(() => { ref.current = handler; });
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') ref.current(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-}
-
 function useHover(): [boolean, { onMouseEnter: () => void; onMouseLeave: () => void }] {
   const [hovered, setHovered] = useState(false);
   return [hovered, { onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false) }];
@@ -305,7 +296,6 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
   });
   const dirty = Object.keys(values).length > 0;
   const { requestClose, warn } = useCloseGuard(dirty, onClose);
-  useEscape(requestClose);
 
   const updateAction = resolveUpstreamUpdateAction(updateState, hasDesktopUpdateSupport());
 
@@ -320,7 +310,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
       : msg ? { text: msg, color: ON } : null;
 
   return (
-    <div style={overlay} onMouseDown={requestClose}>
+    <SettingsModal title={t('设置 · API 密钥')} style={overlay} onRequestClose={requestClose}>
       <div style={panel} onMouseDown={(e) => e.stopPropagation()}>
         <header style={head}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -334,7 +324,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
               disabled={updateAction.disabled}
               onAction={() => { runUpstreamUpdateCommand(updateAction.command); }}
             />
-            <button type="button" onClick={requestClose} title={t('关闭')} style={iconBtn}><Icon name="x" size={15} /></button>
+            <button type="button" onClick={requestClose} title={t('关闭')} data-settings-initial-focus style={iconBtn}><Icon name="x" size={15} /></button>
           </div>
         </header>
         <div style={bodyRow}>
@@ -347,7 +337,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
         <FooterBar reveal={reveal} onReveal={setReveal} message={message}
           dirty={dirty} saving={saving} onClose={requestClose} onSave={() => { void save(); }} />
       </div>
-    </div>
+    </SettingsModal>
   );
 }
 

@@ -1,0 +1,46 @@
+# Focused exact-head Settings modal keyboard regression.
+name: Settings modal focus smoke
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/settings-focus-smoke.yml'
+      - 'scripts/settings-focus-qa.mjs'
+      - 'src/components/settings/SettingsModal.tsx'
+      - 'src/components/settings/SettingsDialog.tsx'
+permissions:
+  contents: read
+concurrency:
+  group: settings-focus-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    if: github.head_ref == 'dot/settings-keyboard-modal-20261227' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha }}"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Actual Settings modal native focus and dirty Escape in EN and AR
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          test -x "$chrome"
+          home="$(mktemp -d)"
+          artifact="$RUNNER_TEMP/settings-focus-artifacts"
+          mkdir -p "$artifact"
+          env -i PATH="$PATH" HOME="$home" CC_BROWSER_EXECUTABLE="$chrome" SETTINGS_FOCUS_CHROME="$chrome" SETTINGS_FOCUS_ARTIFACT_DIR="$artifact" VITE_CONFIG_NATIVE_IGNORE_WARNING=true BROWSER=none timeout --signal=TERM 6m node scripts/settings-focus-qa.mjs
+      - name: Upload screenshots and keyboard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: settings-modal-focus
+          path: ${{ runner.temp }}/settings-focus-artifacts
+          if-no-files-found: error
+          retention-days: 7
