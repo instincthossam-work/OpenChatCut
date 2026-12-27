@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -463,6 +463,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', musicSoftness: 'muffled' },
   { src: '/media/uploads/hero.png', musicBass: 'boomy' },
+  { src: '/media/uploads/hero.png', musicMid: 'scooped' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -964,6 +965,34 @@ const bassOff = motionSequenceFilter({
 });
 assert.ok(!bassOff.includes('highpass'), 'bass cut off adds no filter');
 assert.equal(bassOff, musOnly, 'bass cut off filter byte-identical to default');
+// Music voice space: parsed for every preset, peaking dip lands on the
+// music chain after the bass cut and before softness/gain/fades (also
+// with a skipped intro and under ducking), off adds no filter at all.
+for (const musicMid of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicMid,
+  }).musicMid, musicMid);
+}
+const midStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicMid: 'strong', musicBass: 'strong', musicSoftness: 'strong', musicDucking: true,
+});
+assert.ok(midStrong.includes(
+  'asetpts=N/SR/TB,highpass=f=200,equalizer=f=2500:t=q:w=0.8:g=-8,lowpass=f=5000,volume=0.150,afade=t=in'),
+  midStrong);
+assert.ok(midStrong.includes('sidechaincompress'), 'voice space works under ducking');
+const midSkip = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'skip5', musicMid: 'light',
+});
+assert.ok(midSkip.includes('aloop=loop=-1:size=2147483647,apad,atrim=0:4.000,asetpts=N/SR/TB,equalizer=f=2500:t=q:w=0.8:g=-4,volume='),
+  midSkip);
+const midOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicMid: 'off',
+});
+assert.ok(!midOff.includes('equalizer'), 'voice space off adds no filter');
+assert.equal(midOff, musOnly, 'voice space off filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2276,6 +2305,38 @@ try {
     `strong bass cut cuts 50Hz further ${subLight} -> ${subStrong}`);
   assert.ok(bandRms(bassStrongOut, 500, 100) > bandRms(bassOffOut, 500, 100) * 0.8,
     'music body survives strong bass cut');
+  // Real music voice-space render: speech-band 2500Hz + body 500Hz as
+  // the bed on a 3s clip at full volume. Light must dip the 2500Hz
+  // band, strong much harder, and the 500Hz body must survive both.
+  const midBed = join(dir, 'music-mid.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=2500:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:duration=3',
+    '-filter_complex', '[0:a]volume=0.5[a];[1:a]volume=0.5[b];[a][b]amix=inputs=2:normalize=0[out]',
+    '-map', '[out]', midBed], { stdio: 'ignore' });
+  const midOut = async (
+    musicMid: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: midBed, musicVolume: 1, musicMid,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const midOffOut = await midOut('off', 'music-mid-off.mp4');
+  const midLightOut = await midOut('light', 'music-mid-light.mp4');
+  const midStrongOut = await midOut('strong', 'music-mid-strong.mp4');
+  const midBandRaw = bandRms(midOffOut, 2500, 400);
+  const midBandLight = bandRms(midLightOut, 2500, 400);
+  const midBandStrong = bandRms(midStrongOut, 2500, 400);
+  assert.ok(midBandLight < midBandRaw * 0.75,
+    `light voice space dips 2500Hz ${midBandRaw} -> ${midBandLight}`);
+  assert.ok(midBandStrong < midBandLight * 0.75,
+    `strong voice space dips 2500Hz further ${midBandLight} -> ${midBandStrong}`);
+  assert.ok(bandRms(midStrongOut, 500, 100) > bandRms(midOffOut, 500, 100) * 0.8,
+    'music body survives strong voice space');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
