@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -300,6 +300,32 @@ const assLiftAll = buildMotionAss({
 });
 assert.ok(assLiftAll?.includes(',3,9,0,7,29,29,38,1'), 'counter margin unchanged by lift');
 assert.ok(assLiftAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA margin unchanged by lift');
+// Caption width: parsed (default normal), normal ASS byte-identical,
+// narrow/wide scale side margins (43 -> 101/22 at 720 wide), other
+// styles keep their margins.
+for (const captionWidth of ['normal', 'narrow', 'wide'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionWidth,
+  }).captionWidth, captionWidth);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionWidth: 'normal',
+}), assDefault, 'normal width equals the original ASS');
+for (const [captionWidth, marginH] of [['narrow', 101], ['wide', 22]] as const) {
+  const assWidth = buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionWidth,
+  });
+  assert.ok(assWidth?.includes(`,1,4,0,2,${marginH},${marginH},115,1`),
+    `${captionWidth} marginH ${marginH}: ${assWidth}`);
+}
+const assWidthAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionWidth: 'narrow', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assWidthAll?.includes(',3,9,0,7,29,29,38,1'), 'counter margin unchanged by width');
+assert.ok(assWidthAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA margin unchanged by width');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -404,6 +430,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionShadow: 'huge' },
   { src: '/media/uploads/hero.png', captionBoxOpacity: 'glass' },
   { src: '/media/uploads/hero.png', captionLift: 'sky' },
+  { src: '/media/uploads/hero.png', captionWidth: 'huge' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -2258,6 +2285,30 @@ try {
   assert.ok(liftNormal > 1000, `normal lift bottom bright pixels ${liftNormal}`);
   assert.ok(liftHigh < liftNormal * 0.2,
     `high lift bottom bright pixels ${liftHigh} vs normal ${liftNormal}`);
+  // Real caption-width renders: a long white caption on black —
+  // wide text reaches the side bands, narrow wraps inside them.
+  const widthSideBright = async (captionWidth: 'narrow' | 'wide') => {
+    const out = join(dir, `width-${captionWidth}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: blackImg, motion: 'static', caption: 'دي ترجمة طويلة عشان تلف على كذا سطر وتوصل لحواف الشاشة من الناحيتين بوضوح' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionWidth,
+    });
+    let bright = 0;
+    for (const x of [0, 630]) {
+      const raw = execFileSync(ffmpegBin(), [
+        '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+        '-vf', `crop=90:500:${x}:780,format=gray`, '-f', 'rawvideo', '-',
+      ], { maxBuffer: 4 * 1024 * 1024 });
+      for (const px of raw) if (px > 200) bright++;
+    }
+    return bright;
+  };
+  const widthNarrow = await widthSideBright('narrow');
+  const widthWide = await widthSideBright('wide');
+  assert.ok(widthWide > 500, `wide caption side bright pixels ${widthWide}`);
+  assert.ok(widthNarrow < widthWide * 0.2,
+    `narrow caption side bright pixels ${widthNarrow} vs wide ${widthWide}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
