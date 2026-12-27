@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -455,6 +455,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceCompression: 'studio' },
   { src: '/media/uploads/hero.png', voiceDenoise: 'studio' },
   { src: '/media/uploads/hero.png', voiceDeess: 'studio' },
+  { src: '/media/uploads/hero.png', voiceWarmth: 'studio' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -741,6 +742,35 @@ assert.ok(!deessOff.includes('deesser'), 'de-ess off adds no filter');
 assert.equal(deessOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'de-ess off filter byte-identical to default');
+// Voice warmth: parsed for every preset, bass shelf after de-ess
+// and before trim/compression, off adds no filter.
+for (const voiceWarmth of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceWarmth,
+  }).voiceWarmth, voiceWarmth);
+}
+const warmthStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceWarmth: 'strong', voiceDeess: 'light',
+  voiceTrimSilence: true, voiceCompression: 'light',
+});
+assert.ok(warmthStrong.includes(
+  'deesser=i=0.25:m=0.3,bass=g=6:f=200:w=0.5,silenceremove='),
+  warmthStrong);
+const warmthLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceWarmth: 'light',
+});
+assert.ok(warmthLight.includes('aresample=44100,bass=g=3:f=200:w=0.5,apad'),
+  warmthLight);
+const warmthOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceWarmth: 'off',
+});
+assert.ok(!warmthOff.includes('bass='), 'warmth off adds no filter');
+assert.equal(warmthOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'warmth off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1851,6 +1881,42 @@ try {
     `strong de-ess cuts ess RMS ${essOff} -> ${essStrong}`);
   assert.ok(deessToneStrong > deessToneOff * 0.8,
     `strong de-ess keeps tone ${deessToneOff} -> ${deessToneStrong}`);
+  // Real voice warmth render: 3s of low 100Hz tone (voice body)
+  // then 3s of 1kHz tone (speech band) on a 6s clip. Light must
+  // lift the low RMS by at least 25%, strong by at least 70%, and
+  // the speech band must stay near its off level under strong.
+  const thinTake = join(dir, 'voice-thin.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=100:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3',
+    '-filter_complex', '[0:a][1:a]concat=n=2:v=0:a=1[out]',
+    '-map', '[out]', thinTake], { stdio: 'ignore' });
+  const warmthOut = async (
+    voiceWarmth: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: thinTake, voiceWarmth,
+      outputPath: out, durationSeconds: 6, ratio: '9:16',
+    });
+    return out;
+  };
+  const warmthOffOut = await warmthOut('off', 'voice-warmth-off.mp4');
+  const warmthLightOut = await warmthOut('light', 'voice-warmth-light.mp4');
+  const warmthStrongOut = await warmthOut('strong', 'voice-warmth-strong.mp4');
+  const lowOff = segRms(warmthOffOut, 0.5, 2.5);
+  const lowLight = segRms(warmthLightOut, 0.5, 2.5);
+  const lowStrong = segRms(warmthStrongOut, 0.5, 2.5);
+  const speechOff = segRms(warmthOffOut, 3.5, 5.5);
+  const speechStrong = segRms(warmthStrongOut, 3.5, 5.5);
+  assert.ok(lowLight > lowOff * 1.25,
+    `light warmth lifts low RMS ${lowOff} -> ${lowLight}`);
+  assert.ok(lowStrong > lowOff * 1.7,
+    `strong warmth lifts low RMS ${lowOff} -> ${lowStrong}`);
+  assert.ok(speechStrong > speechOff * 0.85
+    && speechStrong < speechOff * 1.15,
+    `strong warmth keeps speech band ${speechOff} -> ${speechStrong}`);
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
