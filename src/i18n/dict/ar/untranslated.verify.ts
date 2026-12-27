@@ -6,6 +6,14 @@
  *
  * Product names and identifiers are not prose and are allowed to stay Latin, so
  * this only looks at values that are still identical to the Chinese key.
+ *
+ * The scan reads one entry per line, so it assumes every entry is a single-line
+ * string with no spread and no computed key. That was checked across all four
+ * dictionaries (2026-12-27): the only `...` occurrences are literal ellipses
+ * inside translated strings, there are no spreads or computed keys, and no value
+ * opens a quote it does not close on the same line. If a dictionary ever grows a
+ * spread, this scan stops seeing those entries, so re-check that assumption
+ * before trusting a green run.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
