@@ -368,6 +368,8 @@ export default {
   '升高或降低音乐音调，速度不变': 'Deepens or lifts the music pitch without changing its tempo',
   '音乐混响': 'Music reverb',
   '给干巴巴的音乐加一点空间感，像在房间里播放': 'Gives a dry music bed some room, like playing in a space',
+  '音乐延迟': 'Music start delay',
+  '让开头先安静一下，再让音乐进来': 'Let the hook land quiet, then bring the music in',
   '忽轻忽重的音乐会拉到同一水平': 'Quiet and loud music lands at one level',
   '短淡入淡出': 'Short fade',
   '普通淡入淡出': 'Normal fade (1s)',
