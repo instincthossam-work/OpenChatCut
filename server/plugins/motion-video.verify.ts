@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -451,6 +451,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceNormalize: 'yes' },
   { src: '/media/uploads/hero.png', voiceSpeed: 'warp' },
   { src: '/media/uploads/hero.png', voiceClarity: 'studio' },
+  { src: '/media/uploads/hero.png', voiceTrimSilence: 'yes' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -625,6 +626,29 @@ const clarityOff = motionSequenceFilter({
 assert.equal(clarityOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'off clarity filter byte-identical to default');
+// Voice silence trim: parsed as a boolean, silenceremove both ways
+// after clarity and before atempo/loudnorm, off adds no filter.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3',
+  voiceTrimSilence: true,
+}).voiceTrimSilence, true);
+const trimOn = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceClarity: 'light', voiceTrimSilence: true,
+  voiceSpeed: 'faster', voiceNormalize: true,
+});
+assert.ok(trimOn.includes(
+  'equalizer=f=3500:t=q:w=1:g=3,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,'
+  + 'areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.15,areverse,'
+  + 'atempo=1.300,loudnorm='), trimOn);
+const trimOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceTrimSilence: false,
+});
+assert.ok(!trimOff.includes('silenceremove'), 'trim off adds no filter');
+assert.equal(trimOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'trim off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -1585,6 +1609,44 @@ try {
     `strong clarity cuts rumble further ${rumbleLight} -> ${rumbleStrong}`);
   assert.ok(bandRms(clarityStrongOut, 1000, 200) > bandRms(clarityRawOut, 1000, 200) * 0.6,
     'voice band survives strong clarity');
+  // Real voice-trim render: 1.5s silence, 2s tone, 2s silence on a
+  // 4s clip. Raw keeps the silent head and the tone runs to the end;
+  // trimmed, the tone starts almost immediately (0.15s breath kept)
+  // and the tail is silent. An all-silence take still renders.
+  const padded = join(dir, 'voice-padded.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=2',
+    '-af', 'volume=0.5,adelay=1500:all=1,apad=pad_dur=2', '-t', '5.5',
+    padded], { stdio: 'ignore' });
+  const trimOut = async (voiceTrimSilence: boolean | undefined, name: string) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: padded, voiceTrimSilence,
+      outputPath: out, durationSeconds: 4, ratio: '9:16',
+    });
+    return out;
+  };
+  const trimRawOut = await trimOut(undefined, 'voice-trim-raw.mp4');
+  const trimOnOut = await trimOut(true, 'voice-trim-on.mp4');
+  assert.ok(segPeak(trimRawOut, 0, 0.9) < 100, 'raw head is the recorded silence');
+  assert.ok(segPeak(trimRawOut, 3.4, 3.9) > 1000, 'raw tone runs to the clip end');
+  assert.ok(segPeak(trimOnOut, 0.3, 0.9) > 1000,
+    `trimmed tone starts right away, peak ${segPeak(trimOnOut, 0.3, 0.9)}`);
+  assert.ok(segPeak(trimOnOut, 3.4, 3.9) < 100,
+    `trimmed tail silent, peak ${segPeak(trimOnOut, 3.4, 3.9)}`);
+  const silent = join(dir, 'voice-silent.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-t', '3',
+    silent], { stdio: 'ignore' });
+  const trimSilentOut = join(dir, 'voice-trim-silent.mp4');
+  await renderMotionSequence({
+    scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+    audioPath: silent, voiceTrimSilence: true,
+    outputPath: trimSilentOut, durationSeconds: 4, ratio: '9:16',
+  });
+  assert.ok(statSync(trimSilentOut).size > 0, 'all-silence trimmed take still renders');
+  assert.ok(segPeak(trimSilentOut, 0, 3.9) < 100, 'all-silence trimmed take stays silent');
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
