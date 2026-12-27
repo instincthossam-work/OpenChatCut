@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionWidth, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionAlign, MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionWidth, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -36,6 +36,8 @@ export interface CaptionPreviewStyle {
   alignItems: 'flex-start' | 'center' | 'flex-end';
   /** Side margin as % of frame width. */
   marginHCqw: number;
+  /** Physical caption alignment, mirroring the ASS alignment code. */
+  textAlign: 'center' | 'right' | 'left';
   /** Top/bottom margin as % of frame width (converted from % of height). */
   marginVCqw: number;
 }
@@ -101,6 +103,7 @@ export function captionPreviewStyle(args: {
   captionBoxOpacity: MotionCaptionBoxOpacity;
   captionLift: MotionCaptionLift;
   captionWidth: MotionCaptionWidth;
+  captionAlign: MotionCaptionAlign;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -114,6 +117,7 @@ export function captionPreviewStyle(args: {
     boxColor: args.captionBoxed ? boxColorWithOpacity(outlineColor, args.captionBoxOpacity) : null,
     alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
     marginHCqw: WIDTH_MARGINS_CQW[args.captionWidth],
+    textAlign: args.captionAlign,
     // Server marginV is 9% of height (0 when centred); express it in
     // frame-width units so one container unit drives the whole preview.
     marginVCqw: args.captionPosition === 'middle' ? 0
