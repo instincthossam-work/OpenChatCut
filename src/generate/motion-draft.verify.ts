@@ -45,6 +45,8 @@ const draft: MotionDraft = {
   captionBoxed: true,
   captionColor: 'orange',
   captionOutline: 'strong',
+  captionShadow: 'strong',
+  captionBoxOpacity: 'semi',
   transition: 'fadeblack',
   transitionSpeed: 'slow',
   logoSrc: '/media/uploads/logo.png',
@@ -117,7 +119,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink', captionOutline: 'huge', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceDelay: 'later', musicStart: 'chorus', audioFade: 'yes',
+  captionColor: 'pink', captionOutline: 'huge', captionShadow: 'huge', captionBoxOpacity: 'glass', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceDelay: 'later', musicStart: 'chorus', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
   motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', progressBarColor: 'pink', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
@@ -147,6 +149,8 @@ assert.equal(hostile.captionPosition, 'bottom', 'unknown caption position falls 
 assert.equal(hostile.captionBoxed, false, 'non-boolean boxed flag falls back');
 assert.equal(hostile.captionColor, 'white', 'unknown caption color falls back');
 assert.equal(hostile.captionOutline, 'normal', 'unknown caption outline falls back');
+assert.equal(hostile.captionShadow, 'none', 'unknown caption shadow falls back');
+assert.equal(hostile.captionBoxOpacity, 'solid', 'unknown caption box opacity falls back');
 assert.equal(hostile.transition, 'fade', 'unknown transition falls back');
 assert.equal(hostile.transitionSpeed, 'normal', 'unknown transition speed falls back');
 assert.equal(hostile.logoSrc, '', 'remote logo rejected');

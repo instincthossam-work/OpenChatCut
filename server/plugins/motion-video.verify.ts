@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', captionOutline: 'normal', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -165,6 +165,104 @@ assert.ok(assStrongAll?.includes(',3,9,0,7,29,29,38,1'), 'counter outline unchan
 assert.ok(assStrongAll?.includes(',1,4,0,8,43,43,38,1'), 'brand outline unchanged');
 assert.ok(assStrongAll?.includes(',3,13,0,5,58,58,0,1'), 'hook outline unchanged');
 assert.ok(assStrongAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA outline unchanged');
+// Caption shadow: parsed (default none), none ASS byte-identical to
+// the original, light/strong depth scales with font size (720 wide:
+// medium font 50 -> 0/2/4, small 36 -> 0/1/3, large 65 -> 0/3/5).
+for (const captionShadow of ['none', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionShadow,
+  }).captionShadow, captionShadow);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'none',
+}), assDefault, 'no shadow equals the original ASS');
+const assShadowLight = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'light',
+});
+assert.ok(assShadowLight?.includes(',1,4,2,2,43,43,115,1'), assShadowLight);
+const assShadowStrong = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionShadow: 'strong',
+});
+assert.ok(assShadowStrong?.includes(',1,4,4,2,43,43,115,1'), assShadowStrong);
+for (const [captionSize, light, strong] of [
+  ['small', 1, 3], ['large', 3, 5],
+] as const) {
+  for (const [captionShadow, depth] of [['light', light], ['strong', strong]] as const) {
+    const assSized = buildMotionAss({
+      captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+      captionSize, captionShadow,
+    });
+    assert.ok(assSized?.includes(`,${depth},2,43,43,115,1`),
+      `${captionSize} ${captionShadow} shadow ${depth}: ${assSized}`);
+  }
+}
+// Boxed captions keep the shadow (of the box); outline stays padding.
+const assBoxedShadow = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionBoxed: true, captionShadow: 'strong',
+});
+assert.ok(assBoxedShadow?.includes(',3,6,4,2,43,43,115,1'), assBoxedShadow);
+// Shadow touches the caption style only: counter, brand, hook and CTA
+// keep Shadow 0 under strong.
+const assShadowAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionShadow: 'strong', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assShadowAll?.includes(',1,4,4,2,43,43,115,1'), 'caption shadow strong');
+assert.ok(assShadowAll?.includes(',3,9,0,7,29,29,38,1'), 'counter shadow unchanged');
+assert.ok(assShadowAll?.includes(',1,4,0,8,43,43,38,1'), 'brand shadow unchanged');
+assert.ok(assShadowAll?.includes(',3,13,0,5,58,58,0,1'), 'hook shadow unchanged');
+assert.ok(assShadowAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA shadow unchanged');
+// Caption box opacity: parsed (default solid), solid boxed ASS
+// byte-identical to the original boxed style, semi/faint ride
+// OutlineColour's alpha byte (&H80/&HC0), plain captions ignore it,
+// navy flips to a translucent white box, other boxes stay opaque.
+for (const captionBoxOpacity of ['solid', 'semi', 'faint'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionBoxOpacity,
+  }).captionBoxOpacity, captionBoxOpacity);
+}
+const assBoxedDefault = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionBoxed: true,
+});
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionBoxed: true, captionBoxOpacity: 'solid',
+}), assBoxedDefault, 'solid box equals the original boxed ASS');
+assert.ok(assBoxedDefault?.includes('&H00FFFFFF,&H000000FF,&H00000000,&H80000000'),
+  assBoxedDefault);
+for (const [captionBoxOpacity, alpha] of [['semi', '80'], ['faint', 'C0']] as const) {
+  const assBoxOpacity = buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+    captionBoxed: true, captionBoxOpacity,
+  });
+  assert.ok(assBoxOpacity?.includes(
+    `&H00FFFFFF,&H000000FF,&H${alpha}000000,&H80000000`),
+    `${captionBoxOpacity} box alpha ${alpha}: ${assBoxOpacity}`);
+  assert.equal(buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionBoxOpacity,
+  }), assDefault, `${captionBoxOpacity} without box equals the original ASS`);
+}
+const assNavySemi = buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionBoxed: true, captionColor: 'navy', captionBoxOpacity: 'semi',
+});
+assert.ok(assNavySemi?.includes('&H003A1F0B,&H000000FF,&H80FFFFFF,&H80000000'),
+  assNavySemi);
+const assBoxOpacityAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionBoxed: true, captionBoxOpacity: 'faint', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assBoxOpacityAll?.includes('Style: SceneCounter,Cairo,32,&H00FFFFFF,&H000000FF,&H00000000'),
+  'counter box stays opaque');
+assert.ok(assBoxOpacityAll?.includes('Style: HookText,Cairo,61,&H00FFFFFF,&H000000FF,&H00000000'),
+  'hook box stays opaque');
+assert.ok(assBoxOpacityAll?.includes('Style: CtaText,Cairo,47,&H00FFFFFF,&H000000FF,&H001A7AFF'),
+  'CTA box stays opaque');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -266,6 +364,8 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionBoxed: 'yes' },
   { src: '/media/uploads/hero.png', captionColor: 'pink' },
   { src: '/media/uploads/hero.png', captionOutline: 'huge' },
+  { src: '/media/uploads/hero.png', captionShadow: 'huge' },
+  { src: '/media/uploads/hero.png', captionBoxOpacity: 'glass' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -2045,6 +2145,55 @@ try {
   assert.ok(outlineLight > 200, `light outline dark pixels ${outlineLight}`);
   assert.ok(outlineStrong > outlineLight * 1.4,
     `strong outline dark pixels ${outlineStrong} vs light ${outlineLight}`);
+  // Real caption-shadow renders: white caption on a white still. The
+  // shadow is semi-transparent black (BackColour &H80000000), so it
+  // lands as mid-gray (60-200), distinct from the black outline
+  // (<60) both renders share — strong must lay down far more gray.
+  const shadowGrayPixels = async (captionShadow: 'none' | 'strong') => {
+    const out = join(dir, `shadow-${captionShadow}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: whiteImg, motion: 'static', caption: 'ظل الترجمة القوي بيبان' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionShadow,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=720:320:0:960,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    let gray = 0;
+    for (const px of raw) if (px >= 60 && px < 200) gray++;
+    return gray;
+  };
+  const shadowNone = await shadowGrayPixels('none');
+  const shadowStrong = await shadowGrayPixels('strong');
+  assert.ok(shadowStrong > 1000, `strong shadow gray pixels ${shadowStrong}`);
+  assert.ok(shadowStrong > shadowNone * 1.8,
+    `strong shadow gray pixels ${shadowStrong} vs none ${shadowNone}`);
+  // Real caption-box-opacity renders: boxed white caption on a white
+  // still, so the caption band's mean luma is set by the black box —
+  // solid darkest, semi mid-gray box, faint lightest, in that order.
+  const boxBandMean = async (captionBoxOpacity: 'solid' | 'semi' | 'faint') => {
+    const out = join(dir, `box-${captionBoxOpacity}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: whiteImg, motion: 'static', caption: 'خلفية الترجمة الشفافة' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionBoxed: true, captionBoxOpacity,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=720:320:0:960,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    let sum = 0;
+    for (const px of raw) sum += px;
+    return sum / raw.length;
+  };
+  const boxSolid = await boxBandMean('solid');
+  const boxSemi = await boxBandMean('semi');
+  const boxFaint = await boxBandMean('faint');
+  assert.ok(boxSemi > boxSolid + 5,
+    `semi box band mean ${boxSemi} vs solid ${boxSolid}`);
+  assert.ok(boxFaint > boxSemi + 5,
+    `faint box band mean ${boxFaint} vs semi ${boxSemi}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

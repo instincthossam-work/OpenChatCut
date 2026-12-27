@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionBoxOpacity, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -24,7 +24,13 @@ export interface CaptionPreviewStyle {
    * light/strong scale it by the server's 0.5/1.75 outline factors.
    * Boxed captions scale their box padding by the same ratio. */
   outlineEm: number;
-  /** Opaque box colour when boxed, else null (outline-only look). */
+  /** Drop-shadow offset as a fraction of font size (em), mirroring
+   * the server's ASS Shadow depth (light fontSize/25, strong
+   * fontSize/12; none = 0, the original preview). Drawn down-right
+   * in semi-transparent black like the ASS BackColour. */
+  shadowEm: number;
+  /** Box colour when boxed (rgba at the chosen box opacity; solid is
+   * the original opaque hex), else null (outline-only look). */
   boxColor: string | null;
   /** Flex alignment placing the caption top / middle / bottom. */
   alignItems: 'flex-start' | 'center' | 'flex-end';
@@ -58,6 +64,22 @@ const OUTLINE_EMS: Record<MotionCaptionOutline, number> = {
   light: 0.025, normal: 0.05, strong: 0.0875,
 };
 
+const SHADOW_EMS: Record<MotionCaptionShadow, number> = {
+  none: 0, light: 0.04, strong: 0.0833,
+};
+
+// Mirrors the server's ASS box alpha (solid &H00, semi &H80, faint
+// &HC0 — alpha is transparency there, so CSS opacity is 1 - alpha/255).
+const BOX_OPACITIES: Record<MotionCaptionBoxOpacity, number> = {
+  solid: 1, semi: 0.5, faint: 0.25,
+};
+
+function boxColorWithOpacity(hex: string, opacity: MotionCaptionBoxOpacity): string {
+  if (opacity === 'solid') return hex;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return `rgba(${r}, ${g}, ${b}, ${BOX_OPACITIES[opacity]})`;
+}
+
 export function captionPreviewStyle(args: {
   ratio: MotionRatio;
   captionSize: MotionCaptionSize;
@@ -65,6 +87,8 @@ export function captionPreviewStyle(args: {
   captionBoxed: boolean;
   captionColor: MotionCaptionColor;
   captionOutline: MotionCaptionOutline;
+  captionShadow: MotionCaptionShadow;
+  captionBoxOpacity: MotionCaptionBoxOpacity;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -74,7 +98,8 @@ export function captionPreviewStyle(args: {
     color,
     outlineColor,
     outlineEm: OUTLINE_EMS[args.captionOutline],
-    boxColor: args.captionBoxed ? outlineColor : null,
+    shadowEm: SHADOW_EMS[args.captionShadow],
+    boxColor: args.captionBoxed ? boxColorWithOpacity(outlineColor, args.captionBoxOpacity) : null,
     alignItems: { bottom: 'flex-end', middle: 'center', top: 'flex-start' }[args.captionPosition] as CaptionPreviewStyle['alignItems'],
     marginHCqw: 6,
     // Server marginV is 9% of height (0 when centred); express it in
