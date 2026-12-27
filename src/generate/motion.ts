@@ -76,6 +76,8 @@ export type MotionVoiceWarmth = 'off' | 'light' | 'strong';
 export type MotionVoiceGate = 'off' | 'light' | 'strong';
 /** Voice reverb (off = as recorded; small-room space for dry narration). */
 export type MotionVoiceReverb = 'off' | 'light' | 'strong';
+/** Voice pitch (off = as recorded; length unchanged). */
+export type MotionVoicePitch = 'off' | 'lower' | 'deep' | 'higher';
 /** Voice start delay (none = starts with the clip; hook lands first). */
 export type MotionVoiceDelay = 'none' | 'half' | 'one' | 'two';
 /** Music start (start = from the beginning; skip* jumps past the intro). */
@@ -126,6 +128,8 @@ export interface SubmitMotionVideoArgs {
   voiceGate?: MotionVoiceGate;
   /** Voice reverb preset (off = as recorded). */
   voiceReverb?: MotionVoiceReverb;
+  /** Voice pitch preset (off = as recorded). */
+  voicePitch?: MotionVoicePitch;
   /** Voice start delay preset (none = starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (start = from the track beginning). */
@@ -222,6 +226,7 @@ export async function submitMotionVideo(
       voiceWarmth: args.voiceWarmth,
       voiceGate: args.voiceGate,
       voiceReverb: args.voiceReverb,
+      voicePitch: args.voicePitch,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
