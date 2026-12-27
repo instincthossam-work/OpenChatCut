@@ -428,6 +428,13 @@ export const MOTION_MUSIC_SOFTNESSES = {
   off: 0, light: 10000, strong: 5000,
 } as const;
 export type MotionMusicSoftness = keyof typeof MOTION_MUSIC_SOFTNESSES;
+/** Music bass-cut presets: highpass cutoff in Hz that takes the heavy
+ * low end (kick, sub bass) off the bed so it stops masking the
+ * narration's body and rattling phone speakers. off = as recorded. */
+export const MOTION_MUSIC_BASSES = {
+  off: 0, light: 90, strong: 200,
+} as const;
+export type MotionMusicBass = keyof typeof MOTION_MUSIC_BASSES;
 export const MOTION_MUSIC_FADE_SECONDS = 1;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
@@ -487,6 +494,8 @@ export interface MotionVideoRequest {
   musicStart: MotionMusicStart;
   /** Music softness preset (default off, as recorded). */
   musicSoftness: MotionMusicSoftness;
+  /** Music bass-cut preset (default off, as recorded). */
+  musicBass: MotionMusicBass;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -973,6 +982,15 @@ export function parseMusicSoftness(value: unknown): MotionMusicSoftness {
   return softness;
 }
 
+export function parseMusicBass(value: unknown): MotionMusicBass {
+  if (value === undefined || value === null || value === '') return 'off';
+  const bass = String(value) as MotionMusicBass;
+  if (!(bass in MOTION_MUSIC_BASSES)) {
+    throw new Error(`musicBass must be one of ${Object.keys(MOTION_MUSIC_BASSES).join(', ')}`);
+  }
+  return bass;
+}
+
 function parseAudioFade(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
@@ -1343,6 +1361,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     musicSoftness: parseMusicSoftness(b.musicSoftness),
+    musicBass: parseMusicBass(b.musicBass),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1552,6 +1571,8 @@ export function motionSequenceFilter(args: {
   musicStart?: MotionMusicStart;
   /** Music softness preset (default off, as recorded). */
   musicSoftness?: MotionMusicSoftness;
+  /** Music bass-cut preset (default off, as recorded). */
+  musicBass?: MotionMusicBass;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1758,11 +1779,16 @@ export function motionSequenceFilter(args: {
     // original chain.
     const softCutoff = MOTION_MUSIC_SOFTNESSES[args.musicSoftness ?? 'off'];
     const softness = softCutoff === 0 ? '' : `lowpass=f=${softCutoff},`;
+    // Optional bass cut (highpass) beside the softness lowpass, same
+    // spot in the chain, so the thinned bed is what gets levelled,
+    // ducked and mixed; off adds nothing, byte-identical chain.
+    const bassCutoff = MOTION_MUSIC_BASSES[args.musicBass ?? 'off'];
+    const bassCut = bassCutoff === 0 ? '' : `highpass=f=${bassCutoff},`;
     const musicHead = skipSeconds === 0
       ? `aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`
       : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
         + `aloop=loop=-1:size=2147483647,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`;
-    parts.push(`[${musicIdx}:a]${musicHead},${softness}volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${softness}volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -1827,6 +1853,7 @@ export async function renderMotionSequence(args: {
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   musicSoftness?: MotionMusicSoftness;
+  musicBass?: MotionMusicBass;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -1932,6 +1959,7 @@ export async function renderMotionSequence(args: {
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       musicSoftness: args.musicSoftness,
+      musicBass: args.musicBass,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2079,6 +2107,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             musicSoftness: request.musicSoftness,
+            musicBass: request.musicBass,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2144,6 +2173,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             musicSoftness: musicPath ? request.musicSoftness : 'off',
+            musicBass: musicPath ? request.musicBass : 'off',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,
