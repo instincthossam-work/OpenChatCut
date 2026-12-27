@@ -350,6 +350,8 @@ export default {
   '明显收窄': 'Strong narrowing',
   '收窄音乐的立体声，让它不包围人声': 'Narrows the music stereo image so it stops wrapping around the narration',
   '音乐淡入淡出时长': 'Music fade length',
+  '自动统一音乐响度': 'Even out music loudness automatically',
+  '忽轻忽重的音乐会拉到同一水平': 'Quiet and loud music lands at one level',
   '短淡入淡出': 'Short fade',
   '普通淡入淡出': 'Normal fade (1s)',
   '长淡入淡出': 'Long fade',
