@@ -72,6 +72,7 @@ try {
   const pending = new Map();
   const blocked = new Set();
   const blockedInvocations=new Set();
+  let blockedLocaleMirrors=0;
   
   function send(method, params = {}) {
     return new Promise((resolve, reject) => {
@@ -94,7 +95,16 @@ try {
       const url = event.params.request.url;
       const pathname=url.startsWith(origin+'/')?new URL(url).pathname:'';
       const invokes=event.params.request.method==='POST' && (/^\/generate\//.test(pathname)||/^\/api\/agent-runs\/[^/]+\/start$/.test(pathname)||/^\/export\/job$/.test(pathname)||pathname==='/api/keys'||/test-connection/.test(pathname));
-      if(invokes)blockedInvocations.add(pathname);
+      if(invokes) {
+        // Locale startup sync is an existing non-secret housekeeping write, not the
+        // Settings save under test. Block it as well, but classify only its exact shape.
+        let localeOnly=false;
+        if(pathname==='/api/keys') {
+          try {const body=JSON.parse(event.params.request.postData??'null');localeOnly=body&&Object.keys(body).length===1&&['en','ar'].includes(body.UI_LOCALE);} catch {}
+        }
+        if(localeOnly)blockedLocaleMirrors++;
+        else blockedInvocations.add(pathname);
+      }
       const local = !invokes && (url.startsWith(origin + '/') || url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('about:'));
       if (!local) {
         try { blocked.add(new URL(url).origin); } catch { blocked.add('non-loopback'); }
@@ -211,12 +221,46 @@ try {
     await key('Escape','Escape',27);
     await eventually(()=>evaluate(`!document.querySelector(${JSON.stringify(dialogSelector)})`),language+' clean Escape closes');
     assert.ok((await active()).opener,'focus returned after clean Escape');
-    assert.equal(blockedInvocations.size,0,'no settings save, exports or provider invocation');
+    assert.deepEqual([...blockedInvocations],[],'no unexpected settings save, exports or provider invocation');
+    report(language+' blocked automatic locale mirror count (no setting write): '+blockedLocaleMirrors);
     report(language+' clean Escape closes and returns focus');
   }
+
+  async function editorKeyboardControl() {
+    // Dashboard opener above is the user-facing proof. This separately exercises
+    // the same Settings dialog as mounted within the actual timeline workspace.
+    const initial=await send('Page.addScriptToEvaluateOnNewDocument',{source:'try {localStorage.setItem("cc.locale","en")}catch{}'});
+    await send('Page.navigate',{url:origin+'/'});
+    await eventually(()=>evaluate("!!document.querySelector('button[title=\"New Project\"]')"),'editor new-project entry');
+    await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:initial.identifier});
+    await click('button[title="New Project"]');
+    await eventually(()=>evaluate("!!document.querySelector('[data-cc-shortcut-surface=\"timeline\"]')"),'actual timeline in editor');
+    const before=await evaluate("({route:location.hash,time:document.querySelector('.cc-timeline-timecode')?.textContent})");
+    const selected=await evaluate(`(() => {const b=[...document.querySelectorAll('.cc-chat-capability-banner button')].find(b=>b.innerText.trim()==='Open settings'&&b.getClientRects().length);
+      if(b){window.__settingsOpener=b;b.focus();return 'visible opener';}
+      const e=[...document.querySelectorAll('.cc-topbar button')].find(b=>!b.disabled&&b.getClientRects().length);
+      window.__settingsOpener=e;e?.focus();window.dispatchEvent(new CustomEvent('openchatcut:open-settings',{detail:{route:'display/scale'}}));return 'internal route event';})()`);
+    if(selected==='visible opener')await key('Enter','Enter',13,0,'\r');
+    await eventually(()=>evaluate(`document.querySelector(${JSON.stringify(dialogSelector)})?.matches(':modal')`),'editor mounted Settings');
+    assert.ok((await active()).inside,'editor modal initial focus inside');
+    await evaluate("window.__editorKeyTrace=[];window.addEventListener('keydown',event=>window.__editorKeyTrace.push({key:event.key,trusted:event.isTrusted}))");
+    await key('z','KeyZ',90,2);
+    await key('b','KeyB',66);
+    await key('Tab','Tab',9);
+    assert.deepEqual(await evaluate('window.__editorKeyTrace'),[],'modal keyboard events do not reach editor window shortcut listeners');
+    assert.equal((await active()).inside,true);
+    await key('Escape','Escape',27);
+    await eventually(()=>evaluate(`!document.querySelector(${JSON.stringify(dialogSelector)})`),'editor clean Escape closes');
+    assert.equal((await active()).opener,true,'editor opener restored');
+    assert.deepEqual(await evaluate("({route:location.hash,time:document.querySelector('.cc-timeline-timecode')?.textContent})"),before,'editor route/time unchanged');
+    assert.deepEqual([...blockedInvocations],[],'no provider/save attempt in editor');
+    report('editor Settings via '+selected+': trusted Ctrl+Z/B/Tab stopped before global shortcuts; route/time unchanged; focus returned');
+  }
+
   await viewport(1280,800);
   await exercise('en');
   await exercise('ar');
+  await editorKeyboardControl();
   report('PASS actual native Settings browser acceptance EN/AR: focus, inert background, Tab, dirty and clean Escape, focus return; zero paid/provider/save calls');
 } catch (error) {
   report(`FAIL ${error instanceof Error ? error.message : String(error)}`);
