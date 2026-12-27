@@ -61,3 +61,88 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  windows-smoke:
+    name: Windows actual browser filming acceptance
+    if: github.head_ref == 'dot/filming-acceptance-20261227' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify frozen product and exact QA-only paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne '${{ github.event.pull_request.head.sha }}') { throw 'Unexpected checkout SHA' }
+          git merge-base --is-ancestor 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Wrong frozen product ancestry' }
+          $changed = @(git diff --name-only 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD | Sort-Object)
+          if (($changed -join ',') -ne '.github/workflows/filming-acceptance-qa.yml,scripts/filming-acceptance-qa.mjs') {
+            throw "Unexpected diff paths: $changed"
+          }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Run the exact same browser script on Windows
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $chrome = @(
+            (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe')
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $chrome) { $chrome = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source }
+          if (-not $chrome) { throw 'Runner Chrome binary unavailable' }
+          $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
+          $ffprobe = (Get-Command ffprobe.exe -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpeg -or -not $ffprobe) { throw 'Runner FFmpeg or ffprobe missing from PATH' }
+          Write-Host "Chrome: $chrome $((Get-Item $chrome).VersionInfo.FileVersion)"
+          & $ffmpeg -version | Select-Object -First 1
+          & $ffprobe -version | Select-Object -First 1
+          $homeDir = Join-Path $env:RUNNER_TEMP ('openchatcut-demo-' + [guid]::NewGuid())
+          $artifact = Join-Path $env:RUNNER_TEMP 'filming-demo-windows-artifacts'
+          $appData = Join-Path $homeDir 'AppData\Roaming'
+          $localData = Join-Path $homeDir 'AppData\Local'
+          New-Item -ItemType Directory -Force -Path $homeDir,$artifact,$appData,$localData | Out-Null
+          $launch = [System.Diagnostics.ProcessStartInfo]::new()
+          $launch.FileName = (Get-Command node.exe).Source
+          $launch.ArgumentList.Add('scripts/filming-acceptance-qa.mjs')
+          $launch.UseShellExecute = $false
+          $launch.WorkingDirectory = (Get-Location).Path
+          $launch.Environment.Clear()
+          foreach ($key in @('PATH','SystemRoot','SystemDrive','windir','ComSpec','PATHEXT','TEMP','TMP','OS','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','ProgramFiles','ProgramFiles(x86)','ProgramData','RUNNER_TRACKING_ID')) {
+            $value = [Environment]::GetEnvironmentVariable($key)
+            if ($value) { $launch.Environment[$key] = $value }
+          }
+          $launch.Environment['HOME'] = $homeDir
+          $launch.Environment['USERPROFILE'] = $homeDir
+          $launch.Environment['APPDATA'] = $appData
+          $launch.Environment['LOCALAPPDATA'] = $localData
+          $launch.Environment['CC_BROWSER_EXECUTABLE'] = $chrome
+          $launch.Environment['DEMO_CHROME'] = $chrome
+          $launch.Environment['OPENCHATCUT_FFMPEG'] = $ffmpeg
+          $launch.Environment['OPENCHATCUT_FFPROBE'] = $ffprobe
+          $launch.Environment['DEMO_ARTIFACT_DIR'] = $artifact
+          $launch.Environment['VITE_CONFIG_NATIVE_IGNORE_WARNING'] = 'true'
+          $launch.Environment['BROWSER'] = 'none'
+          $process = [System.Diagnostics.Process]::Start($launch)
+          if (-not $process.WaitForExit(540000)) {
+            $process.Kill($true)
+            throw 'Windows browser acceptance timed out after 9 minutes'
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Upload Windows actual video and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filming-acceptance-windows
+          path: ${{ runner.temp }}/filming-demo-windows-artifacts
+          if-no-files-found: warn
+          retention-days: 7
