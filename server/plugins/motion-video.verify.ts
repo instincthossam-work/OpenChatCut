@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -263,6 +263,43 @@ assert.ok(assBoxOpacityAll?.includes('Style: HookText,Cairo,61,&H00FFFFFF,&H0000
   'hook box stays opaque');
 assert.ok(assBoxOpacityAll?.includes('Style: CtaText,Cairo,47,&H00FFFFFF,&H000000FF,&H001A7AFF'),
   'CTA box stays opaque');
+// Caption lift: parsed (default normal), normal ASS byte-identical,
+// raised/high scale MarginV (115 -> 207/323 at 9:16), top lifts too,
+// middle ignores it, other styles keep their margins.
+for (const captionLift of ['normal', 'raised', 'high'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionLift,
+  }).captionLift, captionLift);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionLift: 'normal',
+}), assDefault, 'normal lift equals the original ASS');
+for (const [captionLift, marginV] of [['raised', 207], ['high', 323]] as const) {
+  const assLift = buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionLift,
+  });
+  assert.ok(assLift?.includes(`,1,4,0,2,43,43,${marginV},1`),
+    `${captionLift} marginV ${marginV}: ${assLift}`);
+}
+assert.ok(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionPosition: 'top', captionLift: 'raised',
+})?.includes(',1,4,0,8,43,43,207,1'), 'top captions lift from the top edge');
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionPosition: 'middle', captionLift: 'high',
+}), buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+  captionPosition: 'middle',
+}), 'middle captions ignore lift');
+const assLiftAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionLift: 'high', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assLiftAll?.includes(',3,9,0,7,29,29,38,1'), 'counter margin unchanged by lift');
+assert.ok(assLiftAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA margin unchanged by lift');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -366,6 +403,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionOutline: 'huge' },
   { src: '/media/uploads/hero.png', captionShadow: 'huge' },
   { src: '/media/uploads/hero.png', captionBoxOpacity: 'glass' },
+  { src: '/media/uploads/hero.png', captionLift: 'sky' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -2125,6 +2163,9 @@ try {
   const whiteImg = join(dir, 'white.png');
   execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=white:size=800x800',
     '-frames:v', '1', whiteImg], { stdio: 'ignore' });
+  const blackImg = join(dir, 'black.png');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi', '-i', 'color=c=black:size=800x800',
+    '-frames:v', '1', blackImg], { stdio: 'ignore' });
   const outlineDarkPixels = async (captionOutline: 'light' | 'strong') => {
     const out = join(dir, `outline-${captionOutline}.mp4`);
     await renderMotionSequence({
@@ -2194,6 +2235,29 @@ try {
     `semi box band mean ${boxSemi} vs solid ${boxSolid}`);
   assert.ok(boxFaint > boxSemi + 5,
     `faint box band mean ${boxFaint} vs semi ${boxSemi}`);
+  // Real caption-lift renders: white caption on a black still, dark
+  // pixels in the bottom 200px — normal caption sits there, high
+  // lift moves it well above, so the bottom band empties.
+  const liftBottomDark = async (captionLift: 'normal' | 'high') => {
+    const out = join(dir, `lift-${captionLift}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: blackImg, motion: 'static', caption: 'ترجمة مرفوعة عن الحافة' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionLift,
+    });
+    const raw = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+      '-vf', 'crop=720:200:0:1080,format=gray', '-f', 'rawvideo', '-',
+    ], { maxBuffer: 4 * 1024 * 1024 });
+    let bright = 0;
+    for (const px of raw) if (px > 200) bright++;
+    return bright;
+  };
+  const liftNormal = await liftBottomDark('normal');
+  const liftHigh = await liftBottomDark('high');
+  assert.ok(liftNormal > 1000, `normal lift bottom bright pixels ${liftNormal}`);
+  assert.ok(liftHigh < liftNormal * 0.2,
+    `high lift bottom bright pixels ${liftHigh} vs normal ${liftNormal}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
