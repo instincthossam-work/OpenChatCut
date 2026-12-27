@@ -297,6 +297,8 @@ export default {
   '轻度压缩': 'Light compression',
   '强力压缩': 'Strong compression',
   '忽大忽小的人声会拉近，轻声也听得清': 'Loud and quiet speech are pulled closer so quiet parts stay clear',
+  '人声降噪': 'Voice denoise',
+  '去掉风扇和房间的背景噪音，保留人声': 'Cuts fan and room background noise, keeps the speech',
   '人声延迟': 'Voice start delay',
   '立即开始': 'Starts immediately',
   '延迟 0.5 秒': 'After 0.5s',
