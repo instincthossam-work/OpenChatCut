@@ -19,6 +19,9 @@ export type MotionCaptionBoxOpacity = 'solid' | 'semi' | 'faint';
  * height; raised/high clear platform UI; middle ignores it). */
 export type MotionCaptionLift = 'normal' | 'raised' | 'high';
 export type MotionCaptionWidth = 'normal' | 'narrow' | 'wide';
+/** Caption horizontal alignment (center = original; right = Arabic
+ * reading start, left = clear of the platform side buttons). */
+export type MotionCaptionAlign = 'center' | 'right' | 'left';
 /** How scenes join; same overlap/timing for every kind. */
 export type MotionTransition = 'fade' | 'fadeblack' | 'fadewhite' | 'slideleft';
 /** How long scenes overlap while joining (fast 0.2s / normal 0.5s / slow 0.8s). */
@@ -114,6 +117,7 @@ export interface SubmitMotionVideoArgs {
   captionBoxOpacity?: MotionCaptionBoxOpacity;
   captionLift?: MotionCaptionLift;
   captionWidth?: MotionCaptionWidth;
+  captionAlign?: MotionCaptionAlign;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   /** Optional brand logo image from the pool, overlaid on every frame. */
@@ -196,6 +200,7 @@ export async function submitMotionVideo(
       captionBoxOpacity: args.captionBoxOpacity,
       captionLift: args.captionLift,
       captionWidth: args.captionWidth,
+      captionAlign: args.captionAlign,
       transition: args.transition,
       transitionSpeed: args.transitionSpeed,
       logoSrc: args.logoSrc || undefined,

@@ -10,7 +10,7 @@ import { submitVideo } from '../generate/video';
 import { submitVoice } from '../generate/voice';
 import { submitMusic } from '../generate/music';
 import {
-  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionBoxOpacity, type MotionCaptionLift, type MotionCaptionWidth, type MotionCaptionPosition, type MotionCaptionShadow,
+  submitMotionVideo, submitMotionVideoVariants, type MotionCaptionColor, type MotionCaptionOutline, type MotionCaptionBoxOpacity, type MotionCaptionAlign, type MotionCaptionLift, type MotionCaptionWidth, type MotionCaptionPosition, type MotionCaptionShadow,
   type MotionClipFade, type MotionColorGrade, type MotionCropFocus, type MotionFrameRate, type MotionGrain, type MotionImageFit, type MotionFrameBorder, type MotionProgressBar, type MotionProgressBarColor, type MotionVignette,
   type MotionImageDenoise, type MotionImageRotation, type MotionImageSharpness, type MotionImageTone, type MotionIntensity,
   type MotionLogoPosition, type MotionLogoSize, type MotionMusicStart, type MotionTransition, type MotionVoiceDelay, type MotionVoiceSpeed,
@@ -133,6 +133,8 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     useState<MotionCaptionLift>(initialDraft.captionLift);
   const [captionWidth, setCaptionWidth] =
     useState<MotionCaptionWidth>(initialDraft.captionWidth);
+  const [captionAlign, setCaptionAlign] =
+    useState<MotionCaptionAlign>(initialDraft.captionAlign);
   const [motionTransition, setMotionTransition] =
     useState<MotionTransition>(initialDraft.transition);
   const [motionTransitionSpeed, setMotionTransitionSpeed] =
@@ -188,7 +190,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
       motion: motionKind, ratio: motionRatio,
       quality: motionQuality,
       seconds: motionSeconds, script: motionScript,
-      captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
+      captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
       transition: motionTransition, transitionSpeed: motionTransitionSpeed,
       logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
       imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -197,7 +199,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   }, [motionScenes, motionAudio, motionMusic, motionMusicVolume, motionVoiceVolume,
     musicDucking, voiceNormalize, voiceSpeed, voiceDelay, musicStart, audioFade,
     motionKind, motionRatio, motionQuality, motionSeconds, motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
     motionTransition, motionTransitionSpeed,
     motionLogo, logoPosition, logoSize, logoOpacity, clipFade, imageFit, cropFocus,
     motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText]);
@@ -219,6 +221,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     setCaptionBoxOpacity(draft.captionBoxOpacity);
     setCaptionLift(draft.captionLift);
     setCaptionWidth(draft.captionWidth);
+    setCaptionAlign(draft.captionAlign);
     setMotionTransition(draft.transition);
     setMotionTransitionSpeed(draft.transitionSpeed);
     setMotionLogo(draft.logoSrc); setLogoPosition(draft.logoPosition);
@@ -243,7 +246,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     motion: motionKind, ratio: motionRatio,
     quality: motionQuality,
     seconds: motionSeconds, script: motionScript,
-    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
+    captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
     transition: motionTransition, transitionSpeed: motionTransitionSpeed,
     logoSrc: motionLogo, logoPosition, logoSize, logoOpacity, clipFade,
     imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder,
@@ -597,7 +600,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
           name: prompt.trim().slice(0, 60) || undefined,
           durationSeconds: motionSeconds, motion: motionKind, ratio: motionRatio,
           quality: motionQuality,
-          captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
+          captionSize, captionPosition, captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
           transition: motionTransition, transitionSpeed: motionTransitionSpeed,
           logoSrc: motionLogo || undefined, logoPosition, logoSize,
           logoOpacity: logoOpacity / 100, clipFade, imageFit, cropFocus, motionIntensity, frameRate, colorGrade, vignette, grain, progressBar, progressBarColor, frameBorder, flipHorizontal, imageRotation, imageTone, imageSharpness, imageDenoise, sceneCounter, brandText, hookText, ctaText,
@@ -1445,6 +1448,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                 <option value="wide">{t('宽字幕')}</option>
               </select>
             </label>
+            <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
+              {t('字幕对齐')}
+              <select value={captionAlign}
+                onChange={(e) => setCaptionAlign(e.target.value as MotionCaptionAlign)}
+                aria-label={t('字幕对齐')} style={{ fontSize: 12 }}>
+                <option value="center">{t('居中对齐')}</option>
+                <option value="right">{t('右对齐')}</option>
+                <option value="left">{t('左对齐')}</option>
+              </select>
+            </label>
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ fontSize: 12, display: 'flex', gap: 4, alignItems: 'center' }}>
@@ -1495,7 +1508,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
             // style the server renders — see caption-preview.ts.
             const preview = captionPreviewStyle({
               ratio: motionRatio, captionSize, captionPosition,
-              captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth,
+              captionBoxed, captionColor, captionOutline, captionShadow, captionBoxOpacity, captionLift, captionWidth, captionAlign,
             });
             const previewIndex = resolveCaptionPreviewSceneIndex(
               previewSceneIndex, motionScenes.length);
@@ -1642,14 +1655,16 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   })()}
                   <div style={{
                     position: 'absolute', inset: 0, display: 'flex',
-                    alignItems: preview.alignItems, justifyContent: 'center',
+                    alignItems: preview.alignItems,
+                    justifyContent: { center: 'center', right: 'flex-end', left: 'flex-start' }[preview.textAlign] as 'center' | 'flex-end' | 'flex-start',
+                    direction: 'ltr',
                     paddingBlock: `${preview.marginVCqw}cqw`,
                     paddingInline: `${preview.marginHCqw}cqw`,
                     boxSizing: 'border-box',
                   }}>
                     <span style={{
                       fontSize: `${preview.fontSizeCqw}cqw`, fontWeight: 700,
-                      lineHeight: 1.3, textAlign: 'center',
+                      lineHeight: 1.3, textAlign: preview.textAlign,
                       color: preview.color, whiteSpace: 'pre-wrap',
                       ...(preview.boxColor
                         ? {

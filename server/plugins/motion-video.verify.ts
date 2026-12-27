@@ -22,7 +22,7 @@ assert.deepEqual(ok, {
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
-  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', transition: 'fade', transitionSpeed: 'normal',
+  captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
   logoSrc: undefined, logoPosition: 'top-right', logoSize: 'medium', logoOpacity: 1,
   clipFade: 'none', imageFit: 'crop', cropFocus: 'center', motionIntensity: 'normal', frameRate: 30,
   colorGrade: 'none', vignette: 'none', grain: 'none', progressBar: 'none', progressBarColor: 'orange', frameBorder: 'none', flipHorizontal: false, imageRotation: 0, imageTone: 'none', imageSharpness: 'none', imageDenoise: 'none', sceneCounter: false, brandText: '', hookText: '', ctaText: '',
@@ -326,6 +326,37 @@ const assWidthAll = buildMotionAss({
 });
 assert.ok(assWidthAll?.includes(',3,9,0,7,29,29,38,1'), 'counter margin unchanged by width');
 assert.ok(assWidthAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA margin unchanged by width');
+// Caption alignment: parsed (default center), center ASS byte-identical,
+// left/right pick the ASS alignment code for the vertical position
+// (bottom 1/3, middle 4/6, top 7/9), other styles keep alignment.
+for (const captionAlign of ['center', 'right', 'left'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', captionAlign,
+  }).captionAlign, captionAlign);
+}
+assert.equal(buildMotionAss({
+  captions: ['سطر'], ratio: '9:16', sceneSeconds: [3], captionAlign: 'center',
+}), assDefault, 'center alignment equals the original ASS');
+for (const [captionPosition, captionAlign, code, marginV] of [
+  ['bottom', 'left', 1, 115], ['bottom', 'right', 3, 115],
+  ['middle', 'left', 4, 0], ['middle', 'right', 6, 0],
+  ['top', 'left', 7, 115], ['top', 'right', 9, 115],
+] as const) {
+  const assAlign = buildMotionAss({
+    captions: ['سطر'], ratio: '9:16', sceneSeconds: [3],
+    captionPosition, captionAlign,
+  });
+  assert.ok(assAlign?.includes(`,1,4,0,${code},43,43,${marginV},1`),
+    `${captionPosition}/${captionAlign} alignment ${code}: ${assAlign}`);
+}
+const assAlignAll = buildMotionAss({
+  captions: ['سطر', 'تاني'], ratio: '9:16', sceneSeconds: [2, 2],
+  captionAlign: 'right', sceneCounter: true,
+  brandText: '@premiumai.store', hookText: 'مش حساب هيتقفل',
+  ctaText: 'تابعنا وابعتلنا واتساب',
+});
+assert.ok(assAlignAll?.includes(',3,9,0,7,29,29,38,1'), 'counter alignment unchanged');
+assert.ok(assAlignAll?.includes(',3,12,0,2,58,58,230,1'), 'CTA alignment unchanged');
 // Scene counter: parsed, burns 1/2 + 2/2 on caption timing even with no
 // captions at all, and off keeps the ASS byte-identical (no extra style).
 assert.equal(parseMotionVideoRequest({
@@ -431,6 +462,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', captionBoxOpacity: 'glass' },
   { src: '/media/uploads/hero.png', captionLift: 'sky' },
   { src: '/media/uploads/hero.png', captionWidth: 'huge' },
+  { src: '/media/uploads/hero.png', captionAlign: 'diagonal' },
   { src: '/media/uploads/hero.png', transition: 'spin' },
   { src: '/media/uploads/hero.png', transitionSpeed: 'warp' },
   { src: '/media/uploads/hero.png', logoSrc: '/media/uploads/clip.mp4' },
@@ -2309,6 +2341,35 @@ try {
   assert.ok(widthWide > 500, `wide caption side bright pixels ${widthWide}`);
   assert.ok(widthNarrow < widthWide * 0.2,
     `narrow caption side bright pixels ${widthNarrow} vs wide ${widthWide}`);
+  // Real caption-alignment renders: a short white caption on black —
+  // left alignment lights the left band only, right the right band.
+  const alignBandBright = async (captionAlign: 'left' | 'right') => {
+    const out = join(dir, `align-${captionAlign}.mp4`);
+    await renderMotionSequence({
+      scenes: [{ inputPath: blackImg, motion: 'static', caption: 'سطر قصير' }],
+      outputPath: out, durationSeconds: 1, ratio: '9:16',
+      captionSize: 'large', captionAlign,
+    });
+    const bands: number[] = [];
+    for (const x of [0, 540]) {
+      const raw = execFileSync(ffmpegBin(), [
+        '-v', 'error', '-ss', '0.5', '-i', out, '-frames:v', '1',
+        '-vf', `crop=180:500:${x}:780,format=gray`, '-f', 'rawvideo', '-',
+      ], { maxBuffer: 4 * 1024 * 1024 });
+      let bright = 0;
+      for (const px of raw) if (px > 200) bright++;
+      bands.push(bright);
+    }
+    return bands;
+  };
+  const [alignLeftL, alignLeftR] = await alignBandBright('left');
+  const [alignRightL, alignRightR] = await alignBandBright('right');
+  assert.ok(alignLeftL > 500, `left caption left-band bright pixels ${alignLeftL}`);
+  assert.ok(alignLeftR < alignLeftL * 0.2,
+    `left caption right-band bright pixels ${alignLeftR} vs left ${alignLeftL}`);
+  assert.ok(alignRightR > 500, `right caption right-band bright pixels ${alignRightR}`);
+  assert.ok(alignRightL < alignRightR * 0.2,
+    `right caption left-band bright pixels ${alignRightL} vs right ${alignRightR}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
