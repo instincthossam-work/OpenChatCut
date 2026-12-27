@@ -1,5 +1,5 @@
 import type {
-  MotionCaptionBoxOpacity, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
+  MotionCaptionBoxOpacity, MotionCaptionLift, MotionCaptionColor, MotionCaptionOutline, MotionCaptionPosition, MotionCaptionShadow, MotionCaptionSize, MotionLogoPosition,
   MotionLogoSize, MotionRatio,
 } from './motion';
 
@@ -74,6 +74,11 @@ const BOX_OPACITIES: Record<MotionCaptionBoxOpacity, number> = {
   solid: 1, semi: 0.5, faint: 0.25,
 };
 
+// Mirrors the server's caption-lift factors on the 9%-of-height margin.
+const LIFT_FACTORS: Record<MotionCaptionLift, number> = {
+  normal: 1, raised: 1.8, high: 2.8,
+};
+
 function boxColorWithOpacity(hex: string, opacity: MotionCaptionBoxOpacity): string {
   if (opacity === 'solid') return hex;
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -89,6 +94,7 @@ export function captionPreviewStyle(args: {
   captionOutline: MotionCaptionOutline;
   captionShadow: MotionCaptionShadow;
   captionBoxOpacity: MotionCaptionBoxOpacity;
+  captionLift: MotionCaptionLift;
 }): CaptionPreviewStyle {
   const { width, height } = RATIO_DIMS[args.ratio];
   const { color, outlineColor } = COLORS[args.captionColor];
@@ -104,7 +110,8 @@ export function captionPreviewStyle(args: {
     marginHCqw: 6,
     // Server marginV is 9% of height (0 when centred); express it in
     // frame-width units so one container unit drives the whole preview.
-    marginVCqw: args.captionPosition === 'middle' ? 0 : (9 * height) / width,
+    marginVCqw: args.captionPosition === 'middle' ? 0
+      : (9 * LIFT_FACTORS[args.captionLift] * height) / width,
   };
 }
 
