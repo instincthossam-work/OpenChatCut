@@ -453,7 +453,14 @@ export const MOTION_MUSIC_WIDTHS = {
   strong: 'aformat=channel_layouts=stereo,pan=stereo|c0=0.6*c0+0.4*c1|c1=0.4*c0+0.6*c1,',
 } as const;
 export type MotionMusicWidth = keyof typeof MOTION_MUSIC_WIDTHS;
-export const MOTION_MUSIC_FADE_SECONDS = 1;
+/** Music fade presets: fade in/out length in seconds at the clip
+ * edges. normal = the original fixed 1s fade; none starts/stops the
+ * bed hard (punchy shorts); long eases a calm bed in and out. The
+ * length is capped at half the clip so short clips never overlap. */
+export const MOTION_MUSIC_FADES = {
+  none: 0, short: 0.3, normal: 1, long: 2.5,
+} as const;
+export type MotionMusicFade = keyof typeof MOTION_MUSIC_FADES;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -518,6 +525,8 @@ export interface MotionVideoRequest {
   musicMid: MotionMusicMid;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth: MotionMusicWidth;
+  /** Music fade preset (default normal, the original 1s fade). */
+  musicFade: MotionMusicFade;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1031,6 +1040,15 @@ export function parseMusicWidth(value: unknown): MotionMusicWidth {
   return width;
 }
 
+export function parseMusicFade(value: unknown): MotionMusicFade {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const fade = String(value) as MotionMusicFade;
+  if (!(fade in MOTION_MUSIC_FADES)) {
+    throw new Error(`musicFade must be one of ${Object.keys(MOTION_MUSIC_FADES).join(', ')}`);
+  }
+  return fade;
+}
+
 function parseAudioFade(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('audioFade must be a boolean');
@@ -1404,6 +1422,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicBass: parseMusicBass(b.musicBass),
     musicMid: parseMusicMid(b.musicMid),
     musicWidth: parseMusicWidth(b.musicWidth),
+    musicFade: parseMusicFade(b.musicFade),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1619,6 +1638,8 @@ export function motionSequenceFilter(args: {
   musicMid?: MotionMusicMid;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth?: MotionMusicWidth;
+  /** Music fade preset (default normal, the original 1s fade). */
+  musicFade?: MotionMusicFade;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1816,8 +1837,12 @@ export function motionSequenceFilter(args: {
     // aloop the remainder (the loop never replays the intro), and apad
     // so skipping past the track end yields silence, never a hang.
     const vol = (args.musicVolume ?? MOTION_DEFAULT_MUSIC_VOLUME).toFixed(3);
-    const fade = Math.min(MOTION_MUSIC_FADE_SECONDS, total / 2);
-    const fadeOutAt = Math.max(0, total - fade).toFixed(3);
+    // Optional fade length: normal reproduces the original fixed 1s
+    // fade byte-for-byte, none omits the afade pair entirely, and the
+    // length caps at half the clip so in/out never overlap.
+    const fade = Math.min(MOTION_MUSIC_FADES[args.musicFade ?? 'normal'], total / 2);
+    const fadeChain = fade === 0 ? ''
+      : `,afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, total - fade).toFixed(3)}:d=${fade.toFixed(3)}`;
     const skipSeconds = MOTION_MUSIC_STARTS[args.musicStart ?? 'start'];
     // Optional softness (lowpass): after the trim/loop head, before
     // gain/fades, so the dulled bed is what gets levelled, ducked and
@@ -1844,7 +1869,7 @@ export function motionSequenceFilter(args: {
       ? `aresample=44100,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`
       : `aresample=44100,atrim=start=${skipSeconds.toFixed(3)},asetpts=N/SR/TB,`
         + `aloop=loop=-1:size=2147483647,apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB`;
-    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${midCut}${softness}${widthCut}volume=${vol},afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${fadeOutAt}:d=${fade.toFixed(3)}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${bassCut}${midCut}${softness}${widthCut}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -1912,6 +1937,7 @@ export async function renderMotionSequence(args: {
   musicBass?: MotionMusicBass;
   musicMid?: MotionMusicMid;
   musicWidth?: MotionMusicWidth;
+  musicFade?: MotionMusicFade;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2020,6 +2046,7 @@ export async function renderMotionSequence(args: {
       musicBass: args.musicBass,
       musicMid: args.musicMid,
       musicWidth: args.musicWidth,
+      musicFade: args.musicFade,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2170,6 +2197,7 @@ export function motionVideoPlugin(): Plugin {
             musicBass: request.musicBass,
             musicMid: request.musicMid,
             musicWidth: request.musicWidth,
+            musicFade: request.musicFade,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2238,6 +2266,7 @@ export function motionVideoPlugin(): Plugin {
             musicBass: musicPath ? request.musicBass : 'off',
             musicMid: musicPath ? request.musicMid : 'off',
             musicWidth: musicPath ? request.musicWidth : 'off',
+            musicFade: musicPath ? request.musicFade : 'normal',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,

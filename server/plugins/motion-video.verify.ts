@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -465,6 +465,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicBass: 'boomy' },
   { src: '/media/uploads/hero.png', musicMid: 'scooped' },
   { src: '/media/uploads/hero.png', musicWidth: 'wide' },
+  { src: '/media/uploads/hero.png', musicFade: 'slow' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -1022,6 +1023,38 @@ const widthOff = motionSequenceFilter({
 });
 assert.ok(!widthOff.includes('pan=stereo'), 'stereo width off adds no filter');
 assert.equal(widthOff, musOnly, 'stereo width off filter byte-identical to default');
+// Music fade length: parsed for every preset, the afade pair on the
+// music chain follows the preset (none omits it, long caps at half
+// the clip), and normal is byte-identical to the default chain.
+for (const musicFade of ['none', 'short', 'normal', 'long'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicFade,
+  }).musicFade, musicFade);
+}
+const fadeNone = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicFade: 'none',
+});
+assert.ok(!fadeNone.includes('afade'), 'music fade none adds no afade');
+assert.ok(fadeNone.includes('volume=0.150[music]'), fadeNone);
+const fadeShort = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicFade: 'short', musicDucking: true,
+});
+assert.ok(fadeShort.includes('volume=0.150,afade=t=in:st=0:d=0.300,afade=t=out:st=3.700:d=0.300[music]'),
+  fadeShort);
+assert.ok(fadeShort.includes('sidechaincompress'), 'short music fade works under ducking');
+const fadeLong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'skip5', musicFade: 'long',
+});
+assert.ok(fadeLong.includes('afade=t=in:st=0:d=2.000,afade=t=out:st=2.000:d=2.000[music]'),
+  fadeLong);
+const fadeNormal = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicFade: 'normal',
+});
+assert.equal(fadeNormal, musOnly, 'normal music fade byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2407,6 +2440,42 @@ try {
     `strong narrowing shrinks side further ${sideLight} -> ${sideStrong}`);
   assert.ok(bandRms(widthStrongOut, 500, 100) > bandRms(widthOffOut, 500, 100) * 0.8,
     'music body survives strong narrowing');
+  // Real music-fade render: a steady 500Hz bed on a 4s clip at full
+  // volume. None must be loud from the first 0.2s, long (2s cap)
+  // must start far quieter and end far quieter, and the middle must
+  // survive both.
+  const fadeBed = join(dir, 'music-fade.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:sample_rate=44100:duration=4',
+    '-af', 'volume=0.5', fadeBed], { stdio: 'ignore' });
+  const windowRms = (file: string, start: number, seconds: number) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-ss', String(start), '-t', String(seconds), '-i', file, '-vn',
+      '-af', 'bandpass=f=500:w=100', '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    let sum = 0; const n = Math.floor(pcm.length / 2);
+    for (let i = 0; i < n; i++) { const v = pcm.readInt16LE(i * 2); sum += v * v; }
+    return Math.sqrt(sum / Math.max(1, n));
+  };
+  const musicFadeOut = async (
+    musicFade: 'none' | 'long', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: fadeBed, musicVolume: 1, musicFade,
+      outputPath: out, durationSeconds: 4, ratio: '9:16',
+    });
+    return out;
+  };
+  const fadeNoneOut = await musicFadeOut('none', 'music-fade-none.mp4');
+  const fadeLongOut = await musicFadeOut('long', 'music-fade-long.mp4');
+  assert.ok(windowRms(fadeLongOut, 0, 0.2) < windowRms(fadeNoneOut, 0, 0.2) * 0.3,
+    `long fade starts quiet ${windowRms(fadeNoneOut, 0, 0.2)} -> ${windowRms(fadeLongOut, 0, 0.2)}`);
+  assert.ok(windowRms(fadeLongOut, 3.8, 0.2) < windowRms(fadeNoneOut, 3.8, 0.2) * 0.3,
+    `long fade ends quiet ${windowRms(fadeNoneOut, 3.8, 0.2)} -> ${windowRms(fadeLongOut, 3.8, 0.2)}`);
+  assert.ok(windowRms(fadeLongOut, 1.9, 0.2) > windowRms(fadeNoneOut, 1.9, 0.2) * 0.8,
+    'music middle survives long fade');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
