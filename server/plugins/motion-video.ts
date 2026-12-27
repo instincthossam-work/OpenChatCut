@@ -85,6 +85,20 @@ export const MOTION_CAPTION_OUTLINE_FACTORS: Record<MotionCaptionOutline, number
  * Captions only — counter, brand, hook and CTA keep Shadow 0. */
 export const MOTION_CAPTION_SHADOWS = ['none', 'light', 'strong'] as const;
 export type MotionCaptionShadow = (typeof MOTION_CAPTION_SHADOWS)[number];
+/** Boxed-caption background opacity (solid = the original opaque box,
+ * so the default ASS style is byte-identical). Only applies when
+ * captionBoxed: the BorderStyle 3 box takes OutlineColour, so its ASS
+ * alpha byte carries the opacity — semi &H80 (50% see-through, the
+ * usual shorts look), faint &HC0 (25% opaque). Plain captions keep
+ * the opaque outline whatever this says. Note wrapped lines' boxes
+ * overlap: solid hides that, semi/faint show a darker overlap band —
+ * the known trade-off of a translucent ASS box. Captions only —
+ * counter, hook and CTA boxes stay opaque. */
+export const MOTION_CAPTION_BOX_OPACITIES = ['solid', 'semi', 'faint'] as const;
+export type MotionCaptionBoxOpacity = (typeof MOTION_CAPTION_BOX_OPACITIES)[number];
+export const MOTION_CAPTION_BOX_ALPHA: Record<MotionCaptionBoxOpacity, string> = {
+  solid: '00', semi: '80', faint: 'C0',
+};
 /** Scene-join look; every kind keeps the same crossfade overlap/timing. */
 export const MOTION_TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft'] as const;
 export type MotionTransition = (typeof MOTION_TRANSITIONS)[number];
@@ -314,6 +328,7 @@ export interface MotionVideoRequest {
   captionColor: MotionCaptionColor;
   captionOutline: MotionCaptionOutline;
   captionShadow: MotionCaptionShadow;
+  captionBoxOpacity: MotionCaptionBoxOpacity;
   /** How scenes join (default fade, the original crossfade). */
   transition: MotionTransition;
   /** Join overlap speed (default normal = the original 0.5s). */
@@ -431,6 +446,7 @@ export function buildMotionAss(args: {
   captionColor?: MotionCaptionColor;
   captionOutline?: MotionCaptionOutline;
   captionShadow?: MotionCaptionShadow;
+  captionBoxOpacity?: MotionCaptionBoxOpacity;
   /** Join overlap seconds (default the original 0.5s). */
   transitionSeconds?: number;
   /** Output resolution; caption metrics scale with the frame. */
@@ -511,6 +527,11 @@ export function buildMotionAss(args: {
     navy: { primary: '&H003A1F0B', outlineColour: '&H00FFFFFF' },
   }[args.captionColor ?? 'white'];
   const borderStyle = boxed ? 3 : 1;
+  // Box opacity rides OutlineColour's alpha byte (BorderStyle 3 box);
+  // plain captions and the solid default keep the opaque original.
+  const boxAlpha = boxed
+    ? MOTION_CAPTION_BOX_ALPHA[args.captionBoxOpacity ?? 'solid'] : '00';
+  const captionOutlineColour = `&H${boxAlpha}${outlineColour.slice(4)}`;
   const baseOutline = boxed
     ? Math.max(4, Math.round(fontSize / 8))
     : Math.max(2, Math.round(fontSize / 12));
@@ -530,7 +551,7 @@ export function buildMotionAss(args: {
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${outlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},${shadow},${alignment},${marginH},${marginH},${marginV},1`,
+    `Style: Caption,Cairo,${fontSize},${primary},&H000000FF,${captionOutlineColour},&H80000000,-1,0,0,0,100,100,0,0,${borderStyle},${outline},${shadow},${alignment},${marginH},${marginH},${marginV},1`,
     // Counter badge: white bold on an opaque black box (BorderStyle 3,
     // outline = box padding), top-left clear of the default logo corner.
     ...(args.sceneCounter
@@ -959,6 +980,15 @@ export function parseCaptionShadow(value: unknown): MotionCaptionShadow {
   return shadow;
 }
 
+export function parseCaptionBoxOpacity(value: unknown): MotionCaptionBoxOpacity {
+  if (value === undefined || value === null || value === '') return 'solid';
+  const opacity = String(value) as MotionCaptionBoxOpacity;
+  if (!MOTION_CAPTION_BOX_OPACITIES.includes(opacity)) {
+    throw new Error(`captionBoxOpacity must be one of ${MOTION_CAPTION_BOX_OPACITIES.join(', ')}`);
+  }
+  return opacity;
+}
+
 /** Validate + normalize an untrusted request body; throws with a user message. */
 export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -1010,6 +1040,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     captionColor: parseCaptionColor(b.captionColor),
     captionOutline: parseCaptionOutline(b.captionOutline),
     captionShadow: parseCaptionShadow(b.captionShadow),
+    captionBoxOpacity: parseCaptionBoxOpacity(b.captionBoxOpacity),
     transition: parseTransition(b.transition),
     transitionSpeed,
     logoSrc: parseLogoSrc(b.logoSrc),
@@ -1411,6 +1442,7 @@ export async function renderMotionSequence(args: {
   captionColor?: MotionCaptionColor;
   captionOutline?: MotionCaptionOutline;
   captionShadow?: MotionCaptionShadow;
+  captionBoxOpacity?: MotionCaptionBoxOpacity;
   transition?: MotionTransition;
   transitionSpeed?: MotionTransitionSpeed;
   logoPath?: string;
@@ -1450,6 +1482,7 @@ export async function renderMotionSequence(args: {
     captionColor: args.captionColor,
     captionOutline: args.captionOutline,
     captionShadow: args.captionShadow,
+    captionBoxOpacity: args.captionBoxOpacity,
     transitionSeconds: overlap,
     sceneCounter: args.sceneCounter,
     brandText: args.brandText,
@@ -1633,6 +1666,7 @@ export function motionVideoPlugin(): Plugin {
             captionColor: request.captionColor,
             captionOutline: request.captionOutline,
             captionShadow: request.captionShadow,
+            captionBoxOpacity: request.captionBoxOpacity,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             logoPath,
@@ -1682,6 +1716,7 @@ export function motionVideoPlugin(): Plugin {
             captionColor: request.captionColor,
             captionOutline: request.captionOutline,
             captionShadow: request.captionShadow,
+            captionBoxOpacity: request.captionBoxOpacity,
             transition: request.transition,
             transitionSpeed: request.transitionSpeed,
             hasLogo: Boolean(logoPath),
