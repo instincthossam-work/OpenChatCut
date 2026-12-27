@@ -94,6 +94,8 @@ export type MotionMusicWidth = 'off' | 'light' | 'strong';
 export type MotionMusicFade = 'none' | 'short' | 'normal' | 'long';
 /** Music compression (off = as recorded; evens quiet/loud swings). */
 export type MotionMusicCompression = 'off' | 'light' | 'strong';
+/** Music tempo (normal = as recorded; atempo, pitch unchanged). */
+export type MotionMusicTempo = 'slower' | 'normal' | 'faster' | 'fastest';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -160,6 +162,8 @@ export interface SubmitMotionVideoArgs {
   musicNormalize?: boolean;
   /** Music compression preset (off = as recorded). */
   musicCompression?: MotionMusicCompression;
+  /** Music tempo preset (normal = as recorded). */
+  musicTempo?: MotionMusicTempo;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -262,6 +266,7 @@ export async function submitMotionVideo(
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
       musicCompression: args.musicCompression,
+      musicTempo: args.musicTempo,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
