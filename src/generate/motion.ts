@@ -90,6 +90,8 @@ export type MotionMusicBass = 'off' | 'light' | 'strong';
 export type MotionMusicMid = 'off' | 'light' | 'strong';
 /** Music stereo width (off = as recorded; crossfeed narrows a wide bed). */
 export type MotionMusicWidth = 'off' | 'light' | 'strong';
+/** Music fade (normal = original 1s; none = hard start/stop). */
+export type MotionMusicFade = 'none' | 'short' | 'normal' | 'long';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -150,6 +152,8 @@ export interface SubmitMotionVideoArgs {
   musicMid?: MotionMusicMid;
   /** Music stereo-width preset (off = as recorded). */
   musicWidth?: MotionMusicWidth;
+  /** Music fade preset (normal = original 1s fade). */
+  musicFade?: MotionMusicFade;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -249,6 +253,7 @@ export async function submitMotionVideo(
       musicBass: args.musicBass,
       musicMid: args.musicMid,
       musicWidth: args.musicWidth,
+      musicFade: args.musicFade,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
