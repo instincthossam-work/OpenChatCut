@@ -164,9 +164,9 @@ export function MediaPoolToolbar(props: MediaPoolToolbarProps) {
       {props.busy && props.uploadRatio != null && <span className="cc-media-upload-pct" title={t('上传中')}>{Math.round(props.uploadRatio * 100)}%</span>}
       {openGenerate && <button ref={generateButtonRef} className={`cc-media-icon cc-tip${generating ? ' active cc-genimg-running' : ''}`} aria-label={t(generating ? '正在生成图片…' : '生成图片')} data-tip={t(generating ? '正在生成图片…' : '生成图片')} onClick={openGenerate}><Icon name="wand" size={18} /></button>}
       {generateOpen && <GenerateImageDialog generation={generation} selectedAssets={props.selectedAssets ?? []} onClose={closeGenerate} />}
-      {props.onImportGenerated && <button className="cc-media-icon cc-tip" aria-label={t('الاستوديو')} data-tip={t('الاستوديو')} onClick={() => setStudioOpen((v) => !v)}><Icon name="sparkles" size={18} /></button>}
+      {props.onImportGenerated && <button className="cc-media-icon cc-tip" aria-label={t('工作室')} data-tip={t('工作室')} onClick={() => setStudioOpen((v) => !v)}><Icon name="sparkles" size={18} /></button>}
       {studioOpen && props.onImportGenerated && (
-        <div role="dialog" aria-label={t('الاستوديو')} style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 'auto', zIndex: 40, background: 'var(--cc-panel-alt)', border: '0.5px solid var(--cc-border)', borderRadius: 6, width: 'min(420px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 140px)', overflowY: 'auto' }}>
+        <div role="dialog" aria-label={t('工作室')} style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 'auto', zIndex: 40, background: 'var(--cc-panel-alt)', border: '0.5px solid var(--cc-border)', borderRadius: 6, width: 'min(420px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 140px)', overflowY: 'auto' }}>
           <StudioPanel state={props.studioState} onAssets={props.onStudioAssets} onImportGenerated={props.onImportGenerated} />
         </div>
       )}
