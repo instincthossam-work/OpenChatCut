@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -461,6 +461,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voicePitch: 'chipmunk' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
+  { src: '/media/uploads/hero.png', musicSoftness: 'muffled' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -906,6 +907,34 @@ const startFilter = motionSequenceFilter({
 });
 assert.ok(!startFilter.includes('aloop'), 'from-the-start adds no filter');
 assert.equal(startFilter, musOnly, 'from-the-start filter byte-identical to default');
+// Music softness: parsed for every preset, lowpass lands on the music
+// chain after the trim head and before gain/fades (also with a skipped
+// intro and under ducking), off adds no filter at all.
+for (const musicSoftness of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicSoftness,
+  }).musicSoftness, musicSoftness);
+}
+const softStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicSoftness: 'strong', musicDucking: true,
+});
+assert.ok(softStrong.includes(
+  'asetpts=N/SR/TB,lowpass=f=5000,volume=0.150,afade=t=in'),
+  softStrong);
+assert.ok(softStrong.includes('sidechaincompress'), 'softness works under ducking');
+const softSkip = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'skip5', musicSoftness: 'light',
+});
+assert.ok(softSkip.includes('aloop=loop=-1:size=2147483647,apad,atrim=0:4.000,asetpts=N/SR/TB,lowpass=f=10000,volume='),
+  softSkip);
+const softOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicSoftness: 'off',
+});
+assert.ok(!softOff.includes('lowpass'), 'softness off adds no filter');
+assert.equal(softOff, musOnly, 'softness off filter byte-identical to default');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2154,6 +2183,38 @@ try {
     `from-start head is silent intro, peak ${segPeak(fromStartOut, 0.2, 0.9)}`);
   assert.ok(segPeak(pastEndOut, 0.2, 6.5) < 100,
     `skip past end is silence, peak ${segPeak(pastEndOut, 0.2, 6.5)}`);
+  // Real music-softness render: bright 12kHz + body 500Hz as the bed
+  // on a 3s clip at full volume. Light must cut the 12kHz band hard,
+  // strong much harder, and the 500Hz body must survive both.
+  const brightBed = join(dir, 'music-bright.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=12000:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:duration=3',
+    '-filter_complex', '[0:a]volume=0.5[a];[1:a]volume=0.5[b];[a][b]amix=inputs=2:normalize=0[out]',
+    '-map', '[out]', brightBed], { stdio: 'ignore' });
+  const softOut = async (
+    musicSoftness: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: brightBed, musicVolume: 1, musicSoftness,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const softOffOut = await softOut('off', 'music-soft-off.mp4');
+  const softLightOut = await softOut('light', 'music-soft-light.mp4');
+  const softStrongOut = await softOut('strong', 'music-soft-strong.mp4');
+  const brightRaw = bandRms(softOffOut, 12000, 400);
+  const brightLight = bandRms(softLightOut, 12000, 400);
+  const brightStrong = bandRms(softStrongOut, 12000, 400);
+  assert.ok(brightLight < brightRaw * 0.6,
+    `light softness cuts 12kHz ${brightRaw} -> ${brightLight}`);
+  assert.ok(brightStrong < brightLight * 0.4,
+    `strong softness cuts 12kHz further ${brightLight} -> ${brightStrong}`);
+  assert.ok(bandRms(softStrongOut, 500, 100) > bandRms(softOffOut, 500, 100) * 0.8,
+    'music body survives strong softness');
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
