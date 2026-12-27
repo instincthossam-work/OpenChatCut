@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -466,6 +466,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicMid: 'scooped' },
   { src: '/media/uploads/hero.png', musicWidth: 'wide' },
   { src: '/media/uploads/hero.png', musicFade: 'slow' },
+  { src: '/media/uploads/hero.png', musicNormalize: 'yes' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -1055,6 +1056,20 @@ const fadeNormal = motionSequenceFilter({
   hasAudio: false, hasMusic: true, musicFade: 'normal',
 });
 assert.equal(fadeNormal, musOnly, 'normal music fade byte-identical to default');
+// Music loudness evening: parsed, loudnorm lands on the music chain
+// before the gain (also under ducking), absent by default.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3',
+  musicNormalize: true,
+}).musicNormalize, true);
+const musicNorm = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicNormalize: true, musicDucking: true,
+});
+assert.ok(musicNorm.includes('loudnorm=I=-23:TP=-2:LRA=11,aresample=44100,volume=0.150'),
+  musicNorm);
+assert.ok(musicNorm.includes('sidechaincompress'), 'music normalize works under ducking');
+assert.ok(!musOnly.includes('loudnorm'), 'music normalize off adds no loudnorm');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2476,6 +2491,26 @@ try {
     `long fade ends quiet ${windowRms(fadeNoneOut, 3.8, 0.2)} -> ${windowRms(fadeLongOut, 3.8, 0.2)}`);
   assert.ok(windowRms(fadeLongOut, 1.9, 0.2) > windowRms(fadeNoneOut, 1.9, 0.2) * 0.8,
     'music middle survives long fade');
+  // Real music-normalize render: a very quiet 500Hz bed at full
+  // volume must come up far louder with normalize on, while the
+  // same bed off stays quiet.
+  const quietBed = join(dir, 'music-quiet.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:sample_rate=44100:duration=4',
+    '-af', 'volume=0.02', quietBed], { stdio: 'ignore' });
+  const musicNormOut = async (musicNormalize: boolean, name: string) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: quietBed, musicVolume: 1, musicFade: 'none', musicNormalize,
+      outputPath: out, durationSeconds: 4, ratio: '9:16',
+    });
+    return out;
+  };
+  const normOffOut = await musicNormOut(false, 'music-norm-off.mp4');
+  const normOnOut = await musicNormOut(true, 'music-norm-on.mp4');
+  assert.ok(bandRms(normOnOut, 500, 100) > bandRms(normOffOut, 500, 100) * 4,
+    `quiet bed lifted ${bandRms(normOffOut, 500, 100)} -> ${bandRms(normOnOut, 500, 100)}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
