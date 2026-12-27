@@ -1,0 +1,113 @@
+# QA-only exact frozen product evidence; no publishing or deployment.
+name: Windows export-before-reopen control QA ONLY
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-export-before-reopen.yml'
+      - 'scripts/windows-export-before-reopen.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-export-before-reopen-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  windows-smoke:
+    name: Windows export-before-reopen control (mandatory reopen remains)
+    if: github.head_ref == 'dot/windows-export-before-reopen-20261227' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify frozen product and exact QA-only paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne '${{ github.event.pull_request.head.sha }}') { throw 'Unexpected checkout SHA' }
+          git merge-base --is-ancestor 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Wrong frozen product ancestry' }
+          $changed = @(git diff --name-only 3e342548197874d5789a2491ed5bbb8f57220b7f HEAD | Sort-Object)
+          if (($changed -join ',') -ne '.github/workflows/windows-export-before-reopen.yml,scripts/windows-export-before-reopen.mjs') {
+            throw "Unexpected diff paths: $changed"
+          }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Ensure runner FFmpeg and ffprobe
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe.exe -ErrorAction SilentlyContinue)) {
+            if (-not (Get-Command choco.exe -ErrorAction SilentlyContinue)) { throw 'The Windows runner lacks FFmpeg/ffprobe and Chocolatey' }
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Runner FFmpeg install failed with exit $LASTEXITCODE" }
+            $bin = Join-Path $env:ChocolateyInstall 'bin'
+            $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+      - name: Run export before mandatory reload on original product
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $chrome = @(
+            (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe')
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $chrome) { $chrome = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source }
+          if (-not $chrome) { throw 'Runner Chrome binary unavailable' }
+          $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
+          $ffprobe = (Get-Command ffprobe.exe -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpeg -or -not $ffprobe) { throw 'Runner FFmpeg or ffprobe missing from PATH' }
+          Write-Host "Chrome: $chrome $((Get-Item $chrome).VersionInfo.FileVersion)"
+          & $ffmpeg -version | Select-Object -First 1
+          & $ffprobe -version | Select-Object -First 1
+          $homeDir = Join-Path $env:RUNNER_TEMP ('openchatcut-demo-' + [guid]::NewGuid())
+          $artifact = Join-Path $env:RUNNER_TEMP 'filming-demo-windows-artifacts'
+          $appData = Join-Path $homeDir 'AppData\Roaming'
+          $localData = Join-Path $homeDir 'AppData\Local'
+          New-Item -ItemType Directory -Force -Path $homeDir,$artifact,$appData,$localData | Out-Null
+          $launch = [System.Diagnostics.ProcessStartInfo]::new()
+          $launch.FileName = (Get-Command node.exe).Source
+          $launch.ArgumentList.Add('scripts/windows-export-before-reopen.mjs')
+          $launch.UseShellExecute = $false
+          $launch.WorkingDirectory = (Get-Location).Path
+          $launch.Environment.Clear()
+          foreach ($key in @('PATH','SystemRoot','SystemDrive','windir','ComSpec','PATHEXT','TEMP','TMP','OS','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','ProgramFiles','ProgramFiles(x86)','ProgramData','RUNNER_TRACKING_ID')) {
+            $value = [Environment]::GetEnvironmentVariable($key)
+            if ($value) { $launch.Environment[$key] = $value }
+          }
+          $launch.Environment['HOME'] = $homeDir
+          $launch.Environment['USERPROFILE'] = $homeDir
+          $launch.Environment['APPDATA'] = $appData
+          $launch.Environment['LOCALAPPDATA'] = $localData
+          $launch.Environment['CC_BROWSER_EXECUTABLE'] = $chrome
+          $launch.Environment['DEMO_CHROME'] = $chrome
+          $launch.Environment['OPENCHATCUT_FFMPEG'] = $ffmpeg
+          $launch.Environment['OPENCHATCUT_FFPROBE'] = $ffprobe
+          $launch.Environment['DEMO_ARTIFACT_DIR'] = $artifact
+          $launch.Environment['VITE_CONFIG_NATIVE_IGNORE_WARNING'] = 'true'
+          $launch.Environment['BROWSER'] = 'none'
+          $process = [System.Diagnostics.Process]::Start($launch)
+          if (-not $process.WaitForExit(660000)) {
+            $process.Kill($true)
+            throw 'Windows browser acceptance timed out after 11 minutes'
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Upload Windows actual video and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filming-export-before-reopen-windows
+          path: ${{ runner.temp }}/filming-demo-windows-artifacts
+          if-no-files-found: warn
+          retention-days: 7
