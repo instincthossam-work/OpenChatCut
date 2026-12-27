@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -469,6 +469,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicNormalize: 'yes' },
   { src: '/media/uploads/hero.png', musicCompression: 'squashed' },
   { src: '/media/uploads/hero.png', musicTempo: 'warp' },
+  { src: '/media/uploads/hero.png', musicPitch: 'chipmunk' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -1111,6 +1112,20 @@ assert.ok(musicTempoSkip.includes('aloop=loop=-1:size=2147483647,apad,atrim=0:3.
   musicTempoSkip);
 assert.ok(!musOnly.includes('atempo'), 'music tempo normal adds no atempo');
 assert.ok(musOnly.includes('atrim=0:4.000'), 'music tempo normal keeps the original trim');
+// Music pitch: parsed, asetrate chain lands after tempo and before
+// tone shaping (also under ducking), absent by default.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3',
+  musicPitch: 'deep',
+}).musicPitch, 'deep');
+const musicPitchDeep = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicPitch: 'deep', musicDucking: true,
+});
+assert.ok(musicPitchDeep.includes('asetrate=35002,aresample=44100,atempo=1.259921,'),
+  musicPitchDeep);
+assert.ok(musicPitchDeep.includes('sidechaincompress'), 'music pitch works under ducking');
+assert.ok(!musOnly.includes('asetrate'), 'music pitch off adds no asetrate');
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2610,6 +2625,36 @@ try {
     `slower loud part runs long ${windowRms(tempoNormalOut, 2.05, 0.15)} -> ${windowRms(tempoSlowOut, 2.05, 0.15)}`);
   assert.ok(windowRms(tempoFastOut, 3.7, 0.2) > 100,
     `fastest bed still covers the clip end ${windowRms(tempoFastOut, 3.7, 0.2)}`);
+  // Real music-pitch render: 440Hz bed on a 3s clip. Goertzel power
+  // must peak at 440 (off), ~349 (deep, -4st) and ~494 (higher,
+  // +2st), and the bed must still cover the clip end (length and
+  // tempo unchanged).
+  const pitchBed = join(dir, 'music-pitch-bed.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi',
+    '-i', 'sine=frequency=440:sample_rate=44100:duration=6',
+    '-af', 'volume=0.5', pitchBed], { stdio: 'ignore' });
+  const musicPitchOut = async (
+    musicPitch: 'off' | 'deep' | 'higher', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: pitchBed, musicVolume: 1, musicFade: 'none', musicPitch,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const bedPitchOffOut = await musicPitchOut('off', 'music-pitch-off.mp4');
+  const bedPitchDeepOut = await musicPitchOut('deep', 'music-pitch-deep.mp4');
+  const bedPitchHigherOut = await musicPitchOut('higher', 'music-pitch-higher.mp4');
+  assert.ok(goertzel(bedPitchOffOut, 440) > goertzel(bedPitchOffOut, 349) * 3,
+    'music pitch off stays at 440Hz');
+  assert.ok(goertzel(bedPitchDeepOut, 349) > goertzel(bedPitchDeepOut, 440) * 3,
+    'music pitch deep moves 440 -> ~349Hz');
+  assert.ok(goertzel(bedPitchHigherOut, 494) > goertzel(bedPitchHigherOut, 440) * 3,
+    'music pitch higher moves 440 -> ~494Hz');
+  assert.ok(windowRms(bedPitchDeepOut, 2.7, 0.2) > 10,
+    `deep bed still covers the clip end ${windowRms(bedPitchDeepOut, 2.7, 0.2)}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
