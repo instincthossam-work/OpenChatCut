@@ -388,6 +388,21 @@ export const MOTION_VOICE_REVERBS = {
   strong: 'aecho=1:1:50|110|190|290:0.32|0.22|0.14|0.07,alimiter=limit=0.95,',
 } as const;
 export type MotionVoiceReverb = keyof typeof MOTION_VOICE_REVERBS;
+/** Voice pitch presets: shift narration pitch without changing its
+ * length (asetrate resamples the take at a shifted rate, aresample
+ * brings it back to 44100, atempo by the inverse factor restores the
+ * duration) — a deeper character voice, or disguising the speaker.
+ * lower = -2 semitones, deep = -4, higher = +2. off = as recorded,
+ * no filter at all. Runs after reverb and before speed/loudnorm, so
+ * pacing and loudness work on the shifted voice. Universal ffmpeg
+ * filters only (no rubberband dependency on the Windows build). */
+export const MOTION_VOICE_PITCHES = {
+  off: '',
+  lower: 'asetrate=39289,aresample=44100,atempo=1.122462,',
+  deep: 'asetrate=35002,aresample=44100,atempo=1.259921,',
+  higher: 'asetrate=49501,aresample=44100,atempo=0.890899,',
+} as const;
+export type MotionVoicePitch = keyof typeof MOTION_VOICE_PITCHES;
 /** Trim silence off both ends of the voice (silenceremove, then the
  * same again reversed for the tail), keeping 0.15s of breath so the
  * first word is not clipped. Off = as recorded, no filter at all. */
@@ -457,6 +472,8 @@ export interface MotionVideoRequest {
   voiceGate: MotionVoiceGate;
   /** Voice reverb preset (default off, as recorded). */
   voiceReverb: MotionVoiceReverb;
+  /** Voice pitch preset (default off, as recorded). */
+  voicePitch: MotionVoicePitch;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -911,6 +928,15 @@ export function parseVoiceReverb(value: unknown): MotionVoiceReverb {
   return reverb;
 }
 
+export function parseVoicePitch(value: unknown): MotionVoicePitch {
+  if (value === undefined || value === null || value === '') return 'off';
+  const pitch = String(value) as MotionVoicePitch;
+  if (!(pitch in MOTION_VOICE_PITCHES)) {
+    throw new Error(`voicePitch must be one of ${Object.keys(MOTION_VOICE_PITCHES).join(', ')}`);
+  }
+  return pitch;
+}
+
 export function parseVoiceDelay(value: unknown): MotionVoiceDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionVoiceDelay;
@@ -1295,6 +1321,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceWarmth: parseVoiceWarmth(b.voiceWarmth),
     voiceGate: parseVoiceGate(b.voiceGate),
     voiceReverb: parseVoiceReverb(b.voiceReverb),
+    voicePitch: parseVoicePitch(b.voicePitch),
     voiceDelay: parseVoiceDelay(b.voiceDelay),
     musicStart: parseMusicStart(b.musicStart),
     audioFade: parseAudioFade(b.audioFade),
@@ -1498,6 +1525,8 @@ export function motionSequenceFilter(args: {
   voiceGate?: MotionVoiceGate;
   /** Voice reverb preset (default off, as recorded). */
   voiceReverb?: MotionVoiceReverb;
+  /** Voice pitch preset (default off, as recorded). */
+  voicePitch?: MotionVoicePitch;
   /** Voice start delay preset (default none, starts with the clip). */
   voiceDelay?: MotionVoiceDelay;
   /** Music start preset (default start, from the track beginning). */
@@ -1657,6 +1686,11 @@ export function motionSequenceFilter(args: {
   // before speed/loudnorm; off adds nothing, byte-identical to the
   // original chain.
   const reverb = MOTION_VOICE_REVERBS[args.voiceReverb ?? 'off'];
+  // Optional pitch shift (asetrate+atempo inverse): after reverb,
+  // before speed/loudnorm so pacing/loudness see the shifted voice
+  // and total length is unchanged; off adds nothing, byte-identical
+  // to the original chain.
+  const pitch = MOTION_VOICE_PITCHES[args.voicePitch ?? 'off'];
   // Optional silence trim: after clarity (cleaned audio fools the
   // threshold less), before speed/loudnorm so the trimmed voice is
   // what gets paced, evened and fitted; off adds nothing,
@@ -1676,7 +1710,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${gate}${trimSilence}${compression}${reverb}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${gate}${trimSilence}${compression}${reverb}${pitch}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -1762,6 +1796,7 @@ export async function renderMotionSequence(args: {
   /** Voice noise-gate preset (default off, as recorded). */
   voiceGate?: MotionVoiceGate;
   voiceReverb?: MotionVoiceReverb;
+  voicePitch?: MotionVoicePitch;
   voiceDelay?: MotionVoiceDelay;
   musicStart?: MotionMusicStart;
   audioFade?: boolean;
@@ -1865,6 +1900,7 @@ export async function renderMotionSequence(args: {
       voiceWarmth: args.voiceWarmth,
       voiceGate: args.voiceGate,
       voiceReverb: args.voiceReverb,
+      voicePitch: args.voicePitch,
       voiceDelay: args.voiceDelay,
       musicStart: args.musicStart,
       audioFade: args.audioFade,
@@ -2010,6 +2046,7 @@ export function motionVideoPlugin(): Plugin {
             voiceWarmth: request.voiceWarmth,
             voiceGate: request.voiceGate,
             voiceReverb: request.voiceReverb,
+            voicePitch: request.voicePitch,
             voiceDelay: request.voiceDelay,
             musicStart: request.musicStart,
             audioFade: request.audioFade,
@@ -2073,6 +2110,7 @@ export function motionVideoPlugin(): Plugin {
             voiceWarmth: audioPath ? request.voiceWarmth : 'off',
             voiceGate: audioPath ? request.voiceGate : 'off',
             voiceReverb: audioPath ? request.voiceReverb : 'off',
+            voicePitch: audioPath ? request.voicePitch : 'off',
             voiceDelay: audioPath ? request.voiceDelay : 'none',
             musicStart: musicPath ? request.musicStart : 'start',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),

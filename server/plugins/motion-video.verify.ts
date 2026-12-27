@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -458,6 +458,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceWarmth: 'studio' },
   { src: '/media/uploads/hero.png', voiceGate: 'studio' },
   { src: '/media/uploads/hero.png', voiceReverb: 'studio' },
+  { src: '/media/uploads/hero.png', voicePitch: 'chipmunk' },
   { src: '/media/uploads/hero.png', voiceDelay: 'later' },
   { src: '/media/uploads/hero.png', musicStart: 'chorus' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
@@ -833,6 +834,35 @@ assert.ok(!reverbOff.includes('aecho='), 'reverb off adds no filter');
 assert.equal(reverbOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'reverb off filter byte-identical to default');
+// Voice pitch: parsed for every preset, asetrate+inverse atempo after
+// reverb and before speed, off adds none (length unchanged).
+for (const voicePitch of ['off', 'lower', 'deep', 'higher'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voicePitch,
+  }).voicePitch, voicePitch);
+}
+const pitchDeep = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceReverb: 'light', voicePitch: 'deep', voiceSpeed: 'fast',
+});
+assert.ok(pitchDeep.includes(
+  'alimiter=limit=0.95,asetrate=35002,aresample=44100,atempo=1.259921,atempo='),
+  pitchDeep);
+const pitchHigher = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voicePitch: 'higher',
+});
+assert.ok(pitchHigher.includes(
+  'aresample=44100,asetrate=49501,aresample=44100,atempo=0.890899,apad'),
+  pitchHigher);
+const pitchOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voicePitch: 'off',
+});
+assert.ok(!pitchOff.includes('asetrate='), 'pitch off adds no filter');
+assert.equal(pitchOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'pitch off filter byte-identical to default');
 // Voice delay: parsed for every preset, adelay on the voice chain
 // after loudnorm and before padding, none adds no filter at all.
 for (const voiceDelay of ['none', 'half', 'one', 'two'] as const) {
@@ -2048,6 +2078,50 @@ try {
     `strong reverb tail louder ${tailLight} -> ${tailStrong}`);
   assert.ok(dryToneStrong > dryToneOff * 0.7 && dryToneStrong < dryToneOff * 1.4,
     `strong reverb keeps tone ${dryToneOff} -> ${dryToneStrong}`);
+  // Real voice pitch render: 2s 440Hz tone on a 3s clip. Goertzel
+  // power at candidate frequencies must peak at 440 (off), ~392
+  // (lower, -2st), ~349 (deep, -4st) and ~494 (higher, +2st), and
+  // the tone must still fill ~2s (length unchanged).
+  const pitchTake = join(dir, 'voice-pitch-take.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi',
+    '-i', 'sine=frequency=440:duration=2', '-af', 'volume=0.5', pitchTake],
+    { stdio: 'ignore' });
+  const goertzel = (file: string, freq: number) => {
+    const pcm = execFileSync(ffmpegBin(), [
+      '-v', 'error', '-i', file, '-vn', '-ac', '1', '-ar', '44100', '-f', 's16le', '-',
+    ], { maxBuffer: 8 * 1024 * 1024 });
+    const w = 2 * Math.PI * freq / 44100; const coeff = 2 * Math.cos(w);
+    let s0 = 0; let s1 = 0; let s2 = 0;
+    for (let i = Math.floor(0.2 * 44100); i < Math.floor(1.8 * 44100); i++) {
+      s0 = pcm.readInt16LE(i * 2) + coeff * s1 - s2; s2 = s1; s1 = s0;
+    }
+    return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2));
+  };
+  const pitchOut = async (
+    voicePitch: 'off' | 'lower' | 'deep' | 'higher', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: pitchTake, voicePitch,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const pitchOffOut = await pitchOut('off', 'voice-pitch-off.mp4');
+  const pitchLowerOut = await pitchOut('lower', 'voice-pitch-lower.mp4');
+  const pitchDeepOut = await pitchOut('deep', 'voice-pitch-deep.mp4');
+  const pitchHigherOut = await pitchOut('higher', 'voice-pitch-higher.mp4');
+  assert.ok(goertzel(pitchOffOut, 440) > goertzel(pitchOffOut, 392) * 3,
+    'pitch off stays at 440Hz');
+  assert.ok(goertzel(pitchLowerOut, 392) > goertzel(pitchLowerOut, 440) * 3,
+    'pitch lower moves 440 -> ~392Hz');
+  assert.ok(goertzel(pitchDeepOut, 349) > goertzel(pitchDeepOut, 440) * 3,
+    'pitch deep moves 440 -> ~349Hz');
+  assert.ok(goertzel(pitchHigherOut, 494) > goertzel(pitchHigherOut, 440) * 3,
+    'pitch higher moves 440 -> ~494Hz');
+  assert.ok(segRms(pitchDeepOut, 1.6, 1.95) > segRms(pitchDeepOut, 2.3, 2.9) * 5 + 10,
+    'pitch deep tone still ends near 2s, length unchanged');
   // Real music-start render: 3s silence then 3s tone as the bed on a
   // 7s clip at full volume. skip5 lands 2s into the tone, so the head
   // sounds, and the 1s remainder aloops so 5.5-6.5s still sounds
