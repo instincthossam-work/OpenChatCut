@@ -303,6 +303,8 @@ export default {
   '强力去齿音': 'Strong de-ess',
   '人声温暖度': 'Voice warmth',
   '人声饱满度': 'Voice body',
+  '人声亮度': 'Voice brightness',
+  '给发闷的人声加上高频空气感，更透亮': 'Adds high-end air to a dull voice so it sounds brighter',
   '给空洞的人声加上中低频厚度，更有胸腔感': 'Fills a hollow voice with low-mid body so it sounds fuller',
   '轻度温暖': 'Light warmth',
   '强力温暖': 'Strong warmth',
