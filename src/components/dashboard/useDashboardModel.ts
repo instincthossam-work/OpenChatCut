@@ -134,6 +134,14 @@ function useProjectRename(onRename: DashboardProps['onRename']): RenameModel {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // Armed project deletion expires on its own (same 5s pattern as the
+  // version/scene/draft/cleanup confirmations) so a forgotten armed
+  // "confirm delete" never lingers on the dashboard.
+  useEffect(() => {
+    if (!confirmId) return;
+    const timer = setTimeout(() => setConfirmId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmId]);
   const start = (project: ProjectMeta) => {
     setEditingId(project.id);
     setDraft(project.name);
