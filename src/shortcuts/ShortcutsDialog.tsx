@@ -7,6 +7,7 @@ import {
   effectiveCatalog, subscribeKeymap, isCustomized, customizedCount,
   setBinding, resetBinding, resetAllBindings, chordFromEvent, findConflicts,
 } from './keymap';
+import { nextResetAllConfirm } from './resetAllConfirm';
 
 interface ShortcutsDialogProps {
   onClose: () => void;
@@ -29,7 +30,16 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   const [, bump] = useState(0);
   const [capturingId, setCapturingId] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  const [armedResetAll, setArmedResetAll] = useState(false);
   useEffect(() => subscribeKeymap(() => bump((n) => n + 1)), []);
+
+  // The reset-all arm expires on its own so a forgotten arm can't wipe every
+  // custom binding on a later stray click.
+  useEffect(() => {
+    if (!armedResetAll) return;
+    const timer = setTimeout(() => setArmedResetAll(false), 5000);
+    return () => clearTimeout(timer);
+  }, [armedResetAll]);
 
   // Escape closes the dialog (only when not mid-capture — capture handles its own Escape).
   useEffect(() => {
@@ -57,7 +67,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   }, [capturingId]);
 
   const catalog = effectiveCatalog();
-  const startCapture = (id: string) => { setPending(null); setCapturingId(id); };
+  const startCapture = (id: string) => { setPending(null); setArmedResetAll(false); setCapturingId(id); };
 
   return (
     <div
@@ -79,9 +89,10 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
           <b style={{ fontSize: 14, flex: 1 }}>{t('键盘快捷键')}</b>
           <span style={{ fontSize: 11, color: theme.textDim }}>{t('点击快捷键可改绑')}</span>
           {customizedCount() > 0 && (
-            <button type="button" onClick={() => { setCapturingId(null); setPending(null); resetAllBindings(); }}
-              style={{ fontSize: 11, color: theme.accent, background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer' }}>
-              {t('全部重置')}
+            <button type="button" title={armedResetAll ? t('确认全部重置') : t('全部重置')}
+              onClick={() => { const next = nextResetAllConfirm(armedResetAll); setArmedResetAll(next.armed); if (next.shouldReset) { setCapturingId(null); setPending(null); resetAllBindings(); } }}
+              style={{ fontSize: 11, color: armedResetAll ? '#e5484d' : theme.accent, background: 'none', border: `0.5px solid ${armedResetAll ? '#e5484d' : theme.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              {armedResetAll ? t('确认全部重置') : t('全部重置')}
             </button>
           )}
           <button type="button" onClick={onClose} title={t('关闭')} style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textDim, padding: 4, display: 'grid' }}>
@@ -105,7 +116,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
             <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 3, background: theme.panelAlt }}>
                         <span style={{ flex: 1, fontSize: 12.5 }}>{actionLabel(a)}</span>
                         {isCustomized(a.id) && !capturing && (
-                          <button type="button" title={t('恢复默认')} onClick={() => resetBinding(a.id)}
+                          <button type="button" title={t('恢复默认')} onClick={() => { setArmedResetAll(false); resetBinding(a.id); }}
                             style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.textDim, padding: 2, display: 'grid' }}>
                             <Icon name="undo" size={13} />
                           </button>
