@@ -475,6 +475,16 @@ export const MOTION_MUSIC_PRESENCES = {
   off: 0, light: 3, strong: 6,
 } as const;
 export type MotionMusicPresence = keyof typeof MOTION_MUSIC_PRESENCES;
+/** Music body presets: peaking EQ lift in dB centred at 400Hz
+ * (Q 0.8), the low-mid band that makes a bed feel full rather than
+ * hollow — warmth's 150Hz shelf adds sub weight but leaves a thin,
+ * phone-recorded loop empty in the middle. light = +3dB,
+ * strong = +6dB. off = as recorded, no filter at all. Runs after
+ * the presence lift, same spot in the chain. */
+export const MOTION_MUSIC_BODIES = {
+  off: 0, light: 3, strong: 6,
+} as const;
+export type MotionMusicBody = keyof typeof MOTION_MUSIC_BODIES;
 /** Music stereo-width presets: crossfeed share blended from the
  * opposite channel, narrowing a wide bed toward the centre so it
  * stops wrapping around the narration on headphones. Centre content
@@ -637,6 +647,8 @@ export interface MotionVideoRequest {
   musicWarmth: MotionMusicWarmth;
   /** Music presence preset (default off, as recorded). */
   musicPresence: MotionMusicPresence;
+  /** Music body preset (default off, as recorded). */
+  musicBody: MotionMusicBody;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -1184,6 +1196,15 @@ export function parseMusicPresence(value: unknown): MotionMusicPresence {
   return presence;
 }
 
+export function parseMusicBody(value: unknown): MotionMusicBody {
+  if (value === undefined || value === null || value === '') return 'off';
+  const body = String(value) as MotionMusicBody;
+  if (!(body in MOTION_MUSIC_BODIES)) {
+    throw new Error(`musicBody must be one of ${Object.keys(MOTION_MUSIC_BODIES).join(', ')}`);
+  }
+  return body;
+}
+
 export function parseMusicWidth(value: unknown): MotionMusicWidth {
   if (value === undefined || value === null || value === '') return 'off';
   const width = String(value) as MotionMusicWidth;
@@ -1637,6 +1658,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicBrightness: parseMusicBrightness(b.musicBrightness),
     musicWarmth: parseMusicWarmth(b.musicWarmth),
     musicPresence: parseMusicPresence(b.musicPresence),
+    musicBody: parseMusicBody(b.musicBody),
     musicWidth: parseMusicWidth(b.musicWidth),
     musicFade: parseMusicFade(b.musicFade),
     musicNormalize: parseMusicNormalize(b.musicNormalize),
@@ -1862,6 +1884,7 @@ export function motionSequenceFilter(args: {
   musicBrightness?: MotionMusicBrightness;
   musicWarmth?: MotionMusicWarmth;
   musicPresence?: MotionMusicPresence;
+  musicBody?: MotionMusicBody;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -2119,6 +2142,12 @@ export function motionSequenceFilter(args: {
     // byte-identical chain.
     const presenceGain = MOTION_MUSIC_PRESENCES[args.musicPresence ?? 'off'];
     const presenceCut = presenceGain === 0 ? '' : `equalizer=f=2500:t=q:w=0.8:g=${presenceGain},`;
+    // Optional body lift (peaking EQ at 400Hz) after the presence
+    // lift, same spot in the chain, so a fuller bed is what gets
+    // levelled, ducked and mixed; off adds nothing, byte-identical
+    // chain.
+    const bodyGain = MOTION_MUSIC_BODIES[args.musicBody ?? 'off'];
+    const bodyCut = bodyGain === 0 ? '' : `equalizer=f=400:t=q:w=0.8:g=${bodyGain},`;
     // Optional stereo narrowing (crossfeed pan) after the tone
     // shaping, same spot in the chain, so the narrowed bed is what
     // gets levelled, ducked and mixed; aformat first so a mono bed
@@ -2156,7 +2185,7 @@ export function motionSequenceFilter(args: {
     const musicDelay = musicDelaySeconds === 0 ? ''
       : `adelay=${Math.round(musicDelaySeconds * 1000)}:all=1,`
         + `atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,`;
-    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${warmthCut}${bassCut}${midCut}${presenceCut}${brightnessCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${warmthCut}${bassCut}${midCut}${presenceCut}${bodyCut}${brightnessCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -2227,6 +2256,7 @@ export async function renderMotionSequence(args: {
   musicBrightness?: MotionMusicBrightness;
   musicWarmth?: MotionMusicWarmth;
   musicPresence?: MotionMusicPresence;
+  musicBody?: MotionMusicBody;
   musicWidth?: MotionMusicWidth;
   musicFade?: MotionMusicFade;
   musicNormalize?: boolean;
@@ -2346,6 +2376,7 @@ export async function renderMotionSequence(args: {
       musicBrightness: args.musicBrightness,
       musicWarmth: args.musicWarmth,
       musicPresence: args.musicPresence,
+      musicBody: args.musicBody,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
@@ -2507,6 +2538,7 @@ export function motionVideoPlugin(): Plugin {
             musicBrightness: request.musicBrightness,
             musicWarmth: request.musicWarmth,
             musicPresence: request.musicPresence,
+            musicBody: request.musicBody,
             musicWidth: request.musicWidth,
             musicFade: request.musicFade,
             musicNormalize: request.musicNormalize,
@@ -2586,6 +2618,7 @@ export function motionVideoPlugin(): Plugin {
             musicBrightness: musicPath ? request.musicBrightness : 'off',
             musicWarmth: musicPath ? request.musicWarmth : 'off',
             musicPresence: musicPath ? request.musicPresence : 'off',
+            musicBody: musicPath ? request.musicBody : 'off',
             musicWidth: musicPath ? request.musicWidth : 'off',
             musicFade: musicPath ? request.musicFade : 'normal',
             musicNormalize: Boolean(musicPath && request.musicNormalize),
