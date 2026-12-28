@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   MOTION_DRAFT_FILE_MAX_BYTES, MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES,
-  clearMotionDraft, deleteNamedMotionDraft,
+  clearMotionDraft, deleteNamedMotionDraft, nextDraftDeleteConfirm,
   emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
@@ -538,5 +538,14 @@ const foreignLibrary = pushMotionDraftLibraryHistory(
 assert.equal(foreignLibrary.past.length, 1, 'foreign start drops unreachable library steps');
 assert.equal(foreignLibrary.future.length, 0, 'new library branch clears redo');
 
+
+// Two-step saved-draft deletion: first click arms, second deletes,
+// clicking another draft moves the confirmation without deleting.
+assert.deepEqual(nextDraftDeleteConfirm(null, 'أولى'),
+  { armedName: 'أولى', shouldDelete: false }, 'first click only arms');
+assert.deepEqual(nextDraftDeleteConfirm('أولى', 'أولى'),
+  { armedName: null, shouldDelete: true }, 'second click deletes');
+assert.deepEqual(nextDraftDeleteConfirm('أولى', 'تانية'),
+  { armedName: 'تانية', shouldDelete: false }, 'other draft re-arms');
 
 console.log('motion-draft.verify: ok');
