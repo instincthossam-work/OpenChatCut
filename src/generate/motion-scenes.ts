@@ -40,6 +40,22 @@ export function removeScene(scenes: MotionSceneDraft[], id: string): MotionScene
   return scenes.filter((s) => s.id !== id);
 }
 
+/**
+ * Two-step scene deletion (same pattern as the media pool): the first
+ * click on a scene's delete button only arms confirmation for that
+ * scene; clicking the same scene again deletes it. Clicking a
+ * different scene's delete button moves the confirmation there
+ * instead of deleting anything, so a stray click never loses a
+ * captioned scene. Undo still covers a confirmed delete.
+ */
+export function nextSceneDeleteConfirm(
+  armedId: string | null, clickedId: string,
+): { armedId: string | null; shouldDelete: boolean } {
+  return armedId === clickedId
+    ? { armedId: null, shouldDelete: true }
+    : { armedId: clickedId, shouldDelete: false };
+}
+
 export function duplicateScene(
   scenes: MotionSceneDraft[], id: string, makeId: () => string,
 ): MotionSceneDraft[] {
