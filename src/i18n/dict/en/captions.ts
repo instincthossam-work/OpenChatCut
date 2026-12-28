@@ -92,6 +92,7 @@ export default {
   '手动字幕': 'Manual captions',
   '（{n} 车道）': ' ({n} lanes)',
   '手动字幕车道': 'Manual caption lane',
+  '手动字幕 {n}': 'Manual captions {n}',
   '新建车道': 'New lane',
   '删除车道': 'Delete lane',
   '新建手动字幕车道后，可在播放头位置添加字幕，不需要先转写或调用 AI。': 'Create a manual caption lane, then add captions at the playhead without transcription or AI.',
