@@ -130,6 +130,22 @@ export async function updateOwnedStyle(
   return next;
 }
 
+/**
+ * Two-step saved-style deletion (same pattern as version/scene/draft and
+ * media-cleanup deletion): deleting a saved style has no undo, so the first
+ * click only arms confirmation for that style and the second click on the
+ * same style deletes. Arming a different style just moves the armed state —
+ * it never deletes the previously armed one.
+ */
+export function nextDeleteOwnedStyleConfirm(
+  armedId: string | null,
+  id: string,
+): { armedId: string | null; shouldDelete: boolean } {
+  return armedId === id
+    ? { armedId: null, shouldDelete: true }
+    : { armedId: id, shouldDelete: false };
+}
+
 export async function deleteOwnedStyle(id: string): Promise<void> {
   try {
     const current = await loadOwnedStyles();
