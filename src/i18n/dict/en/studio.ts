@@ -74,6 +74,7 @@ export default {
   '已保存草稿「{name}」': 'Saved draft “{name}”',
   '已打开草稿「{name}」': 'Opened draft “{name}”',
   '删除草稿「{name}」': 'Delete draft “{name}”',
+  '确认删除草稿「{name}」': 'Confirm deleting draft “{name}”',
   '导出草稿文件': 'Export draft file',
   '导入草稿文件': 'Import draft file',
   '导出草稿「{name}」': 'Export draft “{name}”',
