@@ -20,7 +20,7 @@ assert.deepEqual(ok, {
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
   musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceBody: 'off',
-  voiceBrightness: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicBrightness: 'off', musicWarmth: 'off', musicPresence: 'off', musicBody: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
+  voiceBrightness: 'off', voiceSoftness: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicBrightness: 'off', musicWarmth: 'off', musicPresence: 'off', musicBody: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -459,6 +459,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', voiceWarmth: 'studio' },
   { src: '/media/uploads/hero.png', voiceBody: 'full' },
   { src: '/media/uploads/hero.png', voiceBrightness: 'sparkly' },
+  { src: '/media/uploads/hero.png', voiceSoftness: 'muffled' },
   { src: '/media/uploads/hero.png', voiceGate: 'studio' },
   { src: '/media/uploads/hero.png', voiceReverb: 'studio' },
   { src: '/media/uploads/hero.png', voicePitch: 'chipmunk' },
@@ -849,6 +850,34 @@ assert.ok(!vBrightOff.includes('treble='), 'voice brightness off adds no filter'
 assert.equal(vBrightOff, motionSequenceFilter({
   scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
 }), 'voice brightness off filter byte-identical to default');
+// Voice softness: parsed for every preset, lowpass after brightness
+// and before the gate, off adds no filter.
+for (const voiceSoftness of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', audioSrc: '/media/uploads/voice.mp3', voiceSoftness,
+  }).voiceSoftness, voiceSoftness);
+}
+const vSoftStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceBrightness: 'strong', voiceSoftness: 'strong', voiceGate: 'light',
+});
+assert.ok(vSoftStrong.includes(
+  'treble=g=6:f=8000:w=0.5,lowpass=f=6000,agate='),
+  vSoftStrong);
+const vSoftLight = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceSoftness: 'light',
+});
+assert.ok(vSoftLight.includes('aresample=44100,lowpass=f=9000,apad'),
+  vSoftLight);
+const vSoftOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, voiceSoftness: 'off',
+});
+assert.ok(!vSoftOff.includes('lowpass'), 'voice softness off adds no filter');
+assert.equal(vSoftOff, motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16', hasAudio: true,
+}), 'voice softness off filter byte-identical to default');
 // Voice noise gate: parsed for every preset, agate after warmth
 // and before trim/compression, off adds no filter.
 for (const voiceGate of ['off', 'light', 'strong'] as const) {
@@ -2522,6 +2551,38 @@ try {
     `strong voice brightness lifts 10kHz further ${vBrightBandLight} -> ${vBrightBandStrong}`);
   assert.ok(bandRms(vBrightStrongOut, 1000, 200) > bandRms(vBrightOffOut, 1000, 200) * 0.8,
     'speech band survives strong brightness');
+  // Real voice softness render: harsh take = 12000Hz brittle band +
+  // 1000Hz speech band on a 3s clip. Light must cut the 12kHz band,
+  // strong much harder, and the 1kHz band survives.
+  const harshTake = join(dir, 'voice-harsh.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=12000:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=1000:duration=3',
+    '-filter_complex', '[0:a]volume=0.3[a];[1:a]volume=0.5[b];[a][b]amix=inputs=2:normalize=0[out]',
+    '-map', '[out]', harshTake], { stdio: 'ignore' });
+  const vSoftOut = async (
+    voiceSoftness: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: harshTake, voiceSoftness,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const vSoftOffOut = await vSoftOut('off', 'voice-softness-off.mp4');
+  const vSoftLightOut = await vSoftOut('light', 'voice-softness-light.mp4');
+  const vSoftStrongOut = await vSoftOut('strong', 'voice-softness-strong.mp4');
+  const vSoftBandRaw = bandRms(vSoftOffOut, 12000, 1000);
+  const vSoftBandLight = bandRms(vSoftLightOut, 12000, 1000);
+  const vSoftBandStrong = bandRms(vSoftStrongOut, 12000, 1000);
+  assert.ok(vSoftBandLight < vSoftBandRaw * 0.8,
+    `light voice softness cuts 12kHz ${vSoftBandRaw} -> ${vSoftBandLight}`);
+  assert.ok(vSoftBandStrong < vSoftBandLight * 0.8,
+    `strong voice softness cuts 12kHz further ${vSoftBandLight} -> ${vSoftBandStrong}`);
+  assert.ok(bandRms(vSoftStrongOut, 1000, 200) > bandRms(vSoftOffOut, 1000, 200) * 0.8,
+    'speech band survives strong softness');
   // Real voice noise-gate render: 3s loud 1kHz tone (speech) then
   // 3s of the same tone 28dB down (room noise in a pause) on a 6s
   // clip. Light must cut the quiet RMS to under a third, strong

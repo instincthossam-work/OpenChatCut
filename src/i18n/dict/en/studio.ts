@@ -304,6 +304,8 @@ export default {
   '人声温暖度': 'Voice warmth',
   '人声饱满度': 'Voice body',
   '人声亮度': 'Voice brightness',
+  '人声柔和度': 'Voice softness',
+  '去掉人声刺耳的高频，听起来更顺耳不刮耳朵': 'Takes the harsh top end off the voice so it sounds smoother',
   '给发闷的人声加上高频空气感，更透亮': 'Adds high-end air to a dull voice so it sounds brighter',
   '给空洞的人声加上中低频厚度，更有胸腔感': 'Fills a hollow voice with low-mid body so it sounds fuller',
   '轻度温暖': 'Light warmth',
