@@ -11,6 +11,7 @@ import {
   setReviewResolved,
   type ReviewComment,
 } from './reviewModel';
+import { nextReviewCommentDeleteConfirm } from './reviewCommentDeleteConfirm';
 import { loadReviewComments, saveReviewComments } from './reviewStore';
 
 interface ReviewCommentsButtonProps {
@@ -116,6 +117,17 @@ function ReviewPanel(props: ReviewPanelProps) {
   const [text, setText] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [reply, setReply] = useState('');
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = window.setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [armedDeleteId]);
+  const deleteComment = (commentId: string) => {
+    const next = nextReviewCommentDeleteConfirm(armedDeleteId, commentId);
+    setArmedDeleteId(next.armedId);
+    if (next.shouldDelete) void props.commit(removeReviewComment(props.comments, commentId));
+  };
   const [position, setPosition] = useState({ left: 8, top: 8 });
   const visible = useMemo(
     () => [...props.comments].sort((a, b) => Number(a.resolved) - Number(b.resolved) || b.createdAt - a.createdAt),
@@ -159,7 +171,8 @@ function ReviewPanel(props: ReviewPanelProps) {
       <PanelHeader onClose={props.onClose} />
       <AddCommentForm text={text} setText={setText} busy={props.busy} onAdd={addComment} />
       <CommentList {...props} comments={visible} replyingTo={replyingTo} reply={reply}
-        setReply={setReply} setReplyingTo={setReplyingTo} addReply={addReply} />
+        setReply={setReply} setReplyingTo={setReplyingTo} addReply={addReply}
+        armedDeleteId={armedDeleteId} deleteComment={deleteComment} />
       {props.error && <div role="alert" style={errorRow}>{props.error}</div>}
     </div>
   );
@@ -206,6 +219,8 @@ interface CommentListProps extends ReviewPanelProps {
   setReply: (value: string) => void;
   setReplyingTo: (value: string | null) => void;
   addReply: (commentId: string) => Promise<void>;
+  armedDeleteId: string | null;
+  deleteComment: (commentId: string) => void;
 }
 
 function CommentList(props: CommentListProps) {
@@ -241,10 +256,17 @@ function CommentCard({ comment, ...props }: CommentListProps & { comment: Review
           {comment.resolved ? t('重新打开') : t('解决')}
         </button>
         <span style={{ flex: 1 }} />
-        <button type="button" disabled={props.busy} title={t('删除评论')}
-          onClick={() => void props.commit(removeReviewComment(props.comments, comment.id))} style={iconButton}>
-          <Icon name="trash" size={12} />
-        </button>
+        {props.armedDeleteId === comment.id ? (
+          <button type="button" disabled={props.busy} title={t('确认删除')}
+            onClick={() => props.deleteComment(comment.id)} style={armedDeleteButton}>
+            {t('确认删除')}
+          </button>
+        ) : (
+          <button type="button" disabled={props.busy} title={t('删除评论')}
+            onClick={() => props.deleteComment(comment.id)} style={iconButton}>
+            <Icon name="trash" size={12} />
+          </button>
+        )}
       </div>
     </article>
   );
@@ -298,6 +320,10 @@ const textarea: CSSProperties = {
 const primaryButton: CSSProperties = {
   border: 'none', borderRadius: 4, padding: '5px 9px', background: theme.accent,
   color: theme.onAccent, fontSize: 11, fontWeight: 600, cursor: 'pointer',
+};
+const armedDeleteButton: CSSProperties = {
+  border: `0.5px solid ${theme.danger}`, borderRadius: 4, padding: '3px 7px',
+  background: 'transparent', color: theme.danger, fontSize: 10, fontWeight: 600, cursor: 'pointer',
 };
 const smallButton: CSSProperties = {
   border: `0.5px solid ${theme.border}`, borderRadius: 4, padding: '3px 7px',
