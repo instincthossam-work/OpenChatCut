@@ -1707,6 +1707,8 @@ button, input, select { font: inherit; }
 .cc-cap-btn.primary { background:var(--cc-accent-deep); border-color:var(--cc-accent-deep); color:var(--cc-on-accent); }
 .cc-cap-btn.sm { min-height:26px; padding:3px 8px; font-size:11px; }
 .cc-cap-btn.ghost { background:transparent; color:var(--cc-text-dim); }
+.cc-cap-btn.danger { background:transparent; color:var(--cc-danger); border-color:var(--cc-danger); font-weight:600; }
+.cc-cap-btn.danger:hover:not(:disabled) { color:var(--cc-danger); border-color:var(--cc-danger); background:color-mix(in srgb, var(--cc-danger) 12%, transparent); }
 .cc-cap-body > .cc-cap-btn { align-self:flex-start; margin:8px 0; }
 .cc-cap-styles {
   display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:3px;

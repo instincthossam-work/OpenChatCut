@@ -7,7 +7,15 @@ import {
   appendManualCue, appendManualLane, isManualCaptionEntry,
   removeManualCue, removeManualLane, updateManualCue,
 } from './manualCaptions';
+import { nextManualLaneDeleteConfirm } from './manualLaneDeleteConfirm';
 import type { CaptionsData, CaptionSourceEntry } from './types';
+
+/** Lane labels are stored as `手动字幕 N` at creation; show them localized. */
+function manualLaneLabel(label: string | undefined, t: ReturnType<typeof useT>): string {
+  const match = label?.match(/^手动字幕 (\d+)$/);
+  if (match) return t('手动字幕 {n}', { n: match[1] });
+  return label ?? t('手动字幕车道');
+}
 
 interface Props {
   captions: CaptionsData;
@@ -55,14 +63,27 @@ interface LanePanelProps extends Omit<Props, 'items'> {
 function ManualLanePanel(props: LanePanelProps) {
   const { captions, lanes, lane, laneId, setLaneId, addLane, onUpdate, getPlayheadMs, onSeekMs } = props;
   const t = useT();
+  const [armedDeleteLaneId, setArmedDeleteLaneId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteLaneId) return;
+    const timer = window.setTimeout(() => setArmedDeleteLaneId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [armedDeleteLaneId]);
+  const deleteLane = () => {
+    if (!lane) return;
+    const next = nextManualLaneDeleteConfirm(armedDeleteLaneId, lane.id);
+    setArmedDeleteLaneId(next.armedId);
+    if (next.shouldDelete) onUpdate(removeManualLane(captions, lane.id));
+  };
+  const armed = lane != null && armedDeleteLaneId === lane.id;
   return (
     <div className="cc-cap-bilingual-body">
       <div className="cc-cap-manual-toolbar">
-        {lanes.length > 0 && <select className="cc-cap-select" value={laneId} onChange={(event) => setLaneId(event.target.value)}>
-          {lanes.map((entry) => <option key={entry.id} value={entry.id}>{entry.label ?? t('手动字幕车道')}</option>)}
+        {lanes.length > 0 && <select className="cc-cap-select" value={laneId} onChange={(event) => { setArmedDeleteLaneId(null); setLaneId(event.target.value); }}>
+          {lanes.map((entry) => <option key={entry.id} value={entry.id}>{manualLaneLabel(entry.label, t)}</option>)}
         </select>}
         <button type="button" className="cc-cap-btn sm" onClick={addLane}>{t('新建车道')}</button>
-        {lane && <button type="button" className="cc-cap-btn sm ghost" onClick={() => onUpdate(removeManualLane(captions, lane.id))}>{t('删除车道')}</button>}
+        {lane && <button type="button" className={`cc-cap-btn sm ${armed ? 'danger' : 'ghost'}`} onClick={deleteLane}>{armed ? t('确认删除') : t('删除车道')}</button>}
       </div>
       {!lane && <p className="cc-cap-hint">{t('新建手动字幕车道后，可在播放头位置添加字幕，不需要先转写或调用 AI。')}</p>}
       {lane && <ManualCueList key={lane.id} {...{ captions, lane, onUpdate, getPlayheadMs, onSeekMs }} />}
