@@ -94,6 +94,8 @@ export type MotionMusicBrightness = 'off' | 'light' | 'strong';
 export type MotionMusicWarmth = 'off' | 'light' | 'strong';
 /** Music presence (off = as recorded; 2.5kHz lift brings a buried bed forward). */
 export type MotionMusicPresence = 'off' | 'light' | 'strong';
+/** Music body (off = as recorded; 400Hz lift fills a hollow bed). */
+export type MotionMusicBody = 'off' | 'light' | 'strong';
 /** Music stereo width (off = as recorded; crossfeed narrows a wide bed). */
 export type MotionMusicWidth = 'off' | 'light' | 'strong';
 /** Music fade (normal = original 1s; none = hard start/stop). */
@@ -171,6 +173,7 @@ export interface SubmitMotionVideoArgs {
   musicBrightness?: MotionMusicBrightness;
   musicWarmth?: MotionMusicWarmth;
   musicPresence?: MotionMusicPresence;
+  musicBody?: MotionMusicBody;
   /** Music stereo-width preset (off = as recorded). */
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (normal = original 1s fade). */
@@ -290,6 +293,7 @@ export async function submitMotionVideo(
       musicBrightness: args.musicBrightness,
       musicWarmth: args.musicWarmth,
       musicPresence: args.musicPresence,
+      musicBody: args.musicBody,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
