@@ -2,12 +2,12 @@
  * Placement for the review comments panel when it is opened from the toolbar
  * rather than from a click on the timeline.
  *
- * The panel used to be an absolutely positioned popover anchored with a
- * physical `right: 0`. In Arabic the toolbar button sits near the left edge, so
- * the panel rendered at a negative x and most of it was off-screen: the user
- * could see an edge of it and nothing else. Placement is now computed against
- * the button and clamped inside the viewport, so the panel is always fully
- * reachable whichever direction the interface runs in.
+ * The panel used to be an absolutely positioned popover anchored to one
+ * physical edge of its container. In Arabic the toolbar button sits near the
+ * opposite edge, so the panel rendered at a negative x and most of it was
+ * off-screen: the user could see an edge of it and nothing else. Placement is
+ * now computed against the button and clamped inside the viewport, so the panel
+ * is always fully reachable whichever direction the interface runs in.
  */
 export interface PanelPlacement {
   anchorLeft: number;

@@ -136,9 +136,9 @@ function ReviewPanel(props: ReviewPanelProps) {
   );
 
   // Opened from the toolbar there is no click target, and the old popover
-  // anchored itself with a physical right: 0 - in Arabic that put it at
-  // x = -274 in a 1600px window, nearly all of it off-screen. Place it against
-  // the button and clamp it inside the viewport instead.
+  // anchored itself to a physical edge of the button box. In Arabic that put it
+  // at x = -274 in a 1600px window, nearly all of it off-screen. Place it
+  // against the button and clamp it inside the viewport instead.
   const [toolbarPlacement, setToolbarPlacement] = useState<{ left: number; top: number } | null>(null);
   useLayoutEffect(() => {
     if (props.target || !panelRef.current) { setToolbarPlacement(null); return; }
