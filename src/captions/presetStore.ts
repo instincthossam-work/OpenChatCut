@@ -52,6 +52,20 @@ export async function saveCaptionPreset(preset: CaptionPreset): Promise<void> {
   });
 }
 
+/**
+ * Two-step saved-preset deletion (same pattern as owned styles / versions /
+ * scenes): first click arms this preset, a second click on the same preset
+ * deletes, arming another preset moves the arm without deleting the first.
+ */
+export function nextDeleteCaptionPresetConfirm(
+  armedId: string | null,
+  id: string,
+): { armedId: string | null; shouldDelete: boolean } {
+  return armedId === id
+    ? { armedId: null, shouldDelete: true }
+    : { armedId: id, shouldDelete: false };
+}
+
 export async function deleteCaptionPreset(id: string): Promise<void> {
   if (!hasIdb()) { memory.delete(id); return; }
   const db = await openDb();
