@@ -453,6 +453,7 @@ export default {
   '已选 {n} 个 · {size}': '{n} selected · {size}',
   '删除中…': 'Deleting…',
   '删除所选': 'Delete selected',
+  '确认删除所选文件': 'Confirm deleting selected files',
   // External Agent Access Guide (McpGuide)
   '外部 Agent 接入 (MCP)': 'External agents (MCP)',
   'Streamable HTTP · 与内置 Agent 共享编辑工具': 'Streamable HTTP · shares the editing tools with the built-in Agent',
