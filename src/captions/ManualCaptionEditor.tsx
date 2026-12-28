@@ -8,6 +8,7 @@ import {
   removeManualCue, removeManualLane, updateManualCue,
 } from './manualCaptions';
 import { nextManualLaneDeleteConfirm } from './manualLaneDeleteConfirm';
+import { nextManualCueDeleteConfirm } from './manualCueDeleteConfirm';
 import type { CaptionsData, CaptionSourceEntry } from './types';
 
 /** Lane labels are stored as `手动字幕 N` at creation; show them localized. */
@@ -94,6 +95,12 @@ function ManualLanePanel(props: LanePanelProps) {
 function ManualCueList({ captions, lane, onUpdate, getPlayheadMs, onSeekMs }: Omit<Props, 'items'> & { lane: CaptionSourceEntry }) {
   const t = useT();
   const [text, setText] = useState('');
+  const [armedDeleteCueId, setArmedDeleteCueId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteCueId) return;
+    const timer = window.setTimeout(() => setArmedDeleteCueId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [armedDeleteCueId]);
   const [start, setStart] = useState(() => ((getPlayheadMs?.() ?? 0) / 1000).toFixed(1));
   const [duration, setDuration] = useState('3.0');
   const add = () => {
@@ -114,13 +121,22 @@ function ManualCueList({ captions, lane, onUpdate, getPlayheadMs, onSeekMs }: Om
         <button type="button" className="cc-cap-btn primary sm" disabled={!text.trim()} onClick={add}>{t('添加字幕')}</button>
       </div>
       <div className="cc-cap-manual-list">
-        {(lane.words ?? []).map((cue, index) => <ManualCueRow key={cue.id ?? `${lane.id}_${cue.start}_${cue.end}_${index}`} {...{ captions, lane, cue, index, onUpdate, onSeekMs }} />)}
+        {(lane.words ?? []).map((cue, index) => {
+          const cueKey = cue.id ?? `${lane.id}_${cue.start}_${cue.end}_${index}`;
+          return <ManualCueRow key={cueKey} {...{ captions, lane, cue, index, onUpdate, onSeekMs }}
+            deleteArmed={armedDeleteCueId === cueKey}
+            onDelete={() => {
+              const next = nextManualCueDeleteConfirm(armedDeleteCueId, cueKey);
+              setArmedDeleteCueId(next.armedId);
+              if (next.shouldDelete) onUpdate(removeManualCue(captions, lane.id, index));
+            }} />;
+        })}
       </div>
     </div>
   );
 }
 
-function ManualCueRow({ captions, lane, cue, index, onUpdate, onSeekMs }: Omit<Props, 'items' | 'getPlayheadMs'> & { lane: CaptionSourceEntry; cue: TranscriptWord; index: number }) {
+function ManualCueRow({ captions, lane, cue, index, onUpdate, onSeekMs, deleteArmed, onDelete }: Omit<Props, 'items' | 'getPlayheadMs'> & { lane: CaptionSourceEntry; cue: TranscriptWord; index: number; deleteArmed: boolean; onDelete: () => void }) {
   const t = useT();
   const [text, setText] = useState(cue.text);
   const [start, setStart] = useState((cue.start / 1000).toFixed(1));
@@ -136,7 +152,7 @@ function ManualCueRow({ captions, lane, cue, index, onUpdate, onSeekMs }: Omit<P
       <input className="cc-cap-input cc-cap-manual-text" dir="auto" aria-label={t('字幕文字')} value={text} onChange={(event) => setText(event.target.value)} />
       <div className="cc-cap-manual-actions">
         <button type="button" className="cc-cap-btn sm" onClick={save}>{t('保存')}</button>
-        <button type="button" className="cc-cap-btn sm ghost" onClick={() => onUpdate(removeManualCue(captions, lane.id, index))}>{t('删除')}</button>
+        <button type="button" className={`cc-cap-btn sm ${deleteArmed ? 'danger' : 'ghost'}`} onClick={onDelete}>{deleteArmed ? t('确认删除') : t('删除')}</button>
       </div>
     </div>
   );
