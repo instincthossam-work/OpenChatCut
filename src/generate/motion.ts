@@ -72,6 +72,8 @@ export type MotionVoiceDenoise = 'off' | 'light' | 'strong';
 export type MotionVoiceDeess = 'off' | 'light' | 'strong';
 /** Voice warmth (off = as recorded; bass shelf adds low-end body). */
 export type MotionVoiceWarmth = 'off' | 'light' | 'strong';
+/** Voice body (off = as recorded; 400Hz lift fills a hollow voice). */
+export type MotionVoiceBody = 'off' | 'light' | 'strong';
 /** Voice noise gate (off = as recorded; ducks room noise in pauses). */
 export type MotionVoiceGate = 'off' | 'light' | 'strong';
 /** Voice reverb (off = as recorded; small-room space for dry narration). */
@@ -154,6 +156,7 @@ export interface SubmitMotionVideoArgs {
   voiceDeess?: MotionVoiceDeess;
   /** Voice warmth preset (off = as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
+  voiceBody?: MotionVoiceBody;
   /** Voice noise-gate preset (off = as recorded). */
   voiceGate?: MotionVoiceGate;
   /** Voice reverb preset (off = as recorded). */
@@ -282,6 +285,7 @@ export async function submitMotionVideo(
       voiceDenoise: args.voiceDenoise,
       voiceDeess: args.voiceDeess,
       voiceWarmth: args.voiceWarmth,
+      voiceBody: args.voiceBody,
       voiceGate: args.voiceGate,
       voiceReverb: args.voiceReverb,
       voicePitch: args.voicePitch,
