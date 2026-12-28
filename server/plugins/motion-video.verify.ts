@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicBrightness: 'off', musicWarmth: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicBrightness: 'off', musicWarmth: 'off', musicPresence: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -466,6 +466,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicMid: 'scooped' },
   { src: '/media/uploads/hero.png', musicBrightness: 'sparkly' },
   { src: '/media/uploads/hero.png', musicWarmth: 'boomy' },
+  { src: '/media/uploads/hero.png', musicPresence: 'forward' },
   { src: '/media/uploads/hero.png', musicWidth: 'wide' },
   { src: '/media/uploads/hero.png', musicFade: 'slow' },
   { src: '/media/uploads/hero.png', musicNormalize: 'yes' },
@@ -1061,6 +1062,34 @@ const warmOff = motionSequenceFilter({
 });
 assert.ok(!warmOff.includes('bass='), 'warmth off adds no filter');
 assert.equal(warmOff, musOnly, 'warmth off filter byte-identical to default');
+// Music presence: parsed for every preset, peaking lift lands on
+// the music chain after the voice-space dip and before gain/fades
+// (also with a skipped intro and under ducking), off adds nothing.
+for (const musicPresence of ['off', 'light', 'strong'] as const) {
+  assert.equal(parseMotionVideoRequest({
+    src: '/media/uploads/a.png', musicSrc: '/media/uploads/bed.mp3', musicPresence,
+  }).musicPresence, musicPresence);
+}
+const presStrong = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicPresence: 'strong', musicMid: 'strong', musicDucking: true,
+});
+assert.ok(presStrong.includes(
+  'equalizer=f=2500:t=q:w=0.8:g=-8,equalizer=f=2500:t=q:w=0.8:g=6,volume=0.150,afade=t=in'),
+  presStrong);
+assert.ok(presStrong.includes('sidechaincompress'), 'presence works under ducking');
+const presSkip = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicStart: 'skip5', musicPresence: 'light',
+});
+assert.ok(presSkip.includes('aloop=loop=-1:size=2147483647,apad,atrim=0:4.000,asetpts=N/SR/TB,equalizer=f=2500:t=q:w=0.8:g=3,volume='),
+  presSkip);
+const presOff = motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: false, hasMusic: true, musicPresence: 'off',
+});
+assert.ok(!presOff.includes('equalizer='), 'presence off adds no filter');
+assert.equal(presOff, musOnly, 'presence off filter byte-identical to default');
 // Music stereo width: parsed for every preset, crossfeed pan lands on
 // the music chain after the tone shaping and before gain/fades (also
 // with a skipped intro and under ducking), off adds no filter at all.
@@ -2646,6 +2675,38 @@ try {
     `strong warmth lifts 100Hz further ${musWarmBandLight} -> ${musWarmBandStrong}`);
   assert.ok(bandRms(musWarmStrongOut, 500, 100) > bandRms(musWarmOffOut, 500, 100) * 0.8,
     'music top survives strong warmth');
+  // Real music presence render: buried bed = 2500Hz presence band +
+  // 500Hz body on a 3s clip at full volume. Light must lift the
+  // 2500Hz band, strong much harder, and the 500Hz body survives.
+  const musPresBed = join(dir, 'music-presence.wav');
+  execFileSync(ffmpegBin(), ['-y',
+    '-f', 'lavfi', '-i', 'sine=frequency=2500:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=500:duration=3',
+    '-filter_complex', '[0:a]volume=0.3[a];[1:a]volume=0.5[b];[a][b]amix=inputs=2:normalize=0[out]',
+    '-map', '[out]', musPresBed], { stdio: 'ignore' });
+  const musPresOut = async (
+    musicPresence: 'off' | 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      musicPath: musPresBed, musicVolume: 1, musicPresence,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const musPresOffOut = await musPresOut('off', 'music-presence-off.mp4');
+  const musPresLightOut = await musPresOut('light', 'music-presence-light.mp4');
+  const musPresStrongOut = await musPresOut('strong', 'music-presence-strong.mp4');
+  const musPresBandRaw = bandRms(musPresOffOut, 2500, 400);
+  const musPresBandLight = bandRms(musPresLightOut, 2500, 400);
+  const musPresBandStrong = bandRms(musPresStrongOut, 2500, 400);
+  assert.ok(musPresBandLight > musPresBandRaw * 1.2,
+    `light presence lifts 2500Hz ${musPresBandRaw} -> ${musPresBandLight}`);
+  assert.ok(musPresBandStrong > musPresBandLight * 1.2,
+    `strong presence lifts 2500Hz further ${musPresBandLight} -> ${musPresBandStrong}`);
+  assert.ok(bandRms(musPresStrongOut, 500, 100) > bandRms(musPresOffOut, 500, 100) * 0.8,
+    'music body survives strong presence');
   // Real music stereo-width render: a hard-left 500Hz bed on a 3s
   // clip at full volume. Light must shrink the side (L-R) signal,
   // strong much harder, and the mono body must survive both (centre
