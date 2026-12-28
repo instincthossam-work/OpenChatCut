@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { Icon } from './icons';
 import { TopBarIconButton } from './TopBarIconButton';
-import { listExportHistory, clearExportHistory, type ExportRecord } from '../persist/exportHistoryStore';
+import { listExportHistory, clearExportHistory, nextClearExportHistoryConfirm, type ExportRecord } from '../persist/exportHistoryStore';
 import { t, useT } from '../i18n/locale';
 
 // Export history. Self-contained: renders its own topbar trigger
@@ -38,6 +38,16 @@ export function ExportHistory() {
   const [open, setOpen] = useState(false);
   const [records, setRecords] = useState<ExportRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  // Armed confirmation expires on its own (same 5s as the studio pattern),
+  // and never survives closing/reopening the popover.
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = setTimeout(() => setConfirmClear(false), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmClear]);
+  useEffect(() => { if (!open) setConfirmClear(false); }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -48,6 +58,9 @@ export function ExportHistory() {
   }, [open]);
 
   const handleClear = async () => {
+    const next = nextClearExportHistoryConfirm(confirmClear);
+    setConfirmClear(next.armed);
+    if (!next.shouldClear) return;
     await clearExportHistory();
     setRecords([]);
   };
@@ -93,8 +106,10 @@ export function ExportHistory() {
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '12px 16px', borderTop: `0.5px solid ${theme.border}` }}>
-              <button onClick={handleClear} disabled={records.length === 0} style={{ ...ghostBtn, opacity: records.length === 0 ? 0.4 : 1, cursor: records.length === 0 ? 'default' : 'pointer' }}>
-                {t('清空历史')}
+              <button onClick={handleClear} disabled={records.length === 0}
+                aria-label={confirmClear ? t('确认清空历史') : t('清空历史')}
+                style={{ ...ghostBtn, opacity: records.length === 0 ? 0.4 : 1, cursor: records.length === 0 ? 'default' : 'pointer' }}>
+                {confirmClear ? t('确认清空历史') : t('清空历史')}
               </button>
             </div>
           </div>
