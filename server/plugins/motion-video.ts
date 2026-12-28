@@ -443,6 +443,17 @@ export const MOTION_MUSIC_MIDS = {
   off: 0, light: -4, strong: -8,
 } as const;
 export type MotionMusicMid = keyof typeof MOTION_MUSIC_MIDS;
+/** Music brightness presets: treble shelf at 6kHz lifts a dull,
+ * muffled bed (old MP3, lo-fi loop) so it sparkles again under the
+ * narration. light = +3dB, strong = +6dB. off = as recorded, no
+ * filter at all. Runs before the softness lowpass, so softness can
+ * still tame the top end if both are on. */
+export const MOTION_MUSIC_BRIGHTNESSES = {
+  off: '',
+  light: 'treble=g=3:f=6000:w=0.5,',
+  strong: 'treble=g=6:f=6000:w=0.5,',
+} as const;
+export type MotionMusicBrightness = keyof typeof MOTION_MUSIC_BRIGHTNESSES;
 /** Music stereo-width presets: crossfeed share blended from the
  * opposite channel, narrowing a wide bed toward the centre so it
  * stops wrapping around the narration on headphones. Centre content
@@ -599,6 +610,8 @@ export interface MotionVideoRequest {
   musicBass: MotionMusicBass;
   /** Music voice-space (mid dip) preset (default off, as recorded). */
   musicMid: MotionMusicMid;
+  /** Music brightness preset (default off, as recorded). */
+  musicBrightness: MotionMusicBrightness;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -1119,6 +1132,15 @@ export function parseMusicMid(value: unknown): MotionMusicMid {
   return mid;
 }
 
+export function parseMusicBrightness(value: unknown): MotionMusicBrightness {
+  if (value === undefined || value === null || value === '') return 'off';
+  const brightness = String(value) as MotionMusicBrightness;
+  if (!(brightness in MOTION_MUSIC_BRIGHTNESSES)) {
+    throw new Error(`musicBrightness must be one of ${Object.keys(MOTION_MUSIC_BRIGHTNESSES).join(', ')}`);
+  }
+  return brightness;
+}
+
 export function parseMusicWidth(value: unknown): MotionMusicWidth {
   if (value === undefined || value === null || value === '') return 'off';
   const width = String(value) as MotionMusicWidth;
@@ -1569,6 +1591,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicSoftness: parseMusicSoftness(b.musicSoftness),
     musicBass: parseMusicBass(b.musicBass),
     musicMid: parseMusicMid(b.musicMid),
+    musicBrightness: parseMusicBrightness(b.musicBrightness),
     musicWidth: parseMusicWidth(b.musicWidth),
     musicFade: parseMusicFade(b.musicFade),
     musicNormalize: parseMusicNormalize(b.musicNormalize),
@@ -1791,6 +1814,7 @@ export function motionSequenceFilter(args: {
   musicBass?: MotionMusicBass;
   /** Music voice-space (mid dip) preset (default off, as recorded). */
   musicMid?: MotionMusicMid;
+  musicBrightness?: MotionMusicBrightness;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -2032,6 +2056,11 @@ export function motionSequenceFilter(args: {
     // what gets levelled, ducked and mixed; off adds nothing.
     const midGain = MOTION_MUSIC_MIDS[args.musicMid ?? 'off'];
     const midCut = midGain === 0 ? '' : `equalizer=f=2500:t=q:w=0.8:g=${midGain},`;
+    // Optional brightness (treble shelf) before the softness
+    // lowpass, same spot in the chain, so a lifted bed is what gets
+    // levelled, ducked and mixed, and softness can still tame it;
+    // off adds nothing, byte-identical chain.
+    const brightnessCut = MOTION_MUSIC_BRIGHTNESSES[args.musicBrightness ?? 'off'];
     // Optional stereo narrowing (crossfeed pan) after the tone
     // shaping, same spot in the chain, so the narrowed bed is what
     // gets levelled, ducked and mixed; aformat first so a mono bed
@@ -2069,7 +2098,7 @@ export function motionSequenceFilter(args: {
     const musicDelay = musicDelaySeconds === 0 ? ''
       : `adelay=${Math.round(musicDelaySeconds * 1000)}:all=1,`
         + `atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,`;
-    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${brightnessCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -2137,6 +2166,7 @@ export async function renderMotionSequence(args: {
   musicSoftness?: MotionMusicSoftness;
   musicBass?: MotionMusicBass;
   musicMid?: MotionMusicMid;
+  musicBrightness?: MotionMusicBrightness;
   musicWidth?: MotionMusicWidth;
   musicFade?: MotionMusicFade;
   musicNormalize?: boolean;
@@ -2253,6 +2283,7 @@ export async function renderMotionSequence(args: {
       musicSoftness: args.musicSoftness,
       musicBass: args.musicBass,
       musicMid: args.musicMid,
+      musicBrightness: args.musicBrightness,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
@@ -2411,6 +2442,7 @@ export function motionVideoPlugin(): Plugin {
             musicSoftness: request.musicSoftness,
             musicBass: request.musicBass,
             musicMid: request.musicMid,
+            musicBrightness: request.musicBrightness,
             musicWidth: request.musicWidth,
             musicFade: request.musicFade,
             musicNormalize: request.musicNormalize,
@@ -2487,6 +2519,7 @@ export function motionVideoPlugin(): Plugin {
             musicSoftness: musicPath ? request.musicSoftness : 'off',
             musicBass: musicPath ? request.musicBass : 'off',
             musicMid: musicPath ? request.musicMid : 'off',
+            musicBrightness: musicPath ? request.musicBrightness : 'off',
             musicWidth: musicPath ? request.musicWidth : 'off',
             musicFade: musicPath ? request.musicFade : 'normal',
             musicNormalize: Boolean(musicPath && request.musicNormalize),
