@@ -9,6 +9,7 @@ import { loadCustomSkills, saveCustomSkill, deleteCustomSkill } from '../persist
 import type { CustomSkill } from '../persist/skillStore';
 import type { SkillDefinition } from '../agent/skills/skill-types';
 import { theme } from '../theme';
+import { nextSkillDeleteConfirm } from './skillDeleteConfirm';
 
 const BUILTIN_IDS = new Set(['long-video-to-shorts', 'multi-clips-to-reels', 'ai-cinematic-short-film', 'product-ad-video-script', 'explainer-video', 'motion-graphic-placement', 'storyboard-shot-breakdown', 'video-thumbnail-generator', 'skill-creator']);
 
@@ -27,6 +28,12 @@ export function SkillsTabPanel({
   useEffect(() => {
     loadCustomSkills().then((list) => { setCustomSkills(list); bumpCustom((n) => n + 1); });
   }, []);
+  // A forgotten delete arm expires on its own so it can't delete later.
+  useEffect(() => {
+    if (!confirmingDelete) return;
+    const timer = setTimeout(() => setConfirmingDelete(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmingDelete]);
   const skills = allCreativeSkills();
   const active = findSkill(creativeMode);
   const skillName = (s: SkillDefinition) => localizedCatalogText(s.name, s.nameZh);
@@ -51,7 +58,7 @@ export function SkillsTabPanel({
         <input
           type="search"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => { setConfirmingDelete(null); setQuery(event.target.value); }}
           placeholder={t('搜索技能（名称 / 说明）')}
           style={{
             width: '100%', padding: '6px 9px 6px 26px', borderRadius: 5,
@@ -80,7 +87,7 @@ export function SkillsTabPanel({
           <div key={skill.id} className="cc-skill-card-wrap">
             <button
               type="button"
-              onClick={() => onCreativeModeChange(creativeMode === skill.id ? null : skill.id)}
+              onClick={() => { setConfirmingDelete(null); onCreativeModeChange(creativeMode === skill.id ? null : skill.id); }}
               className="cc-creative-mode-row cc-creative-mode-card"
               data-active={creativeMode === skill.id}
               aria-pressed={creativeMode === skill.id}
@@ -104,6 +111,7 @@ export function SkillsTabPanel({
                   aria-label={t('修改技能')}
                   onClick={(event) => {
                     event.stopPropagation();
+                    setConfirmingDelete(null);
                     const custom = skills.find((candidate) => candidate.id === skill.id) as CustomSkill | undefined;
                     setEditing(custom ?? null);
                   }}
@@ -117,9 +125,9 @@ export function SkillsTabPanel({
                   className={confirmingDelete === skill.id ? 'cc-skill-delete-confirm' : undefined}
                   onClick={(event) => {
                     event.stopPropagation();
-                    if (confirmingDelete !== skill.id) { setConfirmingDelete(skill.id); return; }
-                    setConfirmingDelete(null);
-                    void deleteCustomSkill(skill.id).then(reload);
+                    const next = nextSkillDeleteConfirm(confirmingDelete, skill.id);
+                    setConfirmingDelete(next.armedId);
+                    if (next.shouldDelete) void deleteCustomSkill(skill.id).then(reload);
                   }}
                 >
                   {confirmingDelete === skill.id ? t('确认?') : '✕'}
