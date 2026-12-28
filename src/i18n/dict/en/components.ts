@@ -148,6 +148,7 @@ export default {
   '还没有保存过版本': 'No versions saved yet',
   '恢复': 'Restore',
   '删除此版本': 'Delete this version',
+  '确认删除此版本': 'Confirm delete this version',
   '版本名称': 'Version name',
   '确定': 'OK',
   '取消': 'Cancel',

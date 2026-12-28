@@ -125,6 +125,22 @@ export function saveAutomaticVersion(
   });
 }
 
+/**
+ * Two-step version deletion (same pattern as the studio's scene/draft
+ * deletion and export-history clearing): deleting a snapshot has no undo,
+ * so the first click only arms confirmation for that version and the
+ * second click on the same version deletes. Arming a different version
+ * just moves the armed state — it never deletes the previously armed one.
+ */
+export function nextDeleteVersionConfirm(
+  armedId: string | null,
+  id: string,
+): { armedId: string | null; shouldDelete: boolean } {
+  return armedId === id
+    ? { armedId: null, shouldDelete: true }
+    : { armedId: id, shouldDelete: false };
+}
+
 export function deleteVersion(projectId: string, id: string): Promise<void> {
   return serializeMutation(projectId, async () => {
     const { valid, opaque } = await readPartitioned(projectId);

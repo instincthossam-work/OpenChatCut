@@ -22,7 +22,7 @@ function makeStore() {
   },
 };
 
-const { listVersions, saveVersion, deleteVersion } = await import('./versionStore');
+const { listVersions, saveVersion, deleteVersion, nextDeleteVersionConfirm } = await import('./versionStore');
 const { docFromTimeline } = await import('./projectStore');
 const { CURRENT_PROJECT_VERSION } = await import('../../shared/project-version');
 
@@ -77,5 +77,11 @@ mem.set('versions:p3', [
 const p3 = await listVersions('p3');
 assert.strictEqual(p3.length, 1);
 assert.strictEqual(p3[0].id, 'ok');
+
+// two-step delete confirmation: first click arms, second click on the
+// same version deletes, arming another version never deletes the first
+assert.deepStrictEqual(nextDeleteVersionConfirm(null, 'a'), { armedId: 'a', shouldDelete: false });
+assert.deepStrictEqual(nextDeleteVersionConfirm('a', 'a'), { armedId: null, shouldDelete: true });
+assert.deepStrictEqual(nextDeleteVersionConfirm('a', 'b'), { armedId: 'b', shouldDelete: false });
 
 console.log('version-store.check: ok');
