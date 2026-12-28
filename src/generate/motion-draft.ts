@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicCompression, MotionMusicFade, MotionMusicTempo, MotionMusicPitch, MotionMusicReverb, MotionMusicDelay, MotionMusicDuckingStrength, MotionMusicMid, MotionMusicSoftness, MotionMusicWidth, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicCompression, MotionMusicFade, MotionMusicTempo, MotionMusicPitch, MotionMusicReverb, MotionMusicDelay, MotionMusicDuckingStrength, MotionMusicMid, MotionMusicBrightness, MotionMusicSoftness, MotionMusicWidth, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -55,6 +55,7 @@ export interface MotionDraft {
   musicSoftness: MotionMusicSoftness;
   musicBass: MotionMusicBass;
   musicMid: MotionMusicMid;
+  musicBrightness: MotionMusicBrightness;
   musicWidth: MotionMusicWidth;
   musicFade: MotionMusicFade;
   /** Even out music loudness automatically. */
@@ -183,6 +184,7 @@ const MUSIC_STARTS: MotionMusicStart[] = ['start', 'skip5', 'skip15', 'skip30'];
 const MUSIC_SOFTNESSES: MotionMusicSoftness[] = ['off', 'light', 'strong'];
 const MUSIC_BASSES: MotionMusicBass[] = ['off', 'light', 'strong'];
 const MUSIC_MIDS: MotionMusicMid[] = ['off', 'light', 'strong'];
+const MUSIC_BRIGHTNESSES: MotionMusicBrightness[] = ['off', 'light', 'strong'];
 const MUSIC_WIDTHS: MotionMusicWidth[] = ['off', 'light', 'strong'];
 const MUSIC_FADES: MotionMusicFade[] = ['none', 'short', 'normal', 'long'];
 const MUSIC_COMPRESSIONS: MotionMusicCompression[] = ['off', 'light', 'strong'];
@@ -200,7 +202,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicBrightness: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -284,6 +286,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.musicBass as MotionMusicBass) : base.musicBass,
     musicMid: MUSIC_MIDS.includes(d.musicMid as MotionMusicMid)
       ? (d.musicMid as MotionMusicMid) : base.musicMid,
+    musicBrightness: MUSIC_BRIGHTNESSES.includes(d.musicBrightness as MotionMusicBrightness)
+      ? (d.musicBrightness as MotionMusicBrightness) : base.musicBrightness,
     musicWidth: MUSIC_WIDTHS.includes(d.musicWidth as MotionMusicWidth)
       ? (d.musicWidth as MotionMusicWidth) : base.musicWidth,
     musicFade: MUSIC_FADES.includes(d.musicFade as MotionMusicFade)
@@ -413,6 +417,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicSoftness: draft.musicSoftness,
     musicBass: draft.musicBass,
     musicMid: draft.musicMid,
+    musicBrightness: draft.musicBrightness,
     musicWidth: draft.musicWidth,
     musicFade: draft.musicFade,
     musicNormalize: draft.musicNormalize,
