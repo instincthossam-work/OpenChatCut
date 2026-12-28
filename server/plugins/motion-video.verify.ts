@@ -19,7 +19,7 @@ assert.deepEqual(ok, {
   src: '/media/uploads/hero.png',
   scenes: [{ src: '/media/uploads/hero.png', motion: 'zoom-in', durationSeconds: 5 }],
   audioSrc: undefined, musicSrc: undefined, musicVolume: 0.15, voiceVolume: 1,
-  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', audioFade: false,
+  musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', musicDuckingStrength: 'normal', audioFade: false,
   durationSeconds: 5, motion: 'zoom-in', ratio: '9:16', quality: 'standard',
   captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
   captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -472,6 +472,7 @@ for (const bad of [
   { src: '/media/uploads/hero.png', musicPitch: 'chipmunk' },
   { src: '/media/uploads/hero.png', musicReverb: 'cathedral' },
   { src: '/media/uploads/hero.png', musicDelay: 'later' },
+  { src: '/media/uploads/hero.png', musicDuckingStrength: 'crushed' },
   { src: '/media/uploads/hero.png', audioFade: 'yes' },
   { src: '/media/uploads/hero.png', captionSize: 'huge' },
   { src: '/media/uploads/hero.png', captionPosition: 'sideways' },
@@ -1159,6 +1160,25 @@ assert.ok(musicDelayOne.includes('afade=t=in:st=1.000:d=1.000,afade=t=out:st=3.0
   musicDelayOne);
 assert.ok(musicDelayOne.includes('sidechaincompress'), 'music delay works under ducking');
 assert.ok(!musOnly.includes('adelay'), 'music delay none adds no adelay');
+// Music ducking strength: parsed, normal is the original sidechain
+// byte for byte, light/strong swap the compressor parameters.
+assert.equal(parseMotionVideoRequest({
+  src: '/media/uploads/a.png', musicDucking: true, musicDuckingStrength: 'strong',
+}).musicDuckingStrength, 'strong');
+const duckStrengthFilter = (musicDuckingStrength?: 'light' | 'normal' | 'strong') => motionSequenceFilter({
+  scenes: [{ motion: 'zoom-in', durationSeconds: 4 }], ratio: '9:16',
+  hasAudio: true, hasMusic: true, musicDucking: true, musicDuckingStrength,
+});
+assert.ok(duckStrengthFilter().includes(
+  'sidechaincompress=threshold=0.02:ratio=8:attack=20:release=350[ducked]'),
+  'ducking default is the original sidechain');
+assert.equal(duckStrengthFilter(), duckStrengthFilter('normal'), 'explicit normal equals default');
+assert.ok(duckStrengthFilter('light').includes(
+  'sidechaincompress=threshold=0.04:ratio=4:attack=30:release=250[ducked]'),
+  duckStrengthFilter('light'));
+assert.ok(duckStrengthFilter('strong').includes(
+  'sidechaincompress=threshold=0.01:ratio=12:attack=10:release=500[ducked]'),
+  duckStrengthFilter('strong'));
 // Whole-mix audio fade: parsed, afade pair lands last on every audio
 // shape (voice only / mix / music only), absent by default.
 assert.equal(parseMotionVideoRequest({
@@ -2745,6 +2765,32 @@ try {
     `music delay one enters after a second ${windowRms(bedDelayOneOut, 1.3, 0.5)}`);
   assert.ok(windowRms(bedDelayOneOut, 2.7, 0.2) > 100,
     `delayed bed still covers the clip end ${windowRms(bedDelayOneOut, 2.7, 0.2)}`);
+  // Real ducking-strength render: loud 2kHz voice over a constant
+  // 500Hz bed (windowRms band), ducking on, no fade. Strong must
+  // push the bed far below light while the voice is sounding.
+  const duckVoice = join(dir, 'duck-voice.wav');
+  execFileSync(ffmpegBin(), ['-y', '-f', 'lavfi',
+    '-i', 'sine=frequency=2000:sample_rate=44100:duration=6',
+    '-af', 'volume=0.5', duckVoice], { stdio: 'ignore' });
+  const duckStrengthOut = async (
+    musicDuckingStrength: 'light' | 'strong', name: string,
+  ) => {
+    const out = join(dir, name);
+    await renderMotionSequence({
+      scenes: [{ inputPath: stills[0], motion: 'zoom-in' }],
+      audioPath: duckVoice, musicPath: delayBed,
+      musicVolume: 1, musicFade: 'none', musicDucking: true,
+      musicDuckingStrength,
+      outputPath: out, durationSeconds: 3, ratio: '9:16',
+    });
+    return out;
+  };
+  const duckLightOut = await duckStrengthOut('light', 'duck-light.mp4');
+  const duckStrongOut = await duckStrengthOut('strong', 'duck-strong.mp4');
+  assert.ok(windowRms(duckLightOut, 1, 1) > 50,
+    `light ducking keeps some bed ${windowRms(duckLightOut, 1, 1)}`);
+  assert.ok(windowRms(duckStrongOut, 1, 1) < windowRms(duckLightOut, 1, 1) * 0.5,
+    `strong ducking pushes bed below light ${windowRms(duckLightOut, 1, 1)} -> ${windowRms(duckStrongOut, 1, 1)}`);
   // Real transition renders: fade-to-black and slide join the same
   // 2s+2s scenes into the same 3.5s clip (timing unchanged).
   for (const transition of ['fadeblack', 'slideleft'] as const) {
