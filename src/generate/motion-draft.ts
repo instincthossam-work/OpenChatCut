@@ -3,7 +3,7 @@ import type {
   MotionColorGrade, MotionCropFocus, MotionFrameRate, MotionImageFit, MotionIntensity,
   MotionKind,
   MotionLogoPosition, MotionLogoSize, MotionQuality,
-  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicCompression, MotionMusicFade, MotionMusicTempo, MotionMusicPitch, MotionMusicReverb, MotionMusicMid, MotionMusicSoftness, MotionMusicWidth, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
+  MotionFrameBorder, MotionGrain, MotionImageDenoise, MotionImageRotation, MotionImageSharpness, MotionImageTone, MotionProgressBar, MotionProgressBarColor, MotionRatio, MotionTransition, MotionTransitionSpeed, MotionMusicBass, MotionMusicCompression, MotionMusicFade, MotionMusicTempo, MotionMusicPitch, MotionMusicReverb, MotionMusicDelay, MotionMusicMid, MotionMusicSoftness, MotionMusicWidth, MotionMusicStart, MotionVignette, MotionVoiceClarity, MotionVoiceCompression, MotionVoiceDeess, MotionVoiceDelay, MotionVoiceWarmth, MotionVoiceGate, MotionVoiceReverb, MotionVoicePitch, MotionVoiceDenoise, MotionVoiceSpeed,
 } from './motion';
 import {
   MOTION_SCENE_LIMIT, MOTION_SCENE_MAX_SECONDS, MOTION_SCENE_MIN_SECONDS,
@@ -66,6 +66,7 @@ export interface MotionDraft {
   /** Music pitch preset (off = as recorded). */
   musicPitch: MotionMusicPitch;
   musicReverb: MotionMusicReverb;
+  musicDelay: MotionMusicDelay;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade: boolean;
   motion: MotionKind;
@@ -187,6 +188,7 @@ const MUSIC_COMPRESSIONS: MotionMusicCompression[] = ['off', 'light', 'strong'];
 const MUSIC_TEMPOS: MotionMusicTempo[] = ['slower', 'normal', 'faster', 'fastest'];
 const MUSIC_PITCHES: MotionMusicPitch[] = ['off', 'lower', 'deep', 'higher'];
 const MUSIC_REVERBS: MotionMusicReverb[] = ['off', 'light', 'strong'];
+const MUSIC_DELAYS: MotionMusicDelay[] = ['none', 'half', 'one', 'two'];
 const CAPTION_MAX = 280;
 const BRAND_TEXT_MAX = 60;
 const HOOK_TEXT_MAX = 80;
@@ -196,7 +198,7 @@ const SCRIPT_MAX = 8000;
 export function emptyMotionDraft(): MotionDraft {
   return {
     scenes: [], audioSrc: '', musicSrc: '', musicVolume: 15, voiceVolume: 100,
-    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', audioFade: false,
+    musicDucking: false, voiceNormalize: false, voiceSpeed: 'normal', voiceClarity: 'off', voiceTrimSilence: false, voiceCompression: 'off', voiceDenoise: 'off', voiceDeess: 'off', voiceWarmth: 'off', voiceGate: 'off', voiceReverb: 'off', voicePitch: 'off', voiceDelay: 'none', musicStart: 'start', musicSoftness: 'off', musicBass: 'off', musicMid: 'off', musicWidth: 'off', musicFade: 'normal', musicNormalize: false, musicCompression: 'off', musicTempo: 'normal', musicPitch: 'off', musicReverb: 'off', musicDelay: 'none', audioFade: false,
     motion: 'zoom-in', ratio: '9:16', quality: 'standard', seconds: 5, script: '',
     captionSize: 'medium', captionPosition: 'bottom', captionBoxed: false,
     captionColor: 'white', captionOutline: 'normal', captionShadow: 'none', captionBoxOpacity: 'solid', captionLift: 'normal', captionWidth: 'normal', captionAlign: 'center', transition: 'fade', transitionSpeed: 'normal',
@@ -293,6 +295,8 @@ function parseStoredDraft(parsed: unknown): MotionDraft | null {
       ? (d.musicPitch as MotionMusicPitch) : base.musicPitch,
     musicReverb: MUSIC_REVERBS.includes(d.musicReverb as MotionMusicReverb)
       ? (d.musicReverb as MotionMusicReverb) : base.musicReverb,
+    musicDelay: MUSIC_DELAYS.includes(d.musicDelay as MotionMusicDelay)
+      ? (d.musicDelay as MotionMusicDelay) : base.musicDelay,
     audioFade: d.audioFade === true,
     motion: MOTIONS.includes(d.motion as MotionKind) ? (d.motion as MotionKind) : base.motion,
     ratio: RATIOS.includes(d.ratio as MotionRatio) ? (d.ratio as MotionRatio) : base.ratio,
@@ -412,6 +416,7 @@ function storedDraft(draft: MotionDraft): Record<string, unknown> {
     musicTempo: draft.musicTempo,
     musicPitch: draft.musicPitch,
     musicReverb: draft.musicReverb,
+    musicDelay: draft.musicDelay,
     audioFade: draft.audioFade,
     motion: draft.motion,
     ratio: draft.ratio,

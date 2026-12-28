@@ -515,6 +515,17 @@ export const MOTION_MUSIC_REVERBS = {
   strong: 'aecho=1:1:70|150|260|400:0.30|0.20|0.12|0.06,alimiter=limit=0.95,',
 } as const;
 export type MotionMusicReverb = keyof typeof MOTION_MUSIC_REVERBS;
+/** Music start-delay presets in seconds: let the hook land in
+ * silence (or voice alone) before the bed enters. none = starts
+ * with the clip, no filter at all. The delay runs after loudnorm
+ * so the leading silence never skews the loudness measurement, and
+ * the stream is re-trimmed to the clip length so the fades and
+ * the mix still see a full-length bed; the fade-in moves to the
+ * delayed entry instead of wasting itself on the silence. */
+export const MOTION_MUSIC_DELAYS = {
+  none: 0, half: 0.5, one: 1, two: 2,
+} as const;
+export type MotionMusicDelay = keyof typeof MOTION_MUSIC_DELAYS;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -590,6 +601,7 @@ export interface MotionVideoRequest {
   /** Music pitch preset (default off, as recorded). */
   musicPitch: MotionMusicPitch;
   musicReverb: MotionMusicReverb;
+  musicDelay: MotionMusicDelay;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1148,6 +1160,15 @@ export function parseMusicReverb(value: unknown): MotionMusicReverb {
   return reverb;
 }
 
+export function parseMusicDelay(value: unknown): MotionMusicDelay {
+  if (value === undefined || value === null || value === '') return 'none';
+  const delay = String(value) as MotionMusicDelay;
+  if (!(delay in MOTION_MUSIC_DELAYS)) {
+    throw new Error(`musicDelay must be one of ${Object.keys(MOTION_MUSIC_DELAYS).join(', ')}`);
+  }
+  return delay;
+}
+
 function parseMusicNormalize(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value !== 'boolean') throw new Error('musicNormalize must be a boolean');
@@ -1533,6 +1554,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicTempo: parseMusicTempo(b.musicTempo),
     musicPitch: parseMusicPitch(b.musicPitch),
     musicReverb: parseMusicReverb(b.musicReverb),
+    musicDelay: parseMusicDelay(b.musicDelay),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1759,6 +1781,7 @@ export function motionSequenceFilter(args: {
   /** Music pitch preset (off = as recorded). */
   musicPitch?: MotionMusicPitch;
   musicReverb?: MotionMusicReverb;
+  musicDelay?: MotionMusicDelay;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -1959,9 +1982,15 @@ export function motionSequenceFilter(args: {
     // Optional fade length: normal reproduces the original fixed 1s
     // fade byte-for-byte, none omits the afade pair entirely, and the
     // length caps at half the clip so in/out never overlap.
-    const fade = Math.min(MOTION_MUSIC_FADES[args.musicFade ?? 'normal'], total / 2);
+    const musicDelaySeconds = MOTION_MUSIC_DELAYS[args.musicDelay ?? 'none'];
+    // Fade length caps at half of what is left after the delay, and
+    // the fade-in starts at the delayed entry; with no delay this
+    // is exactly the original fade pair, byte for byte.
+    const fade = Math.min(
+      MOTION_MUSIC_FADES[args.musicFade ?? 'normal'],
+      Math.max(0, total - musicDelaySeconds) / 2);
     const fadeChain = fade === 0 ? ''
-      : `,afade=t=in:st=0:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, total - fade).toFixed(3)}:d=${fade.toFixed(3)}`;
+      : `,afade=t=in:st=${musicDelaySeconds === 0 ? '0' : musicDelaySeconds.toFixed(3)}:d=${fade.toFixed(3)},afade=t=out:st=${Math.max(0, total - fade).toFixed(3)}:d=${fade.toFixed(3)}`;
     const skipSeconds = MOTION_MUSIC_STARTS[args.musicStart ?? 'start'];
     // Optional softness (lowpass): after the trim/loop head, before
     // gain/fades, so the dulled bed is what gets levelled, ducked and
@@ -2009,7 +2038,14 @@ export function motionSequenceFilter(args: {
         + `aloop=loop=-1:size=2147483647,apad,atrim=0:${musicSourceSeconds.toFixed(3)},asetpts=N/SR/TB`;
     const musicPitch = MOTION_MUSIC_PITCHES[args.musicPitch ?? 'off'];
     const musicReverb = MOTION_MUSIC_REVERBS[args.musicReverb ?? 'off'];
-    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}volume=${vol}${fadeChain}[music]`);
+    // Optional start delay (adelay) after compression/loudnorm so
+    // the silence never skews levelling, re-trimmed to the clip so
+    // gain/fades/ducking/mix see a full-length bed whose tail is
+    // cut, never pushed past the end; none adds nothing.
+    const musicDelay = musicDelaySeconds === 0 ? ''
+      : `adelay=${Math.round(musicDelaySeconds * 1000)}:all=1,`
+        + `atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,`;
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -2083,6 +2119,7 @@ export async function renderMotionSequence(args: {
   musicTempo?: MotionMusicTempo;
   musicPitch?: MotionMusicPitch;
   musicReverb?: MotionMusicReverb;
+  musicDelay?: MotionMusicDelay;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2197,6 +2234,7 @@ export async function renderMotionSequence(args: {
       musicTempo: args.musicTempo,
       musicPitch: args.musicPitch,
       musicReverb: args.musicReverb,
+      musicDelay: args.musicDelay,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2353,6 +2391,7 @@ export function motionVideoPlugin(): Plugin {
             musicTempo: request.musicTempo,
             musicPitch: request.musicPitch,
             musicReverb: request.musicReverb,
+            musicDelay: request.musicDelay,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2427,6 +2466,7 @@ export function motionVideoPlugin(): Plugin {
             musicTempo: musicPath ? request.musicTempo : 'normal',
             musicPitch: musicPath ? request.musicPitch : 'off',
             musicReverb: musicPath ? request.musicReverb : 'off',
+            musicDelay: musicPath ? request.musicDelay : 'none',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,

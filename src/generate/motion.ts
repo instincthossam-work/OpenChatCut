@@ -100,6 +100,8 @@ export type MotionMusicTempo = 'slower' | 'normal' | 'faster' | 'fastest';
 export type MotionMusicPitch = 'off' | 'lower' | 'deep' | 'higher';
 /** Music reverb (off = as recorded; light/strong room echo). */
 export type MotionMusicReverb = 'off' | 'light' | 'strong';
+/** Music start delay (none = starts with the clip). */
+export type MotionMusicDelay = 'none' | 'half' | 'one' | 'two';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -172,6 +174,8 @@ export interface SubmitMotionVideoArgs {
   musicPitch?: MotionMusicPitch;
   /** Music reverb preset (off = as recorded). */
   musicReverb?: MotionMusicReverb;
+  /** Music start-delay preset (none = starts with the clip). */
+  musicDelay?: MotionMusicDelay;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -277,6 +281,7 @@ export async function submitMotionVideo(
       musicTempo: args.musicTempo,
       musicPitch: args.musicPitch,
       musicReverb: args.musicReverb,
+      musicDelay: args.musicDelay,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
