@@ -54,6 +54,7 @@ const draft: MotionDraft = {
   musicPitch: 'deep',
   musicReverb: 'strong',
   musicDelay: 'one',
+  musicDuckingStrength: 'strong',
   audioFade: true,
   motion: 'zoom-out',
   ratio: '16:9',
@@ -139,7 +140,7 @@ const hostile = parseMotionDraft(JSON.stringify({
   audioSrc: '/media/../secret', musicSrc: 'https://evil.example/m.mp3',
   musicVolume: 500, voiceVolume: 999, motion: 'spin', ratio: '4:3', quality: '4k', seconds: -3, script: 'ن'.repeat(9000),
   captionSize: 'huge', captionPosition: 'sideways', captionBoxed: 'yes',
-  captionColor: 'pink', captionOutline: 'huge', captionShadow: 'huge', captionBoxOpacity: 'glass', captionLift: 'sky', captionWidth: 'huge', captionAlign: 'diagonal', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceClarity: 'studio', voiceTrimSilence: 'yes', voiceCompression: 'studio', voiceDenoise: 'studio', voiceDeess: 'studio', voiceWarmth: 'studio', voiceGate: 'studio', voiceReverb: 'studio', voicePitch: 'chipmunk', voiceDelay: 'later', musicStart: 'chorus', musicSoftness: 'muffled', musicBass: 'boomy', musicMid: 'scooped', musicWidth: 'wide', musicFade: 'slow', musicNormalize: 'yes', musicCompression: 'squashed', musicTempo: 'warp', musicPitch: 'chipmunk', musicReverb: 'cathedral', musicDelay: 'later', audioFade: 'yes',
+  captionColor: 'pink', captionOutline: 'huge', captionShadow: 'huge', captionBoxOpacity: 'glass', captionLift: 'sky', captionWidth: 'huge', captionAlign: 'diagonal', transition: 'spin', transitionSpeed: 'warp', musicDucking: 'yes', voiceNormalize: 'yes', voiceSpeed: 'warp', voiceClarity: 'studio', voiceTrimSilence: 'yes', voiceCompression: 'studio', voiceDenoise: 'studio', voiceDeess: 'studio', voiceWarmth: 'studio', voiceGate: 'studio', voiceReverb: 'studio', voicePitch: 'chipmunk', voiceDelay: 'later', musicStart: 'chorus', musicSoftness: 'muffled', musicBass: 'boomy', musicMid: 'scooped', musicWidth: 'wide', musicFade: 'slow', musicNormalize: 'yes', musicCompression: 'squashed', musicTempo: 'warp', musicPitch: 'chipmunk', musicReverb: 'cathedral', musicDelay: 'later', musicDuckingStrength: 'crushed', audioFade: 'yes',
   logoSrc: 'https://evil.example/logo.png', logoPosition: 'center',
   logoSize: 'huge', logoOpacity: 500, clipFade: 'pink', imageFit: 'stretch', cropFocus: 'diagonal',
   motionIntensity: 'warp', frameRate: 25, colorGrade: 'sepia', vignette: 'cinema', grain: 'retro', progressBar: 'side', progressBarColor: 'pink', frameBorder: 'gold', flipHorizontal: 'yes', imageRotation: 45, imageTone: 'neon', imageSharpness: 'crisp', imageDenoise: 'clean', sceneCounter: 'yes', brandText: '  ' + 'ب'.repeat(90) + '\nسطر', hookText: '  ' + 'ه'.repeat(120) + '\nسطر', ctaText: '  ' + 'ت'.repeat(120) + '\nسطر',
@@ -178,6 +179,7 @@ assert.equal(hostile.musicTempo, 'normal', 'unknown music tempo falls back');
 assert.equal(hostile.musicPitch, 'off', 'unknown music pitch falls back');
 assert.equal(hostile.musicReverb, 'off', 'unknown music reverb falls back');
 assert.equal(hostile.musicDelay, 'none', 'unknown music delay falls back');
+assert.equal(hostile.musicDuckingStrength, 'normal', 'unknown ducking strength falls back');
 assert.equal(hostile.audioFade, false, 'non-boolean audio fade flag falls back');
 assert.equal(hostile.motion, 'zoom-in');
 assert.equal(hostile.ratio, '9:16');
