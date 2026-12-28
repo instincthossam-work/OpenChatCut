@@ -24,7 +24,7 @@ function makeStore() {
   },
 };
 
-const { recordExport, listExportHistory, clearExportHistory } = await import('./exportHistoryStore');
+const { recordExport, listExportHistory, clearExportHistory, nextClearExportHistoryConfirm } = await import('./exportHistoryStore');
 
 // ── (1) export history ──
 assert.deepStrictEqual(await listExportHistory(), [], 'empty before any record');
@@ -81,5 +81,11 @@ const undershoot = reduce(enabled, { type: 'updateWatermark', patch: { opacity: 
 assert.strictEqual(undershoot.watermark!.opacity, 0, 'opacity clamped low');
 assert.notStrictEqual(overshoot.watermark, enabled.watermark, 'watermark object replaced, not mutated');
 assert.strictEqual(enabled.watermark!.opacity, DEFAULT_WATERMARK.opacity, 'prior watermark untouched');
+
+// ── (3) two-step clear confirmation ──
+assert.deepStrictEqual(nextClearExportHistoryConfirm(false),
+  { armed: true, shouldClear: false }, 'first clear click only arms');
+assert.deepStrictEqual(nextClearExportHistoryConfirm(true),
+  { armed: false, shouldClear: true }, 'second clear click clears');
 
 console.log('exportHistoryStore.check: ok');

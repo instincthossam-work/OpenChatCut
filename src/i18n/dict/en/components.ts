@@ -141,6 +141,7 @@ export default {
   '还没有导出记录': 'No exports yet',
   '打开文件夹': 'Open Folder',
   '清空历史': 'Clear History',
+  '确认清空历史': 'Confirm clear history',
 
   // ---- VersionHistory ----
   '历史版本': 'Version History',
