@@ -16,7 +16,7 @@ import {
 } from '../../fonts/googleFontCatalog';
 import type { Locale } from '../../i18n/locale';
 import { useT } from '../../i18n/locale';
-import type { OwnedStyle } from '../../persist/ownedStyleStore';
+import { nextDeleteOwnedStyleConfirm, type OwnedStyle } from '../../persist/ownedStyleStore';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
 import { DesignStyleTransferButtons } from './DesignStyleTransferButtons';
@@ -57,7 +57,7 @@ export function DesignStylePanelHeader({ primary, onClose }: {
   </div>;
 }
 
-function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDelete }: {
+function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDelete, deleteArmed }: {
   colors?: string[];
   thumbnailUrl?: string;
   name: string;
@@ -65,10 +65,11 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
   selected: boolean;
   onClick: () => void;
   onDelete?: () => void;
+  deleteArmed?: boolean;
 }) {
   const t = useT();
   return <div style={{ position: 'relative' }}>
-    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingRight: onDelete ? 28 : 12 }}
+    <button onClick={onClick} title={title} style={{ ...styleRowBtn, background: selected ? themeAlpha.ink(0.06) : 'transparent', paddingRight: onDelete ? (deleteArmed ? 92 : 28) : 12 }}
       onMouseEnter={(event) => { if (!selected) event.currentTarget.style.background = themeAlpha.ink(0.035); }}
       onMouseLeave={(event) => { if (!selected) event.currentTarget.style.background = selected ? themeAlpha.ink(0.06) : 'transparent'; }}>
       <div style={thumbnailUrl || colors?.length ? thumb : noneThumb}>
@@ -79,10 +80,15 @@ function StyleRow({ colors, thumbnailUrl, name, title, selected, onClick, onDele
       <span style={rowName}>{name}</span><div style={{ flex: 1 }} />
       {selected && <span style={dot} />}
     </button>
-    {onDelete && <button onClick={onDelete} title={t('删除此风格')}
-      style={{ ...iconBtn, position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
-      <Icon name="x" size={11} />
-    </button>}
+    {onDelete && (deleteArmed
+      ? <button onClick={onDelete} title={t('确认删除')} aria-label={t('确认删除')}
+        style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: `0.5px solid ${theme.danger}`, color: theme.danger, borderRadius: 4, padding: '2px 8px', fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+        {t('确认删除')}
+      </button>
+      : <button onClick={onDelete} title={t('删除此风格')} aria-label={t('删除此风格')}
+        style={{ ...iconBtn, position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', padding: 2 }}>
+        <Icon name="x" size={11} />
+      </button>)}
   </div>;
 }
 
@@ -107,12 +113,21 @@ function PresetStyleList({ model, locale }: { model: Model; locale: Locale }) {
 function OwnedStyleList({ model }: { model: Model }) {
   const t = useT();
   const { library } = model;
+  // Two-step saved-style deletion: first click arms, second deletes.
+  // The armed state expires on its own and never survives selecting a
+  // style or changing the scene filter.
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedDeleteId]);
   if (!library.owned.length) return null;
   return <>
     <div style={{ ...sectionTitle, marginTop: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
       <span>{t('我的风格')}</span>
       {!!library.sceneOptions.length && <select value={library.sceneFilter}
-        onChange={(event) => library.setSceneFilter(event.target.value)}
+        onChange={(event) => { setArmedDeleteId(null); library.setSceneFilter(event.target.value); }}
         style={{ ...textInput, marginLeft: 'auto', width: 128, padding: '4px 6px' }}>
         <option value="">{t('全部场景')}</option>
         {library.sceneOptions.map((scenario) => <option key={scenario} value={scenario}>{scenario}</option>)}
@@ -122,7 +137,13 @@ function OwnedStyleList({ model }: { model: Model }) {
       <StyleRow key={owned.id} name={owned.name} title={owned.style.styleGuide}
         colors={owned.style.colors.map((color) => color.value)} thumbnailUrl={owned.thumbnailUrl}
         selected={library.selectedOwnedId === owned.id || sameStyle(model.draft, owned.style)}
-        onClick={() => model.selectOwned(owned)} onDelete={() => { void library.deleteOwned(owned.id); }} />
+        onClick={() => { setArmedDeleteId(null); model.selectOwned(owned); }}
+        deleteArmed={armedDeleteId === owned.id}
+        onDelete={() => {
+          const next = nextDeleteOwnedStyleConfirm(armedDeleteId, owned.id);
+          setArmedDeleteId(next.armedId);
+          if (next.shouldDelete) void library.deleteOwned(owned.id);
+        }} />
     ))}</div>
   </>;
 }
