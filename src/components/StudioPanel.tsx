@@ -22,7 +22,7 @@ import {
   MOTION_SCENE_LIMIT, addScene,
   distributeScript as spreadScript, duplicateScene, emptyMotionBulkHistory,
   fitScenesToAudio, motionCrossfadeSeconds, motionDraftTotal, moveScene, pushMotionBulkHistory,
-  redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
+  nextSceneDeleteConfirm, redoMotionBulkHistory, removeScene, undoMotionBulkHistory, updateScene,
   type MotionBulkHistory, type MotionBulkKind, type MotionSceneDraft,
 } from '../generate/motion-scenes';
 import {
@@ -96,6 +96,15 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   // closing the panel/app never loses a half-built shorts draft.
   const [initialDraft] = useState(loadMotionDraft);
   const [motionScenes, setMotionScenes] = useState<MotionSceneDraft[]>(initialDraft.scenes);
+  // Two-step scene deletion: first click arms confirmation for that
+  // scene (button turns into "confirm delete"), second click deletes.
+  // The armed state expires on its own so it never lingers armed.
+  const [confirmDeleteSceneId, setConfirmDeleteSceneId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmDeleteSceneId) return;
+    const timer = setTimeout(() => setConfirmDeleteSceneId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteSceneId]);
   const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
   const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
@@ -957,9 +966,18 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                         onClick={() => setMotionScenes((cur) => duplicateScene(cur, scene.id, newSceneId))}>
                         {t('复制')}
                       </button>
-                      <button type="button" aria-label={t('删除场景 {n}', { n: order + 1 })}
-                        onClick={() => applyBulk('scene-delete', removeScene(motionScenes, scene.id))}>
-                        {t('删除')}
+                      <button type="button"
+                        aria-label={confirmDeleteSceneId === scene.id
+                          ? t('确认删除场景 {n}', { n: order + 1 })
+                          : t('删除场景 {n}', { n: order + 1 })}
+                        onClick={() => {
+                          const next = nextSceneDeleteConfirm(confirmDeleteSceneId, scene.id);
+                          setConfirmDeleteSceneId(next.armedId);
+                          if (next.shouldDelete) {
+                            applyBulk('scene-delete', removeScene(motionScenes, scene.id));
+                          }
+                        }}>
+                        {confirmDeleteSceneId === scene.id ? t('确认删除') : t('删除')}
                       </button>
                     </span>
                   </div>
