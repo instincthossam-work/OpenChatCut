@@ -68,6 +68,7 @@ export default {
   '音乐会在你说话时自动变轻，停下后恢复': 'Music dips while you speak and comes back in the gaps',
   '草稿会自动保存在本机': 'Draft autosaves on this device',
   '清空草稿': 'Clear draft',
+  '确认清空草稿': 'Confirm clear draft',
   '草稿名称（例如：产品短片）': 'Draft name (e.g. product short)',
   '保存命名草稿': 'Save as named draft',
   '已保存的草稿': 'Drafts saved on this device',
