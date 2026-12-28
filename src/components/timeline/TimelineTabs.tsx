@@ -15,6 +15,18 @@ interface TimelineTabsProps {
  * long→short retargeting. */
 export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
   const t = useT();
+
+  // A sequence name can be one the editor generated in the source language:
+  // «序列 2» for a new sequence and «… 副本» for a duplicate. Both are stored as
+  // data, so the tab has to read them back through the dictionary or an Arabic
+  // project shows Chinese names.
+  const displayName = (name: string): string => {
+    const generated = /^序列\s*(\d+)$/.exec(name.trim());
+    if (generated) return t('序列 {n}', { n: generated[1]! });
+    const copy = /^(.*?)\s*副本$/.exec(name.trim());
+    if (copy && copy[1]) return `${t(copy[1])} — ${t('副本')}`;
+    return t(name);
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -57,7 +69,7 @@ export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
                 style={{ width: 88, background: theme.bg, color: theme.text, border: `0.5px solid ${theme.borderLight}`, borderRadius: 4, padding: '1px 4px', fontSize: 12, fontFamily: 'inherit' }}
               />
             ) : (
-              <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{tl.name}</span>
+              <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{displayName(tl.name)}</span>
             )}
             <span style={{ fontSize: 10, color: theme.textDim, fontVariantNumeric: 'tabular-nums', background: theme.bg, borderRadius: 4, padding: '0 4px' }}>{ratioLabel(tl.width, tl.height)}</span>
             {timelines.length > 1 && (
