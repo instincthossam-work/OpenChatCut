@@ -526,6 +526,17 @@ export const MOTION_MUSIC_DELAYS = {
   none: 0, half: 0.5, one: 1, two: 2,
 } as const;
 export type MotionMusicDelay = keyof typeof MOTION_MUSIC_DELAYS;
+/** Music ducking strength presets (sidechaincompress parameters):
+ * how far the bed drops under the voice. normal is the original
+ * fixed setting byte for byte; light keeps more of the bed under
+ * speech, strong pushes it much further down and holds it longer
+ * between words. Only applies when musicDucking is on. */
+export const MOTION_MUSIC_DUCKING_STRENGTHS = {
+  light: 'threshold=0.04:ratio=4:attack=30:release=250',
+  normal: 'threshold=0.02:ratio=8:attack=20:release=350',
+  strong: 'threshold=0.01:ratio=12:attack=10:release=500',
+} as const;
+export type MotionMusicDuckingStrength = keyof typeof MOTION_MUSIC_DUCKING_STRENGTHS;
 /** Whole-mix audio fade in/out length when audioFade is on. */
 export const MOTION_AUDIO_FADE_SECONDS = 0.5;
 const IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.avif']);
@@ -602,6 +613,8 @@ export interface MotionVideoRequest {
   musicPitch: MotionMusicPitch;
   musicReverb: MotionMusicReverb;
   musicDelay: MotionMusicDelay;
+  /** Ducking strength when musicDucking is on (default normal). */
+  musicDuckingStrength: MotionMusicDuckingStrength;
   /** Fade the finished audio mix in/out (default false, hard start/end). */
   audioFade: boolean;
   /** Seconds per scene. */
@@ -1160,6 +1173,15 @@ export function parseMusicReverb(value: unknown): MotionMusicReverb {
   return reverb;
 }
 
+export function parseMusicDuckingStrength(value: unknown): MotionMusicDuckingStrength {
+  if (value === undefined || value === null || value === '') return 'normal';
+  const strength = String(value) as MotionMusicDuckingStrength;
+  if (!(strength in MOTION_MUSIC_DUCKING_STRENGTHS)) {
+    throw new Error(`musicDuckingStrength must be one of ${Object.keys(MOTION_MUSIC_DUCKING_STRENGTHS).join(', ')}`);
+  }
+  return strength;
+}
+
 export function parseMusicDelay(value: unknown): MotionMusicDelay {
   if (value === undefined || value === null || value === '') return 'none';
   const delay = String(value) as MotionMusicDelay;
@@ -1555,6 +1577,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicPitch: parseMusicPitch(b.musicPitch),
     musicReverb: parseMusicReverb(b.musicReverb),
     musicDelay: parseMusicDelay(b.musicDelay),
+    musicDuckingStrength: parseMusicDuckingStrength(b.musicDuckingStrength),
     audioFade: parseAudioFade(b.audioFade),
     durationSeconds, motion, ratio, quality: parseQuality(b.quality),
     captionSize: parseCaptionSize(b.captionSize),
@@ -1782,6 +1805,7 @@ export function motionSequenceFilter(args: {
   musicPitch?: MotionMusicPitch;
   musicReverb?: MotionMusicReverb;
   musicDelay?: MotionMusicDelay;
+  musicDuckingStrength?: MotionMusicDuckingStrength;
   /** Fade the finished mix (voice and/or music) in/out at the clip edges. */
   audioFade?: boolean;
   /** ASS file (relative to ffmpeg cwd) burned onto the joined video. */
@@ -2055,7 +2079,8 @@ export function motionSequenceFilter(args: {
         // enough for quiet TTS, release long enough to not pump
         // between words.
         parts.push(`${voiceChain},asplit=2[voice][voicekey]`);
-        parts.push('[music][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=350[ducked]');
+        const ducking = MOTION_MUSIC_DUCKING_STRENGTHS[args.musicDuckingStrength ?? 'normal'];
+        parts.push(`[music][voicekey]sidechaincompress=${ducking}[ducked]`);
         parts.push(`[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:normalize=0${audioFadeChain}[aout]`);
       } else {
         parts.push(`${voiceChain}[voice]`);
@@ -2120,6 +2145,7 @@ export async function renderMotionSequence(args: {
   musicPitch?: MotionMusicPitch;
   musicReverb?: MotionMusicReverb;
   musicDelay?: MotionMusicDelay;
+  musicDuckingStrength?: MotionMusicDuckingStrength;
   audioFade?: boolean;
   outputPath: string;
   /** Seconds per scene. */
@@ -2235,6 +2261,7 @@ export async function renderMotionSequence(args: {
       musicPitch: args.musicPitch,
       musicReverb: args.musicReverb,
       musicDelay: args.musicDelay,
+      musicDuckingStrength: args.musicDuckingStrength,
       audioFade: args.audioFade,
       captionsFile: ass ? 'captions.ass' : undefined,
       transition: args.transition,
@@ -2392,6 +2419,7 @@ export function motionVideoPlugin(): Plugin {
             musicPitch: request.musicPitch,
             musicReverb: request.musicReverb,
             musicDelay: request.musicDelay,
+            musicDuckingStrength: request.musicDuckingStrength,
             audioFade: request.audioFade,
             outputPath: partPath,
             durationSeconds: request.durationSeconds, ratio: request.ratio,
@@ -2467,6 +2495,7 @@ export function motionVideoPlugin(): Plugin {
             musicPitch: musicPath ? request.musicPitch : 'off',
             musicReverb: musicPath ? request.musicReverb : 'off',
             musicDelay: musicPath ? request.musicDelay : 'none',
+            musicDuckingStrength: audioPath && musicPath && request.musicDucking ? request.musicDuckingStrength : 'normal',
             audioFade: Boolean((audioPath || musicPath) && request.audioFade),
             hasCaptions: request.scenes.some((s) => s.caption),
             captionSize: request.captionSize,

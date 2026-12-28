@@ -102,6 +102,8 @@ export type MotionMusicPitch = 'off' | 'lower' | 'deep' | 'higher';
 export type MotionMusicReverb = 'off' | 'light' | 'strong';
 /** Music start delay (none = starts with the clip). */
 export type MotionMusicDelay = 'none' | 'half' | 'one' | 'two';
+/** Music ducking strength (normal = original fixed sidechain). */
+export type MotionMusicDuckingStrength = 'light' | 'normal' | 'strong';
 
 export interface MotionScene {
   /** /media/uploads/<name> still image from the media pool. */
@@ -176,6 +178,8 @@ export interface SubmitMotionVideoArgs {
   musicReverb?: MotionMusicReverb;
   /** Music start-delay preset (none = starts with the clip). */
   musicDelay?: MotionMusicDelay;
+  /** How far music drops under voice when ducking (default normal). */
+  musicDuckingStrength?: MotionMusicDuckingStrength;
   /** Fade the finished audio mix in/out at the clip edges. */
   audioFade?: boolean;
   name?: string;
@@ -282,6 +286,7 @@ export async function submitMotionVideo(
       musicPitch: args.musicPitch,
       musicReverb: args.musicReverb,
       musicDelay: args.musicDelay,
+      musicDuckingStrength: args.musicDuckingStrength,
       audioFade: args.audioFade,
       durationSeconds: args.durationSeconds ?? 5,
       motion: args.motion ?? 'zoom-in',
