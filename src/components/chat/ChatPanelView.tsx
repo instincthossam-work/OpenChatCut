@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { nextClearChatConfirm } from './clearChatConfirm';
 import { theme } from '../../theme';
 import { BrandMark, Icon, OpenChatCutWordmark } from '../icons';
 import { AgentChangeLogMenu } from './AgentChangeLogMenu';
@@ -49,6 +51,14 @@ function CollapsedPanel({ controller }: { controller: ChatPanelController }) {
 
 function ChatHeader({ controller }: { controller: ChatPanelController }) {
   const { props, t, agent } = controller;
+  // Two-step clear: first click arms (button turns into a confirm label),
+  // second click clears. The arm expires on its own after 5s.
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const timer = setTimeout(() => setClearArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [clearArmed]);
   return <div className="cc-chat-header">
     <div className="cc-chat-brand">
       <BrandMark size={20} />
@@ -58,9 +68,15 @@ function ChatHeader({ controller }: { controller: ChatPanelController }) {
       </span>
     </div>
     <AgentRunInspector projectId={props.projectId} />
-    <button type="button" onClick={agent.clearHistory} disabled={agent.running} title={t('清空对话')}
-      style={{ background: 'none', border: 'none', color: theme.textDim, cursor: agent.running ? 'default' : 'pointer', opacity: agent.running ? 0.4 : 1, padding: 2, lineHeight: 0 }}>
-      <Icon name="trash" size={14} />
+    <button type="button" disabled={agent.running}
+      title={clearArmed ? t('确认清空对话') : t('清空对话')}
+      onClick={() => {
+        const next = nextClearChatConfirm(clearArmed);
+        setClearArmed(next.armed);
+        if (next.shouldClear) agent.clearHistory();
+      }}
+      style={{ background: 'none', border: clearArmed ? `0.5px solid ${theme.danger}` : 'none', borderRadius: 6, color: clearArmed ? theme.danger : theme.textDim, cursor: agent.running ? 'default' : 'pointer', opacity: agent.running ? 0.4 : 1, padding: clearArmed ? '2px 6px' : 2, lineHeight: clearArmed ? 1.4 : 0, fontSize: 12, whiteSpace: 'nowrap' }}>
+      {clearArmed ? t('确认清空对话') : <Icon name="trash" size={14} />}
     </button>
     <button type="button" onClick={props.onToggleCollapse} title={t('收起 OpenChatCut Agent')}
       style={{ background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 13 }}>
