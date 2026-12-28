@@ -435,6 +435,7 @@ export default {
   '键盘快捷键': 'Keyboard Shortcuts',
   '点击快捷键可改绑': 'Click a shortcut to rebind',
   '全部重置': 'Reset all',
+  '确认全部重置': 'Confirm reset all',
   '恢复默认': 'Restore default',
   '点击改绑': 'Click to rebind',
   '按下按键… (Esc)': 'Press keys… (Esc)',
