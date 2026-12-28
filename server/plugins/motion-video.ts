@@ -370,6 +370,19 @@ export const MOTION_VOICE_BODIES = {
   strong: 'equalizer=f=400:t=q:w=0.8:g=6,',
 } as const;
 export type MotionVoiceBody = keyof typeof MOTION_VOICE_BODIES;
+/** Voice brightness presets for dull phone/TTS narration: ffmpeg
+ * treble shelf at 8kHz adds air above the clarity presence lift
+ * (3.5kHz) without touching the speech band. light = +3dB,
+ * strong = +6dB. off = as recorded, no filter at all. Runs after
+ * body and before the gate/trim/compression, so the brighter
+ * voice is what gets gated and levelled; de-ess already ran, so
+ * harsh sibilance is tamed before the air lift. */
+export const MOTION_VOICE_BRIGHTNESSES = {
+  off: '',
+  light: 'treble=g=3:f=8000:w=0.5,',
+  strong: 'treble=g=6:f=8000:w=0.5,',
+} as const;
+export type MotionVoiceBrightness = keyof typeof MOTION_VOICE_BRIGHTNESSES;
 /** Voice noise-gate presets for room noise between sentences (fan,
  * AC, street bleed in the pauses): ffmpeg agate ducks anything
  * below the threshold. light = threshold 0.025/range 0.15,
@@ -640,6 +653,8 @@ export interface MotionVideoRequest {
   voiceWarmth: MotionVoiceWarmth;
   /** Voice body preset (default off, as recorded). */
   voiceBody: MotionVoiceBody;
+  /** Voice brightness preset (default off, as recorded). */
+  voiceBrightness: MotionVoiceBrightness;
   /** Voice noise-gate preset (default off, as recorded). */
   voiceGate: MotionVoiceGate;
   /** Voice reverb preset (default off, as recorded). */
@@ -1119,6 +1134,15 @@ export function parseVoiceBody(value: unknown): MotionVoiceBody {
     throw new Error(`voiceBody must be one of ${Object.keys(MOTION_VOICE_BODIES).join(', ')}`);
   }
   return body;
+}
+
+export function parseVoiceBrightness(value: unknown): MotionVoiceBrightness {
+  if (value === undefined || value === null || value === '') return 'off';
+  const brightness = String(value) as MotionVoiceBrightness;
+  if (!(brightness in MOTION_VOICE_BRIGHTNESSES)) {
+    throw new Error(`voiceBrightness must be one of ${Object.keys(MOTION_VOICE_BRIGHTNESSES).join(', ')}`);
+  }
+  return brightness;
 }
 
 export function parseVoiceGate(value: unknown): MotionVoiceGate {
@@ -1672,6 +1696,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     voiceDeess: parseVoiceDeess(b.voiceDeess),
     voiceWarmth: parseVoiceWarmth(b.voiceWarmth),
     voiceBody: parseVoiceBody(b.voiceBody),
+    voiceBrightness: parseVoiceBrightness(b.voiceBrightness),
     voiceGate: parseVoiceGate(b.voiceGate),
     voiceReverb: parseVoiceReverb(b.voiceReverb),
     voicePitch: parseVoicePitch(b.voicePitch),
@@ -1891,6 +1916,7 @@ export function motionSequenceFilter(args: {
   /** Voice warmth preset (default off, as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
   voiceBody?: MotionVoiceBody;
+  voiceBrightness?: MotionVoiceBrightness;
   /** Voice noise-gate preset (default off, as recorded). */
   voiceGate?: MotionVoiceGate;
   /** Voice reverb preset (default off, as recorded). */
@@ -2076,6 +2102,11 @@ export function motionSequenceFilter(args: {
   // gets gated and levelled; off adds nothing, byte-identical
   // to the original chain.
   const body = MOTION_VOICE_BODIES[args.voiceBody ?? 'off'];
+  // Optional brightness lift (treble shelf at 8kHz): after body,
+  // before gate/trim/compression so the brighter voice is what
+  // gets gated and levelled; off adds nothing, byte-identical
+  // to the original chain.
+  const brightness = MOTION_VOICE_BRIGHTNESSES[args.voiceBrightness ?? 'off'];
   // Optional noise gate: after warmth, before trim/compression so
   // the silence trim sees gated pauses and makeup gain does not
   // raise the room noise back; off adds nothing, byte-identical
@@ -2110,7 +2141,7 @@ export function motionSequenceFilter(args: {
   // trim); none adds nothing, byte-identical to the original chain.
   const delaySeconds = MOTION_VOICE_DELAYS[args.voiceDelay ?? 'none'];
   const delay = delaySeconds === 0 ? '' : `adelay=${Math.round(delaySeconds * 1000)}:all=1,`;
-  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${body}${gate}${trimSilence}${compression}${reverb}${pitch}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
+  const voiceBase = `[${voiceIdx}:a]aresample=44100,${denoise}${clarity}${deess}${warmth}${body}${brightness}${gate}${trimSilence}${compression}${reverb}${pitch}${speed}${normalize}${delay}apad,atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,volume=${voiceVol}`;
   // Optional whole-mix fade: applied last so voice (and the music bed
   // under it) eases in/out with the clip instead of cutting hard;
   // capped at half the clip so a 1s clip never overlaps itself.
@@ -2276,6 +2307,7 @@ export async function renderMotionSequence(args: {
   /** Voice warmth preset (default off, as recorded). */
   voiceWarmth?: MotionVoiceWarmth;
   voiceBody?: MotionVoiceBody;
+  voiceBrightness?: MotionVoiceBrightness;
   /** Voice noise-gate preset (default off, as recorded). */
   voiceGate?: MotionVoiceGate;
   voiceReverb?: MotionVoiceReverb;
@@ -2398,6 +2430,7 @@ export async function renderMotionSequence(args: {
       voiceDeess: args.voiceDeess,
       voiceWarmth: args.voiceWarmth,
       voiceBody: args.voiceBody,
+      voiceBrightness: args.voiceBrightness,
       voiceGate: args.voiceGate,
       voiceReverb: args.voiceReverb,
       voicePitch: args.voicePitch,
@@ -2561,6 +2594,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDeess: request.voiceDeess,
             voiceWarmth: request.voiceWarmth,
             voiceBody: request.voiceBody,
+            voiceBrightness: request.voiceBrightness,
             voiceGate: request.voiceGate,
             voiceReverb: request.voiceReverb,
             voicePitch: request.voicePitch,
@@ -2642,6 +2676,7 @@ export function motionVideoPlugin(): Plugin {
             voiceDeess: audioPath ? request.voiceDeess : 'off',
             voiceWarmth: audioPath ? request.voiceWarmth : 'off',
             voiceBody: audioPath ? request.voiceBody : 'off',
+            voiceBrightness: audioPath ? request.voiceBrightness : 'off',
             voiceGate: audioPath ? request.voiceGate : 'off',
             voiceReverb: audioPath ? request.voiceReverb : 'off',
             voicePitch: audioPath ? request.voicePitch : 'off',
