@@ -302,6 +302,8 @@ export default {
   '轻度去齿音': 'Light de-ess',
   '强力去齿音': 'Strong de-ess',
   '人声温暖度': 'Voice warmth',
+  '人声饱满度': 'Voice body',
+  '给空洞的人声加上中低频厚度，更有胸腔感': 'Fills a hollow voice with low-mid body so it sounds fuller',
   '轻度温暖': 'Light warmth',
   '强力温暖': 'Strong warmth',
   '给单薄的人声加低频厚度，更接近录音棚': 'Adds low-end body to a thin voice, closer to a studio sound',
