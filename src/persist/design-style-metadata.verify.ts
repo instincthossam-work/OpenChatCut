@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import type { DesignStyle } from '../editor/types';
 import {
   loadOwnedStyles,
+  nextDeleteOwnedStyleConfirm,
   saveOwnedStyle,
   updateOwnedStyle,
 } from './ownedStyleStore';
@@ -49,5 +50,14 @@ const loaded = await loadOwnedStyles();
 assert.equal(loaded.length, 2, 'metadata updates persist without removing other styles');
 assert.deepEqual(loaded.find((style) => style.id === podcast.id), cleared);
 assert.equal(await updateOwnedStyle('missing', { name: 'Nothing' }), undefined);
+
+// ── nextDeleteOwnedStyleConfirm: two-step delete, re-arming moves ─────────
+assert.deepEqual(nextDeleteOwnedStyleConfirm(null, 'a'),
+  { armedId: 'a', shouldDelete: false }, 'first click only arms');
+assert.deepEqual(nextDeleteOwnedStyleConfirm('a', 'a'),
+  { armedId: null, shouldDelete: true }, 'second click on same style deletes');
+assert.deepEqual(nextDeleteOwnedStyleConfirm('a', 'b'),
+  { armedId: 'b', shouldDelete: false }, 'arming another style never deletes the first');
+console.log('nextDeleteOwnedStyleConfirm: OK');
 
 console.log('design style metadata checks passed');
