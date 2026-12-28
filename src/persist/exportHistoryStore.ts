@@ -95,6 +95,19 @@ export async function listExportHistory(limit = 50): Promise<ExportRecord[]> {
   }
 }
 
+/**
+ * Two-step history clearing (same pattern as the studio's scene/draft
+ * deletion): clearing wipes every export record with no undo, so the
+ * first click only arms confirmation and the second click clears.
+ */
+export function nextClearExportHistoryConfirm(
+  armed: boolean,
+): { armed: boolean; shouldClear: boolean } {
+  return armed
+    ? { armed: false, shouldClear: true }
+    : { armed: true, shouldClear: false };
+}
+
 export async function clearExportHistory(): Promise<void> {
   try {
     await enqueueMutation(() => idbSet(KEY, []));
