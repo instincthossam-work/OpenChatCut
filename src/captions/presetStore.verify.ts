@@ -3,7 +3,8 @@
 import assert from 'node:assert';
 import {
   listCaptionPresets, saveCaptionPreset, deleteCaptionPreset, resolveCaptionPreset, __resetCaptionPresetMemory,
-  type CaptionPreset,
+    nextDeleteCaptionPresetConfirm,
+    type CaptionPreset,
 } from './presetStore';
 
 const p = (id: string, name: string, createdAt: number): CaptionPreset => ({
@@ -39,6 +40,11 @@ await (async () => {
   await deleteCaptionPreset('cp_a');
   const afterDel = await listCaptionPresets();
   assert.deepEqual(afterDel.map((x) => x.id), ['cp_b'], 'deleted cp_a');
+
+  // two-step delete confirm: arm, re-arm elsewhere (no delete), confirm same
+  assert.deepEqual(nextDeleteCaptionPresetConfirm(null, 'cp_b'), { armedId: 'cp_b', shouldDelete: false }, 'first click arms');
+  assert.deepEqual(nextDeleteCaptionPresetConfirm('cp_b', 'cp_c'), { armedId: 'cp_c', shouldDelete: false }, 'arming another moves the arm');
+  assert.deepEqual(nextDeleteCaptionPresetConfirm('cp_c', 'cp_c'), { armedId: null, shouldDelete: true }, 'second click on armed deletes');
 
   __resetCaptionPresetMemory();
   console.log('presetStore.check.ts OK');

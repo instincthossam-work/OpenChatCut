@@ -100,8 +100,16 @@ export const TemplateBrowser = memo(function TemplateBrowser({ templates, onAdd,
     setConfirmDelete(false);
   }, []);
 
-  // Close portal menu on scroll / resize so it doesn't float away from the card.
-  useEffect(() => {
+    // Armed template-delete confirm expires on its own (same 5s pattern as
+    // the studio/version/style confirms) so it can't be clicked by accident later.
+      useEffect(() => {
+        if (!confirmDelete) return;
+        const timer = setTimeout(() => setConfirmDelete(false), 5000);
+        return () => clearTimeout(timer);
+      }, [confirmDelete]);
+  
+    // Close portal menu on scroll / resize so it doesn't float away from the card.
+    useEffect(() => {
     if (!menuFor) return;
     const onDismiss = () => closeMenu();
     window.addEventListener('scroll', onDismiss, true);

@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { CAPTION_STYLES, defaultCaptionTemplate } from './styles';
 import { buildTranslation } from './translate';
 import type { CaptionsData, CaptionTemplate } from './types';
-import { deleteCaptionPreset, listCaptionPresets, saveCaptionPreset, type CaptionPreset } from './presetStore';
+import { deleteCaptionPreset, listCaptionPresets, nextDeleteCaptionPresetConfirm, saveCaptionPreset, type CaptionPreset } from './presetStore';
 import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
 import { documentDirection, useT } from '../i18n/locale';
@@ -36,7 +36,16 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(initialTranslateOpen);
-  const current = captionsOnTrack(state, trackId);
+    // Two-step saved-preset deletion: first click arms, second deletes.
+    // The armed state expires on its own and never survives applying a
+    // preset/style or opening the translate submenu.
+    const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+    useEffect(() => {
+      if (!armedDeleteId) return;
+      const timer = setTimeout(() => setArmedDeleteId(null), 5000);
+      return () => clearTimeout(timer);
+    }, [armedDeleteId]);
+    const current = captionsOnTrack(state, trackId);
   useEffect(() => {
     void listCaptionPresets().then(setPresets).catch(() => {});
   }, []);
@@ -143,11 +152,16 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
                 <span className="cc-caption-style-swatch" style={{ background: '#292929', color: '#fff' }}>★</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</span>
                 <span
-                  className="cc-caption-preset-del"
+                  className={armedDeleteId === p.id ? 'cc-caption-preset-del armed' : 'cc-caption-preset-del'}
                   role="button"
-                  title={t('删除此预设')}
-                  onClick={(e) => { e.stopPropagation(); void removePreset(p.id); }}
-                >✕</span>
+                  title={armedDeleteId === p.id ? t('确认删除') : t('删除此预设')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const next = nextDeleteCaptionPresetConfirm(armedDeleteId, p.id);
+                    setArmedDeleteId(next.armedId);
+                    if (next.shouldDelete) void removePreset(p.id);
+                  }}
+                >{armedDeleteId === p.id ? t('确认删除') : '✕'}</span>
               </button>
             ))}
           </>
@@ -180,7 +194,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
         </button>
       )}
       <div className="cc-caption-translate-wrap">
-        <button type="button" className="cc-caption-translate" disabled={busy} onClick={() => setTranslateOpen(true)} aria-expanded={translateOpen}>
+        <button type="button" className="cc-caption-translate" disabled={busy} onClick={() => { setArmedDeleteId(null); setTranslateOpen(true); }} aria-expanded={translateOpen}>
           <span>{t('文A')}</span><span>{busy ? t('翻译中...') : t('翻译字幕')}</span><span>›</span>
         </button>
       </div>
