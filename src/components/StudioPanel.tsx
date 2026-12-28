@@ -27,6 +27,7 @@ import {
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
+  nextDraftDeleteConfirm,
   emptyMotionDraft, emptyMotionDraftHistory, emptyMotionDraftLibraryHistory,
   exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
@@ -107,6 +108,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const timer = setTimeout(() => setConfirmDeleteSceneId(null), 5000);
     return () => clearTimeout(timer);
   }, [confirmDeleteSceneId]);
+  // Same two-step guard for deleting a saved draft from the library.
+  const [confirmDeleteDraftName, setConfirmDeleteDraftName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmDeleteDraftName) return;
+    const timer = setTimeout(() => setConfirmDeleteDraftName(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteDraftName]);
   const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
   const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
@@ -922,9 +930,17 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                       {t('导出草稿文件')}
                     </button>
                     <button type="button" style={{ fontSize: 12 }}
-                      aria-label={t('删除草稿「{name}」', { name: entry.name })}
-                      onClick={() => applyLibraryChange('delete', entry.name, deleteNamedMotionDraft(entry.name))}>
-                      {t('删除')}
+                      aria-label={confirmDeleteDraftName === entry.name
+                        ? t('确认删除草稿「{name}」', { name: entry.name })
+                        : t('删除草稿「{name}」', { name: entry.name })}
+                      onClick={() => {
+                        const next = nextDraftDeleteConfirm(confirmDeleteDraftName, entry.name);
+                        setConfirmDeleteDraftName(next.armedName);
+                        if (next.shouldDelete) {
+                          applyLibraryChange('delete', entry.name, deleteNamedMotionDraft(entry.name));
+                        }
+                      }}>
+                      {confirmDeleteDraftName === entry.name ? t('确认删除') : t('删除')}
                     </button>
                   </span>
                 </div>

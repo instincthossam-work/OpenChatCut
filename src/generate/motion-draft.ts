@@ -619,6 +619,23 @@ export function deleteNamedMotionDraft(
 }
 
 /**
+ * Two-step saved-draft deletion (same pattern as scenes and the media
+ * pool): the first click on a draft's delete button only arms
+ * confirmation for that draft; clicking the same draft again deletes
+ * it. Clicking a different draft's delete button moves the
+ * confirmation there instead of deleting anything, so a stray click
+ * never loses a saved draft. Library undo still covers a confirmed
+ * delete.
+ */
+export function nextDraftDeleteConfirm(
+  armedName: string | null, clickedName: string,
+): { armedName: string | null; shouldDelete: boolean } {
+  return armedName === clickedName
+    ? { armedName: null, shouldDelete: true }
+    : { armedName: clickedName, shouldDelete: false };
+}
+
+/**
  * Draft file export/import: move a shorts sequence between devices as a
  * small JSON file. The file carries scenes/captions/script/settings and
  * the /media/ paths of the picked files — NOT the image/audio bytes, so
