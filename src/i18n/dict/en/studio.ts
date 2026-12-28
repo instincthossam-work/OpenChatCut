@@ -50,6 +50,7 @@ export default {
   '下移场景 {n}': 'Move scene {n} down',
   '复制场景 {n}': 'Duplicate scene {n}',
   '删除场景 {n}': 'Remove scene {n}',
+  '确认删除场景 {n}': 'Confirm removing scene {n}',
   '按音频时长分配场景': 'Fit scenes to audio length',
   '音频时长约 {n} 秒': 'Audio length about {n} seconds',
   '音频太短或太长，无法分配到这些场景': 'Audio is too short or too long to fit these scenes',
