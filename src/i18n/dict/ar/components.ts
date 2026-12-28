@@ -1,6 +1,8 @@
 // AR dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 // Cover partition: App.tsx / Editor.tsx / components root directory shell / reframe.
 export default {
+  '自动保存': 'حفظ تلقائي',
+  '未命名版本': 'إصدار بدون اسم',
   '背景颜色': 'لون الخلفية',
   '透明度': 'العتامة',
   "字体样式": "نمط الخط",
