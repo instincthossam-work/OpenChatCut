@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {
   MOTION_BULK_HISTORY_LIMIT, addScene, createMotionBulkUndo, distributeScript,
   duplicateScene, emptyMotionBulkHistory, fitScenesToAudio, motionCrossfadeSeconds,
-  motionDraftTotal,
-  moveScene, pushMotionBulkHistory, redoMotionBulk, redoMotionBulkHistory,
+  motionDraftTotal, moveScene, nextSceneDeleteConfirm,
+  pushMotionBulkHistory, redoMotionBulk, redoMotionBulkHistory,
   removeScene, undoMotionBulk, undoMotionBulkHistory, updateScene,
   type MotionSceneDraft,
 } from './motion-scenes';
@@ -219,5 +219,14 @@ for (let i = 0; i < MOTION_BULK_HISTORY_LIMIT + 5; i++) {
 assert.equal(capped.past.length, MOTION_BULK_HISTORY_LIMIT);
 assert.equal(undoMotionBulkHistory(capScenes, capped)?.scenes[0].caption,
   `نسخة ${MOTION_BULK_HISTORY_LIMIT + 3}`);
+
+// Two-step delete: first click arms, same scene again deletes,
+// a different scene only moves the confirmation.
+assert.deepEqual(nextSceneDeleteConfirm(null, 'a'),
+  { armedId: 'a', shouldDelete: false }, 'first click only arms');
+assert.deepEqual(nextSceneDeleteConfirm('a', 'a'),
+  { armedId: null, shouldDelete: true }, 'second click on same scene deletes');
+assert.deepEqual(nextSceneDeleteConfirm('a', 'b'),
+  { armedId: 'b', shouldDelete: false }, 'other scene moves confirmation, deletes nothing');
 
 console.log('motion-scenes.verify: ok');
