@@ -2185,7 +2185,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                   {sceneCounter && (
                     <div aria-hidden dir="ltr" style={{
                       // Counter badge as burned top-left in the export.
-                      position: 'absolute', top: '3%', left: '4%',
+                      position: 'absolute', top: '3%', insetInlineStart: '4%',
                       background: '#000', color: '#fff', fontWeight: 700,
                       fontSize: '4.5cqw', lineHeight: 1.2,
                       padding: '0.1em 0.35em', pointerEvents: 'none',

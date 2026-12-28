@@ -32,7 +32,12 @@ const SRC = path.join(ROOT, 'src');
 const BASELINE = 0;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
-const INLINE_BASELINE = 0;
+// The inline scan now also reads a literal left/right edge. Twenty-five such
+// edges exist across the components today (popover anchors, badge corners and
+// preview overlays); each needs a look at where it lands in RTL, so the gate
+// holds the count where it is and refuses any new one while they are worked
+// down. Lower this number as they are converted to logical properties.
+const INLINE_BASELINE = 25;
 
 const PHYSICAL = [
   /^border-(left|right)(-|$)/,
@@ -229,7 +234,9 @@ for (const file of stylesheets) {
 // ── inline styles in components ─────────────────────────────────────────────
 // A physical edge written inline cannot be mirrored by any stylesheet rule, so
 // it has to be logical (`marginInlineStart`) or direction-aware in the code.
-const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]/g;
+// A literal edge in an inline style pins a popover or a badge to one side;
+// a computed one (position.left) follows the pointer, and 50% centres.
+const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]|\b(left|right)\s*:\s*(?:[0-9]+|'[0-9.]+(?:px|%)')(?!\s*\})/g;
 const INLINE_SKIP_DIRS = ['components/timeline', 'editor', 'i18n/dict'];
 const INLINE_SKIP_FILE = /\.(verify|check)\.(ts|tsx)$/;
 
