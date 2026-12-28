@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { Icon } from './icons';
 import type { ProjectDoc } from '../editor/types';
-import { listVersions, saveVersion, deleteVersion, nextDeleteVersionConfirm, type ProjectVersion } from '../persist/versionStore';
+import { listVersions, saveVersion, deleteVersion, nextDeleteVersionConfirm, nextRestoreVersionConfirm, type ProjectVersion } from '../persist/versionStore';
 import { t, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
 
@@ -31,6 +31,7 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
   const [loading, setLoading] = useState(true);
   const [savingName, setSavingName] = useState<string | null>(null); // null = input box hidden
   const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  const [armedRestoreId, setArmedRestoreId] = useState<string | null>(null);
 
   // Armed delete confirmation expires on its own (same 5s as the studio
   // pattern); the panel unmounts on close, so it never survives reopening.
@@ -39,6 +40,13 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
     const timer = setTimeout(() => setArmedDeleteId(null), 5000);
     return () => clearTimeout(timer);
   }, [armedDeleteId]);
+
+  // Same expiry for the armed restore confirmation.
+  useEffect(() => {
+    if (!armedRestoreId) return;
+    const timer = setTimeout(() => setArmedRestoreId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedRestoreId]);
 
   const refresh = () => {
     listVersions(projectId).then((list) => { setVersions(list); setLoading(false); });
@@ -58,9 +66,19 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
     refresh();
   };
 
+  const handleRestore = (v: ProjectVersion) => {
+    const next = nextRestoreVersionConfirm(armedRestoreId, v.id);
+    setArmedRestoreId(next.armedId);
+    setArmedDeleteId(null);
+    if (!next.shouldRestore) return;
+    onRestore(v.doc);
+    onClose();
+  };
+
   const handleDelete = async (id: string) => {
     const next = nextDeleteVersionConfirm(armedDeleteId, id);
     setArmedDeleteId(next.armedId);
+    setArmedRestoreId(null);
     if (!next.shouldDelete) return;
     await deleteVersion(projectId, id);
     refresh();
@@ -90,7 +108,12 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
                   <div dir="auto" style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t(v.name)}</div>
                   <div style={{ fontSize: 11, color: theme.textDim }}>{relTime(v.createdAt)}</div>
                 </div>
-                <button onClick={() => { onRestore(v.doc); onClose(); }} style={ghostBtn}>{t('恢复')}</button>
+                {armedRestoreId === v.id ? (
+                  <button onClick={() => handleRestore(v)} aria-label={t('确认恢复此版本')} title={t('确认恢复此版本')}
+                    style={{ ...ghostBtn, color: theme.danger, borderColor: theme.danger }}>{t('确认恢复此版本')}</button>
+                ) : (
+                  <button onClick={() => handleRestore(v)} style={ghostBtn}>{t('恢复')}</button>
+                )}
                 {armedDeleteId === v.id ? (
                   <button onClick={() => handleDelete(v.id)} aria-label={t('确认删除此版本')} title={t('确认删除此版本')}
                     style={{ ...ghostBtn, color: theme.danger, borderColor: theme.danger }}>{t('确认删除此版本')}</button>

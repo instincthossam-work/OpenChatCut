@@ -141,6 +141,22 @@ export function nextDeleteVersionConfirm(
     : { armedId: id, shouldDelete: false };
 }
 
+/**
+ * Two-step version restore (same pattern as version deletion above):
+ * restoring replaces the current project document in one click, so the
+ * first click only arms confirmation for that version and the second
+ * click on the same version restores. Arming a different version just
+ * moves the armed state — it never restores the previously armed one.
+ */
+export function nextRestoreVersionConfirm(
+  armedId: string | null,
+  id: string,
+): { armedId: string | null; shouldRestore: boolean } {
+  return armedId === id
+    ? { armedId: null, shouldRestore: true }
+    : { armedId: id, shouldRestore: false };
+}
+
 export function deleteVersion(projectId: string, id: string): Promise<void> {
   return serializeMutation(projectId, async () => {
     const { valid, opaque } = await readPartitioned(projectId);
