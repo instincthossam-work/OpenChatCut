@@ -454,6 +454,17 @@ export const MOTION_MUSIC_BRIGHTNESSES = {
   strong: 'treble=g=6:f=6000:w=0.5,',
 } as const;
 export type MotionMusicBrightness = keyof typeof MOTION_MUSIC_BRIGHTNESSES;
+/** Music warmth presets: bass shelf at 150Hz lifts a thin, tinny bed
+ * (phone-recorded loop, old MP3) so it gains body under the
+ * narration. light = +3dB, strong = +6dB. off = as recorded, no
+ * filter at all. Runs before the bass-cut highpass, so the cut can
+ * still tame the low end if both are on. */
+export const MOTION_MUSIC_WARMTHS = {
+  off: '',
+  light: 'bass=g=3:f=150:w=0.5,',
+  strong: 'bass=g=6:f=150:w=0.5,',
+} as const;
+export type MotionMusicWarmth = keyof typeof MOTION_MUSIC_WARMTHS;
 /** Music stereo-width presets: crossfeed share blended from the
  * opposite channel, narrowing a wide bed toward the centre so it
  * stops wrapping around the narration on headphones. Centre content
@@ -612,6 +623,8 @@ export interface MotionVideoRequest {
   musicMid: MotionMusicMid;
   /** Music brightness preset (default off, as recorded). */
   musicBrightness: MotionMusicBrightness;
+  /** Music warmth preset (default off, as recorded). */
+  musicWarmth: MotionMusicWarmth;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -1141,6 +1154,15 @@ export function parseMusicBrightness(value: unknown): MotionMusicBrightness {
   return brightness;
 }
 
+export function parseMusicWarmth(value: unknown): MotionMusicWarmth {
+  if (value === undefined || value === null || value === '') return 'off';
+  const warmth = String(value) as MotionMusicWarmth;
+  if (!(warmth in MOTION_MUSIC_WARMTHS)) {
+    throw new Error(`musicWarmth must be one of ${Object.keys(MOTION_MUSIC_WARMTHS).join(', ')}`);
+  }
+  return warmth;
+}
+
 export function parseMusicWidth(value: unknown): MotionMusicWidth {
   if (value === undefined || value === null || value === '') return 'off';
   const width = String(value) as MotionMusicWidth;
@@ -1592,6 +1614,7 @@ export function parseMotionVideoRequest(body: unknown): MotionVideoRequest {
     musicBass: parseMusicBass(b.musicBass),
     musicMid: parseMusicMid(b.musicMid),
     musicBrightness: parseMusicBrightness(b.musicBrightness),
+    musicWarmth: parseMusicWarmth(b.musicWarmth),
     musicWidth: parseMusicWidth(b.musicWidth),
     musicFade: parseMusicFade(b.musicFade),
     musicNormalize: parseMusicNormalize(b.musicNormalize),
@@ -1815,6 +1838,7 @@ export function motionSequenceFilter(args: {
   /** Music voice-space (mid dip) preset (default off, as recorded). */
   musicMid?: MotionMusicMid;
   musicBrightness?: MotionMusicBrightness;
+  musicWarmth?: MotionMusicWarmth;
   /** Music stereo-width preset (default off, as recorded). */
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (default normal, the original 1s fade). */
@@ -2061,6 +2085,11 @@ export function motionSequenceFilter(args: {
     // levelled, ducked and mixed, and softness can still tame it;
     // off adds nothing, byte-identical chain.
     const brightnessCut = MOTION_MUSIC_BRIGHTNESSES[args.musicBrightness ?? 'off'];
+    // Optional warmth (bass shelf) before the bass-cut highpass,
+    // same spot in the chain, so a lifted bed is what gets
+    // levelled, ducked and mixed, and the cut can still tame it;
+    // off adds nothing, byte-identical chain.
+    const warmthCut = MOTION_MUSIC_WARMTHS[args.musicWarmth ?? 'off'];
     // Optional stereo narrowing (crossfeed pan) after the tone
     // shaping, same spot in the chain, so the narrowed bed is what
     // gets levelled, ducked and mixed; aformat first so a mono bed
@@ -2098,7 +2127,7 @@ export function motionSequenceFilter(args: {
     const musicDelay = musicDelaySeconds === 0 ? ''
       : `adelay=${Math.round(musicDelaySeconds * 1000)}:all=1,`
         + `atrim=0:${total.toFixed(3)},asetpts=N/SR/TB,`;
-    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${bassCut}${midCut}${brightnessCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
+    parts.push(`[${musicIdx}:a]${musicHead},${musicTempo}${musicPitch}${musicReverb}${warmthCut}${bassCut}${midCut}${brightnessCut}${softness}${widthCut}${musicCompression}${musicNormalize}${musicDelay}volume=${vol}${fadeChain}[music]`);
     if (args.hasAudio) {
       const voiceChain = voiceBase;
       if (args.musicDucking) {
@@ -2167,6 +2196,7 @@ export async function renderMotionSequence(args: {
   musicBass?: MotionMusicBass;
   musicMid?: MotionMusicMid;
   musicBrightness?: MotionMusicBrightness;
+  musicWarmth?: MotionMusicWarmth;
   musicWidth?: MotionMusicWidth;
   musicFade?: MotionMusicFade;
   musicNormalize?: boolean;
@@ -2284,6 +2314,7 @@ export async function renderMotionSequence(args: {
       musicBass: args.musicBass,
       musicMid: args.musicMid,
       musicBrightness: args.musicBrightness,
+      musicWarmth: args.musicWarmth,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
@@ -2443,6 +2474,7 @@ export function motionVideoPlugin(): Plugin {
             musicBass: request.musicBass,
             musicMid: request.musicMid,
             musicBrightness: request.musicBrightness,
+            musicWarmth: request.musicWarmth,
             musicWidth: request.musicWidth,
             musicFade: request.musicFade,
             musicNormalize: request.musicNormalize,
@@ -2520,6 +2552,7 @@ export function motionVideoPlugin(): Plugin {
             musicBass: musicPath ? request.musicBass : 'off',
             musicMid: musicPath ? request.musicMid : 'off',
             musicBrightness: musicPath ? request.musicBrightness : 'off',
+            musicWarmth: musicPath ? request.musicWarmth : 'off',
             musicWidth: musicPath ? request.musicWidth : 'off',
             musicFade: musicPath ? request.musicFade : 'normal',
             musicNormalize: Boolean(musicPath && request.musicNormalize),
