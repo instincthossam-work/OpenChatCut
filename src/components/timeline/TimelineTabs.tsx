@@ -4,6 +4,19 @@ import { ratioLabel, type ProjectDoc } from '../../editor/types';
 import type { EditorCommands } from '../../editor/store';
 import { useT } from '../../i18n/locale';
 import { Icon } from '../icons';
+import { nextTimelineDeleteConfirm } from './timelineDeleteConfirm';
+
+/** Default names are stored as `序列 N` / `X 副本` at creation; show them localized. */
+function displayTimelineName(name: string, t: ReturnType<typeof useT>): string {
+  // The generated names do not always carry the same spacing, and a name the
+  // user typed is passed through the dictionary unchanged, so an Arabic name
+  // still shows as written while a stored Chinese one is translated.
+  const seq = name.match(/^序列\s*(\d+)$/);
+  if (seq) return t('序列 {n}', { n: seq[1] });
+  const copy = name.match(/^(.+?)\s*副本$/);
+  if (copy && copy[1]) return `${displayTimelineName(copy[1], t)} ${t('副本')}`;
+  return t(name);
+}
 
 interface TimelineTabsProps {
   doc: ProjectDoc;
@@ -16,21 +29,18 @@ interface TimelineTabsProps {
 export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
   const t = useT();
 
-  // A sequence name can be one the editor generated in the source language:
-  // «序列 2» for a new sequence and «… 副本» for a duplicate. Both are stored as
-  // data, so the tab has to read them back through the dictionary or an Arabic
-  // project shows Chinese names.
-  const displayName = (name: string): string => {
-    const generated = /^序列\s*(\d+)$/.exec(name.trim());
-    if (generated) return t('序列 {n}', { n: generated[1]! });
-    const copy = /^(.*?)\s*副本$/.exec(name.trim());
-    if (copy && copy[1]) return `${t(copy[1])} — ${t('副本')}`;
-    return t(name);
-  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => { if (renaming) inputRef.current?.select(); }, [renaming]);
+  // The delete arm expires on its own so a forgotten arm can't delete a
+  // whole sequence on a later stray click.
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedDeleteId]);
 
   const timelines = doc.timelines.filter((t) => !t.hidden).sort((a, b) => a.order - b.order);
   const commitRename = () => {
@@ -47,8 +57,8 @@ export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
         return (
           <div
             key={tl.id}
-            onClick={() => !active && commands.switchTimeline(tl.id)}
-            onDoubleClick={() => { setRenaming(tl.id); setDraft(tl.name); }}
+            onClick={() => { setArmedDeleteId(null); if (!active) commands.switchTimeline(tl.id); }}
+            onDoubleClick={() => { setArmedDeleteId(null); setRenaming(tl.id); setDraft(tl.name); }}
             title={t('单击切换 · 双击重命名')}
             style={{
       display: 'flex', alignItems: 'center', gap: 6, padding: '4px 8px', borderRadius: 4, cursor: 'pointer', flexShrink: 0,
@@ -69,15 +79,33 @@ export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
                 style={{ width: 88, background: theme.bg, color: theme.text, border: `0.5px solid ${theme.borderLight}`, borderRadius: 4, padding: '1px 4px', fontSize: 12, fontFamily: 'inherit' }}
               />
             ) : (
-              <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{displayName(tl.name)}</span>
+              <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{displayTimelineName(tl.name, t)}</span>
             )}
             <span style={{ fontSize: 10, color: theme.textDim, fontVariantNumeric: 'tabular-nums', background: theme.bg, borderRadius: 4, padding: '0 4px' }}>{ratioLabel(tl.width, tl.height)}</span>
             {timelines.length > 1 && (
-              <button
-                onClick={(e) => { e.stopPropagation(); commands.deleteTimeline(tl.id); }}
-                title={t('删除该序列')}
-                style={{ background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}
-              >×</button>
+              armedDeleteId === tl.id ? (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const next = nextTimelineDeleteConfirm(armedDeleteId, tl.id);
+                    setArmedDeleteId(next.armedId);
+                    if (next.shouldDelete) commands.deleteTimeline(tl.id);
+                  }}
+                  title={t('确认删除')}
+                  style={{ background: 'none', border: 'none', color: '#e5484d', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0, whiteSpace: 'nowrap' }}
+                >{t('确认删除')}</button>
+              ) : (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const next = nextTimelineDeleteConfirm(armedDeleteId, tl.id);
+                    setArmedDeleteId(next.armedId);
+                    if (next.shouldDelete) commands.deleteTimeline(tl.id);
+                  }}
+                  title={t('删除该序列')}
+                  style={{ background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', fontSize: 13, lineHeight: 1, padding: 0 }}
+                >×</button>
+              )
             )}
           </div>
         );
