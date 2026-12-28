@@ -104,4 +104,9 @@ export const btnPrimary: CSSProperties = {
 export const code: CSSProperties = {
   fontFamily: 'ui-monospace, monospace', fontSize: 10,
   background: theme.panelAlt, padding: '1px 4px', borderRadius: 4,
+  // A bare path like .env.local is dot-led: inside Arabic prose the dot is a
+  // neutral between two right-to-left runs and lands at the wrong end of the
+  // token. plaintext gives the inline its own direction from its first strong
+  // character, so the path reads left to right as written.
+  unicodeBidi: 'plaintext',
 };
