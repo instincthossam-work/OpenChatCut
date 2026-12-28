@@ -15,6 +15,7 @@ import { localAsrModelRowState, type LocalAsrModelRowState } from './localAsrMod
 import { FieldRow, type FieldCtx } from './settingsVendorPane';
 import type { SettingsField } from './settingsSchema';
 import { mutateLocalAsrModel } from './local-asr-model-mutation';
+import { nextLocalModelDeleteConfirm } from './localModelDeleteConfirm';
 import {
   desktopNativeInferenceEnabled,
   setDesktopNativeInferenceEnabled,
@@ -57,6 +58,13 @@ export function LocalAsrPane({ fields, ctx }: { fields: readonly SettingsField[]
   const [models, setModels] = useState<AsrModelState[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  // Two-step delete: the arm expires on its own after 5s.
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedDeleteId]);
   const hasDesktopInference = Boolean(window.openChatCutDesktop?.inference);
   const [nativeInference, setNativeInference] = useState(desktopNativeInferenceEnabled);
   const [desktopInferenceSupported, setDesktopInferenceSupported] = useState(false);
@@ -263,15 +271,22 @@ export function LocalAsrPane({ fields, ctx }: { fields: readonly SettingsField[]
               ) : (
                 <>
                   {row.canDownload && (
-                    <button type="button" disabled={busy} onClick={() => void startDownload(m.id)}
+                    <button type="button" disabled={busy} onClick={() => { setArmedDeleteId(null); void startDownload(m.id); }}
                       title={row.ready ? t('桌面引擎已就绪；补全浏览器引擎文件，供桌面推理失败时回退') : undefined}
                       style={row.ready ? smallBtn : { ...smallBtn, ...primaryBtn }}>
                       {row.ready ? t('补全') : t('下载')}
                     </button>
                   )}
                   {row.ready && (
-                    <button type="button" disabled={busy} onClick={() => void deleteModel(m.id)}
-                      style={smallBtn}>{t('删除')}</button>
+                    <button type="button" disabled={busy}
+                      onClick={() => {
+                        const next = nextLocalModelDeleteConfirm(armedDeleteId, m.id);
+                        setArmedDeleteId(next.armedId);
+                        if (next.shouldDelete) void deleteModel(m.id);
+                      }}
+                      style={armedDeleteId === m.id ? { ...smallBtn, ...dangerBtn } : smallBtn}>
+                      {armedDeleteId === m.id ? t('确认删除') : t('删除')}
+                    </button>
                   )}
                 </>
               )}
@@ -290,4 +305,7 @@ const smallBtn: React.CSSProperties = {
 };
 const primaryBtn: React.CSSProperties = {
   borderColor: theme.accent, color: theme.accent,
+};
+const dangerBtn: React.CSSProperties = {
+  borderColor: theme.danger, color: theme.danger, fontWeight: 600,
 };

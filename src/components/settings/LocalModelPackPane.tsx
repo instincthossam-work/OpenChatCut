@@ -10,6 +10,7 @@ import {
   type ModelPackId,
 } from '../../../shared/model-packs';
 import { executeModelPackMutation, type ModelPackMutation } from './model-pack-actions';
+import { nextLocalModelDeleteConfirm } from './localModelDeleteConfirm';
 
 const POLL_MS = 1_000;
 type PackErrors = Partial<Record<ModelPackId, string | undefined>>;
@@ -84,6 +85,18 @@ export function LocalModelPackPane({ packIds, title = '本地智能模型', desc
   const { packs, loadError, refresh } = usePackCatalog();
   const actions = usePackActions(refresh);
   const visiblePacks = packs?.filter((pack) => packIds.includes(pack.id)) ?? [];
+  const [armedDeleteId, setArmedDeleteId] = useState<ModelPackId | null>(null);
+  // Two-step delete: the arm expires on its own after 5s.
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = window.setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [armedDeleteId]);
+  const handleDeleteClick = (id: ModelPackId) => {
+    const next = nextLocalModelDeleteConfirm(armedDeleteId, id);
+    setArmedDeleteId(next.armedId as ModelPackId | null);
+    if (next.shouldDelete) void actions.remove(id);
+  };
   return (
     <section style={sectionStyle} aria-labelledby="local-model-packs-heading">
       <div>
@@ -94,7 +107,8 @@ export function LocalModelPackPane({ packIds, title = '本地智能模型', desc
       {!loadError && !packs && <div style={hintStyle}>{t('读取中…')}</div>}
       {visiblePacks.map((pack) => (
         <PackCard key={pack.id} pack={pack} busy={actions.busyId === pack.id}
-          error={actions.errors[pack.id]} install={actions.install} remove={actions.remove}
+          error={actions.errors[pack.id]} install={actions.install}
+          deleteArmed={armedDeleteId === pack.id} onDeleteClick={handleDeleteClick}
           cancel={actions.cancel} />
       ))}
     </section>
@@ -106,11 +120,12 @@ interface PackCardProps {
   busy: boolean;
   error?: string;
   install: (id: ModelPackId) => Promise<unknown>;
-  remove: (id: ModelPackId) => Promise<unknown>;
+  deleteArmed: boolean;
+  onDeleteClick: (id: ModelPackId) => void;
   cancel: (id: ModelPackId) => Promise<unknown>;
 }
 
-function PackCard({ pack, busy, error: actionError, install, remove, cancel }: PackCardProps) {
+function PackCard({ pack, busy, error: actionError, install, deleteArmed, onDeleteClick, cancel }: PackCardProps) {
   const t = useT();
   const error = actionError ?? pack.error ?? pack.task?.error;
   return (
@@ -123,7 +138,7 @@ function PackCard({ pack, busy, error: actionError, install, remove, cancel }: P
           </div>
           <PackMetadata pack={pack} />
         </div>
-        <PackActions pack={pack} busy={busy} install={install} remove={remove} cancel={cancel} />
+        <PackActions pack={pack} busy={busy} install={install} deleteArmed={deleteArmed} onDeleteClick={onDeleteClick} cancel={cancel} />
       </div>
       {pack.status === 'downloading' && <PackProgress pack={pack} />}
       {error && <div role="alert" style={{ ...errorStyle, marginTop: 7 }}>{error}</div>}
@@ -174,18 +189,22 @@ function PackStatus({ pack }: { pack: ModelPackCatalogEntry }) {
   return <span style={{ fontSize: 10.5, color: display.color }}>{display.text}</span>;
 }
 
-function PackActions({ pack, busy, install, remove, cancel }: Omit<PackCardProps, 'error'>) {
+function PackActions({ pack, busy, install, deleteArmed, onDeleteClick, cancel }: Omit<PackCardProps, 'error'>) {
   const t = useT();
   if (pack.status === 'downloading') {
     return <button type="button" disabled={busy} onClick={() => void cancel(pack.id)} style={smallButton}>{t('取消')}</button>;
   }
+  const deleteButton = (
+    <button type="button" disabled={busy} onClick={() => onDeleteClick(pack.id)}
+      style={deleteArmed ? { ...smallButton, ...dangerButton } : smallButton}>
+      {deleteArmed ? t('确认删除') : t('删除')}
+    </button>
+  );
   if (pack.status === 'installed') {
-    return <button type="button" disabled={busy} onClick={() => void remove(pack.id)} style={smallButton}>{t('删除')}</button>;
+    return deleteButton;
   }
   return <div style={{ display: 'flex', gap: 5 }}>
-    {pack.status === 'error' && (
-      <button type="button" disabled={busy} onClick={() => void remove(pack.id)} style={smallButton}>{t('删除')}</button>
-    )}
+    {pack.status === 'error' && deleteButton}
     <button type="button" disabled={busy} onClick={() => void install(pack.id)} style={installButton}>
       {pack.status === 'error' ? t('重新安装') : t('安装')}
     </button>
@@ -206,6 +225,7 @@ const smallButton: React.CSSProperties = {
   fontSize: 11, padding: '3px 8px', cursor: 'pointer', whiteSpace: 'nowrap',
 };
 const installButton: React.CSSProperties = { ...smallButton, borderColor: theme.accent, color: theme.accent };
+const dangerButton: React.CSSProperties = { borderColor: theme.danger, color: theme.danger, fontWeight: 600 };
 const progressTrack: React.CSSProperties = {
   height: 4, overflow: 'hidden', borderRadius: 2, background: theme.border,
 };
