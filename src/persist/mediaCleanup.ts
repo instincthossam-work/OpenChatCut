@@ -69,6 +69,23 @@ export function unreferencedOf(files: UploadFileInfo[], refs: Set<string>): Uplo
   return files.filter((f) => !refs.has(MEDIA_PREFIX + f.name));
 }
 
+/**
+ * Two-step cleanup deletion (same pattern as version/scene/draft deletion):
+ * the cleanup dialog pre-selects every unreferenced file and deleting them
+ * has no undo, so the first click only arms confirmation for that exact
+ * selection and the second click on the same selection deletes. Changing
+ * the selection after arming just re-arms — it never deletes a different
+ * set than the one that was confirmed.
+ */
+export function nextCleanupDeleteConfirm(
+  armedKey: string | null,
+  pickedKey: string,
+): { armedKey: string | null; shouldDelete: boolean } {
+  return armedKey !== null && armedKey === pickedKey
+    ? { armedKey: null, shouldDelete: true }
+    : { armedKey: pickedKey, shouldDelete: false };
+}
+
 /** Delete an uploaded file (disk + IDB cache). Returns whether the server confirms.*/
 export async function deleteUploadFile(name: string): Promise<boolean> {
   const res = await fetch(`/upload?name=${encodeURIComponent(name)}`, {

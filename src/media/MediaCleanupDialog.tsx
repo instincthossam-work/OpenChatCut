@@ -6,7 +6,7 @@ import { useT } from '../i18n/locale';
 import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import { Icon } from '../components/icons';
-import { scanUnreferenced, deleteUploadFile, type UploadFileInfo } from '../persist/mediaCleanup';
+import { scanUnreferenced, deleteUploadFile, nextCleanupDeleteConfirm, type UploadFileInfo } from '../persist/mediaCleanup';
 
 interface MediaCleanupDialogProps {
   onClose: () => void;
@@ -29,8 +29,20 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // Armed delete confirmation, keyed to the exact selection it was armed
+  // for; expires on its own (same 5s as the studio/version pattern) and
+  // never survives closing the dialog (unmount) or a rescan.
+  const [armedKey, setArmedKey] = useState<string | null>(null);
+  const pickedKey = useMemo(() => [...picked].sort().join('\n'), [picked]);
+  const armed = armedKey !== null && armedKey === pickedKey;
+  useEffect(() => {
+    if (!armedKey) return;
+    const timer = setTimeout(() => setArmedKey(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedKey]);
 
   const rescan = useCallback(async () => {
+    setArmedKey(null);
     setFiles(null);
     try {
       const scan = await scanUnreferenced();
@@ -106,8 +118,18 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
           <span style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 12, flexShrink: 0 }}>
             {tCount('已选 {n} 个 · {size}', picked.size, { size: isolateLtr(fmtBytes(pickedBytes)) })}
           </span>
-          <button onClick={() => void removePicked()} disabled={busy || picked.size === 0} style={dangerBtn}>
-            {busy ? t('删除中…') : t('删除所选')}
+          <button
+            onClick={() => {
+              const next = nextCleanupDeleteConfirm(armedKey, pickedKey);
+              setArmedKey(next.armedKey);
+              if (next.shouldDelete) void removePicked();
+            }}
+            disabled={busy || picked.size === 0}
+            aria-label={armed ? t('确认删除所选文件') : t('删除所选')}
+            title={armed ? t('确认删除所选文件') : t('删除所选')}
+            style={dangerBtn}
+          >
+            {busy ? t('删除中…') : armed ? t('确认删除所选文件') : t('删除所选')}
           </button>
         </div>
       </div>
