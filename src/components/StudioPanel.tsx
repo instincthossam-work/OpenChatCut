@@ -2238,7 +2238,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
                     <div aria-hidden style={{
                       // Static mid-clip stand-in for the growing bar
                       // (over captions/logo, as in the export).
-                      position: 'absolute', left: 0, width: '40%',
+                      position: 'absolute', insetInlineStart: 0, width: '40%',
                       height: '0.8%', minHeight: 2,
                       background: { orange: '#f97316', navy: '#0b1f3a', white: '#ffffff', yellow: '#ffe600' }[progressBarColor], pointerEvents: 'none',
                       ...(progressBar === 'top' ? { top: 0 } : { bottom: 0 }),

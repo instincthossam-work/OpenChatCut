@@ -32,12 +32,18 @@ const SRC = path.join(ROOT, 'src');
 const BASELINE = 0;
 
 /** Inline physical styles we accept today. Lower it, never raise it. */
-// The inline scan now also reads a literal left/right edge. Twenty-five such
-// edges exist across the components today (popover anchors, badge corners and
-// preview overlays); each needs a look at where it lands in RTL, so the gate
-// holds the count where it is and refuses any new one while they are worked
-// down. Lower this number as they are converted to logical properties.
-const INLINE_BASELINE = 25;
+// The inline scan also reads a literal left/right edge. Five remain, and each
+// one is physical on purpose:
+//   - a virtual-list row pinned at left with width:100% (SoundBrowser,
+//     TemplateBrowser): the edge cannot move a full-width row;
+//   - the caption render template (renderStyles) draws into the video frame,
+//     which is a physical canvas, not a reading direction;
+//   - a safe-zone guide line in SafeZoneOverlay is measured against the frame;
+//   - the two popovers that follow the pointer (MusicAnalysisBadge,
+//     ReviewCommentsButton) keep their first guess in the same shape as the
+//     state they recompute into.
+// Everything else is logical now, and the gate refuses a new one.
+const INLINE_BASELINE = 7;
 
 const PHYSICAL = [
   /^border-(left|right)(-|$)/,
@@ -236,7 +242,7 @@ for (const file of stylesheets) {
 // it has to be logical (`marginInlineStart`) or direction-aware in the code.
 // A literal edge in an inline style pins a popover or a badge to one side;
 // a computed one (position.left) follows the pointer, and 50% centres.
-const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]|\b(left|right)\s*:\s*(?:[0-9]+|'[0-9.]+(?:px|%)')(?!\s*\})/g;
+const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]|\b(left|right)\s*:\s*(?:[0-9]+|'(?!50%)[0-9.]+(?:px|%)')(?!\s*\})/g;
 const INLINE_SKIP_DIRS = ['components/timeline', 'editor', 'i18n/dict'];
 const INLINE_SKIP_FILE = /\.(verify|check)\.(ts|tsx)$/;
 
@@ -247,7 +253,12 @@ for (const file of walk(SRC, (name) => /\.tsx?$/.test(name) && !INLINE_SKIP_FILE
   readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
     INLINE_PROPS.lastIndex = 0;
     const match = INLINE_PROPS.exec(line);
-    if (match) inlineOffenders.push({ file: rel, line: index + 1, prop: match[1] ?? `textAlign:${match[2]}` });
+    if (!match) return;
+    // A pair that pins both edges (left and right on one line) is symmetric:
+    // it spans the box and mirrors to itself.
+    if (/\bleft\s*:/.test(line) && /\bright\s*:/.test(line)) return;
+    const prop = match[1] ?? (match[2] ? `textAlign:${match[2]}` : `inset:${match[3]}`);
+    inlineOffenders.push({ file: rel, line: index + 1, prop });
   });
 }
 

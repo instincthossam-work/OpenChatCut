@@ -31,14 +31,14 @@ export const importBtn: CSSProperties = {
   background: 'none', border: `0.5px solid ${theme.border}`, borderRadius: 6, padding: '4px 10px', cursor: 'pointer',
 };
 export const searchBox: CSSProperties = { width: 216, position: 'relative', display: 'inline-flex', alignItems: 'center' };
-export const searchIcon: CSSProperties = { position: 'absolute', left: 9, display: 'inline-flex', color: theme.textDim, pointerEvents: 'none' };
+export const searchIcon: CSSProperties = { position: 'absolute', insetInlineStart: 9, display: 'inline-flex', color: theme.textDim, pointerEvents: 'none' };
 export const searchInput: CSSProperties = {
   width: '100%', height: 28, boxSizing: 'border-box', padding: '0 30px 0 28px',
   border: `0.5px solid ${theme.border}`, borderRadius: 4, background: theme.bg, color: theme.text,
   fontSize: 12, WebkitAppearance: 'none',
 };
 export const searchClear: CSSProperties = {
-  position: 'absolute', right: 2, width: 24, height: 24, display: 'grid', placeItems: 'center',
+  position: 'absolute', insetInlineEnd: 2, width: 24, height: 24, display: 'grid', placeItems: 'center',
   padding: 0, border: 0, borderRadius: 4, background: 'transparent', color: theme.textDim, cursor: 'pointer',
 };
 export const searchEmpty: CSSProperties = { display: 'flex', alignItems: 'center', gap: 7, marginTop: 16, color: theme.textDim, fontSize: 12 };
