@@ -1,5 +1,8 @@
 // EN dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 export default {
+  '把带货、游戏、访谈、教学、娱乐、体育、音乐或混合直播录屏剪成有证据、可发布的高光切片。': 'Cut livestream recordings - commerce, gaming, interviews, teaching, entertainment, sports, music or a mix - into evidenced, publish-ready highlight clips.',
+  '把新闻素材粗剪为一条内容完整、逻辑清晰、节奏紧凑的新闻短视频，不加任何外部声音。': 'Rough-cut news footage into one short news video that is complete, clearly ordered and tightly paced, with no added external audio.',
+  '把重复流程或想法做成可复用的自定义技能（SKILL.md），并安装到本机技能目录。': 'Turn a repeated process or idea into a reusable custom skill (SKILL.md) and install it into the skills folder on this machine.',
   // LibraryPanel main/sub tab
   '我的素材': 'My Media',
   '序列': 'Sequences',
