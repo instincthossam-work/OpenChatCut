@@ -27,7 +27,7 @@ import {
 } from '../generate/motion-scenes';
 import {
   MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES, clearMotionDraft, deleteNamedMotionDraft,
-  nextDraftDeleteConfirm,
+  nextClearDraftConfirm, nextDraftDeleteConfirm,
   emptyMotionDraft, emptyMotionDraftHistory, emptyMotionDraftLibraryHistory,
   exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
@@ -115,6 +115,13 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
     const timer = setTimeout(() => setConfirmDeleteDraftName(null), 5000);
     return () => clearTimeout(timer);
   }, [confirmDeleteDraftName]);
+  // Same two-step guard for clearing the whole current draft.
+  const [confirmClearDraft, setConfirmClearDraft] = useState(false);
+  useEffect(() => {
+    if (!confirmClearDraft) return;
+    const timer = setTimeout(() => setConfirmClearDraft(false), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmClearDraft]);
   const [motionAudio, setMotionAudio] = useState(initialDraft.audioSrc);
   const [motionMusic, setMotionMusic] = useState(initialDraft.musicSrc);
   const [motionMusicVolume, setMotionMusicVolume] = useState(initialDraft.musicVolume);
@@ -410,6 +417,9 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
   };
 
   const clearDraft = () => {
+    const next = nextClearDraftConfirm(confirmClearDraft);
+    setConfirmClearDraft(next.armed);
+    if (!next.shouldClear) return;
     clearMotionDraft();
     replaceDraft('clear', emptyMotionDraft());
   };
@@ -860,8 +870,10 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               </button>
             )}
             {(motionScenes.length > 0 || motionScript) && (
-              <button type="button" onClick={clearDraft} style={{ fontSize: 12, marginInlineStart: 'auto' }}>
-                {t('清空草稿')}
+              <button type="button" onClick={clearDraft}
+                aria-label={confirmClearDraft ? t('确认清空草稿') : t('清空草稿')}
+                style={{ fontSize: 12, marginInlineStart: 'auto' }}>
+                {confirmClearDraft ? t('确认清空草稿') : t('清空草稿')}
               </button>
             )}
           </div>

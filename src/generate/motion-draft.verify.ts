@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {
   MOTION_DRAFT_FILE_MAX_BYTES, MOTION_DRAFT_LIBRARY_FILE_MAX_BYTES,
-  clearMotionDraft, deleteNamedMotionDraft, nextDraftDeleteConfirm,
+  clearMotionDraft, deleteNamedMotionDraft, nextClearDraftConfirm, nextDraftDeleteConfirm,
   emptyMotionDraft, exportMotionDraftFile, exportMotionDraftLibraryFile,
   loadMotionDraft,
   loadMotionDraftLibrary, mergeMotionDraftLibrary, motionDraftFileName,
@@ -547,5 +547,11 @@ assert.deepEqual(nextDraftDeleteConfirm('أولى', 'أولى'),
   { armedName: null, shouldDelete: true }, 'second click deletes');
 assert.deepEqual(nextDraftDeleteConfirm('أولى', 'تانية'),
   { armedName: 'تانية', shouldDelete: false }, 'other draft re-arms');
+
+// Two-step draft clearing: first click arms, second clears.
+assert.deepEqual(nextClearDraftConfirm(false),
+  { armed: true, shouldClear: false }, 'first clear click only arms');
+assert.deepEqual(nextClearDraftConfirm(true),
+  { armed: false, shouldClear: true }, 'second clear click clears');
 
 console.log('motion-draft.verify: ok');

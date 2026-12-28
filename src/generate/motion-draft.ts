@@ -636,6 +636,21 @@ export function nextDraftDeleteConfirm(
 }
 
 /**
+ * Two-step draft clearing (same pattern as scene/draft deletion):
+ * clearing wipes the whole current draft (scenes, captions, script,
+ * audio/music picks, settings), so the first click only arms
+ * confirmation and the second click clears. Draft undo still covers
+ * a confirmed clear.
+ */
+export function nextClearDraftConfirm(
+  armed: boolean,
+): { armed: boolean; shouldClear: boolean } {
+  return armed
+    ? { armed: false, shouldClear: true }
+    : { armed: true, shouldClear: false };
+}
+
+/**
  * Draft file export/import: move a shorts sequence between devices as a
  * small JSON file. The file carries scenes/captions/script/settings and
  * the /media/ paths of the picked files — NOT the image/audio bytes, so
