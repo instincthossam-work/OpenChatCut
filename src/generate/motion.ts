@@ -90,6 +90,8 @@ export type MotionMusicBass = 'off' | 'light' | 'strong';
 export type MotionMusicMid = 'off' | 'light' | 'strong';
 /** Music brightness (off = as recorded; treble shelf lifts a dull bed). */
 export type MotionMusicBrightness = 'off' | 'light' | 'strong';
+/** Music warmth (off = as recorded; bass shelf lifts a thin bed). */
+export type MotionMusicWarmth = 'off' | 'light' | 'strong';
 /** Music stereo width (off = as recorded; crossfeed narrows a wide bed). */
 export type MotionMusicWidth = 'off' | 'light' | 'strong';
 /** Music fade (normal = original 1s; none = hard start/stop). */
@@ -165,6 +167,7 @@ export interface SubmitMotionVideoArgs {
   /** Music voice-space preset (off = as recorded). */
   musicMid?: MotionMusicMid;
   musicBrightness?: MotionMusicBrightness;
+  musicWarmth?: MotionMusicWarmth;
   /** Music stereo-width preset (off = as recorded). */
   musicWidth?: MotionMusicWidth;
   /** Music fade preset (normal = original 1s fade). */
@@ -282,6 +285,7 @@ export async function submitMotionVideo(
       musicBass: args.musicBass,
       musicMid: args.musicMid,
       musicBrightness: args.musicBrightness,
+      musicWarmth: args.musicWarmth,
       musicWidth: args.musicWidth,
       musicFade: args.musicFade,
       musicNormalize: args.musicNormalize,
