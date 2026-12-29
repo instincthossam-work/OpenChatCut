@@ -1,5 +1,7 @@
 // EN dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 export default {
+  '导出中': 'Exporting',
+  '渲染中': 'Rendering',
   '导出目标授权已失效，请重新选择导出位置后重试': 'The export destination permission expired; choose the export location again and retry',
   '导出设置': 'Export Settings',
   '发布工作台': 'Delivery Studio',

@@ -1,5 +1,5 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
-import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { isolateAuto } from '../i18n/bidi';
 import { useT } from '../i18n/locale';
 import { ExportDestinationBar } from './ExportDestinationBar';
 import { ExportFooter } from './ExportDialogFooter';
@@ -52,7 +52,7 @@ function BackgroundExportJobs({ model }: { model: ExportDialogModel }) {
           <div className="cc-export-progress-meta" key={job.id}>
             <button type="button" onClick={() => viewJob(job.id)}
               aria-pressed={selectedJobId === job.id}>
-              {isolateAuto(job.label)} · {isolateLtr(job.progress.phase)} · <span dir="ltr">{job.progress.percent}%</span>
+              {isolateAuto(job.label)} · {phaseLabel(job.progress.phase, t)} · <span dir="ltr">{job.progress.percent}%</span>
             </button>
             {!terminal && (
               <button type="button" onClick={() => cancelJob(job.id)}>{t('取消')}</button>
@@ -93,6 +93,20 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
       ) : null}
     </div>
   );
+}
+
+// The job phase is a machine token (queued, rendering, failed...). Showing it
+// raw put the English word "failed" in the middle of an Arabic row.
+function phaseLabel(phase: string, t: (key: string) => string): string {
+  switch (phase) {
+    case 'queued': return isolateAuto(t('等待中'));
+    case 'rendering': return isolateAuto(t('渲染中'));
+    case 'encoding': return isolateAuto(t('导出中'));
+    case 'completed': return isolateAuto(t('完成'));
+    case 'failed': return isolateAuto(t('失败'));
+    case 'cancelled': return isolateAuto(t('已取消'));
+    default: return isolateAuto(phase);
+  }
 }
 
 export function ExportDialogMain({ state, project, model }: { state: TimelineState; project: ProjectDoc; model: ExportDialogModel }) {

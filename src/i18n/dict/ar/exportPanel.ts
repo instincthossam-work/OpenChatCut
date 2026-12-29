@@ -1,5 +1,7 @@
 // Arabic (MSA) dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 export default {
+  '导出中': 'جارٍ التصدير',
+  '渲染中': 'جارٍ التصيير',
   '导出目标授权已失效，请重新选择导出位置后重试': 'انتهت صلاحية إذن وجهة التصدير؛ اختر موقع التصدير من جديد ثم أعد المحاولة',
   '导出设置': 'إعدادات التصدير',
   '发布工作台': 'استوديو التسليم',
