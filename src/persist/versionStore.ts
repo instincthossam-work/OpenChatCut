@@ -6,6 +6,19 @@ import { partitionRecords, withPreservedRecords } from './recordPartition';
 import type { ProjectDoc } from '../editor/types';
 
 const versionsKey = (projectId: string) => `versions:${projectId}`;
+
+/** Default version names are stored in Chinese at creation (自动保存 / 未命名版本 /
+ * 版本 <date> from the save-version shortcut); show them localized, like the
+ * default timeline and manual-lane names. User-chosen names pass through. */
+export function displayVersionName(
+  name: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (name === '自动保存' || name === '未命名版本') return t(name);
+  const dated = name.match(/^版本 (.+)$/);
+  if (dated) return t('版本 {date}', { date: dated[1]! });
+  return name;
+}
 export const MAX_AUTOMATIC_VERSIONS = 30;
 const mutationQueues = new Map<string, Promise<unknown>>();
 

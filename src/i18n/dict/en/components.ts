@@ -154,6 +154,9 @@ export default {
   '确定': 'OK',
   '取消': 'Cancel',
   '保存当前版本': 'Save Current Version',
+  '自动保存': 'Autosave',
+  '未命名版本': 'Unnamed version',
+  '版本 {date}': 'Version {date}',
 
   // ---- PreviewPanel ----
   '预览': 'Preview',

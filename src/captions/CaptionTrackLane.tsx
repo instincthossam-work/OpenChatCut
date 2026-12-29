@@ -14,7 +14,7 @@ import { captionContextMenuIntent, updateCaptionSelections } from './captionSele
 import {
   resolveCaptionDragSelection, selectionMovePreviewDeltaForCaption, type TimelineSelectionMovePreview,
 } from './captionGroupMove';
-import { CAPTION_CUE_TRANSLATION_LANGS, captionCueAgentSeed, captionCueText } from './captionCueMenu';
+import { CAPTION_CUE_TRANSLATION_LANGS, captionCueAgentSeed, captionCueText, replaceCaptionCueText } from './captionCueMenu';
 import {
   appendCaptionClipboardToTrack, createCaptionTimelineClipboard, type CaptionTimelineClipboard,
 } from './captionTimelineClipboard';
@@ -115,7 +115,7 @@ export function CaptionTrackLane({
   selectedCaptions: controlledSelectedCaptions, selectedItemIds = [], selectionMovePreview = null,
   onSelectCaption, onSelectionMovePreview = () => {}, onMoveTimelineSelection = () => {},
   onUpdate, onMove, onDelete, onCopyCue, onPasteCue, onSeedChat,
-  onAddSelectionToChat, isOverChatComposer, onTranslateCue,
+  onAddSelectionToChat, isOverChatComposer,
   onDropExternalFiles, frameFromClientX, onTrackContextMenu,
 }: {
   state: TimelineState; captions: CaptionsData | null; trackId: TrackId; playheadFrame: number; px: number;
@@ -137,7 +137,6 @@ export function CaptionTrackLane({
   onSeedChat?: (text: string) => void;
   onAddSelectionToChat?: (selection: { itemIds: string[]; captionSelections: CaptionSelectionRef[] }) => void;
   isOverChatComposer?: (clientX: number, clientY: number) => boolean;
-  onTranslateCue?: (text: string, start: number, end: number) => void;
   onDropExternalFiles?: (files: File[], trackId: TrackId, startFrame: number) => void;
   frameFromClientX?: (clientX: number) => number;
   onTrackContextMenu?: (menu: { trackId: TrackId; x: number; y: number; frame: number }) => void;
@@ -256,17 +255,19 @@ export function CaptionTrackLane({
     onUpdate(patch);
     closeMenu();
   };
+  // Per-cue translation replaces the cue text in place (same timing/id).
+  // This was dead code: it waited on an onTranslateCue prop no caller passed,
+  // so the translate submenu never appeared.
   const translateCue = async (target: ManualCueTarget, language: string) => {
-    if (!onTranslateCue || menuBusy) return;
-    const cue = target.words[target.index];
-    if (!cue) return;
+    if (!captions || menuBusy) return;
     setMenuBusy(true);
     setMenuError(null);
     try {
       const [translated] = await translateLines([captionCueText(target)], language);
       const text = translated?.trim();
-      if (!text) throw new Error(t('字幕翻译没有返回文字'));
-      onTranslateCue(text, cue.start, cue.end);
+      const patch = text ? replaceCaptionCueText(captions, target, text) : null;
+      if (!patch) throw new Error(t('字幕翻译没有返回文字'));
+      onUpdate(patch);
       closeMenu();
     } catch (cause) {
       setMenuBusy(false);
@@ -339,8 +340,8 @@ export function CaptionTrackLane({
         </> : <>
           <button type="button" role="menuitem" onClick={() => void copyCue(menu.selection)}>{t('复制')}</button>
           <button type="button" role="menuitem" onClick={pasteCue}>{t('粘贴')}</button>
-          {onTranslateCue && <button type="button" role="menuitem" aria-haspopup="menu"
-            onClick={() => setTranslationOpen(true)}>{t('翻译')} ›</button>}
+          <button type="button" role="menuitem" aria-haspopup="menu"
+            onClick={() => setTranslationOpen(true)}>{t('翻译')} ›</button>
           {(onAddSelectionToChat || onSeedChat) && <button type="button" role="menuitem" onClick={() => {
             if (onAddSelectionToChat) {
               const selected = selectedCaptions.some((selection) => captionSelectionKey(selection) === captionSelectionKey(menu.selection));

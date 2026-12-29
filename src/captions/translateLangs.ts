@@ -13,6 +13,19 @@ export const CAPTION_TRANSLATE_TARGETS: { id: string; label: string }[] = [
   { id: '한국어', label: '韩文' },
 ];
 
+/** Per-cue translate submenu (right-click a caption cue): native name + flag.
+ * Arabic first, like every other translate list — this third list was missing it. */
+export const CAPTION_CUE_TRANSLATION_LANGS: { label: string; flag: string }[] = [
+  { label: 'العربية', flag: '🇪🇬' },
+  { label: 'English', flag: '🇺🇸' },
+  { label: '日本語', flag: '🇯🇵' },
+  { label: '한국어', flag: '🇰🇷' },
+  { label: 'Español', flag: '🇪🇸' },
+  { label: 'Français', flag: '🇫🇷' },
+  { label: 'Deutsch', flag: '🇩🇪' },
+  { label: 'Português', flag: '🇵🇹' },
+];
+
 /** Native language names for the style-menu translate submenu (buttons show the native name). */
 export const CAPTION_TRANSLATE_LANG_NAMES: string[] = [
   'العربية', 'English', '日本語', '한국어', 'Español', 'Français', 'Deutsch', 'Português',

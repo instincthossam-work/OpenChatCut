@@ -2,15 +2,8 @@ import type { TranscriptWord } from '../transcript/types';
 import type { CaptionsData } from './types';
 import { updateManualCue } from './manualCaptions';
 
-export const CAPTION_CUE_TRANSLATION_LANGS = [
-  { label: 'English', flag: '🇺🇸' },
-  { label: '日本語', flag: '🇯🇵' },
-  { label: '한국어', flag: '🇰🇷' },
-  { label: 'Español', flag: '🇪🇸' },
-  { label: 'Français', flag: '🇫🇷' },
-  { label: 'Deutsch', flag: '🇩🇪' },
-  { label: 'Português', flag: '🇵🇹' },
-] as const;
+// Shared with the other caption translate lists (Arabic first).
+export { CAPTION_CUE_TRANSLATION_LANGS } from './translateLangs';
 
 export interface CaptionCueTextTarget {
   laneId: string;
