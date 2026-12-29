@@ -37,14 +37,14 @@ function missing(file: string, pattern: RegExp): string[] {
 const skills = missing('src/agent/skills/skills-catalog.ts', /summary: '((?:[^'\\]|\\.)+)'/g);
 assert.deepEqual(skills, [], `Every skill summary needs an Arabic value:\n${skills.join('\n')}`);
 
-// The sound library's descriptions are still Chinese. The audio area is not
-// mine to translate until Muse says so, so the count is pinned: it can only go
-// down.
-const SOUND_MISSING = 37;
+// The sound library's descriptions are translated now (main shipped the Arabic
+// names and descriptions). The count stays pinned at zero so a new effect cannot
+// arrive untranslated.
+const SOUND_MISSING = 0;
 const sounds = missing('src/audio/soundLibrary.ts', /desc: '((?:[^'\\]|\\.)+)'/g);
 assert.ok(
   sounds.length <= SOUND_MISSING,
   `The sound library has ${sounds.length} untranslated descriptions, up from ${SOUND_MISSING}:\n${sounds.slice(0, 5).join('\n')}`,
 );
 
-console.log(`catalogue.verify: skills complete, sound library at ${sounds.length}/${SOUND_MISSING} known untranslated descriptions`);
+console.log(`catalogue.verify: skills complete, sound library at ${sounds.length}/${SOUND_MISSING} untranslated descriptions`);
