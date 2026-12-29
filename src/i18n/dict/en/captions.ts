@@ -120,6 +120,7 @@ export default {
   '第一行仍是原文（中文口播）。第二行是': 'The first line stays the original (Chinese voiceover). The second line is a ',
   '翻译': 'translation',
   '，请选目标语言（不要选中文）。': ' — pick a target language (not Chinese).',
+'阿拉伯文': 'Arabic',
   '英文': 'English',
   '日文': 'Japanese',
   '西班牙文': 'Spanish',
