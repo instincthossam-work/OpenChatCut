@@ -22,7 +22,7 @@ function makeStore() {
   },
 };
 
-const { listVersions, saveVersion, deleteVersion, nextDeleteVersionConfirm, nextRestoreVersionConfirm } = await import('./versionStore');
+const { listVersions, saveVersion, deleteVersion, displayVersionName, nextDeleteVersionConfirm, nextRestoreVersionConfirm } = await import('./versionStore');
 const { docFromTimeline } = await import('./projectStore');
 const { CURRENT_PROJECT_VERSION } = await import('../../shared/project-version');
 
@@ -89,5 +89,14 @@ assert.deepStrictEqual(nextDeleteVersionConfirm('a', 'b'), { armedId: 'b', shoul
 assert.deepStrictEqual(nextRestoreVersionConfirm(null, 'a'), { armedId: 'a', shouldRestore: false });
 assert.deepStrictEqual(nextRestoreVersionConfirm('a', 'a'), { armedId: null, shouldRestore: true });
 assert.deepStrictEqual(nextRestoreVersionConfirm('a', 'b'), { armedId: 'b', shouldRestore: false });
+
+// default version names display localized; user-chosen names pass through
+const fakeT = (key: string, params?: Record<string, string | number>) =>
+  ({ '自动保存': 'حفظ تلقائي', '未命名版本': 'إصدار بدون اسم', '版本 {date}': `إصدار ${params?.date}` } as Record<string, string>)[key] ?? key;
+assert.strictEqual(displayVersionName('自动保存', fakeT), 'حفظ تلقائي');
+assert.strictEqual(displayVersionName('未命名版本', fakeT), 'إصدار بدون اسم');
+assert.strictEqual(displayVersionName('版本 12/29 06:30', fakeT), 'إصدار 12/29 06:30');
+assert.strictEqual(displayVersionName('نسخة العميل', fakeT), 'نسخة العميل');
+assert.strictEqual(displayVersionName('版本', fakeT), '版本', 'bare word without date is a user name');
 
 console.log('version-store.check: ok');
