@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/icons';
 import { getLocale, useT, type Locale } from '../i18n/locale';
 import type { InstallResult } from '../plugins/install';
+import { displayPluginError } from '../plugins/pluginError';
 import { removePack, setPackEnabled } from '../plugins/store';
 import { theme } from '../theme';
 import { ExtensionDiscover } from './ExtensionDiscover';
@@ -88,7 +89,7 @@ function useExtensionActions(onInstalled: () => void) {
         onInstalled();
         return;
       }
-      setStatus({ ok: false, text: result.errors.slice(0, 3).join('；') });
+      setStatus({ ok: false, text: result.errors.slice(0, 3).map((error) => displayPluginError(error, t)).join('؛') });
     }).catch((error) => {
       setBusyId(null);
       setStatus({ ok: false, text: error instanceof Error ? error.message : String(error) });

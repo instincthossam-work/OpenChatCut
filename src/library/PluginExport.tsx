@@ -9,6 +9,7 @@ import { CUSTOM_FX } from '../gl/fx/effects';
 import { listCustomTransitions } from '../gl/customTransitions';
 import { buildExportPack, fxCandidates, lutCandidates, mgCandidates, transitionCandidates, zoomCandidates, type ExportCandidate } from '../plugins/export';
 import { installFromText } from '../plugins/install';
+import { displayPluginError } from '../plugins/pluginError';
 import { PACK_ID_RE } from '../plugins/types';
 
 interface PluginExportProps {
@@ -105,7 +106,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
     setSaving(true);
     try {
       const installed = await installFromText(res.json);
-      if (!installed.ok) { setErrors(installed.errors.slice(0, 4)); return; }
+      if (!installed.ok) { setErrors(installed.errors.slice(0, 4).map((error) => displayPluginError(error, t))); return; }
       setDone(t('已保存到资源库({n} 条内容)，可在对应分类直接使用', { n: res.pack.items.length }));
     } catch (error) {
       setErrors([t('保存失败：{message}', { message: error instanceof Error ? error.message : String(error) })]);
