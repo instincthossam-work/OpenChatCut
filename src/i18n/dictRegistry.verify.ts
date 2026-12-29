@@ -104,6 +104,8 @@ function onlyIn(has: Record<string, string>, lacks: Record<string, string>): str
   assert.equal(tData(dataKey), AR_DATA[dataKey], 'ar data names read AR_DATA');
   assert.equal(tData('Simple Whoosh'), 'هفيف بسيط',
     'ar sound-effect names merge into the data table');
+  assert.equal(tData('orchestral'), 'أوركسترالي',
+    'ar music-analysis tag names merge into the data table');
   assert.equal(localeDicts('ar').dataFallback, EN_DATA,
     'ar is wired to fall back to EN_DATA for data names');
 }
