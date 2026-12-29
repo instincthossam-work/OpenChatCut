@@ -13,6 +13,7 @@ import { duplicateAssetName } from './assetMenuSelection';
 import { classifyExternalFile, parseDroppedCaptions } from './externalFileDrop';
 import { createImportContentIdentityHooks } from './importContentIdentity';
 import { mediaAssetRelinkPatch, uploadedMediaRelinkPatch } from './mediaAssetRelink';
+import { mediaImportErrorMessage } from './mediaImportConflict';
 import { importUploadedMedia } from './mobileImport';
 import { importAssetToPool, type ImportLifecycle, type StartAssetTranscription } from './poolImportRun';
 import { readProjectAssetDocuments } from './projectFile';
@@ -191,7 +192,7 @@ function awaitTimelinePlaceholder(file: File, batch: DropBatch, context: DropCon
   ).catch((error) => {
     if (!placeholder.id) reject(error);
     else removePlacedAsset(batch, placeholder.id, context);
-    showAppToast(error instanceof Error ? error.message : context.t('导入失败'), { error: true });
+    showAppToast(error instanceof Error ? mediaImportErrorMessage(error) : context.t('导入失败'), { error: true });
   });
   return promise;
 }
@@ -223,7 +224,7 @@ async function importDroppedCaptions(file: File, trackId: TrackId, startFrame: n
         : entry),
     }, captionTrackId);
   } catch (error) {
-    showAppToast(error instanceof Error ? error.message : context.t('读取字幕文件失败'), { error: true });
+    showAppToast(error instanceof Error ? mediaImportErrorMessage(error) : context.t('读取字幕文件失败'), { error: true });
   }
 }
 
@@ -250,7 +251,7 @@ async function placeDroppedMedia(file: File, mediaKind: MediaAsset['kind'], trac
     });
     return itemId;
   } catch (error) {
-    showAppToast(error instanceof Error ? error.message : context.t('导入失败'), { error: true });
+    showAppToast(error instanceof Error ? mediaImportErrorMessage(error) : context.t('导入失败'), { error: true });
     return null;
   }
 }
@@ -347,8 +348,12 @@ function useTimelineImports(
     });
   }, [commands, getPlayhead]);
   const importToCanvas = useCallback(async (file: File, onProgress?: (ratio: number) => void) => {
-    const asset = await importToPool(file, onProgress);
-    commands.addMediaItem(asset);
+    try {
+      const asset = await importToPool(file, onProgress);
+      commands.addMediaItem(asset);
+    } catch (error) {
+      showAppToast(mediaImportErrorMessage(error), { error: true });
+    }
   }, [commands, importToPool]);
   return { dropExternalFilesToTimeline, addMediaAssetsToTimeline, importToCanvas };
 }
@@ -377,7 +382,7 @@ function useMediaAISeeds(options: EditorMediaIngestOptions) {
     if (!seed) return;
     setChatCollapsed(false);
     const documents = await readProjectAssetDocuments(assets);
-    if (documents.errors[0]) showAppToast(documents.errors[0], { error: true });
+    if (documents.errors[0]) showAppToast(mediaImportErrorMessage(new Error(documents.errors[0])), { error: true });
     setChatSeed({
       ...seed,
       text: documents.blocks.length ? `${seed.text}\n${documents.blocks.join('\n')}` : seed.text,

@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { MediaAsset, MediaAssetRelinkPatch } from '../editor/types';
 import type { t as translate } from '../i18n/locale';
+import { mediaImportErrorMessage } from './mediaImportConflict';
 import { matchRelinkFile } from './mediaRelinkMatch';
 import { importMedia } from './upload';
 
@@ -138,7 +139,7 @@ function useSingleRelink(
       onRelinkAsset(id, relinkPatch(await importMedia(file, fps), fps));
       clearMissing(id);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(mediaImportErrorMessage(reason));
     } finally {
       setBusy(false);
     }
@@ -167,7 +168,7 @@ function useBatchRelink(
       );
       setRelinkMessage(relinkResultMessage(result.relinked, result.unmatched, t));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(mediaImportErrorMessage(reason));
     } finally {
       setRelinkBusy(false);
       if (directoryInputRef.current) directoryInputRef.current.value = '';
