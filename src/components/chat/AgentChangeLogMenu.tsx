@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import type { AgentChangeSession } from '../../agent/changeLog';
+import { displayAgentChangeOperation, displayAgentChangeSummary, type AgentChangeSession } from '../../agent/changeLog';
 import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
@@ -59,13 +59,13 @@ export function AgentChangeLogMenu({
                 const disabled = running || !session.rollbackable;
                 return (
                   <div key={session.id} style={row}>
-                    <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{session.summary === 'Agent 修改' || session.summary === 'Agent 修改（进行中）' ? t(session.summary) : session.summary}</div>
+                    <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{displayAgentChangeSummary(session.summary, t)}</div>
                     <div style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>
                       {new Date(session.createdAt).toLocaleString()} · {session.operations.length} {t('项操作')}
                     </div>
                     {session.operations.map((operation, index) => (
                       <div key={`${session.id}:${index}`} style={{ color: theme.textDim, fontSize: 11.5, marginTop: 4 }}>
-                        {operation.action} · {operation.target} · {operation.impact}
+                        {displayAgentChangeOperation(operation, t)}
                       </div>
                     ))}
                     {!current && session.rollbackable && (
