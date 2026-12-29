@@ -1,4 +1,5 @@
 import { proxyDispatcher } from '../outbound-proxy.ts';
+import { localized, providerNotConfiguredMessage } from '../ui-locale.ts';
 import { randomUUID } from 'node:crypto';
 
 import type { ValidVoiceRequest, VoiceOptions } from './voice-types.ts';
@@ -96,9 +97,13 @@ async function doubaoAudioBytes(response: Response): Promise<Buffer> {
 }
 
 export async function doubaoVoice(options: VoiceOptions, input: ValidVoiceRequest): Promise<Buffer> {
-  if (!options.doubaoApiKey) throw new Error('Doubao is not configured. Set DOUBAO_TTS_API_KEY in .env.local or 设置面板.');
+  if (!options.doubaoApiKey) throw new Error(providerNotConfiguredMessage('Doubao', 'DOUBAO_TTS_API_KEY'));
   const speaker = resolveDoubaoSpeaker(input.voiceId || options.doubaoVoiceId);
-  if (!speaker) throw new Error('Doubao voiceId is required: pass a speaker ID or set DOUBAO_TTS_VOICE_ID in Settings → 配音 / TTS → 豆包 TTS.');
+  if (!speaker) throw new Error(localized({
+    zh: 'Doubao voiceId is required: pass a speaker ID or set DOUBAO_TTS_VOICE_ID in Settings → 配音 / TTS → 豆包 TTS.',
+    en: 'Doubao voiceId is required: pass a speaker ID or set DOUBAO_TTS_VOICE_ID in Settings → Voiceover / TTS → Doubao TTS.',
+    ar: 'معرّف صوت Doubao مطلوب: مرّر معرّف متحدث أو عيّن DOUBAO_TTS_VOICE_ID في الإعدادات ← التعليق الصوتي / TTS ← Doubao TTS.',
+  }));
   const root = options.doubaoBaseUrl.trim().replace(/\/+$/, '');
   const response = await fetchWithProxy(root.endsWith('/api/v3/tts/create') ? root : `${root}/api/v3/tts/create`, {
     method: 'POST',
@@ -236,7 +241,7 @@ export function edgeVoice(input: ValidVoiceRequest, deps?: EdgeSynthesisDeps): P
 }
 
 export async function minimaxVoice(options: VoiceOptions, input: ValidVoiceRequest): Promise<MinimaxVoiceResult> {
-  if (!options.minimaxApiKey) throw new Error('MiniMax is not configured. Set MINIMAX_API_KEY in .env.local or 设置面板.');
+  if (!options.minimaxApiKey) throw new Error(providerNotConfiguredMessage('MiniMax', 'MINIMAX_API_KEY'));
   const body = minimaxVoiceBody(options.minimaxModel, input);
   const response = await fetchWithProxy(`${options.minimaxBaseUrl.replace(/\/$/, '')}/v1/t2a_v2`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${options.minimaxApiKey}` }, body: JSON.stringify(body),

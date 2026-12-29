@@ -210,4 +210,25 @@ try {
   globalThis.fetch = originalFetch;
 }
 
+// Stock warnings follow UI_LOCALE; Chinese above stays the unset default.
+{
+  const { seedKeystore } = await import('../keystore.ts');
+  seedKeystore({ UI_LOCALE: 'ar' });
+  assert.match(parseStockPlatforms('nope', 'any').warnings[0] ?? '', /منصة مواد غير مدعومة/);
+  assert.match(buildStockSearchTargets('video', ['unsplash']).warnings[0] ?? '', /لا يدعم مواد الفيديو/);
+  const noKeysAr = await searchStockMedia({ pexelsApiKey: '', pixabayApiKey: '' }, {
+    query: 'waves', kind: 'any', orientation: 'diagonal',
+  }, createProviderFetch([]));
+  assert(noKeysAr.warnings.some((warning) => warning.includes('غير مُهيّأ')));
+  assert(noKeysAr.warnings.some((warning) => warning.includes('اتجاه غير مدعوم')));
+  assert(noKeysAr.warnings.some((warning) => warning.includes('Freesound غير مُهيّأ')));
+  const squareAr = await searchStockMedia(allKeys, {
+    query: 'tokyo', kind: 'image', orientation: 'square', platforms: 'pixabay',
+  }, createProviderFetch([]));
+  assert(squareAr.warnings.some((warning) => warning.includes('الاتجاه المربّع')));
+  seedKeystore({ UI_LOCALE: 'en' });
+  assert.match(parseStockPlatforms('nope', 'any').warnings[0] ?? '', /Unsupported stock platform/);
+  assert.match(buildStockSearchTargets('video', ['unsplash']).warnings[0] ?? '', /does not support video stock/);
+}
+
 console.log('stock search filters verified');

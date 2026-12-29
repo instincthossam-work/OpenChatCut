@@ -1,4 +1,5 @@
 import { dirname } from 'node:path';
+import { localized } from '../ui-locale.ts';
 import { mkdir, rename, unlink } from 'node:fs/promises';
 import {
   resolveH264RenderOptions,
@@ -119,7 +120,11 @@ export async function renderExportPlan(
       cleanupStatus,
       targetPath: filepath,
       message: oom
-        ? '导出时内存不足。请关闭其他程序、缩短导出范围或降低分辨率后重试；若仍失败，重启应用后再试。'
+        ? localized({
+          zh: '导出时内存不足。请关闭其他程序、缩短导出范围或降低分辨率后重试；若仍失败，重启应用后再试。',
+          en: 'Out of memory during export. Close other programs, shorten the export range, or lower the resolution and retry; if it still fails, restart the app and try again.',
+          ar: 'نفدت الذاكرة أثناء التصدير. أغلق البرامج الأخرى أو قصّر نطاق التصدير أو اخفض الدقة ثم حاول من جديد؛ وإن استمر الفشل أعد تشغيل التطبيق.',
+        })
         : message,
     }));
   }

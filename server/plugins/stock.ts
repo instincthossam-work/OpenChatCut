@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { searchFirecrawl } from './stock-firecrawl.ts';
+import { localized } from '../ui-locale.ts';
 export { parseFirecrawlImages, parseFirecrawlVideos } from './stock-firecrawl.ts';
 
 export interface StockPluginOptions {
@@ -56,6 +57,11 @@ interface SearchJob {
 }
 
 const ALL_PLATFORMS: StockPlatform[] = ['pexels', 'pixabay', 'unsplash', 'freesound'];
+
+/** Arabic name for a stock kind, for use inside Arabic warnings. */
+function stockKindLabel(kind: StockKind): string {
+  return { any: 'أي نوع', image: 'الصور', video: 'الفيديو', audio: 'الصوت', music: 'الموسيقى' }[kind];
+}
 const DEFAULT_LIMIT = 3;
 const MAX_LIMIT = 6;
 
@@ -101,7 +107,11 @@ export function parseStockPlatforms(
   const platforms: StockPlatform[] = [];
   for (const token of tokens) {
     if (!ALL_PLATFORMS.includes(token as StockPlatform)) {
-      warnings.push(`不支持的素材平台“${token}”，已忽略`);
+      warnings.push(localized({
+        zh: `不支持的素材平台“${token}”，已忽略`,
+        en: `Unsupported stock platform "${token}"; ignored`,
+        ar: `منصة مواد غير مدعومة «${token}»؛ تم تجاهلها`,
+      }));
       continue;
     }
     const platform = token as StockPlatform;
@@ -134,7 +144,11 @@ export function buildStockSearchTargets(
       targets.push({ platform, kind: requestedKind });
       added = true;
     }
-    if (!added) warnings.push(`${platform} 不支持 ${kind} 素材，已跳过`);
+    if (!added) warnings.push(localized({
+      zh: `${platform} 不支持 ${kind} 素材，已跳过`,
+      en: `${platform} does not support ${kind} stock; skipped`,
+      ar: `${platform} لا يدعم مواد ${stockKindLabel(kind)}؛ تم تخطّيه`,
+    }));
   }
   return { targets, warnings };
 }
@@ -319,8 +333,16 @@ async function searchFreesound(
 
 function addUnavailableWarning(warnings: string[], target: SearchTarget): void {
   const message = target.platform === 'freesound'
-    ? 'Freesound 未配置，无法搜索音频或音乐'
-    : `${target.platform} 未配置，已跳过 ${target.kind} 搜索`;
+    ? localized({
+      zh: 'Freesound 未配置，无法搜索音频或音乐',
+      en: 'Freesound is not configured; cannot search audio or music',
+      ar: 'Freesound غير مُهيّأ؛ تعذّر بحث الصوت أو الموسيقى',
+    })
+    : localized({
+      zh: `${target.platform} 未配置，已跳过 ${target.kind} 搜索`,
+      en: `${target.platform} is not configured; skipped the ${target.kind} search`,
+      ar: `${target.platform} غير مُهيّأ؛ تم تخطّي بحث ${stockKindLabel(target.kind)}`,
+    });
   if (!warnings.includes(message)) warnings.push(message);
 }
 
@@ -334,7 +356,11 @@ export async function searchStockMedia(
   const parsedPlatforms = parseStockPlatforms(request.platforms, kind);
   const planned = buildStockSearchTargets(kind, parsedPlatforms.platforms);
   const warnings = [...parsedPlatforms.warnings, ...planned.warnings];
-  if (request.orientation && !orientation) warnings.push(`不支持的方向“${request.orientation}”，已忽略方向筛选`);
+  if (request.orientation && !orientation) warnings.push(localized({
+    zh: `不支持的方向“${request.orientation}”，已忽略方向筛选`,
+    en: `Unsupported orientation "${request.orientation}"; orientation filter ignored`,
+    ar: `اتجاه غير مدعوم «${request.orientation}»؛ تم تجاهل فلتر الاتجاه`,
+  }));
   const query = buildStockQuery(request.query, request.category);
   const limit = Math.min(MAX_LIMIT, Math.max(1, Number(request.limitPerPlatform) || DEFAULT_LIMIT));
   const jobs: SearchJob[] = [];
@@ -349,7 +375,11 @@ export async function searchStockMedia(
       });
     } else if (target.platform === 'pixabay' && options.pixabayApiKey) {
       if (orientation === 'square') {
-        const warning = 'Pixabay 官方接口不支持方形方向筛选，已保留其他筛选条件';
+        const warning = localized({
+          zh: 'Pixabay 官方接口不支持方形方向筛选，已保留其他筛选条件',
+          en: 'The official Pixabay API does not support a square orientation filter; other filters were kept',
+          ar: 'واجهة Pixabay الرسمية لا تدعم فلتر الاتجاه المربّع؛ أُبقيت الفلاتر الأخرى',
+        });
         if (!warnings.includes(warning)) warnings.push(warning);
       }
       jobs.push({
@@ -395,7 +425,11 @@ export async function searchStockMedia(
   const results: StockResult[] = [];
   settled.forEach((result, index) => {
     if (result.status === 'fulfilled') results.push(...result.value);
-    else warnings.push(`${jobs[index]!.label} 搜索失败：${result.reason instanceof Error ? result.reason.message : String(result.reason)}`);
+    else warnings.push(localized({
+      zh: `${jobs[index]!.label} 搜索失败：${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+      en: `${jobs[index]!.label} search failed: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+      ar: `فشل بحث ${jobs[index]!.label}: ${result.reason instanceof Error ? result.reason.message : String(result.reason)}`,
+    }));
   });
   const searchedPlatforms = [...new Set(jobs.flatMap((job) => job.platforms))];
   return {
@@ -438,7 +472,11 @@ export function stockSearchPlugin(options: StockPluginOptions): Plugin {
           sendJson(res, 200, {
             configured: true,
             results: [],
-            warnings: [`素材搜索暂时不可用：${message}`],
+            warnings: [localized({
+              zh: `素材搜索暂时不可用：${message}`,
+              en: `Stock search is temporarily unavailable: ${message}`,
+              ar: `بحث المواد غير متاح مؤقتًا: ${message}`,
+            })],
             searchedPlatforms: [],
           } satisfies StockSearchResponse);
         }

@@ -1,5 +1,6 @@
 import { generateFalVideo } from './fal-client.ts';
 import { getKey } from '../keystore.ts';
+import { providerNotConfiguredMessage } from '../ui-locale.ts';
 import { proxyDispatcher } from '../outbound-proxy.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
@@ -299,7 +300,7 @@ async function generateHailuo(
   registerProviderTask: RegisterGenerationProviderTask,
   existingTaskId?: string,
 ): Promise<string> {
-  if (!options.minimaxApiKey) throw new Error('MiniMax is not configured. Set MINIMAX_API_KEY in .env.local or 设置面板.');
+  if (!options.minimaxApiKey) throw new Error(providerNotConfiguredMessage('MiniMax', 'MINIMAX_API_KEY'));
   const baseUrl = options.minimaxBaseUrl.replace(/\/$/, '');
   const headers = { Authorization: `Bearer ${options.minimaxApiKey}`, 'Content-Type': 'application/json' };
   let taskId = existingTaskId;

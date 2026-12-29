@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import { templateViolation } from '../../src/template-static-check.ts';
+import { localized } from '../ui-locale.ts';
 
 const DEFAULT_ROOT_DIR = join(homedir(), '.openchatcut', 'plugins');
 const FORMAT = 'openchatcut-plugin@1';
@@ -55,7 +56,11 @@ function validPack(value: unknown): StoredPack | null {
 function unsafeTemplate(pack: StoredPack): string | null {
   for (const item of pack.items as unknown[]) {
     if (!isRecord(item) || item.type !== 'mg-template') continue;
-    const reason = typeof item.code === 'string' ? templateViolation(item.code) : 'code 缺失';
+    const reason = typeof item.code === 'string' ? templateViolation(item.code) : localized({
+      zh: 'code 缺失',
+      en: 'code is missing',
+      ar: 'الكود (code) مفقود',
+    });
     if (reason) return `${String(item.id)}: ${reason}`;
   }
   return null;
