@@ -54,11 +54,16 @@ async function fetchDicts(locale: Locale): Promise<LocaleDicts> {
   if (locale === 'ar') {
     // Arabic falls back to English for untranslated keys and data names
     // (never Chinese); template data names are Arabic-first.
-    const [ar, arData, en, enData] = await Promise.all([
+    const [ar, arData, arSounds, en, enData] = await Promise.all([
       import('./dict/ar'), import('./dict/ar/templates-data'),
+      import('./dict/ar/sounds-data'),
       import('./dict/en'), import('./dict/en/templates-data'),
     ]);
-    return { ui: ar.AR, uiFallback: en.EN, data: arData.default, dataFallback: enData.default };
+    return {
+      ui: ar.AR, uiFallback: en.EN,
+      data: { ...arData.default, ...arSounds.default },
+      dataFallback: enData.default,
+    };
   }
   const [it, itData, en, enData] = await Promise.all([
     import('./dict/it'), import('./dict/it/templates-data'),
