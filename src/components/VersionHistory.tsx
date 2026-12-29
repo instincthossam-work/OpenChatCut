@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { Icon } from './icons';
 import type { ProjectDoc } from '../editor/types';
-import { listVersions, saveVersion, deleteVersion, nextDeleteVersionConfirm, nextRestoreVersionConfirm, type ProjectVersion } from '../persist/versionStore';
+import { listVersions, saveVersion, deleteVersion, displayVersionName, nextDeleteVersionConfirm, nextRestoreVersionConfirm, type ProjectVersion } from '../persist/versionStore';
 import { t, useT } from '../i18n/locale';
 
 interface VersionHistoryProps {
@@ -104,7 +104,7 @@ export function VersionHistory({ projectId, currentDoc, onRestore, onClose }: Ve
               <div key={v.id} style={row}>
                 <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name="clock" size={14} /></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.name}</div>
+                  <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displayVersionName(v.name, t)}</div>
                   <div style={{ fontSize: 11, color: theme.textDim }}>{relTime(v.createdAt)}</div>
                 </div>
                 {armedRestoreId === v.id ? (
