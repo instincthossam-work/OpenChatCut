@@ -16,7 +16,7 @@ import {
 } from '../../fonts/googleFontCatalog';
 import type { Locale } from '../../i18n/locale';
 import { useT } from '../../i18n/locale';
-import { nextDeleteOwnedStyleConfirm, type OwnedStyle } from '../../persist/ownedStyleStore';
+import { displayOwnedStyleName, nextDeleteOwnedStyleConfirm, type OwnedStyle } from '../../persist/ownedStyleStore';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
 import { DesignStyleTransferButtons } from './DesignStyleTransferButtons';
@@ -134,7 +134,7 @@ function OwnedStyleList({ model }: { model: Model }) {
       </select>}
     </div>
     <div style={styleList}>{library.visibleOwned.map((owned) => (
-      <StyleRow key={owned.id} name={owned.name} title={owned.style.styleGuide}
+      <StyleRow key={owned.id} name={displayOwnedStyleName(owned.name, t)} title={owned.style.styleGuide}
         colors={owned.style.colors.map((color) => color.value)} thumbnailUrl={owned.thumbnailUrl}
         selected={library.selectedOwnedId === owned.id || sameStyle(model.draft, owned.style)}
         onClick={() => { setArmedDeleteId(null); model.selectOwned(owned); }}
