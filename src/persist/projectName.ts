@@ -10,6 +10,20 @@ const NOUN_AR = ['افتتاحية', 'أثر', 'منشور', 'مدّ', 'نول',
 const ADJ_EN = ['Bright', 'Silent', 'Warm', 'Deep', 'Light', 'Sharp', 'Soft', 'Vivid', 'Crisp', 'Bold', 'Misty', 'Clear'];
 const NOUN_EN = ['Overture', 'Trail', 'Prism', 'Tide', 'Loom', 'Echo', 'Feather', 'Dune', 'Tundra', 'Dome', 'River', 'Atlas'];
 
+/** Duplicated projects are stored as `[Copy] <name>` (duplicateProject),
+ * with 工程 when the source meta is gone; show that prefix localized, like
+ * default version names. User-chosen names pass through. */
+export function displayProjectName(
+  name: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const copy = name.match(/^\[Copy\] (.+)$/);
+  if (!copy) return name;
+  if (copy[1] === '工程') return t('[Copy] 工程');
+  const inner = displayProjectName(copy[1]!, t);
+  return t('[Copy] {name}', { name: inner });
+}
+
 export function randomProjectName(locale: Locale = 'zh', random: () => number = Math.random): string {
   const pick = (a: string[]) => a[Math.floor(random() * a.length)];
   if (locale === 'zh') return `${pick(ADJ_ZH)}${pick(NOUN_ZH)}`;
