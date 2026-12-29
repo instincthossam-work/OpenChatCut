@@ -169,4 +169,40 @@ export default {
   '金黄': 'Golden',
   '偏色': 'Color Cast',
   '青冷': 'Cyan',
+  // ── Color tools (wheels / levels / highlights-shadows / clarity / HSL) ──
+  '三路色轮': 'Three-Way Color Wheels',
+  '调色台三路色轮：lift 暗部偏移、gamma 中间调、gain 亮部增益，均以 0.5 灰为中性，逐通道作用。':
+    'Grading-desk three-way wheels: lift shadow offset, gamma midtones, gain highlight gain, neutral at 0.5 gray, per channel.',
+  '暗部 Lift': 'Shadows Lift',
+  '中间调 Gamma': 'Midtones Gamma',
+  '亮部 Gain': 'Highlights Gain',
+  '输入黑/白场重映射 + 中间调 Gamma + 输出黑/白场（逐通道），配合 inspect_color 的黑白点读数使用。':
+    'Input black/white point remap + midtone gamma + output black/white point (per channel); pair with inspect_color black/white readings.',
+  '输入黑场': 'Input Black',
+  '输入白场': 'Input White',
+  '输出黑场': 'Output Black',
+  '输出白场': 'Output White',
+  'Gamma': 'Gamma',
+  '高光/阴影': 'Highlights / Shadows',
+  '按亮度软掩膜分别调整：提亮暗部（保护高光）、回收或增强高光。':
+    'Adjusts shadows and highlights separately by luminance soft mask: lift shadows (protecting highlights), recover or boost highlights.',
+  '阴影': 'Shadows',
+  '高光': 'Highlights',
+  '阴影范围': 'Shadow Range',
+  '高光范围': 'Highlight Range',
+  '清晰度': 'Clarity',
+  '中间调局部对比（亮度 unsharp）：正值增质感，负值柔化肤质。':
+    'Midtone local contrast (luminance unsharp): positive adds texture, negative softens skin.',
+  '半径(px)': 'Radius (px)',
+  'HSL 定向调整': 'HSL Targeted Adjust',
+  '二级校色：只对选中的色相区间（中心±宽度+羽化）做色相偏移/饱和度/明度调整；肤色、天空、品牌色定向修。':
+    'Secondary correction: hue shift / saturation / lightness only on the selected hue range (center ± width + feather); targeted fixes for skin, sky, brand colors.',
+  '色相中心(°)': 'Hue Center (°)',
+  '选区宽(°)': 'Selection Width (°)',
+  '羽化(°)': 'Feather (°)',
+  '色相偏移(°)': 'Hue Shift (°)',
+  '饱和度×': 'Saturation ×',
+  '明度×': 'Lightness ×',
+  'Sony S-Log3 → s709': 'Sony S-Log3 → s709',
+  'Canon Log 3 → BT.709': 'Canon Log 3 → BT.709',
 } as Record<string, string>;
