@@ -63,12 +63,12 @@ assert.doesNotMatch(xai, /isolateLtr/, 'the expiry line is not isolated twice');
 
 // The local ASR pane reads a shared model table whose language list and size
 // labels were written in Chinese. Both reached an Arabic row as Chinese text.
-// The language list goes through the dictionary, and the size label is split so
-// the locale writes the word and the number keeps its order.
+// The language list goes through the dictionary, and the size label goes
+// through t() too; the 约 prefix has its own dictionary entries, which
+// localModelCatalog.verify pins from the other side.
 const asr = read('LocalAsrPane.tsx');
 assert.match(asr, /<span dir="auto">\{t\(m\.language\)\}<\/span>/, 'the ASR language list is translated, not printed in Chinese');
-assert.match(asr, /sizeLabelText\(m\.sizeLabel, t\)/, 'the ASR size label goes through the locale');
-assert.match(asr, /translate\('约 \{size\}', \{ size: isolateLtr\(match\[1\]\) \}\)/, 'the approximation is the locale\'s word and the number is isolated');
+assert.match(asr, /\$\{t\(m\.sizeLabel\)\}/, 'the ASR size label goes through the locale');
 
 // Model identity: an id such as "claude-sonnet-4-5" has a hyphen between a
 // letter and a digit, which an Arabic paragraph resolves to the right, so the id
