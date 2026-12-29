@@ -4,6 +4,7 @@ import { applyGeneric } from './edit-item-generic';
 import { transitionAssetId } from './library-catalog';
 import { describeClip, findItem, type OpResult } from './edit-item-shared';
 import { replaceTimelineItemAsset } from './edit-item-pool-replacement';
+import { t as tr } from '../../i18n/locale';
 
 export function commitPlan(ctx: AgentContext, plan: OpResult, ripple = false): OpResult {
   if (!plan.ok || plan.error) return plan;
@@ -204,7 +205,7 @@ function commitTextPlan(ctx: AgentContext, plan: OpResult, ripple: boolean): OpR
     kind: 'text',
     placed: {
       itemId,
-      name: plan.name ?? '文字',
+      name: plan.name ?? tr('文字'),
       text: plan.text,
       track: plan.track,
       startFrame: plan.startFrame ?? 'appended',
@@ -230,7 +231,7 @@ function commitSolidPlan(ctx: AgentContext, plan: OpResult, ripple: boolean): Op
     kind: 'solid',
     placed: {
       itemId,
-      name: plan.name ?? '纯色',
+      name: plan.name ?? tr('纯色'),
       color: plan.color ?? '#1a1a1a',
       track: plan.track,
       startFrame: plan.startFrame ?? 'appended',

@@ -16,6 +16,7 @@ import { validateMediaSourceUpdate } from './edit-item-media-ops';
 import { validateSourceFrameUpdate, validateSourceWindow } from './edit-item-source-window';
 import { validatePoolAssetReplacement } from './edit-item-pool-replacement';
 import { slipFailureToOpResult, type OpResult } from './edit-item-generic-result';
+import { t as tr } from '../../i18n/locale';
 export { didYouMean, rejectUnknownFields } from './edit-item-fields';
 export { validateMediaSourceUpdate } from './edit-item-media-ops';
 export { applyGeneric, type GenericCommands } from './edit-item-generic-actions';
@@ -374,7 +375,7 @@ export function validateAuthoredAdd(
         : {}),
     };
   }
-  const text = typeof entry.text === 'string' && entry.text.trim() ? entry.text.trim() : '文字';
+  const text = typeof entry.text === 'string' && entry.text.trim() ? entry.text.trim() : tr('双击编辑文字');
   const color = isHexColor(entry.color) ? entry.color.trim() : '#ffffff';
   const fontSize = finiteNum(entry.fontSize);
   const fontWeight = finiteNum(entry.fontWeight);
