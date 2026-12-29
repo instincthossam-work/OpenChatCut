@@ -368,6 +368,7 @@ export default {
   'Agent 修改（进行中）': 'Agent edit (in progress)',
   'Agent 修改前': 'Before agent edit',
   '外部 Agent 修改前': 'Before external agent edit',
+  '离线编辑前自动版本': 'Automatic version before offline edit',
 
   // ── ToolGroupRow ──
   '收起': 'Collapse',

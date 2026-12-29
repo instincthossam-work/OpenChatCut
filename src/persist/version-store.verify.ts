@@ -92,7 +92,7 @@ assert.deepStrictEqual(nextRestoreVersionConfirm('a', 'b'), { armedId: 'b', shou
 
 // default version names display localized; user-chosen names pass through
 const fakeT = (key: string, params?: Record<string, string | number>) =>
-  ({ '自动保存': 'حفظ تلقائي', '未命名版本': 'إصدار بدون اسم', '版本 {date}': `إصدار ${params?.date}`, 'Agent 修改前': 'قبل تعديل الوكيل', '外部 Agent 修改前': 'قبل تعديل الوكيل الخارجي' } as Record<string, string>)[key] ?? key;
+  ({ '自动保存': 'حفظ تلقائي', '未命名版本': 'إصدار بدون اسم', '版本 {date}': `إصدار ${params?.date}`, 'Agent 修改前': 'قبل تعديل الوكيل', '外部 Agent 修改前': 'قبل تعديل الوكيل الخارجي', '离线编辑前自动版本': 'نسخة تلقائية قبل التحرير دون اتصال' } as Record<string, string>)[key] ?? key;
 assert.strictEqual(displayVersionName('自动保存', fakeT), 'حفظ تلقائي');
 assert.strictEqual(displayVersionName('未命名版本', fakeT), 'إصدار بدون اسم');
 assert.strictEqual(displayVersionName('版本 12/29 06:30', fakeT), 'إصدار 12/29 06:30');
@@ -100,5 +100,6 @@ assert.strictEqual(displayVersionName('نسخة العميل', fakeT), 'نسخة
 assert.strictEqual(displayVersionName('版本', fakeT), '版本', 'bare word without date is a user name');
 assert.strictEqual(displayVersionName('Agent 修改前', fakeT), 'قبل تعديل الوكيل');
 assert.strictEqual(displayVersionName('外部 Agent 修改前', fakeT), 'قبل تعديل الوكيل الخارجي');
+assert.strictEqual(displayVersionName('离线编辑前自动版本', fakeT), 'نسخة تلقائية قبل التحرير دون اتصال');
 
 console.log('version-store.check: ok');

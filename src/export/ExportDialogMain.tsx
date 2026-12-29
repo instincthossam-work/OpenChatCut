@@ -8,6 +8,7 @@ import { ExportTabContent } from './ExportDialogTabs';
 import { EXPORT_TABS, type ExportDialogModel } from './useExportDialogModel';
 import type { ExportTab, RenderEngine } from './useExportWorkflow';
 import type { ExportEngineInfo } from './exportWorkflowTypes';
+import { displayExportFailureMessage } from './exportFailure';
 
 function RenderBadge({ tab, renderEngine, engine, reason }: {
   tab: ExportTab;
@@ -75,11 +76,11 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
-    ? <p className="cc-export-error">{model.workflow.error}</p>
+    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t)}</p>
     : null;
   return (
     <div className="cc-export-error" role="alert">
-      <strong>{failure.message}</strong>
+      <strong>{displayExportFailureMessage(failure.message, t)}</strong>
       {/* The stage and code are diagnostics: the stage is translated, and the
           raw pair stays in the tooltip so a report can still quote it. */}
       <div title={`${failure.stage} · ${failure.code}`}>
