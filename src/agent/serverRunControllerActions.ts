@@ -5,6 +5,7 @@ import { requestServerRunCancellation } from './serverRunProtocol';
 import { readStoredServerRun } from './serverRunSessionStorage';
 import type { ServerRunState } from './serverRunState';
 import type { ServerRunStreamLifecycle } from './serverRunStreamLifecycle';
+import { t } from '../i18n/locale';
 
 export interface ServerRunControllerActions {
   readonly send: AgentSend;
@@ -61,7 +62,9 @@ export function useServerRunControllerActions(
       if (admissionPending) return;
       current.appendMessage({
         role: 'error',
-        text: `服务端任务停止失败：${error instanceof Error ? error.message : String(error)}`,
+        text: t('服务端任务停止失败：{error}', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
       lifecycle.scheduleRecovery(runId);
     });

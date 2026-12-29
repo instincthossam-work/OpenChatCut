@@ -30,6 +30,7 @@ import {
 } from './serverRunDraftStore';
 import { ServerRunTerminalHandoffs } from './serverRunTerminalHandoff';
 import { permanentServerRunRecoveryError } from './serverRunRecovery';
+import { t } from '../i18n/locale';
 import type {
   ServerRunPreparation,
   ServerRunRecovery,
@@ -327,7 +328,7 @@ async function finalizeCompletedTurn(
     const summary = error instanceof Error ? error.message : String(error);
     turn.state.setMessages((messages) => [
       ...messages,
-      { role: 'error', text: `Agent 已停止，但素材池改动提交失败：${summary}` },
+      { role: 'error', text: t('Agent 已停止，但素材池改动提交失败：{summary}', { summary }) },
     ]);
     await settleServerRun(turn.projectId, input.runId, {
       status: 'failed',
@@ -360,7 +361,7 @@ async function finalizeCompletedTurn(
         ...messages,
         {
           role: 'error',
-          text: 'Agent 已完成运行，但本次编辑未被记录为可应用的操作（提案为空），时间线未改动。请重试，或打开运行检查器查看详情。',
+          text: t('Agent 已完成运行，但本次编辑未被记录为可应用的操作（提案为空），时间线未改动。请重试，或打开运行检查器查看详情。'),
         },
       ]);
       await settleServerRun(turn.projectId, input.runId, {
@@ -382,7 +383,7 @@ async function finalizeCompletedTurn(
     const summary = error instanceof Error ? error.message : String(error);
     turn.state.setMessages((messages) => [
       ...messages,
-      { role: 'error', text: `Agent 已停止，但提案生成失败，编辑未应用：${summary}` },
+      { role: 'error', text: t('Agent 已停止，但提案生成失败，编辑未应用：{summary}', { summary }) },
     ]);
     await settleServerRun(turn.projectId, input.runId, {
       status: 'failed',
