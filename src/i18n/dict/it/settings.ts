@@ -188,6 +188,8 @@ const overrides: Record<string, string> = {
   '读取模型': 'Leggi modelli',
   '正在退出…': 'Uscita...',
   '退出登录': 'Esci',
+  '确认退出登录': 'Conferma uscita',
+  '确认注销': 'Conferma uscita',
   '取消登录': 'Annulla accesso',
   '正在启动…': 'Avvio...',
   '浏览器登录': 'Accedi da browser',

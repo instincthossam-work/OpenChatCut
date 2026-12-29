@@ -13,6 +13,7 @@ import {
 } from './useCodexSettings';
 
 import { RiskWarningBox } from './RiskWarningBox';
+import { nextLogoutConfirm } from './logoutConfirm';
 
 const COPY_FEEDBACK_MS = 1_600;
 
@@ -143,6 +144,12 @@ function ActionRow({ state, controller, acknowledged = true, onLoadModels }: {
   state: AccountState; controller: CodexSettingsController; acknowledged?: boolean; onLoadModels: () => void;
 }) {
   const t = useT();
+  const [logoutArmed, setLogoutArmed] = useState(false);
+  useEffect(() => {
+    if (!logoutArmed) return;
+    const timer = setTimeout(() => setLogoutArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [logoutArmed]);
   const busy = controller.loginBusy || controller.logoutBusy || controller.loading || controller.modelBusy;
   const unackTitle = !acknowledged ? t('请先确认上方的风险提示') : undefined;
   if (state === 'loading' || state === 'missing' || state === 'error') {
@@ -153,7 +160,7 @@ function ActionRow({ state, controller, acknowledged = true, onLoadModels }: {
       <div style={actions}>
         <ActionButton primary disabled={busy || !acknowledged} title={unackTitle} onClick={onLoadModels}>{controller.modelBusy ? t('读取中…') : t('读取模型')}</ActionButton>
         <ActionButton disabled={busy} onClick={() => { void controller.refresh(); }}>{controller.loading ? t('刷新中…') : t('刷新状态')}</ActionButton>
-        <ActionButton danger disabled={busy} onClick={() => { void controller.logout(); }}>{controller.logoutBusy ? t('正在退出…') : t('退出登录')}</ActionButton>
+        <ActionButton danger disabled={busy} onClick={() => { const next = nextLogoutConfirm(logoutArmed); setLogoutArmed(next.armed); if (next.shouldLogout) void controller.logout(); }}>{controller.logoutBusy ? t('正在退出…') : logoutArmed ? t('确认退出登录') : t('退出登录')}</ActionButton>
       </div>
     );
   }
@@ -161,7 +168,7 @@ function ActionRow({ state, controller, acknowledged = true, onLoadModels }: {
     return (
       <div style={actions}>
         <ActionButton disabled={busy} onClick={() => { void controller.refresh(); }}>{controller.loading ? t('刷新中…') : t('刷新状态')}</ActionButton>
-        <ActionButton danger disabled={busy} onClick={() => { void controller.logout(); }}>{controller.logoutBusy ? t('正在退出…') : t('退出登录')}</ActionButton>
+        <ActionButton danger disabled={busy} onClick={() => { const next = nextLogoutConfirm(logoutArmed); setLogoutArmed(next.armed); if (next.shouldLogout) void controller.logout(); }}>{controller.logoutBusy ? t('正在退出…') : logoutArmed ? t('确认退出登录') : t('退出登录')}</ActionButton>
       </div>
     );
   }
