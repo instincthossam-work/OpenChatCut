@@ -6,6 +6,7 @@ import { theme } from '../../theme';
 import { ProposalCard } from './ProposalCard';
 import { Icon } from '../icons';
 import { ApprovalDetails } from './ApprovalDetails';
+import { displayApprovalSummary } from '../../agent/approval-details';
 
 type ExternalGuard = NonNullable<ExternalProposalController['pendingGuard']>;
 type ConfirmGuard = ExternalProposalController['confirmGuard'];
@@ -37,7 +38,7 @@ function GuardDetails({ guard }: { guard: ExternalGuard }) {
       })}
       {!guard.details.length && (
         <div style={{ marginTop: 5, color: theme.textDim, overflowWrap: 'anywhere' }}>
-          {guard.summary}
+          {displayApprovalSummary(guard.summary, t)}
         </div>
       )}
       <ApprovalDetails
