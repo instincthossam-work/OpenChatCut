@@ -24,4 +24,5 @@ export default {
   '口播·牛皮纸圆窗（竖）': 'Parlato · Finestra rotonda su carta kraft (9:16)',
   '口播·羊皮纸（横）': 'Parlato · Pergamena (16:9)',
   '口播·奶油拍立得（竖）': 'Parlato · Polaroid crema (9:16)',
+  '未命名模板': 'Modello senza nome',
 } as Record<string, string>;

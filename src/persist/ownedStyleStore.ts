@@ -137,6 +137,19 @@ export async function updateOwnedStyle(
  * same style deletes. Arming a different style just moves the armed state —
  * it never deletes the previously armed one.
  */
+/** Default owned-style names are stored in Chinese (未命名风格 / 未命名风格 (N)
+ * from uniqueOwnedStyleName); show them localized, like default version
+ * names. User-chosen names pass through. */
+export function displayOwnedStyleName(
+  name: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (name === '未命名风格') return t(name);
+  const numbered = name.match(/^未命名风格 \((\d+)\)$/);
+  if (numbered) return t('未命名风格 ({n})', { n: numbered[1]! });
+  return name;
+}
+
 export function nextDeleteOwnedStyleConfirm(
   armedId: string | null,
   id: string,
