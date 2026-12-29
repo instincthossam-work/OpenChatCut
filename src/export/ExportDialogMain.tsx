@@ -6,6 +6,7 @@ import { ExportTabContent } from './ExportDialogTabs';
 import { EXPORT_TABS, type ExportDialogModel } from './useExportDialogModel';
 import type { ExportTab, RenderEngine } from './useExportWorkflow';
 import type { ExportEngineInfo } from './exportWorkflowTypes';
+import { displayExportFailureMessage } from './exportFailure';
 
 function RenderBadge({ tab, renderEngine, engine, reason }: {
   tab: ExportTab;
@@ -73,11 +74,11 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
-    ? <p className="cc-export-error">{model.workflow.error}</p>
+    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t)}</p>
     : null;
   return (
     <div className="cc-export-error" role="alert">
-      <strong>{failure.message}</strong>
+      <strong>{displayExportFailureMessage(failure.message, t)}</strong>
       <div><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{failure.stage} · {failure.code}</span> · {failure.retryable ? t('可重试') : t('不可重试')}</div>
       <div>{t('清理：{status}', { status: t(CLEANUP_LABEL_KEYS[failure.cleanupStatus] ?? failure.cleanupStatus) })}</div>
       {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{failure.targetPath}</bdi></div>}

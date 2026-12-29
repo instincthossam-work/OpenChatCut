@@ -13,6 +13,18 @@ export type ExportFailureStage =
 
 export type ExportCleanupStatus = 'not-required' | 'succeeded' | 'failed';
 
+/** Failure messages are stored as Chinese dictionary keys (or templates with
+ * an interpolated status); translate at the display point so the stored
+ * failure stays locale-independent. Unknown text passes through t(). */
+export function displayExportFailureMessage(
+  message: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const read = message.match(/^读取导出文件失败（HTTP (\d+)）$/);
+  if (read) return t('读取导出文件失败（HTTP {status}）', { status: read[1]! });
+  return t(message);
+}
+
 function isExportFailureStage(value: unknown): value is ExportFailureStage {
   return value === 'preflight' || value === 'queue' || value === 'render' || value === 'encode'
     || value === 'destination' || value === 'upload' || value === 'cancel'
