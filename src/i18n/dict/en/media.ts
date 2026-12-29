@@ -163,6 +163,7 @@ export default {
   '重建': 'Rebuild',
   '有 {n} 个素材无法解码，已跳过': '{n} assets could not be decoded and were skipped',
   '语义结果 {n} 个': '{n} semantic results',
+  '聊天': 'Chat',
   '聊天第 {n} 条': 'Chat message {n}',
   '疑似重复素材': 'Possible duplicate media',
   '采样设置': 'Sampling settings',
