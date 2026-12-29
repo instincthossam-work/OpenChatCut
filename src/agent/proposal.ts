@@ -110,6 +110,27 @@ function impactOf(actions: AnyAction[]): string {
   return parts.join(' · ') || '无变化';
 }
 
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** Stored impact strings are built in Chinese; localize at display time
+ * (same pattern as displayVersionName). Unknown parts pass through. */
+export function displayProposalImpact(impact: string, t: Translate): string {
+  if (impact === '无变化') return t('无变化');
+  return impact.split(' · ').map((part) => {
+    const counted = part.match(/^([+\u2212])(\d+) (序列|片段)$/);
+    if (counted) return t(`${counted[1]}{n} ${counted[3]}`, { n: counted[2] });
+    const changed = part.match(/^(\d+) 处改动$/);
+    if (changed) return t('{n} 处改动', { n: changed[1] });
+    return part;
+  }).join(' · ');
+}
+
+/** The fallback summary is stored as "N 项编辑"; real agent text passes through. */
+export function displayProposalSummary(summary: string, t: Translate): string {
+  const fallback = summary.match(/^(\d+) 项编辑$/);
+  return fallback ? t('{n} 项编辑', { n: fallback[1] }) : summary;
+}
+
 export function buildOperation(tool: string, args: Record<string, unknown>, actions: AnyAction[]): Operation {
   return {
     tool,

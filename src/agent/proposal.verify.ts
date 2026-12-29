@@ -8,7 +8,7 @@ import {
 } from '../persist/proposalStore';
 import type { ProjectDoc, Timeline } from '../editor/types';
 import { canRollbackAgentChange, rollbackAgentChange, type AgentChangeSession } from './changeLog';
-import { buildOperation, buildProposal, compactOperations, type Proposal } from './proposal';
+import { buildOperation, buildProposal, compactOperations, displayProposalImpact, displayProposalSummary, type Proposal } from './proposal';
 import {
   applySelectedProposal,
   rejectPendingProposal,
@@ -42,6 +42,15 @@ assert.equal(compacted[0].callCount, 4);
 assert.equal(compacted[0].actions.length, 4);
 assert.equal(compacted[0].action, '人声隔离');
 assert.equal(compacted[0].impact, '4 处改动');
+
+// stored Chinese impact/summary localize at display; agent text passes through
+const fakeT = (key: string, params?: Record<string, string | number>) =>
+  ({ '无变化': 'لا تغييرات', '+{n} 片段': `+${params?.n} مقطع`, '−{n} 序列': `−${params?.n} تسلسل`, '{n} 处改动': `${params?.n} موضع تعديل`, '{n} 项编辑': `${params?.n} تعديل` } as Record<string, string>)[key] ?? key;
+assert.equal(displayProposalImpact('无变化', fakeT), 'لا تغييرات');
+assert.equal(displayProposalImpact('+2 片段 · −1 序列 · 3 处改动', fakeT), '+2 مقطع · −1 تسلسل · 3 موضع تعديل');
+assert.equal(displayProposalImpact('custom impact', fakeT), 'custom impact');
+assert.equal(displayProposalSummary('5 项编辑', fakeT), '5 تعديل');
+assert.equal(displayProposalSummary('قصّ الصمت من البداية', fakeT), 'قصّ الصمت من البداية');
 
 const distinctArguments = compactOperations([
   buildOperation('edit_captions', { itemId: 'clip-1', text: 'First' }, [{ type: 'setItemDenoise', id: 'clip-1', denoisedSrc: '/first.m4a', strength: 10 }]),

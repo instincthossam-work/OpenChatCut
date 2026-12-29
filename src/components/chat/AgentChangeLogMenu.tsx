@@ -62,7 +62,7 @@ export function AgentChangeLogMenu({
                 const disabled = running || !session.rollbackable;
                 return (
                   <div key={session.id} style={row}>
-                    <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{session.summary}</div>
+                    <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{session.summary === 'Agent 修改' || session.summary === 'Agent 修改（进行中）' ? t(session.summary) : session.summary}</div>
                     <div style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>
                       {isolateLtr(formatUiDate(session.createdAt))} · {tCount('项操作', session.operations.length)}
                     </div>

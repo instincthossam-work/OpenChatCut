@@ -14,7 +14,7 @@ export function displayVersionName(
   name: string,
   t: (key: string, params?: Record<string, string | number>) => string,
 ): string {
-  if (name === '自动保存' || name === '未命名版本') return t(name);
+  if (name === '自动保存' || name === '未命名版本' || name === 'Agent 修改前' || name === '外部 Agent 修改前') return t(name);
   const dated = name.match(/^版本 (.+)$/);
   if (dated) return t('版本 {date}', { date: dated[1]! });
   return name;
