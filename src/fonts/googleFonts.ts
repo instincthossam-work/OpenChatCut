@@ -24,6 +24,14 @@ interface FontLoadResult {
 // chunk per family instead of bundling every @remotion/google-fonts loader.
 async function loadGoogleFace(family: string): Promise<FontLoadResult> {
   switch (family) {
+    case 'Almarai': return (await import('@remotion/google-fonts/Almarai')).loadFont();
+    case 'Tajawal': return (await import('@remotion/google-fonts/Tajawal')).loadFont();
+    case 'IBM Plex Sans Arabic': return (await import('@remotion/google-fonts/IBMPlexSansArabic')).loadFont();
+    case 'Noto Kufi Arabic': return (await import('@remotion/google-fonts/NotoKufiArabic')).loadFont();
+    case 'Changa': return (await import('@remotion/google-fonts/Changa')).loadFont();
+    case 'El Messiri': return (await import('@remotion/google-fonts/ElMessiri')).loadFont();
+    case 'Amiri': return (await import('@remotion/google-fonts/Amiri')).loadFont();
+    case 'Rubik': return (await import('@remotion/google-fonts/Rubik')).loadFont();
     case 'Anton': return (await import('@remotion/google-fonts/Anton')).loadFont();
     case 'Archivo Black': return (await import('@remotion/google-fonts/ArchivoBlack')).loadFont();
     case 'Bangers': return (await import('@remotion/google-fonts/Bangers')).loadFont();
