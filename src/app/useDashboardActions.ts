@@ -7,6 +7,7 @@ import {
   randomProjectName,
   renameProject,
 } from '../persist/projectStore';
+import { displayPersistError } from '../persist/persistError';
 import { buildProjectExport, importProjectPackage } from '../persist/projectTransfer';
 import { emptyProjectDoc, navigateTo } from './appShell';
 
@@ -57,7 +58,7 @@ async function importProject(t: Translate, file: File, refresh: () => Promise<vo
         b: result.mediaTotal,
       });
   } catch (error) {
-    return t('导入失败:{error}', { error: error instanceof Error ? error.message : String(error) });
+    return t('导入失败:{error}', { error: displayPersistError(error instanceof Error ? error.message : String(error), t) });
   }
 }
 
