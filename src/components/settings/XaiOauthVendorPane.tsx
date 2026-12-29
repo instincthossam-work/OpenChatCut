@@ -10,6 +10,7 @@ import { modelValue, type SettingsField, type SettingsVendorPage } from './setti
 import { ModelCapabilityEditor } from './ModelCapabilityEditor';
 import { MODEL_CAPABILITY_OVERRIDES_KEY } from '../../../shared/model-capabilities';
 import { normalizeLlmProvider } from '../../../shared/llm-providers';
+import { nextLogoutConfirm } from './logoutConfirm';
 
 interface XaiOauthStatus {
   found: boolean;
@@ -58,6 +59,13 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
   const [status, setStatus] = useState<XaiOauthStatus | null>(null);
   const [busy, setBusy] = useState<'' | 'import' | 'logout'>('');
   const [actionError, setActionError] = useState('');
+  const [logoutArmed, setLogoutArmed] = useState(false);
+
+  useEffect(() => {
+    if (!logoutArmed) return;
+    const timer = setTimeout(() => setLogoutArmed(false), 5000);
+    return () => clearTimeout(timer);
+  }, [logoutArmed]);
 
   const load = async (): Promise<void> => {
     try {
@@ -139,12 +147,12 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
         {loggedIn ? (
           <>
             <button type="button" style={primary} disabled={busy !== ''}
-              onClick={() => { void run('import'); }}>
+              onClick={() => { setLogoutArmed(false); void run('import'); }}>
               {busy === 'import' ? t('处理中…') : t('重新导入')}
             </button>
             <button type="button" style={danger} disabled={busy !== ''}
-              onClick={() => { void run('logout'); }}>
-              {busy === 'logout' ? t('处理中…') : t('注销')}
+              onClick={() => { const next = nextLogoutConfirm(logoutArmed); setLogoutArmed(next.armed); if (next.shouldLogout) void run('logout'); }}>
+              {busy === 'logout' ? t('处理中…') : logoutArmed ? t('确认注销') : t('注销')}
             </button>
           </>
         ) : (
