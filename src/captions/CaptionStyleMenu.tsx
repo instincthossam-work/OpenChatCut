@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 import { CAPTION_STYLES } from './styles';
 import { buildTranslation } from './translate';
+import { CAPTION_TRANSLATE_LANG_NAMES } from './translateLangs';
 import type { CaptionsData, CaptionTemplate } from './types';
 import { deleteCaptionPreset, listCaptionPresets, nextDeleteCaptionPresetConfirm, saveCaptionPreset, type CaptionPreset } from './presetStore';
 import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/types';
@@ -15,7 +16,7 @@ import { newManualCaptions } from './manualCaptions';
 import { captionTemplatePatch } from './captionTemplatePatch';
 import { MenuDrillHeader } from '../components/timeline/MenuDrillHeader';
 
-const CAPTION_LANGS = ['English', '日本語', '한국어', 'Español', 'Français', 'Deutsch', 'Português'];
+const CAPTION_LANGS = CAPTION_TRANSLATE_LANG_NAMES;
 
 interface CaptionStyleMenuProps {
   state: TimelineState;
@@ -187,7 +188,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
           className="cc-caption-style-save"
           disabled={!current}
           title={current ? t('把当前模板/覆盖样式保存为用户预设') : t('请先启用字幕')}
-          onClick={() => setNameDraft(`我的样式 ${new Date().toLocaleDateString()}`)}
+          onClick={() => setNameDraft(`${t('我的样式')} ${new Date().toLocaleDateString()}`)}
         >
           {t('＋ 保存当前样式...')}
         </button>
