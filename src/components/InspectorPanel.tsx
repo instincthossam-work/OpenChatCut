@@ -54,7 +54,7 @@ function InspectorHeader({ panel }: { panel: InspectorPanelProps }) {
       <span className="cc-insp-heading">
         <span className="cc-insp-title">{caption ? t('字幕属性') : t('片段属性')}</span>
         {caption ? <span className="cc-insp-title-name" title={caption.target.cue.text}>{caption.target.cue.text}</span>
-          : item && <span className="cc-insp-title-name" title={item.name}>{count > 1 ? tCount('{n} 个片段', count) : item.name}</span>}
+          : item && <span className="cc-insp-title-name" title={t(item.name)}>{count > 1 ? tCount('{n} 个片段', count) : t(item.name)}</span>}
       </span>
       {item?.denoisedSrc && <span className="cc-insp-pill">{t('人声隔离')}</span>}
     </button>
