@@ -150,6 +150,20 @@ export async function resolveHwDecodeArgs(ffmpeg: string, encoder?: H264Encoder)
   return available.has(candidate[1]!) ? candidate : [];
 }
 
+/**
+ * `ffmpeg -hwaccels` lists the acceleration methods compiled into the binary, not the devices the
+ * machine actually has. A GPU-less Windows box still advertises `d3d11va`, so hardware decode is
+ * selected and then fails while creating the device. That failure is recoverable by decoding in
+ * software, and reporting it as unreadable media sends the user after the wrong problem.
+ */
+const HW_DEVICE_FAILURE = /device creation failed|no device available|cannot (?:load|open) (?:libcuda|nvcuda|cuda)|failed to (?:initiali[sz]e|create) (?:a )?(?:the )?vaapi|vaapi connection|unknown device|error initializing (?:a )?hardware device|hwaccel (?:init|initialization)/i;
+
+export function shouldRetryWithoutHwDecode(hwArgs: string[], error: unknown): boolean {
+  if (!hwArgs.includes('-hwaccel')) return false;
+  const message = error instanceof Error ? error.message : String(error);
+  return HW_DEVICE_FAILURE.test(message);
+}
+
 export function h264HardwareCandidates(platform: NodeJS.Platform = process.platform): H264Encoder[] {
   if (platform === 'darwin') return ['h264_videotoolbox'];
   if (platform === 'win32') return ['h264_nvenc', 'h264_qsv', 'h264_amf'];

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { isSafeUploadName, resolveUploadFile } from '../media-dir.ts';
 import { formatTimeLabel, tileContactSheet } from '../frame-grid.ts';
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
-import { resolveHwDecodeArgs } from '../media-acceleration.ts';
+import { resolveHwDecodeArgs, shouldRetryWithoutHwDecode } from '../media-acceleration.ts';
 import { ffmpegThreadArgs, spawnMediaProcess } from '../media-process.ts';
 
 const MAX_JSON = 32 * 1024;
@@ -189,15 +189,23 @@ export function frameSeekArgs(timeMs: number): string[] {
 }
 
 async function extractOneFrame(input: string, timeMs: number, outPath: string): Promise<void> {
-  await run(ffmpegBin(), [
+  const decode = await resolveHwDecodeArgs(ffmpegBin(), undefined);
+  const args = [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    ...(await resolveHwDecodeArgs(ffmpegBin(), undefined)),
     ...frameSeekArgs(timeMs),
     '-i', input,
     '-frames:v', '1',
     '-q:v', '4',
     outPath,
-  ], FFMPEG_TIMEOUT_MS);
+  ];
+  try {
+    await run(ffmpegBin(), [...decode, ...args], FFMPEG_TIMEOUT_MS);
+  } catch (err) {
+    // The accel list is compiled-in support, not device availability: retry once in software
+    // rather than reporting a device failure as corrupt media.
+    if (!shouldRetryWithoutHwDecode(decode, err)) throw err;
+    await run(ffmpegBin(), args, FFMPEG_TIMEOUT_MS);
+  }
 }
 
 export function extractFramesPlugin(): Plugin {

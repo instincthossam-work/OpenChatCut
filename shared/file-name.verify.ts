@@ -34,4 +34,19 @@ assert.equal(sanitizeFileName('  spaced name  ', 'fallback'), 'spaced name');
 // disagree about the name the user sees and the name written to disk.
 assert.equal(fromServer, sanitizeFileName, 'server/file-name.ts must re-export the shared implementation');
 
+// Windows drops trailing dots and spaces from a name, so "clip." lands on disk as
+// "clip" and every later lookup of the name we reported misses the file.
+assert.equal(sanitizeFileName('clip.', 'fallback'), 'clip', 'a trailing dot is dropped, as Windows would');
+assert.equal(sanitizeFileName('clip. . .', 'fallback'), 'clip', 'trailing dots and spaces all go');
+assert.equal(sanitizeFileName('clip .mp4', 'fallback'), 'clip .mp4', 'an interior dot is the user\'s business');
+
+// CON, PRN, AUX, NUL, COM1-9 and LPT1-9 are devices on Windows, not files: a write
+// to "CON.mp4" opens the console device and the export never lands anywhere.
+assert.equal(sanitizeFileName('CON', 'fallback'), '_CON', 'a reserved device name is escaped');
+assert.equal(sanitizeFileName('con.mp4', 'fallback'), '_con.mp4', 'the extension does not save a device name');
+assert.equal(sanitizeFileName('LPT9.mov', 'fallback'), '_LPT9.mov', 'LPT9 is reserved too');
+assert.equal(sanitizeFileName('COM1', 'fallback'), '_COM1', 'COM1 is reserved');
+assert.equal(sanitizeFileName('COM0', 'fallback'), 'COM0', 'COM0 is not a reserved device');
+assert.equal(sanitizeFileName('console', 'fallback'), 'console', 'a name that merely starts with a device is fine');
+
 console.log('file name checks passed');
