@@ -13,13 +13,14 @@ import { filterMediaAssets, type MediaSortKey, type MediaTypeFilter } from './me
 import { MobileUploadDialog } from './MobileUploadDialog';
 import type { MobileUploadRecord } from './mobileUploadApi';
 import { MissingMediaBanner, MusicModelsNotice, RelinkAllDialog } from './MediaPoolOverlays';
-import { MediaPoolDialogs, type MediaAssetDeleteState, type MediaFolderDeleteState, type MediaPromptState } from './MediaPoolDialogs';
+import { MediaPoolDialogs, type MediaAssetDeleteState, type MediaFolderDeleteState } from './MediaPoolDialogs';
 import { MediaPoolGrid, type MediaGridEntry } from './MediaPoolGrid';
 import { useAssetMenu, type AssetMenuPosition } from './useAssetMenu';
 import { assetMenuSelectionIds, batchAssetRename } from './assetMenuSelection';
 import { MediaPoolMenus } from './MediaPoolMenus';
 import { PoolTranscriptViewer } from './TranscriptViewerDialog';
 import { useTranscriptViewer } from './useTranscriptViewer';
+import { useMediaPoolPrompt } from './useMediaPoolPrompt';
 import { toggleMediaView } from './mediaView';
 import { resolveMediaPoolShortcut } from './mediaPoolShortcutScope';
 import { useMediaPoolFileImport } from './useMediaPoolFileImport';
@@ -103,8 +104,6 @@ export function MediaPoolPanel({
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [assetClipboard, setAssetClipboard] = useState<MediaAsset[]>([]);
   const [blankMenuPos, setBlankMenuPos] = useState<{ top: number; left: number } | null>(null);
-  const [promptState, setPromptState] = useState<MediaPromptState | null>(null);
-  const [promptValue, setPromptValue] = useState('');
   const [deleteState, setDeleteState] = useState<MediaFolderDeleteState | null>(null);
   const [assetDeleteState, setAssetDeleteState] = useState<MediaAssetDeleteState | null>(null);
   const [semanticResults, setSemanticResults] = useState<SemanticMatch[] | null>(null);
@@ -128,6 +127,7 @@ export function MediaPoolPanel({
   } = relink;
   const onSemanticResults = useCallback((matches: SemanticMatch[] | null) => setSemanticResults(matches), []);
   const modalFocus = useFocusReturn();
+  const prompt = useMediaPoolPrompt({ translate: t, setError, restoreFocus: modalFocus.restore });
   useEffect(() => {
     if (!assetMenu) setConfirmDeleteId(null);
   }, [assetMenu]);
@@ -144,21 +144,9 @@ export function MediaPoolPanel({
     assets, query, semanticResults, currentFolderId, type, favoritesOnly, sort,
   });
   const selectedAssets = assets.filter((asset) => selected.has(asset.id));
-  const openPrompt = (next: MediaPromptState) => { setPromptValue(next.initialValue); setPromptState(next); };
-  const closePrompt = () => {
-    setPromptState(null);
-    modalFocus.restore();
-  };
-  const submitPrompt = () => {
-    const value = promptValue.trim();
-    if (!promptState || !value) return;
-    if (promptState.rejectSlash && value.includes('/')) { setError(t('名称不能包含 /')); return; }
-    promptState.onSubmit(value);
-    closePrompt();
-  };
   const createFolder = (restoreFocus: () => void) => {
     modalFocus.remember(restoreFocus);
-    openPrompt({
+    prompt.open({
       title: '新文件夹名称', initialValue: '', rejectSlash: true,
       onSubmit: (name) => setCurrentFolderId(onCreateFolder(name, currentFolderId)),
     });
@@ -180,7 +168,7 @@ export function MediaPoolPanel({
     && !folders.some((folder) => folder.parentId === folderId)
   ), [assets, folders]);
   const renameFolderTarget = (folder: MediaFolder) => {
-    openPrompt({
+    prompt.open({
       title: '重命名文件夹', initialValue: folder.name, rejectSlash: true,
       onSubmit: (name) => onRenameFolder(folder.id, name),
     });
@@ -227,7 +215,7 @@ export function MediaPoolPanel({
 
   const renameAssets = (targets: MediaAsset[]) => {
     if (!targets.length) return;
-    openPrompt({
+    prompt.open({
       title: targets.length > 1 ? '批量重命名素材' : '素材显示名称',
       initialValue: targets.length > 1 ? '' : targets[0]!.name,
       onSubmit: (name) => {
@@ -470,14 +458,14 @@ export function MediaPoolPanel({
       <PoolTranscriptViewer asset={viewerAsset} entries={transcriptEntries} onClose={closeTranscriptViewer} onStep={stepViewer} />
 
       <MediaPoolDialogs
-        prompt={promptState}
-        promptValue={promptValue}
+        prompt={prompt.state}
+        promptValue={prompt.value}
         folderDelete={deleteState}
         assetDelete={assetDeleteState}
         assetDeleteTitle={assetDeleteTitle}
-        onPromptValue={setPromptValue}
-        onSubmitPrompt={submitPrompt}
-        onClosePrompt={closePrompt}
+        onPromptValue={prompt.setValue}
+        onSubmitPrompt={prompt.submit}
+        onClosePrompt={prompt.close}
         onDeleteFolder={(state) => {
           onDeleteFolder(state.id);
           if (currentFolderId === state.id) setCurrentFolderId(state.parentId);
