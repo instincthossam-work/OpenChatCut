@@ -143,23 +143,182 @@ const FONT_ROLE_ZH: Record<string, string> = {
   impact: '冲击字体',
 };
 
+// Arabic (ar) equivalents of the Chinese maps above. Before this, the Arabic
+// UI fell through to the raw English preset names, style-guide tooltips and
+// color/font role labels in the design-style panel.
+const PRESET_NAME_AR: Record<string, string> = {
+  'Terracotta Editorial': 'تحريري تراكوتا',
+  'Retro Duotone Print': 'طباعة ثنائية اللون قديمة',
+  'Highlighter Notebook': 'دفتر التمييز',
+  'Soft Organic Gradient': 'تدرّج عضوي ناعم',
+  'Doodle Explainer': 'شرح بالرسم اليدوي',
+  'Emerald Deco': 'ديكو زمردي',
+  'Black Yellow Type': 'حروف أسود وأصفر',
+  'Electric Impact Type': 'حروف صدمة كهربائية',
+  'Acid Script Poster': 'ملصق خط حمضي',
+  'Neon Grid Commerce': 'تجارة شبكة نيون',
+  'Pale Tech Dashboard': 'لوحة تقنية فاتحة',
+  'Liquid Aura': 'هالة سائلة',
+  'Grainy Heatwave': 'موجة حر محبّبة',
+  'Blush Watercolor': 'ألوان مائية وردية',
+  'Archive Typewriter': 'آلة كاتبة أرشيفية',
+  'Cubist Collage': 'كولاج تكعيبي',
+  'Redline Tech': 'تقنية الخط الأحمر',
+  'Black & White Neon': 'نيون أسود وأبيض',
+  'Violet Aura': 'هالة بنفسجية',
+  'Warm Paper': 'ورق دافئ',
+  'Modern Editorial': 'تحريري حديث',
+  'Orange Minimal': 'برتقالي بسيط',
+  'Crimson Night Glass': 'زجاج ليلي قرمزي',
+  'Jewel Deco': 'ديكو جواهر',
+};
+
+const PRESET_GUIDE_AR: Record<string, string> = {
+  'Terracotta Editorial': 'تحريري تراكوتا: دخول نابض هادئ ومتدرّج للمجموعات، العناوين والأسماء والنقاط والخط الزمني تدخل بلطف من اتجاهات مختلفة. ألوان طينية ونحاسية وكهرمانية مع نص أبيض ولمسات خط مزخرف أنيقة.',
+  'Retro Duotone Print': 'طباعة ثنائية اللون قديمة: نص يظهر حرفًا حرفًا كالآلة الكاتبة، والرسوم والخط الزمني ينموان خطيًا دون شفافية أو تكبير. قاعدة كريمية دافئة ولونان فقط: كحلي غامق وأحمر برتقالي.',
+  'Highlighter Notebook': 'دفتر التمييز: خطوط تمييز تنساب خلف النص من اليسار لليمين، وعلامات صح تُرسم تدريجيًا، وملاحظات وعناصر زخرفية تدخل بخفة. أخضر مزرقّ ناعم وورق أبيض وقلم تمييز أصفر ونص رمادي غامق.',
+  'Soft Organic Gradient': 'تدرّج عضوي ناعم: لوحة كريمية بيضاء مع كتل تدرّج خوخية وخضراء مريمية، حركة سلسة مقيدة بلا ارتداد. أرقام فصول بخط مزخرف مائل وعناوين كبيرة مزخرفة ونص نظيف بلا زخرفة.',
+  'Doodle Explainer': 'شرح بالرسم اليدوي: عناصر تدخل بقفزات خفيفة، ونجوم وعلامات وإطارات مرسومة يدويًا تُرسم تباعًا. قاعدة بيضاء دافئة مع كحلي وأحمر، مناسب لشرح معرفي ودود وخفيف.',
+  'Emerald Deco': 'ديكو زمردي: عناوين ورسوم وخط زمني تدخل بنابض ناعم، وخطوط ذهبية تمتد من المركز. خلفية زمردية غامقة ونص كريمي وزخارف ذهبية مطفية، أنيق ووقور.',
+  'Black Yellow Type': 'حروف أسود وأصفر: عناوين تنزلق لأعلى من قناع، ورسوم وخط زمني ينكشفان مباشرة وحسم. أسود خالص وأصفر ساطع فقط دون رمادي أو تدرّج، لصدمة حروفية قوية.',
+  'Electric Impact Type': 'حروف صدمة كهربائية: نص يظهر كلمة كلمة بقطع حاد، ورسوم وعقد تظهر تباعًا. خلفية زرقاء كهربائية غامقة مع أحمر خالص وأبيض، مناسب لعناوين ورسوم عالية الإيقاع.',
+  'Acid Script Poster': 'ملصق خط حمضي: عناوين تظهر حرفًا حرفًا بمزج خط ضيق وخط يد زخرفي، ومنحنيات زخرفية تُرسم تدريجيًا. خلفية صفراء خضراء فلورية ونص أسود خالص وشارات بيضاء، بروح ملصق تجريبي.',
+  'Neon Grid Commerce': 'تجارة شبكة نيون: محتوى يدخل كبطاقات شبكية، وإطارات نيون ورسوم تنمو خطيًا، وملاحظات بخط أحادي تظهر حرفًا حرفًا. خلفية سوداء ونيون أصفر أخضر ونص أبيض.',
+  'Pale Tech Dashboard': 'لوحة تقنية فاتحة: خلفية شبه بيضاء مع كتل ضوئية بنفسجية زرقاء ناعمة، وأرقام تدخل بتكبير خفيف ورسوم تنمو بسلاسة. عناوين أحادية الخط وأرقام بكسلية ونص واضح، بإحساس تقني وبياني.',
+  'Liquid Aura': 'هالة سائلة: كتل ضوئية بنفسجية وأرجوانية وزرقاء تنساب ببطء واستمرار في خلفية بنفسجية زرقاء غامقة، ونص يدخل بسلاسة وحلقات تقدّم ومؤشرات تُرسم تدريجيًا. غامر ومنساب وذو أجواء.',
+  'Grainy Heatwave': 'موجة حر محبّبة: عناصر تظهر تدريجيًا من نسيج ضوضائي، إيقاع بطيء وحالم، ورسوم برتقالية وأرجوانية عالية التشبع. خلفية بتدرّج برتقالي بنفسجي وحبيبات واضحة ونص أبيض خالص.',
+  'Blush Watercolor': 'ألوان مائية وردية: ألوان مائية وردية وزرقاء وخوخية تنتشر ببطء، ونص ورسوم تدخل بلطف وخطوط تُرسم طبيعيًا. عناوين مزخرفة خفيفة ونص واضح، بملمس يدوي عضوي.',
+  'Archive Typewriter': 'آلة كاتبة أرشيفية: كل النص يظهر بإيقاع آلة كاتبة حرفًا حرفًا، ورسوم وخط زمني يُرسمان خطيًا وعناصر تدخل تباعًا. خلفية رقّ دافئة ونص أسود ولمسات ذهبية دافئة.',
+  'Cubist Collage': 'كولاج تكعيبي: كتل لونية تدخل من المركز، ونص ينزلق من اتجاهات مختلفة، ومثلثات ومعينات ودوائر زخرفية تدور عند الدخول. قاعدة كريمية بيضاء وألوان مشبعة: أزرق وأصفر وأحمر وأخضر مزرقّ وبرتقالي.',
+  'Redline Tech': 'تقنية الخط الأحمر: سطح فحمي غامق ونسيج نقطي ولوحات حمراء حادة وانزلاقات مائلة بلغة تقنية صناعية. الأحمر للتركيز والأبيض للمحتوى الرئيسي والرمادي للثانوي فقط.',
+  'Black & White Neon': 'نيون أسود وأبيض: خلفية شبه سوداء ونص أبيض متوهج ودوائر وخطوط متكسرة وحدود بيضاء، ولمسة بنفسجية باردة خفيفة كهالة مساعدة. تركيز واضح واحد في كل مشهد ومساحة هادئة واسعة.',
+  'Violet Aura': 'هالة بنفسجية: خلفية بنفسجية سوداء غامقة وهالة تدرّج بنفسجية وردية وأرقام كبيرة شبه شفافة وبطاقات مستديرة بروح شرح حالمة. كل مشهد حول سؤال أو رقم أو رسم أو عبارة محورية واحدة.',
+  'Warm Paper': 'ورق دافئ: ورق كريمي ونسيج دقيق ولمسات برتقالية مرجانية وموجات عضوية وشارات حصوية بروح مجلة دافئة. عناوين مزخرفة للإحساس والمرجاني لعلامات التركيز الحقيقية فقط.',
+  'Modern Editorial': 'تحريري حديث: ورق رمادي دافئ وشبكة دفتر أو صحيفة وعناوين مزخرفة ونص Roboto واضح. كملاحظات صحفي بيانات، أسود ورمادي أساسًا وبرتقالي أو أصفر للأرقام والجمل المحورية فقط.',
+  'Orange Minimal': 'برتقالي بسيط: قاعدة محايدة بملمس ورقي وكتل هندسية مسطحة وحروف عريضة وشارات مرقّمة ورسوم بسيطة بروح شرح تجاري ودود ومباشر. البرتقالي للأرقام والعقد واللافتات المحورية فقط.',
+  'Crimson Night Glass': 'زجاج ليلي قرمزي: عناصر تدخل بلطف من الظلام، وعناوين ورسوم بتوهج أحمر مقيد، وبطاقات زجاجية مستديرة تظهر تدريجيًا. خلفية شبه سوداء وأجواء حمراء غامقة ونص أبيض، مناسب لعرض داكن راقٍ.',
+  'Jewel Deco': 'ديكو جواهر: إطار زخرفي يُرسم أولًا ثم محتوى يظهر بمجموعات، ورسوم بتدرّج دافئ ودوران خفيف. قاعدة دافئة شبه سوداء ومرجاني وذهبي وأخضر مزرقّ وعنابي ووردي بألوان جواهر.',
+};
+
+const ROLE_AR: Record<string, string> = {
+  primary: 'لون أساسي',
+  secondary: 'لون ثانوي',
+  accent: 'لون مميّز',
+  background: 'خلفية',
+  text: 'نص',
+  'text secondary': 'نص ثانوي',
+  'text-secondary': 'نص ثانوي',
+  'text-on-dark': 'نص على غامق',
+  heading: 'خط العناوين',
+  body: 'خط النص',
+  quote: 'خط الاقتباس',
+  display: 'خط العرض',
+  'display number': 'خط أرقام العرض',
+  mono: 'خط أحادي',
+  script: 'خط يدوي',
+  'heading serif': 'خط عناوين مزخرف',
+  Chinese: 'خط صيني',
+  'Chinese heading': 'خط عناوين صيني',
+  'Chinese body': 'خط نص صيني',
+  'Chinese accent': 'خط صيني مميّز',
+  'Chinese quote': 'خط اقتباس صيني',
+  'accent copper': 'نحاسي مميّز',
+  'accent amber': 'كهرماني مميّز',
+  'accent tan': 'بني فاتح مميّز',
+  'accent gradient start': 'بداية تدرّج مميّز',
+  'accent gradient end': 'نهاية تدرّج مميّز',
+  'accent-red': 'أحمر مميّز',
+  'accent-red-dark': 'أحمر مميّز غامق',
+  'accent-red-panel': 'لوحة حمراء مميّزة',
+  'accent-red-vivid': 'أحمر مميّز ساطع',
+  axis: 'محور',
+  'background-chart': 'خلفية الرسم',
+  'background-neutral': 'خلفية محايدة',
+  'background-warm': 'خلفية دافئة',
+  'background gradient start': 'بداية تدرّج الخلفية',
+  'background gradient end': 'نهاية تدرّج الخلفية',
+  'chart-warm-light': 'رسم دافئ فاتح',
+  'chart-warm-mid': 'رسم دافئ متوسط',
+  'chart-warm-dark': 'رسم دافئ غامق',
+  'chart-warm-deep': 'رسم دافئ عميق',
+  'chart accent 1': 'لون رسم مميّز 1',
+  'chart accent 2': 'لون رسم مميّز 2',
+  'chart accent 3': 'لون رسم مميّز 3',
+  highlight: 'لون تمييز',
+  badge: 'لون شارة',
+  callout: 'لون تنبيه',
+  divider: 'فاصل',
+  grid: 'خطوط شبكة',
+  paper: 'لون ورق',
+  sticky: 'لون ملاحظة لاصقة',
+  texture: 'لون نسيج',
+  glow: 'لون توهج',
+  'glow-main': 'توهج أساسي',
+  'glow-soft': 'توهج ناعم',
+  'inner-glow': 'توهج داخلي',
+  'meta-text': 'نص مساعد',
+  impact: 'لون صدمة',
+  neon: 'لون نيون',
+  'price-card': 'بطاقة سعر',
+  'blob blue': 'كتلة زرقاء',
+  'blob deep purple': 'كتلة بنفسجية عميقة',
+  'blob green': 'كتلة خضراء',
+  'blob magenta': 'كتلة أرجوانية',
+  'blob purple': 'كتلة بنفسجية',
+  'blob warm': 'كتلة دافئة',
+  'wash blue': 'غسلة زرقاء',
+  'wash flower': 'غسلة زهرية',
+  'wash peach': 'غسلة خوخية',
+  'wash pink': 'غسلة وردية',
+  burgundy: 'عنابي',
+  cobalt: 'كوبالت',
+  coral: 'مرجاني',
+  gold: 'ذهبي',
+  orange: 'برتقالي',
+  pink: 'وردي',
+  red: 'أحمر',
+  teal: 'أخضر مزرقّ',
+  yellow: 'أصفر',
+};
+
+const FONT_ROLE_AR: Record<string, string> = {
+  ...ROLE_AR,
+  accent: 'خط مميّز',
+  callout: 'خط تنبيه',
+  impact: 'خط صدمة',
+};
+
 const GUIDE_ZH_BY_SOURCE = new Map(
   DESIGN_STYLE_PRESETS
     .filter((preset) => preset.style.styleGuide && PRESET_GUIDE_ZH[preset.name])
     .map((preset) => [preset.style.styleGuide as string, PRESET_GUIDE_ZH[preset.name]]),
 );
 
+const GUIDE_AR_BY_SOURCE = new Map(
+  DESIGN_STYLE_PRESETS
+    .filter((preset) => preset.style.styleGuide && PRESET_GUIDE_AR[preset.name])
+    .map((preset) => [preset.style.styleGuide as string, PRESET_GUIDE_AR[preset.name]]),
+);
+
 export function localizeDesignPresetName(name: string, locale: Locale): string {
-  return locale === 'zh' ? (PRESET_NAME_ZH[name] ?? name) : name;
+  if (locale === 'zh') return PRESET_NAME_ZH[name] ?? name;
+  if (locale === 'ar') return PRESET_NAME_AR[name] ?? name;
+  return name;
 }
 export function localizeDesignRole(role: string, locale: Locale): string {
-  return locale === 'zh' ? (ROLE_ZH[role] ?? role) : role;
+  if (locale === 'zh') return ROLE_ZH[role] ?? role;
+  if (locale === 'ar') return ROLE_AR[role] ?? role;
+  return role;
 }
 
 export function localizeDesignFontRole(role: string, locale: Locale): string {
-  return locale === 'zh' ? (FONT_ROLE_ZH[role] ?? role) : role;
+  if (locale === 'zh') return FONT_ROLE_ZH[role] ?? role;
+  if (locale === 'ar') return FONT_ROLE_AR[role] ?? role;
+  return role;
 }
 
 export function localizeDesignStyleGuide(guide: string, locale: Locale): string {
-  return locale === 'zh' ? (GUIDE_ZH_BY_SOURCE.get(guide) ?? guide) : guide;
+  if (locale === 'zh') return GUIDE_ZH_BY_SOURCE.get(guide) ?? guide;
+  if (locale === 'ar') return GUIDE_AR_BY_SOURCE.get(guide) ?? guide;
+  return guide;
 }
