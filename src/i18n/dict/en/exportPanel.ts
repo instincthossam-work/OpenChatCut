@@ -121,6 +121,8 @@ export default {
   '切换兼容渲染…': 'Switching to compatibility renderer…',
   '浏览器快导不可用：{reason}，已切换兼容渲染': 'Browser fast export unavailable: {reason}. Switched to compatibility rendering.',
   '历史实测显示浏览器路径更快': 'Previous local exports measured the browser path as faster',
+  '导出文件为空': 'The exported file is empty',
+  '本机渲染器无法将此画布精确缩放到所选分辨率': 'The native renderer cannot scale this canvas exactly to the selected resolution',
   '历史实测显示本机渲染器更快': 'Previous local exports measured the native renderer as faster',
   '浏览器确认支持硬件高效编码': 'The browser reports power-efficient hardware encoding',
   '检测到本机硬件编码器': 'A working local hardware encoder was detected',
