@@ -189,7 +189,7 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
     const filename = suggestedExportFilename(options) ?? `${options.base}-${options.tab}`;
     let targetPath: string;
     try {
-      targetPath = exportDestinationTargetPath(destinationState.destination, filename);
+      targetPath = exportDestinationTargetPath(destinationState.destination, filename, t);
     } catch (error) {
       setSetupError(exportDestinationErrorMessage(error, t));
       return;
@@ -246,7 +246,7 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
       const selected = await destinationState.chooseDestination();
       const renderId = recoveredServerRenderId(viewedJobId);
       if (!selected || !renderId || !viewedJob) return;
-      const targetPath = exportDestinationTargetPath(selected, viewedJob.label);
+      const targetPath = exportDestinationTargetPath(selected, viewedJob.label, t);
       const jobId = await rebindAndResumePersistedServerExport({
         destination: selected,
         exportJobs,

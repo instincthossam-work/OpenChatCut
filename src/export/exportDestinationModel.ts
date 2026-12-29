@@ -71,11 +71,19 @@ export const DEFAULT_EXPORT_DESTINATION: ExportDestination = Object.freeze({
   label: '浏览器下载目录',
 });
 
-export function exportDestinationTargetPath(destination: ExportDestination, filename: string): string {
+export function exportDestinationTargetPath(
+  destination: ExportDestination,
+  filename: string,
+  translate?: (key: string) => string,
+): string {
   const target = checkedDestination(destination);
   const outputFilename = exportDestinationFilename(target, filename);
   if (target.type === 'browser-file' || target.type === 'desktop-file') return outputFilename;
-  return `${target.label.replace(/[\\/]$/, '')}/${outputFilename}`;
+  // The default destination carries its dictionary key as its label, so the
+  // composed path goes through the dictionary too: without this the Arabic
+  // panel showed a Chinese folder name in front of the file name.
+  const label = translate ? translate(target.label) : target.label;
+  return `${label.replace(/[\\/]$/, '')}/${outputFilename}`;
 }
 export const DIRECTORY_PERMISSION: ExportPermissionDescriptor = { mode: 'readwrite' };
 const DESKTOP_GRANT_ID = /^[A-Za-z0-9_-]{32,128}$/;
