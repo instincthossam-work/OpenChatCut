@@ -85,6 +85,21 @@ export function exportDestinationTargetPath(
   const label = translate ? translate(target.label) : target.label;
   return `${label.replace(/[\\/]$/, '')}/${outputFilename}`;
 }
+/**
+ * A failure record stores the target path as text, and a record written before
+ * the path was translated still carries the default destination's dictionary key
+ * as its folder name. Reading it back through the dictionary fixes the old
+ * records without rewriting stored data.
+ */
+export function translateTargetPathPrefix(
+  path: string,
+  translate: (key: string) => string,
+): string {
+  const key = DEFAULT_EXPORT_DESTINATION.label;
+  if (!path.startsWith(`${key}/`)) return path;
+  return `${translate(key)}${path.slice(key.length)}`;
+}
+
 export const DIRECTORY_PERMISSION: ExportPermissionDescriptor = { mode: 'readwrite' };
 const DESKTOP_GRANT_ID = /^[A-Za-z0-9_-]{32,128}$/;
 const INVALID_FILENAME = /[/\\:*?"<>|]/;

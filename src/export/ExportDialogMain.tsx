@@ -2,6 +2,7 @@ import type { ProjectDoc, TimelineState } from '../editor/types';
 import { isolateAuto } from '../i18n/bidi';
 import { useT } from '../i18n/locale';
 import { ExportDestinationBar } from './ExportDestinationBar';
+import { translateTargetPathPrefix } from './exportDestinationModel';
 import { ExportFooter } from './ExportDialogFooter';
 import { ExportTabContent } from './ExportDialogTabs';
 import { EXPORT_TABS, type ExportDialogModel } from './useExportDialogModel';
@@ -79,9 +80,13 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   return (
     <div className="cc-export-error" role="alert">
       <strong>{failure.message}</strong>
-      <div><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{failure.stage} · {failure.code}</span> · {failure.retryable ? t('可重试') : t('不可重试')}</div>
+      {/* The stage and code are diagnostics: the stage is translated, and the
+          raw pair stays in the tooltip so a report can still quote it. */}
+      <div title={`${failure.stage} · ${failure.code}`}>
+        {t(failure.stage)} · {failure.retryable ? t('可重试') : t('不可重试')}
+      </div>
       <div>{t('清理：{status}', { status: t(CLEANUP_LABEL_KEYS[failure.cleanupStatus] ?? failure.cleanupStatus) })}</div>
-      {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{failure.targetPath}</bdi></div>}
+      {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{translateTargetPathPrefix(failure.targetPath, t)}</bdi></div>}
       {failure.mediaIssues?.length ? (
         <ul>
           {failure.mediaIssues.map((issue, index) => (
