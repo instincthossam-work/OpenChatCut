@@ -1,7 +1,7 @@
 import type { ProjectDoc } from '../editor/types';
 import { migrateProjectDoc } from '../persist/projectStore';
 import { revisionOf } from './external-edit-session';
-import type { Operation } from './proposal';
+import { displayProposalImpact, displayProposalSummary, type Operation } from './proposal';
 
 const MAX_CHANGE_SESSIONS = 20;
 
@@ -19,6 +19,25 @@ export interface AgentChangeSession {
   beforeDoc: ProjectDoc;
   afterRevision: string;
   rollbackable: boolean;
+}
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** Stored summaries are built in Chinese fallbacks; localize at display time
+ * (same pattern as ProposalCard). Real agent text passes through untouched. */
+export function displayAgentChangeSummary(summary: string, t: Translate): string {
+  if (summary === 'Agent 修改' || summary === 'Agent 修改（进行中）') return t(summary);
+  return displayProposalSummary(summary, t);
+}
+
+/** One change-log row: stored action/impact are Chinese keys, the default
+ * target is the Chinese word for timeline; user names pass through. */
+export function displayAgentChangeOperation(operation: AgentChangeOperation, t: Translate): string {
+  return [
+    t(operation.action),
+    operation.target === '时间线' ? t('时间线') : operation.target,
+    operation.impact ? displayProposalImpact(operation.impact, t) : '',
+  ].filter(Boolean).join(' · ');
 }
 
 export function createAgentChangeSession(

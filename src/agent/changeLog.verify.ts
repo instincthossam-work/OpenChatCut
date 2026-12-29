@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { CURRENT_PROJECT_VERSION } from '../../shared/project-version';
 import type { ProjectDoc } from '../editor/types';
 import {
-  appendAgentChange, createAgentChangeSession, parseAgentChangeLog, rollbackAgentChange,
+  appendAgentChange, createAgentChangeSession, displayAgentChangeOperation,
+  displayAgentChangeSummary, parseAgentChangeLog, rollbackAgentChange,
 } from './changeLog';
 
 const doc = (width: number): ProjectDoc => ({
@@ -58,6 +59,34 @@ assert.equal(capped.length, 20);
   assert.equal(canRollbackAgentChange(extended, grown), true, 'the latest landing is what rolls back');
   assert.equal(canRollbackAgentChange(extended, session.beforeDoc), false, 'an older document no longer matches');
   assert.equal(first.operations.length, 1, 'the original session is untouched');
+}
+
+// Display localization: stored Chinese fallbacks localize, user/agent text passes through.
+{
+  const ar: Record<string, string> = {
+    'Agent 修改': 'تعديل الوكيل',
+    'Agent 修改（进行中）': 'تعديل الوكيل (جارٍ)',
+    '{n} 项编辑': '{n} تعديل',
+    '移动片段': 'نقل مقطع',
+    '时间线': 'الخط الزمني',
+    '+{n} 片段': '+{n} مقطع',
+    '{n} 处改动': '{n} تغيير',
+  };
+  const t = (key: string, params?: Record<string, string | number>) =>
+    (ar[key] ?? key).replace('{n}', String(params?.n ?? ''));
+  assert.equal(displayAgentChangeSummary('Agent 修改', t), 'تعديل الوكيل');
+  assert.equal(displayAgentChangeSummary('Agent 修改（进行中）', t), 'تعديل الوكيل (جارٍ)');
+  assert.equal(displayAgentChangeSummary('3 项编辑', t), '3 تعديل');
+  assert.equal(displayAgentChangeSummary('قصّينا المقدمة', t), 'قصّينا المقدمة', 'real agent text passes through');
+  assert.equal(
+    displayAgentChangeOperation({ action: '移动片段', target: '时间线', impact: '+2 片段 · 1 处改动' }, t),
+    'نقل مقطع · الخط الزمني · +2 مقطع · 1 تغيير',
+  );
+  assert.equal(
+    displayAgentChangeOperation({ action: 'download_media', target: 'a.mp4', impact: '' }, t),
+    'download_media · a.mp4',
+    'unknown actions and user names pass through, empty impact leaves no dangling separator',
+  );
 }
 
 console.log('changeLog.verify: ok');
