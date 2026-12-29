@@ -3,6 +3,7 @@ export default {
   '字幕样式': 'Stili sottotitoli',
   '样式': 'Stili',
   '我的样式': 'I miei stili',
+  '阿拉伯文': 'Arabo',
   '生成字幕': 'Genera sottotitoli',
   '手动添加字幕': 'Aggiungi sottotitoli manualmente',
   '样式外观': 'Aspetto',
