@@ -5,6 +5,7 @@ import type { TranscriptVariant } from '../transcript/types';
 import { CaptionCueEditor } from './CaptionCueEditor';
 import { CAPTION_STYLES, captionStyleFor } from './styles';
 import { isTranslationStale } from './translate';
+import { CAPTION_TRANSLATE_TARGETS } from './translateLangs';
 import { theme } from '../theme';
 import { useT } from '../i18n/locale';
 import { ManualCaptionEditor } from './ManualCaptionEditor';
@@ -38,13 +39,7 @@ const PACINGS: { v: CaptionPacing; label: string; hint: string }[] = [
 ];
 
 /** Translation target = second line language. When the spoken broadcast is in Chinese, it will be translated into English by default. Do not select "Chinese" again. */
-const TRANSLATE_TO: { id: string; label: string }[] = [
-  { id: 'English', label: '英文' },
-  { id: '日本語', label: '日文' },
-  { id: 'Español', label: '西班牙文' },
-  { id: 'Français', label: '法文' },
-  { id: '한국어', label: '韩文' },
-];
+const TRANSLATE_TO = CAPTION_TRANSLATE_TARGETS;
 
 // Independent caption workspace: style, rhythm, manual captions and translation are all edited here.
 export function CaptionsControls({
