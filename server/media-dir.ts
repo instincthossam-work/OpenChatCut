@@ -16,6 +16,7 @@ import {
   type RuntimeProfile,
 } from './runtime-profile.ts';
 import { resolveMediaReference } from './media-references.ts';
+import { localized } from './ui-locale.ts';
 
 export const DEFAULT_UPLOAD_DIR = join(process.cwd(), 'public', 'media', 'uploads');
 
@@ -384,26 +385,27 @@ export async function checkMediaDir(
   profile: RuntimeProfile = runtimeProfile(),
 ): Promise<DirProbeBody> {
   if (isIsolatedDevProfile(profile)) {
-    return { ok: false, error: '隔离开发配置固定使用独立素材目录，不能修改 MEDIA_DIR' };
+    return { ok: false, error: localized({ zh: '隔离开发配置固定使用独立素材目录，不能修改 MEDIA_DIR', en: 'The isolated development profile pins its own media directory; MEDIA_DIR cannot be changed', ar: 'ملف التطوير المعزول يثبّت مجلد وسائطه الخاص؛ لا يمكن تغيير MEDIA_DIR' }) };
   }
-  if (!raw.trim()) return { ok: true, note: `未设置 · 使用默认目录 ${profile.mediaDir}` };
+  if (!raw.trim()) return { ok: true, note: localized({ zh: `未设置 · 使用默认目录 ${profile.mediaDir}`, en: `Not set · using the default directory ${profile.mediaDir}`, ar: `غير مضبوط · يُستخدم المجلد الافتراضي ${profile.mediaDir}` }) };
   const dir = expandMediaDir(raw);
-  if (!dir) return { ok: false, error: '必须是绝对路径（可用 ~/ 开头）' };
+  if (!dir) return { ok: false, error: localized({ zh: '必须是绝对路径（可用 ~/ 开头）', en: 'Must be an absolute path (~/ is allowed)', ar: 'يجب أن يكون مسارًا مطلقًا (يُسمح بـ ~/ في البداية)' }) };
   try {
     await mkdir(dir, { recursive: true });
     const probe = join(dir, `.cc-dir-probe-${process.pid}`);
     await writeFile(probe, 'ok');
     await unlink(probe);
-    return { ok: true, note: `目录可写 · ${dir}` };
+    return { ok: true, note: localized({ zh: `目录可写 · ${dir}`, en: `Directory is writable · ${dir}`, ar: `المجلد قابل للكتابة · ${dir}` }) };
   } catch (err) {
-    return { ok: false, error: `目录不可写 · ${err instanceof Error ? err.message : String(err)}` };
+    const detail = err instanceof Error ? err.message : String(err);
+    return { ok: false, error: localized({ zh: `目录不可写 · ${detail}`, en: `Directory is not writable · ${detail}`, ar: `المجلد غير قابل للكتابة · ${detail}` }) };
   }
 }
 
 export function mediaDirPostCheck(bodyText: string): string | null {
   try {
     const body = JSON.parse(bodyText) as DirProbeBody;
-    return body.ok ? null : (body.error ?? '目录检查失败');
+    return body.ok ? null : (body.error ?? localized({ zh: '目录检查失败', en: 'Directory check failed', ar: 'فشل فحص المجلد' }));
   } catch {
     return null;
   }
