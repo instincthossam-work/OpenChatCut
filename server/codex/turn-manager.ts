@@ -12,6 +12,7 @@ import {
   type CodexNotification,
   type CodexServerRequest,
 } from './app-server.ts';
+import { localized } from '../ui-locale.ts';
 
 const THREAD_START_TIMEOUT_MS = 20_000;
 const TURN_START_TIMEOUT_MS = 20_000;
@@ -99,11 +100,23 @@ function codexErrorNotificationSummary(params: Record<string, unknown>): string 
   const detail = typeof err?.message === 'string' ? err.message.trim().slice(0, ERROR_SUMMARY_LIMIT) : '';
   const reason = typeof err?.codexErrorInfo === 'string' ? err.codexErrorInfo : '';
   if (reason === 'usageLimitExceeded' || /usage limit|quota|credits|billing/i.test(detail)) {
-    const base = 'Codex 调用失败：当前 OpenAI Codex 的使用额度已用尽。请前往 chatgpt.com/codex/settings/usage 查看并充值，或等待配额重置后再试；也可以切换到其他模型（如 DeepSeek）。';
+    const base = localized({
+      zh: 'Codex 调用失败：当前 OpenAI Codex 的使用额度已用尽。请前往 chatgpt.com/codex/settings/usage 查看并充值，或等待配额重置后再试；也可以切换到其他模型（如 DeepSeek）。',
+      en: 'Codex call failed: your OpenAI Codex usage quota is exhausted. Check and top up at chatgpt.com/codex/settings/usage, wait for the quota reset, or switch to another model (e.g. DeepSeek).',
+      ar: 'فشل استدعاء Codex: حصة استخدام OpenAI Codex نفدت. تحقق واشحن من chatgpt.com/codex/settings/usage، أو انتظر تجديد الحصة، أو بدّل إلى نموذج آخر (مثل DeepSeek).',
+    });
     return detail ? `${base}\n（${detail}）` : base;
   }
-  if (detail) return `Codex 调用失败：${detail}`;
-  return 'Codex 调用失败。请稍后重试，或在模型下拉里切换到其他模型（如 DeepSeek）。';
+  if (detail) return localized({
+    zh: `Codex 调用失败：${detail}`,
+    en: `Codex call failed: ${detail}`,
+    ar: `فشل استدعاء Codex: ${detail}`,
+  });
+  return localized({
+    zh: 'Codex 调用失败。请稍后重试，或在模型下拉里切换到其他模型（如 DeepSeek）。',
+    en: 'Codex call failed. Retry later, or switch to another model in the model dropdown (e.g. DeepSeek).',
+    ar: 'فشل استدعاء Codex. حاول لاحقًا، أو بدّل إلى نموذج آخر من قائمة النماذج (مثل DeepSeek).',
+  });
 }
 
 function browserFailureSummary(result: unknown): string {
