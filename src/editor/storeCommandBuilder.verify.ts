@@ -43,3 +43,32 @@ for (const overwrite of [false, true]) {
   }
 }
 console.log('storeCommandBuilder.verify: overwrite and normal placement retain tracks, order, assets, and single-step undo');
+
+// Default text/solid clip names and the text placeholder are stored content,
+// so they are created in the UI language (Arabic first), not hardcoded Chinese.
+{
+  const { setLocale, ensureLocaleDict } = await import('../i18n/locale');
+  const run = () => {
+    let history = { past: [] as ProjectDoc[], present: project('video'), future: [] as ProjectDoc[] };
+    const commands = buildCommands((action) => { history = historyReduce(history, action); }, () => history.present);
+    commands.addTextClip();
+    commands.addSolidItem();
+    commands.addTextClip({ name: 'عنوان حسام', text: 'نص صريح' });
+    return history.present.timelines[0].items;
+  };
+  setLocale('ar');
+  await ensureLocaleDict('ar');
+  const ar = run();
+  assert.equal(ar[0].name, 'النص', 'Arabic default text clip name');
+  assert.equal(ar[0].props?.text, 'انقر نقرًا مزدوجًا لتحرير النص', 'Arabic text placeholder');
+  assert.equal(ar[1].name, 'موحّد', 'Arabic default solid clip name');
+  assert.equal(ar[2].name, 'عنوان حسام', 'explicit name preserved');
+  assert.equal(ar[2].props?.text, 'نص صريح', 'explicit text preserved');
+  setLocale('en');
+  await ensureLocaleDict('en');
+  const en = run();
+  assert.equal(en[0].name, 'Text', 'English default text clip name');
+  assert.equal(en[0].props?.text, 'Double-click to edit text', 'English text placeholder');
+  assert.equal(en[1].name, 'Solid', 'English default solid clip name');
+  console.log('storeCommandBuilder.verify: default clip names/placeholder follow the UI language');
+}
