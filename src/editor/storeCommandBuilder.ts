@@ -1,4 +1,5 @@
 import { copyTranscriptIdentity } from '../transcript/identity';
+import { t as tr } from '../i18n/locale';
 import type { AtomicAction, ProjectDispatch } from './reduce';
 import { maxOrder, projectReduce } from './reduce';
 import { sourceRevisionOf } from './mediaSourceRevision';
@@ -183,7 +184,9 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
             track: pickTrack(at?.track, 'video'),
             durationInFrames: at?.durationInFrames ?? Math.round(5 * 30),
             kind: 'solid',
-            name: at?.name ?? '纯色',
+            // Default clip names are stored content: create them in the UI
+            // language, like the manual-caption placeholder already does.
+            name: at?.name ?? tr('纯色'),
             width: 1920,
             height: 1080,
             props: { color: at?.color ?? '#1a1a1a' },
@@ -253,11 +256,11 @@ export function buildCommands(dispatch: ProjectDispatch, getDoc: () => ProjectDo
             track: pickTrack(at?.track ?? 'V2', 'video'), // titles default to the top video track
             durationInFrames: at?.durationInFrames ?? 90,
             kind: 'text',
-            name: at?.name?.trim() || '文字',
+            name: at?.name?.trim() || tr('文字'),
             width: 1920,
             height: 1080,
             props: {
-              text: at?.text?.trim() || '双击编辑文字',
+              text: at?.text?.trim() || tr('双击编辑文字'),
               fontSize: typeof at?.fontSize === 'number' && Number.isFinite(at.fontSize) ? at.fontSize : 96,
               color: at?.color?.trim() || '#ffffff',
               fontWeight: typeof at?.fontWeight === 'number' && Number.isFinite(at.fontWeight) ? at.fontWeight : 700,
