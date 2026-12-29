@@ -25,9 +25,8 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   // The shortcut key directory comes with the official English label. Use it directly in English mode without entering the dictionary and repeating it.
   const locale = getLocale();
   const zh = locale === 'zh';
-  const ar = locale === 'ar';
   const actionLabel = (a: Pick<ShortcutAction, 'label' | 'labelZh' | 'labelAr'>): string =>
-    ar ? a.labelAr : localizedCatalogText(a.label, a.labelZh, locale);
+    localizedCatalogText(a.label, a.labelZh, locale, a.labelAr);
   const [, bump] = useState(0);
   const [capturingId, setCapturingId] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -107,7 +106,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
             return (
               <div key={g.id} style={{ marginTop: 12 }}>
                 <div style={{ fontSize: 11, color: theme.textDim, letterSpacing: 0.4, margin: '0 4px 6px' }}>
-                  {ar ? g.labelAr : locale === 'zh' ? `${g.labelZh} · ${g.label}` : g.label}
+                  {locale === 'zh' ? `${g.labelZh} · ${g.label}` : localizedCatalogText(g.label, g.labelZh, locale, g.labelAr)}
                 </div>
                 <div style={{ display: 'grid', gap: 2 }}>
                   {rows.map((a) => {
@@ -136,7 +135,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
                           {capturing ? t('按下按键… (Esc)') : showKeys(a.keys)}
                         </button>
                         {conflicting && pending && (
-      <div style={{ position: 'absolute', insetInlineEnd: 24, marginTop: 40, zIndex: 1, background: theme.panel, border: `0.5px solid ${theme.accent}`, borderRadius: 4, padding: 10, boxShadow: `0 8px 24px ${themeAlpha.shadow(0.67)}`, maxWidth: 300 }}>
+      <div style={{ position: 'absolute', right: 24, marginTop: 40, zIndex: 1, background: theme.panel, border: `0.5px solid ${theme.accent}`, borderRadius: 4, padding: 10, boxShadow: `0 8px 24px ${themeAlpha.shadow(0.67)}`, maxWidth: 300 }}>
                             <div style={{ fontSize: 11.5, marginBottom: 6 }}>
                               <b>{showKeys(pending.keys)}</b> {t('已被占用：')}{pending.conflicts.map(actionLabel).join(zh ? '、' : ', ')}
                             </div>
