@@ -267,4 +267,5 @@ export default {
   '读取文档失败 ({status})': 'Failed to read the document ({status})',
   'DOCX 文档没有可读文本（可能只有图片或文件损坏）': 'The DOCX document has no readable text (images only or malformed)',
   'PDF 文档没有可读文本（可能是扫描图片或文件损坏）': 'The PDF document has no readable text (scanned images or malformed)',
+  '素材「{name}」已存在。覆盖会同步替换已在时间线中使用的该素材。': '“{name}” already exists. Overwriting also replaces this asset where it is used on the timeline.',
 } as Record<string, string>;

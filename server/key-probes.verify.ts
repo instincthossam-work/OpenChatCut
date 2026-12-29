@@ -255,4 +255,27 @@ assert.match(networkMessage(Object.assign(new Error('The operation was aborted d
   }
 }
 
+// Probe messages follow the interface language mirrored into UI_LOCALE; the
+// Chinese originals above stay the default when it is unset.
+{
+  const { setKeys } = await import('./keystore.ts');
+  await setKeys({ UI_LOCALE: 'ar' });
+  assert.match(classifyStatus(401, '').message, /فشل المصادقة \(HTTP 401\)/);
+  assert.match(classifyStatus(404, '').message, /Base URL/);
+  assert.match(classifyStatus(429, '').message, /نجحت المصادقة/);
+  assert.match(networkMessage(new Error('fetch failed')), /الشبكة غير قابلة للوصول/);
+  assert.match(networkMessage(new Error('timeout')), /انتهت مهلة الاتصال/);
+  assert.match(minimaxPostCheck(JSON.stringify({ base_resp: { status_code: 1004, status_msg: 'invalid' } })) ?? '', /فشل المصادقة/);
+  assert.match((await runProbe('nope/nope', {})).message, /غير مدعوم/);
+  assert.match((await runProbe('image/openai', {})).message, /لم يُملأ مفتاح API/);
+  assert.match((await runProxyProbe({ PROXY_URL: '' })).message, /لم يُملأ عنوان الوكيل/);
+  const dirAr = await runProbe('storage/projects', { OPENCHATCUT_DATA_DIR: 'relative/path' });
+  assert.match(dirAr.message, /مسارًا مطلقًا/);
+  await setKeys({ UI_LOCALE: 'en' });
+  assert.match(classifyStatus(403, '').message, /Authentication failed \(HTTP 403\)/);
+  assert.match(networkMessage(new Error('fetch failed')), /Network unreachable/);
+  await setKeys({ UI_LOCALE: '' });
+  assert.match(classifyStatus(401, '').message, /鉴权失败/);
+}
+
 console.log('key-probes.verify OK');

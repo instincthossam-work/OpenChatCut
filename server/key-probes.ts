@@ -33,6 +33,7 @@ import {
   type ProbeResult,
 } from './key-probe-result.ts';
 import { PROBE_TIMEOUT_MS, runDataDirProbe, runProxyProbe } from './key-probe-local.ts';
+import { localized } from './ui-locale.ts';
 export { classifyStatus, networkMessage, parseModelCatalog, type ProbeResult } from './key-probe-result.ts';
 export { doubaoPostCheck, minimaxPostCheck } from './key-probe-result.ts';
 export { runDataDirProbe, runProxyProbe } from './key-probe-local.ts';
@@ -49,16 +50,16 @@ export function probeUrlError(url: RequestInfo | URL): string | null {
   try {
     parsed = new URL(String(url));
   } catch {
-    return '探测地址不是合法 URL';
+    return localized({ zh: '探测地址不是合法 URL', en: 'The probe address is not a valid URL', ar: 'عنوان الفحص ليس URL صالحًا' });
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return `探测地址协议不支持:${parsed.protocol}`;
+    return localized({ zh: `探测地址协议不支持:${parsed.protocol}`, en: `Unsupported probe address protocol: ${parsed.protocol}`, ar: `بروتوكول عنوان الفحص غير مدعوم: ${parsed.protocol}` });
   }
-  if (parsed.username || parsed.password) return '探测地址不允许携带内嵌凭据';
+  if (parsed.username || parsed.password) return localized({ zh: '探测地址不允许携带内嵌凭据', en: 'The probe address must not carry embedded credentials', ar: 'يجب ألا يحمل عنوان الفحص بيانات اعتماد مضمّنة' });
   const host = parsed.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   if (/^169\.254\.\d{1,3}\.\d{1,3}$/.test(host) || host.startsWith('fe80:')
     || host === 'metadata.google.internal') {
-    return '探测地址指向云元数据/链路本地网段,已拒绝';
+    return localized({ zh: '探测地址指向云元数据/链路本地网段,已拒绝', en: 'The probe address points at a cloud-metadata / link-local range — rejected', ar: 'عنوان الفحص يشير إلى نطاق بيانات وصفية سحابية / رابط محلي — رُفض' });
   }
   return null;
 }
@@ -449,10 +450,10 @@ export async function runProbe(page: string, overrides: Record<string, unknown>)
   // writability check reads the panel's raw value directly.
   if (page === 'storage/projects') return runDataDirProbe(overrides);
   const probe = PROBES[page];
-  if (!probe) return { ok: false, message: '该厂商暂不支持连接测试' };
+  if (!probe) return { ok: false, message: localized({ zh: '该厂商暂不支持连接测试', en: 'Connection testing is not supported for this provider yet', ar: 'اختبار الاتصال غير مدعوم لهذا المزوّد بعد' }) };
   const get = makeGetter(overrides);
   const ready = probe.needs.some((group) => group.every((n) => get(n).length > 0));
-  if (!ready) return { ok: false, message: '尚未填写 API Key · 填好后再点测试' };
+  if (!ready) return { ok: false, message: localized({ zh: '尚未填写 API Key · 填好后再点测试', en: 'No API key filled in yet · fill it in, then test', ar: 'لم يُملأ مفتاح API بعد · املأه ثم اختبر' }) };
   const started = Date.now();
   try {
     const response = await probe.run(get);
@@ -463,9 +464,11 @@ export async function runProbe(page: string, overrides: Record<string, unknown>)
       if (vendorError) return { ok: false, status: response.status, latencyMs, message: vendorError };
       const models = probe.models?.(bodyText);
       const modelText = models
-        ? models.length > 0 ? ` · 已读取 ${models.length} 个模型` : ' · 接口未返回模型列表'
+        ? models.length > 0
+          ? localized({ zh: ` · 已读取 ${models.length} 个模型`, en: ` · read ${models.length} models`, ar: ` · قُرئ ${models.length} نموذج` })
+          : localized({ zh: ' · 接口未返回模型列表', en: ' · the endpoint returned no model list', ar: ' · لم تُعد النقطة قائمة نماذج' })
         : '';
-      const okText = probe.okText?.(bodyText) ?? '连接成功 · 鉴权通过';
+      const okText = probe.okText?.(bodyText) ?? localized({ zh: '连接成功 · 鉴权通过', en: 'Connected · authentication passed', ar: 'تم الاتصال · نجحت المصادقة' });
       return {
         ok: true,
         status: response.status,
