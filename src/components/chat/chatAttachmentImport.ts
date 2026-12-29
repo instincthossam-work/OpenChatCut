@@ -1,6 +1,7 @@
 import type { AgentReference } from '../../agent/context';
 import { refPromptToken } from '../../agent/selection-refs';
 import type { MediaAsset } from '../../editor/types';
+import { mediaImportErrorMessage } from '../../media/mediaImportConflict';
 import { kindOf } from '../../media/upload';
 import {
   projectDocumentKind,
@@ -87,7 +88,7 @@ function acceptFailure(binding: AttachmentImportBinding, token: ChatAttachmentIm
       .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     binding.updateInput((value) => value.replace(new RegExp(`${escaped}\\s?`, 'g'), '').trimStart());
   }
-  binding.setError(reason instanceof Error ? reason.message : binding.t('导入失败'));
+  binding.setError(reason instanceof Error ? mediaImportErrorMessage(reason) : binding.t('导入失败'));
 }
 
 async function importOne(binding: AttachmentImportBinding, file: File): Promise<void> {
@@ -119,7 +120,7 @@ export function createChatAttachmentImporter(binding: AttachmentImportBinding): 
       const text = parsed.blocks.join('\n');
       binding.updateInput((value) => (value.trim() ? `${value}\n${text}` : text));
     }
-    if (parsed.errors[0]) binding.setError(binding.t(parsed.errors[0]));
+    if (parsed.errors[0]) binding.setError(mediaImportErrorMessage(new Error(parsed.errors[0])));
     await Promise.all(media.map((file) => importOne(binding, file)));
   };
 }

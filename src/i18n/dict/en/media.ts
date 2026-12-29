@@ -263,4 +263,8 @@ export default {
   '后台分析并发数': 'Background analysis jobs',
   '同时进行的项目缩略图渲染与响度分析数量。语义索引与音乐分析始终逐个进行。':
     'How many project thumbnail renders and loudness analyses run at once. Semantic indexing and music analysis always run one at a time.',
+  '此文件不是可读取的文档': 'This file is not a readable document',
+  '读取文档失败 ({status})': 'Failed to read the document ({status})',
+  'DOCX 文档没有可读文本（可能只有图片或文件损坏）': 'The DOCX document has no readable text (images only or malformed)',
+  'PDF 文档没有可读文本（可能是扫描图片或文件损坏）': 'The PDF document has no readable text (scanned images or malformed)',
 } as Record<string, string>;

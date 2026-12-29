@@ -9,6 +9,7 @@ import { normalizeSha256Hash } from '../../shared/content-hash';
 import type { MediaAsset } from '../editor/types';
 import type { t as translate } from '../i18n/locale';
 import { directoryFileToAsset } from './directoryImportAsset';
+import { mediaImportErrorMessage } from './mediaImportConflict';
 
 export interface DirectoryImportDesktopApi {
   startImportDirectoryWatch(
@@ -354,7 +355,7 @@ export function useDirectoryImport(options: UseDirectoryImportOptions): UseDirec
       onError: (reason) => {
         if (!live) return;
         optionsRef.current.onError(optionsRef.current.t('监听文件夹导入失败：{error}', {
-          error: reason instanceof Error ? reason.message : String(reason),
+          error: mediaImportErrorMessage(reason),
         }));
       },
     });

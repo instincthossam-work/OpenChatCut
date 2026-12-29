@@ -702,4 +702,16 @@ export default {
   '免费非官方接口；确认风险提示后启用。': 'Free unofficial interface; enabled after accepting the risk warning.',
   '付费 API 默认关闭，未接入；不会产生任何费用。': 'Paid API, off by default and not integrated; no charges possible.',
   '工程默认保存在本机。': 'Projects are stored on this machine by default.',
+
+  // ── Local model catalogs (visual pack + ASR rows in Settings) ──
+  '画面语义轻量包': 'Visual Semantics Lite',
+  '在本机生成画面与中文文本向量，用于语义检索和重复镜头检测。': 'Generate image and Chinese-text embeddings locally for semantic search and duplicate-shot detection.',
+  '画面语义向量': 'Visual-semantic embeddings',
+  '中文画面检索': 'Chinese visual search',
+  '重复镜头检测': 'Duplicate-shot detection',
+  '约 176MB': '≈176MB',
+  '约 351MB': '≈351MB',
+  '约 1.2GB': '≈1.2GB',
+  '约 1.5GB': '≈1.5GB',
+  '中文 / English / Italiano / Русский / Português / العربية': 'Chinese / English / Italiano / Русский / Português / العربية',
 } as Record<string, string>;
