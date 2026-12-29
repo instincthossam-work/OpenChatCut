@@ -19,6 +19,7 @@ import {
   type SemanticSamplingConfig,
 } from './samplingConfig';
 import { showAppToast } from '../../ui/appToast';
+import { nextResetConfirm } from '../../ui/resetConfirm';
 import './semantic-search.css';
 
 interface SemanticSearchControlsProps {
@@ -301,16 +302,27 @@ function formatTime(seconds: number): string {
 
 function SamplingSettings({ t }: { t: Translate }) {
   const [draft, setDraft] = useState<SemanticSamplingConfig>(() => readSamplingConfig());
+  const [resetArmed, setResetArmed] = useState(false);
+  useEffect(() => {
+    if (!resetArmed) return;
+    const timer = window.setTimeout(() => setResetArmed(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [resetArmed]);
   const update = (field: keyof SemanticSamplingConfig) => (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
+    setResetArmed(false);
     setDraft((current) => ({ ...current, [field]: Number(event.target.value) }));
   };
   const save = () => {
+    setResetArmed(false);
     writeSamplingConfig(normalizeSamplingConfig(draft));
     showAppToast(t('采样设置已保存，重建索引后生效。'));
   };
   const reset = () => {
+    const next = nextResetConfirm(resetArmed);
+    setResetArmed(next.armed);
+    if (!next.shouldReset) return;
     writeSamplingConfig(DEFAULT_SAMPLING_CONFIG);
     setDraft(DEFAULT_SAMPLING_CONFIG);
     showAppToast(t('采样设置已恢复默认，重建索引后生效。'));
@@ -355,7 +367,7 @@ function SamplingSettings({ t }: { t: Translate }) {
     </label>
     <div className="cc-semantic-sampling-actions">
       <button type="button" onClick={save}>{t('保存')}</button>
-      <button type="button" onClick={reset}>{t('恢复默认')}</button>
+      <button type="button" onClick={reset} style={resetArmed ? { color: '#e5484d', borderColor: '#e5484d' } : undefined}>{resetArmed ? t('确认恢复默认') : t('恢复默认')}</button>
     </div>
   </details>;
 }

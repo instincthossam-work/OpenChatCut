@@ -2,7 +2,7 @@
 // defaults, and per-setting overrides. Values apply immediately and live in
 // this browser profile (src/device/performanceStore.ts); "recommended" means
 // "no override", so a later tier change keeps following the device.
-import type { ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
 import { isolateAuto, isolateLtr } from '../../i18n/bidi';
@@ -20,6 +20,7 @@ import { usePerformanceSnapshot } from '../../device/usePerformance';
 import type { SettingsVendorPage } from './settingsFields';
 import { fieldCardBox, fieldHead, fieldHint, pageNote, pane, select, testBtn } from './settingsVendorPane.styles';
 import { Icon } from '../icons';
+import { nextResetConfirm } from '../../ui/resetConfirm';
 
 export const PERFORMANCE_SETTINGS_PAGE = 'display/performance';
 
@@ -85,6 +86,14 @@ export function PerformancePane({ page, hint }: { page: SettingsVendorPage; hint
     detected ? (detected.source === 'desktop' ? t('来自桌面版硬件检测') : t('来自浏览器检测')) : t('检测中…'),
   ].filter(Boolean).join(' · ');
   const hasOverrides = Object.keys(overrides).length > 0;
+  const [resetArmed, setResetArmed] = useState(false);
+  useEffect(() => {
+    if (!resetArmed) return;
+    const timer = window.setTimeout(() => setResetArmed(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [resetArmed]);
+  // Changing any override disarms a pending reset.
+  useEffect(() => { setResetArmed(false); }, [overrides]);
   return (
     <div style={pane}>
       <div>
@@ -102,9 +111,10 @@ export function PerformancePane({ page, hint }: { page: SettingsVendorPage; hint
             </div>
             <div style={{ ...pageNote, marginTop: 2 }}>{facts}</div>
           </div>
-          <button type="button" disabled={!hasOverrides} onClick={resetPerformanceToRecommended}
-            style={{ ...testBtn, cursor: hasOverrides ? 'pointer' : 'default', opacity: hasOverrides ? 1 : 0.5 }}>
-            {t('恢复推荐设置')}
+          <button type="button" disabled={!hasOverrides}
+            onClick={() => { const next = nextResetConfirm(resetArmed); setResetArmed(next.armed); if (next.shouldReset) resetPerformanceToRecommended(); }}
+            style={{ ...testBtn, cursor: hasOverrides ? 'pointer' : 'default', opacity: hasOverrides ? 1 : 0.5, ...(resetArmed ? { color: '#e5484d', borderColor: '#e5484d' } : {}) }}>
+            {resetArmed ? t('确认恢复推荐设置') : t('恢复推荐设置')}
           </button>
         </div>
         {page.note && <div style={{ ...pageNote, marginTop: 9 }}>{t(page.note)}</div>}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LlmProvider } from '../../../shared/llm-providers';
 import {
   findModelCapabilityOverride,
@@ -13,6 +13,7 @@ import {
 import { useT } from '../../i18n/locale';
 import { formatUiNumber } from '../../i18n/numberFormat';
 import { theme } from '../../theme';
+import { nextResetConfirm } from '../../ui/resetConfirm';
 
 interface ModelCapabilityEditorProps {
   readonly backend: ModelBackend;
@@ -88,6 +89,12 @@ export function ModelCapabilityEditor({
   const t = useT();
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [clearArmed, setClearArmed] = useState(false);
+  useEffect(() => {
+    if (!clearArmed) return;
+    const timer = window.setTimeout(() => setClearArmed(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [clearArmed]);
   const identity = { backend, provider, modelId: modelId.trim() } as const;
   const records = parseRecords(rawOverrides);
   const override = findModelCapabilityOverride(records, identity);
@@ -121,11 +128,16 @@ export function ModelCapabilityEditor({
           )}
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, flexShrink: 0 }}>
-          {override && <button type="button" onClick={() => update(Object.fromEntries(
-            ['contextWindowTokens', 'maxInputTokens', 'maxOutputTokens', 'supportsTools', 'supportsImages', 'supportsReasoning', 'reasoningEfforts', 'defaultReasoningEffort']
-              .map((field) => [field, undefined]),
-          ))} style={clearStyle}>{t('清除覆盖')}</button>}
-          <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}
+          {override && <button type="button" onClick={() => {
+            const next = nextResetConfirm(clearArmed);
+            setClearArmed(next.armed);
+            if (!next.shouldReset) return;
+            update(Object.fromEntries(
+              ['contextWindowTokens', 'maxInputTokens', 'maxOutputTokens', 'supportsTools', 'supportsImages', 'supportsReasoning', 'reasoningEfforts', 'defaultReasoningEffort']
+                .map((field) => [field, undefined]),
+            ));
+          }} style={clearArmed ? { ...clearStyle, color: '#e5484d', borderColor: '#e5484d' } : clearStyle}>{clearArmed ? t('确认清除覆盖') : t('清除覆盖')}</button>}
+          <button type="button" aria-expanded={expanded} onClick={() => { setClearArmed(false); setExpanded((value) => !value); }}
             style={clearStyle}>{t(expanded ? '收起' : '展开')}</button>
         </div>
       </div>
