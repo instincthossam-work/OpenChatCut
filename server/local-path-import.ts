@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute } from 'node:path';
 import { realpath, stat, readdir } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { getKey } from './keystore.ts';
+import { localized } from './ui-locale.ts';
 import { mediaBinarySpawnHint } from './media-binaries.ts';
 import type {
   AgentPathImportRequest,
@@ -32,7 +33,11 @@ function parseAuthorizedRoots(raw: string): string[] {
 
 export function appendAgentImportRoot(raw: string, root: string): string {
   const clean = root.trim();
-  if (!clean || /[\r\n,]/.test(clean)) throw new Error('所选目录名称不能包含逗号或换行符');
+  if (!clean || /[\r\n,]/.test(clean)) throw new Error(localized({
+    zh: '所选目录名称不能包含逗号或换行符',
+    en: 'The selected folder name cannot contain commas or line breaks',
+    ar: 'اسم المجلد المختار لا يمكن أن يحتوي على فواصل أو أسطر جديدة',
+  }));
   return [...new Set([...parseAuthorizedRoots(raw), clean])].join(',');
 }
 
@@ -64,7 +69,11 @@ function outsideRootsError(path: string, roots: readonly string[]): AgentPathImp
   return {
     path,
     code: 'PATH_OUTSIDE_IMPORT_ROOTS',
-    error: `该路径不在已添加的本地素材目录中。已添加的目录：${roots.join(', ')}`,
+    error: localized({
+      zh: `该路径不在已添加的本地素材目录中。已添加的目录：${roots.join(', ')}`,
+      en: `That path is not inside any added local stock folder. Added folders: ${roots.join(', ')}`,
+      ar: `هذا المسار ليس داخل أي مجلد مواد محلي مُضاف. المجلدات المُضافة: ${roots.join(', ')}`,
+    }),
   };
 }
 
