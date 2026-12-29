@@ -123,3 +123,34 @@ export function formatToolApprovalDetails(
   if (tool === 'download_media') add(details, 'output', '输出目录', '/media/uploads/');
   return approvalPresentationFromDetails(tool, details);
 }
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+/** Every detail label formatToolApprovalDetails can emit (dictionary keys). */
+export const APPROVAL_DETAIL_LABELS: readonly string[] = [
+  ...new Set([
+    ...FIELD_DETAILS.map(([, , label]) => label),
+    '输入网址',
+    '样式 ID',
+    '样式名称',
+    '输出目录',
+  ]),
+];
+
+const APPROVAL_LABEL_SET: ReadonlySet<string> = new Set(APPROVAL_DETAIL_LABELS);
+
+/**
+ * The stored approval summary is "tool · label=value · …" with Chinese
+ * labels (approvalPresentationFromDetails). Localize the labels at display
+ * time; values (paths, URLs, user names) pass through untouched, as does any
+ * segment that is not a known label — so a value containing " · " survives.
+ */
+export function displayApprovalSummary(summary: string, t: Translate): string {
+  return summary.split(' · ').map((segment) => {
+    const eq = segment.indexOf('=');
+    if (eq <= 0) return segment;
+    const label = segment.slice(0, eq);
+    if (!APPROVAL_LABEL_SET.has(label)) return segment;
+    return `${t(label)}=${segment.slice(eq + 1)}`;
+  }).join(' · ');
+}
