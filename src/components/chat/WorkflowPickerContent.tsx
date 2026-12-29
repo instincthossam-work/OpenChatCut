@@ -18,7 +18,7 @@ export function WorkflowPickerContent({
   const t = useT();
   const builtinIds = new Set(CREATIVE_SKILLS.map((skill) => skill.id));
   const skillName = (skill: { name: string; nameZh: string }) => (
-    localizedCatalogText(skill.name, skill.nameZh)
+    localizedCatalogText(skill.name, skill.nameZh, undefined, t(skill.nameZh))
   );
 
   return (

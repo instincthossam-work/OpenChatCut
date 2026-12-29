@@ -87,8 +87,14 @@ export function localizedCatalogText(
   english: string,
   chinese: string,
   locale: Locale = current,
+  arabic?: string,
 ): string {
-  return locale === 'zh' ? chinese : english;
+  if (locale === 'zh') return chinese;
+  // Arabic catalog entries live in the AR dictionary keyed by the Chinese
+  // original; callers pass t(chinese). An untranslated entry falls back to
+  // the Chinese key itself, which must never surface in the Arabic UI.
+  if (locale === 'ar' && arabic && arabic !== chinese) return arabic;
+  return english;
 }
 
 function notifySubscribers(): void {

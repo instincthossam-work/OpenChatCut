@@ -18,6 +18,11 @@ for (const seed of seeds) {
   const name = randomProjectName('zh', () => seed);
   assert.ok(CJK.test(name) && name.length === 4, `zh keeps the four-character Chinese names: ${name}`);
 }
+for (const seed of seeds) {
+  const name = randomProjectName('ar', () => seed);
+  assert.ok(!CJK.test(name), `ar project names must not be Chinese: ${name}`);
+  assert.match(name, /^[\u0600-\u06FF]+ [\u0600-\u06FF]+$/, `ar project names are Arabic "Noun Adjective": ${name}`);
+}
 assert.equal(reexported, randomProjectName, 'projectStore keeps exporting the generator');
 assert.ok(randomProjectName('en').length > 0, 'the default random source still produces a name');
 

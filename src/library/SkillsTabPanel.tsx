@@ -36,12 +36,12 @@ export function SkillsTabPanel({
   }, [confirmingDelete]);
   const skills = allCreativeSkills();
   const active = findSkill(creativeMode);
-  const skillName = (s: SkillDefinition) => localizedCatalogText(s.name, s.nameZh);
+  const skillName = (s: SkillDefinition) => localizedCatalogText(s.name, s.nameZh, undefined, t(s.nameZh));
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return skills;
     return skills.filter((skill) =>
-      [skill.name, skill.nameZh, skill.summary, skill.description, skill.slug]
+      [skill.name, skill.nameZh, t(skill.nameZh), skill.summary, t(skill.summary), skill.description, skill.slug]
         .some((field) => field.toLowerCase().includes(needle)));
   }, [skills, query]);
 
