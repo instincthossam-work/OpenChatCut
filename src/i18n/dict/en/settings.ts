@@ -266,6 +266,7 @@ export default {
   '读取模型': 'Load models',
   '正在退出…': 'Signing out…',
   '退出登录': 'Sign out',
+  '确认退出登录': 'Confirm sign out',
   '取消登录': 'Cancel sign-in',
   '正在启动…': 'Starting…',
   '浏览器登录': 'Sign in with browser',
@@ -311,6 +312,7 @@ export default {
   '导入登录状态': 'Import login',
   '重新导入': 'Re-import',
   '注销': 'Sign out',
+  '确认注销': 'Confirm sign out',
   '请先在终端运行官方 Grok CLI 登录，再回到这里导入登录状态：':
     'Sign in with the official Grok CLI in a terminal first, then import the login here:',
   '订阅（SuperGrok 或 X Premium+）登录成功后，grok login 会把会话写入本机。':
