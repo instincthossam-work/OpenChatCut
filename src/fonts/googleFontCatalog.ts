@@ -15,6 +15,18 @@ export interface GoogleFontCatalogEntry extends FontCatalogEntry {
 }
 
 export const GOOGLE_FONT_CATALOG: readonly GoogleFontCatalogEntry[] = [
+  // Arabic display/text faces (all OFL via Google Fonts, arabic subset).
+  // Cairo stays the bundled offline Arabic face in localFonts; these give
+  // Arabic-first projects real typographic choice beyond it. Arabic aliases
+  // make them findable by their Arabic names in search/pickers.
+  { family: 'Almarai', aliases: ['المراعي'], loadable: true, source: 'google' },
+  { family: 'Tajawal', aliases: ['تجوال'], loadable: true, source: 'google' },
+  { family: 'IBM Plex Sans Arabic', aliases: ['آي بي إم بليكس عربي', 'بليكس'], loadable: true, source: 'google' },
+  { family: 'Noto Kufi Arabic', aliases: ['نوتو كوفي', 'كوفي'], loadable: true, source: 'google' },
+  { family: 'Changa', aliases: ['شانجا'], loadable: true, source: 'google' },
+  { family: 'El Messiri', aliases: ['المسيري'], loadable: true, source: 'google' },
+  { family: 'Amiri', aliases: ['أميري'], loadable: true, source: 'google' },
+  { family: 'Rubik', aliases: ['روبيك'], loadable: true, source: 'google' },
   { family: 'Anton', aliases: [], loadable: true, source: 'google' },
   { family: 'Archivo Black', aliases: [], loadable: true, source: 'google' },
   { family: 'Bangers', aliases: [], loadable: true, source: 'google' },
