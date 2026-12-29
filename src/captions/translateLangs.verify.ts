@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CAPTION_TRANSLATE_LANG_NAMES, CAPTION_TRANSLATE_TARGETS } from './translateLangs';
+import { CAPTION_CUE_TRANSLATION_LANGS, CAPTION_TRANSLATE_LANG_NAMES, CAPTION_TRANSLATE_TARGETS } from './translateLangs';
 
 // Arabic-first: translating into Arabic must be offered, and first.
 assert.equal(CAPTION_TRANSLATE_TARGETS[0]?.id, 'العربية', 'Arabic is the first bilingual target');
@@ -9,5 +9,11 @@ assert.equal(new Set(CAPTION_TRANSLATE_LANG_NAMES).size, CAPTION_TRANSLATE_LANG_
 for (const target of CAPTION_TRANSLATE_TARGETS) {
   assert.ok(CAPTION_TRANSLATE_LANG_NAMES.includes(target.id), `${target.id} is offered in both menus`);
   assert.ok(target.label.length > 0, `${target.id} has a localized label key`);
+}
+assert.equal(CAPTION_CUE_TRANSLATION_LANGS[0]?.label, 'العربية', 'Arabic is the first per-cue target');
+assert.equal(new Set(CAPTION_CUE_TRANSLATION_LANGS.map((l) => l.label)).size, CAPTION_CUE_TRANSLATION_LANGS.length, 'cue lang labels are unique');
+for (const lang of CAPTION_CUE_TRANSLATION_LANGS) {
+  assert.ok(CAPTION_TRANSLATE_LANG_NAMES.includes(lang.label), `${lang.label} is offered in the style menu too`);
+  assert.ok(lang.flag.length > 0, `${lang.label} has a flag`);
 }
 console.log('translateLangs.verify: ok');
