@@ -16,6 +16,7 @@ import {
   type RegistryEntry,
 } from './ExtensionCenterModel';
 import { usePluginPacks } from './pluginResources';
+import { nextExtensionUninstallConfirm } from './extensionUninstallConfirm';
 
 interface ExtensionCenterProps {
   onClose: () => void;
@@ -147,6 +148,14 @@ export function ExtensionCenter({ onClose }: ExtensionCenterProps) {
   const [showLocalInstall, setShowLocalInstall] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // A forgotten uninstall arm expires on its own and never survives a tab
+  // switch, so it can't uninstall later by accident.
+  useEffect(() => { setConfirmId(null); }, [tab]);
+  useEffect(() => {
+    if (!confirmId) return;
+    const timer = setTimeout(() => setConfirmId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmId]);
   const registry = useRegistry(query, category, locale);
   const actions = useExtensionActions(() => {
     setTab('已安装');
@@ -166,7 +175,7 @@ export function ExtensionCenter({ onClose }: ExtensionCenterProps) {
             expandedId={expandedId}
             confirmId={confirmId}
             onExpand={setExpandedId}
-            onConfirm={setConfirmId}
+            onConfirm={(id) => setConfirmId(id === null ? null : nextExtensionUninstallConfirm(confirmId, id).armedId)}
             onToggle={(pack) => actions.runAction(pack.id, setPackEnabled(pack.id, !pack.enabled), pack.enabled ? t('已停用「{name}」', { name: pack.name }) : t('已启用「{name}」', { name: pack.name }))}
             onRemove={(pack) => actions.runAction(pack.id, removePack(pack.id), t('已卸载「{name}」', { name: pack.name }), () => {
               setConfirmId(null);
