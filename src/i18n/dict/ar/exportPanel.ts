@@ -202,4 +202,15 @@ export default {
   '自定义路径': 'مسار مخصص',
   '草稿库路径': 'مسار مخزن المسودات',
   '切换 WebCodecs…': 'التبديل إلى WebCodecs…',
+  // Export failure stages: the dialog prints t(failure.stage), so each machine
+  // token needs a value of its own or the row reads «destination · قابل…».
+  'preflight': 'فحص أولي',
+  'queue': 'قائمة الانتظار',
+  'render': 'التصيير',
+  'encode': 'الترميز',
+  'destination': 'الوجهة',
+  'upload': 'الرفع',
+  'cancel': 'الإلغاء',
+  'timeout': 'انتهت المهلة',
+  'cleanup': 'التنظيف',
 } as Record<string, string>;

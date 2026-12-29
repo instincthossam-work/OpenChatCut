@@ -206,4 +206,15 @@ export default {
   '自定义路径': 'Custom path',
   '草稿库路径': 'Draft store path',
   '切换 WebCodecs…': 'Switching to WebCodecs…',
+  // Export failure stages: the dialog prints t(failure.stage), so each machine
+  // token needs a value of its own or the row reads «destination · retryable».
+  'preflight': 'Preflight',
+  'queue': 'Queue',
+  'render': 'Render',
+  'encode': 'Encode',
+  'destination': 'Destination',
+  'upload': 'Upload',
+  'cancel': 'Cancel',
+  'timeout': 'Timeout',
+  'cleanup': 'Cleanup',
 } as Record<string, string>;
