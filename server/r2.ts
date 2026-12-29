@@ -17,6 +17,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { getKey, type KeyName } from './keystore.ts';
+import { localized } from './ui-locale.ts';
 import { outboundHttpAgent } from './outbound-proxy.ts';
 import { isIsolatedDevProfile } from './runtime-profile.ts';
 
@@ -451,7 +452,11 @@ export async function r2Probe(get: Get): Promise<Response> {
     const status = (err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
     const name = (err as { name?: string }).name ?? '';
     if (typeof status === 'number' && status > 0) {
-      const note = status === 404 ? `bucket「${cfg.bucket}」不存在` : name;
+      const note = status === 404 ? localized({
+        zh: `bucket「${cfg.bucket}」不存在`,
+        en: `bucket "${cfg.bucket}" does not exist`,
+        ar: `الحاوية (bucket) «${cfg.bucket}» غير موجودة`,
+      }) : name;
       return new Response(note, { status });
     }
     throw err; // Network layer (DNS/timeouts/proxy) → runProbe's networkMessage

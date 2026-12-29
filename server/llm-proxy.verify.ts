@@ -203,4 +203,25 @@ try {
   await close(upstream);
 }
 
+// LLM error remedies follow UI_LOCALE; Chinese above stays the unset default.
+{
+  const { seedKeystore } = await import('./keystore.ts');
+  const { llmErrorMessage } = await import('./plugins/llm-proxy.ts');
+  const { providerNotConfiguredMessage } = await import('./ui-locale.ts');
+  const reqFor = (provider: string) => ({ headers: { 'x-openchatcut-provider': provider } } as never);
+  seedKeystore({ UI_LOCALE: 'ar' });
+  assert.match(llmErrorMessage(401, reqFor('gemini')), /فشلت مصادقة Google · Gemini/);
+  assert.match(llmErrorMessage(429, reqFor('openai')), /حصة .* غير كافية/);
+  assert.match(llmErrorMessage(404, reqFor('openai')), /غير موجود/);
+  assert.match(llmErrorMessage(503, reqFor('openai')), /غير متاحة مؤقتًا \(HTTP 503\)/);
+  assert.match(llmErrorMessage(400, reqFor('openai')), /فشل طلب .* \(HTTP 400\)/);
+  assert.match(llmErrorMessage(401, reqFor('xai-oauth')), /انتهت جلسة اشتراك xAI/);
+  assert.match(llmErrorMessage(403, reqFor('xai-oauth')), /رفض xAI/);
+  assert.match(providerNotConfiguredMessage('MiniMax', 'MINIMAX_API_KEY'), /MiniMax غير مُهيّأ/);
+  seedKeystore({ UI_LOCALE: 'en' });
+  assert.match(llmErrorMessage(401, reqFor('gemini')), /Google · Gemini authentication failed/);
+  assert.match(llmErrorMessage(401, reqFor('xai-oauth')), /subscription session has expired/);
+  assert.match(providerNotConfiguredMessage('MiniMax', 'MINIMAX_API_KEY'), /the Settings panel/);
+}
+
 console.log('llm proxy checks passed');

@@ -10,6 +10,7 @@ import {
 import { resolveLlmProviderConfig } from '../llm-config.ts';
 import { xaiOauthAccessToken } from '../xai-oauth-session.ts';
 import { proxyMiddleware } from '../proxy.ts';
+import { localized } from '../ui-locale.ts';
 
 function keyReader(name: string): string {
   return getKey(name as KeyName);
@@ -44,22 +45,50 @@ export function llmErrorMessage(status: number, req?: IncomingMessage): string {
   const label = llmProviderPreset(provider).label;
   if (provider === 'xai-oauth' && (status === 401 || status === 403)) {
     return status === 403
-      ? 'xAI 拒绝了订阅会话的 API 访问（当前订阅档位可能未开放）。可升级订阅，或改在“设置 → Agent 模型 → xAI Grok”页配置 API Key 使用。'
-      : 'xAI 订阅会话已失效。请在终端运行 grok login 重新登录，然后在“设置 → Agent 模型 → xAI Grok (订阅登录)”页点击导入。';
+      ? localized({
+        zh: 'xAI 拒绝了订阅会话的 API 访问（当前订阅档位可能未开放）。可升级订阅，或改在“设置 → Agent 模型 → xAI Grok”页配置 API Key 使用。',
+        en: 'xAI rejected API access for the subscription session (your plan tier may not include it). Upgrade the subscription, or configure an API Key instead under Settings → Agent model → xAI Grok.',
+        ar: 'رفض xAI وصول جلسة الاشتراك إلى الـAPI (قد لا تشمله فئة اشتراكك). رقِّ الاشتراك، أو هيّئ API Key بدلًا من ذلك من الإعدادات ← نموذج الوكيل ← xAI Grok.',
+      })
+      : localized({
+        zh: 'xAI 订阅会话已失效。请在终端运行 grok login 重新登录，然后在“设置 → Agent 模型 → xAI Grok (订阅登录)”页点击导入。',
+        en: 'The xAI subscription session has expired. Run grok login in a terminal to sign in again, then click Import under Settings → Agent model → xAI Grok (subscription login).',
+        ar: 'انتهت جلسة اشتراك xAI. شغّل grok login في الطرفية لتسجيل الدخول من جديد، ثم اضغط «استيراد» في الإعدادات ← نموذج الوكيل ← xAI Grok (تسجيل دخول الاشتراك).',
+      });
   }
   if (status === 401 || status === 403) {
-    return `${label} 认证失败。请在“设置 → Agent 模型”中检查 API Key。`;
+    return localized({
+      zh: `${label} 认证失败。请在“设置 → Agent 模型”中检查 API Key。`,
+      en: `${label} authentication failed. Check the API Key under Settings → Agent model.`,
+      ar: `فشلت مصادقة ${label}. تحقق من API Key في الإعدادات ← نموذج الوكيل.`,
+    });
   }
   if (status === 402 || status === 429) {
-    return `${label} 额度不足或请求过于频繁。请检查账户额度，稍后重试。`;
+    return localized({
+      zh: `${label} 额度不足或请求过于频繁。请检查账户额度，稍后重试。`,
+      en: `${label} quota is exhausted or requests are too frequent. Check your account quota and retry later.`,
+      ar: `حصة ${label} غير كافية أو الطلبات كثيرة جدًا. تحقق من حصة حسابك وحاول لاحقًا.`,
+    });
   }
   if (status === 404) {
-    return `${label} 的接口或模型不存在。请检查 Base URL 和模型名称。`;
+    return localized({
+      zh: `${label} 的接口或模型不存在。请检查 Base URL 和模型名称。`,
+      en: `The ${label} endpoint or model does not exist. Check the Base URL and model name.`,
+      ar: `نقطة نهاية ${label} أو النموذج غير موجود. تحقق من Base URL واسم النموذج.`,
+    });
   }
   if (status >= 500) {
-    return `${label} 服务暂时不可用（HTTP ${status}）。请稍后重试或切换模型。`;
+    return localized({
+      zh: `${label} 服务暂时不可用（HTTP ${status}）。请稍后重试或切换模型。`,
+      en: `${label} is temporarily unavailable (HTTP ${status}). Retry later or switch models.`,
+      ar: `خدمة ${label} غير متاحة مؤقتًا (HTTP ${status}). حاول لاحقًا أو بدّل النموذج.`,
+    });
   }
-  return `${label} 请求失败（HTTP ${status}）。请检查“设置 → Agent 模型”中的连接配置。`;
+  return localized({
+    zh: `${label} 请求失败（HTTP ${status}）。请检查“设置 → Agent 模型”中的连接配置。`,
+    en: `${label} request failed (HTTP ${status}). Check the connection settings under Settings → Agent model.`,
+    ar: `فشل طلب ${label} (HTTP ${status}). تحقق من إعدادات الاتصال في الإعدادات ← نموذج الوكيل.`,
+  });
 }
 
 /** One dynamic proxy implementation shared by Vite dev and Electron production. */

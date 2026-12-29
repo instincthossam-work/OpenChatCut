@@ -7,6 +7,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
 import { ffmpegBin, ffprobeBin } from '../media-binaries.ts';
+import { providerNotConfiguredMessage } from '../ui-locale.ts';
 import { uploadDir } from '../media-dir.ts';
 import {
   createGenerationJob,
@@ -296,7 +297,7 @@ export function soundGenerationPlugin(options: SoundOptions): Plugin {
           const raw = await readJson(req);
           const input = validate(raw);
           if (input.provider === 'sonilo') {
-            if (!options.soniloApiKey) throw new Error('Sonilo is not configured. Set SONILO_API_KEY in .env.local or 设置面板.');
+            if (!options.soniloApiKey) throw new Error(providerNotConfiguredMessage('Sonilo', 'SONILO_API_KEY'));
             const submitArgs = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'operationId'));
             const submission = await createGenerationJob(
               { kind: 'sound', model: 'v1', ...input },

@@ -28,3 +28,12 @@ export function localized<T>(variants: { zh: T; en: T; ru?: T; it?: T; ar?: T },
   if (locale === 'ar') return variants.ar ?? variants.en;
   return variants.en;
 }
+
+/** "<Provider> is not configured" remedy shared by the generation routes. */
+export function providerNotConfiguredMessage(provider: string, envVar: string): string {
+  return localized({
+    zh: `${provider} is not configured. Set ${envVar} in .env.local or 设置面板.`,
+    en: `${provider} is not configured. Set ${envVar} in .env.local or the Settings panel.`,
+    ar: `${provider} غير مُهيّأ. عيّن ${envVar} في .env.local أو من لوحة الإعدادات.`,
+  });
+}
