@@ -25,8 +25,8 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
   // The shortcut key directory comes with the official English label. Use it directly in English mode without entering the dictionary and repeating it.
   const locale = getLocale();
   const zh = locale === 'zh';
-  const actionLabel = (a: Pick<ShortcutAction, 'label' | 'labelZh'>): string =>
-    localizedCatalogText(a.label, a.labelZh, locale);
+  const actionLabel = (a: Pick<ShortcutAction, 'label' | 'labelZh' | 'labelAr'>): string =>
+    localizedCatalogText(a.label, a.labelZh, locale, a.labelAr);
   const [, bump] = useState(0);
   const [capturingId, setCapturingId] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -106,7 +106,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
             return (
               <div key={g.id} style={{ marginTop: 12 }}>
                 <div style={{ fontSize: 11, color: theme.textDim, letterSpacing: 0.4, margin: '0 4px 6px' }}>
-                  {locale === 'zh' ? `${g.labelZh} · ${g.label}` : g.label}
+                  {locale === 'zh' ? `${g.labelZh} · ${g.label}` : localizedCatalogText(g.label, g.labelZh, locale, g.labelAr)}
                 </div>
                 <div style={{ display: 'grid', gap: 2 }}>
                   {rows.map((a) => {
