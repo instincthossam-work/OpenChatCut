@@ -11,7 +11,7 @@ import {
   type SoundEffect,
 } from '../audio/soundLibrary';
 import { Icon } from '../components/icons';
-import { tData, useT } from '../i18n/locale';
+import { t, tData, useT } from '../i18n/locale';
 import { setLibraryDrag } from './drag';
 import { useFixedVirtualGrid } from '../hooks/useFixedVirtualGrid';
 
@@ -42,6 +42,7 @@ function matchesQuery(s: SoundEffect, q: string): boolean {
     s.name,
     tData(s.name),
     s.desc,
+    t(s.desc),
     s.group,
     ...s.keywords,
     SOUND_GROUPS.find((g) => g.id === s.group)?.name ?? '',
@@ -267,7 +268,7 @@ const SoundRow = memo(function SoundRow({
       role="option"
       aria-selected={playing}
       className={`cc-sound-row${playing ? ' active' : ''}`}
-      title={t('{desc} · 可拖到时间线音轨', { desc: sound.desc })}
+      title={t('{desc} · 可拖到时间线音轨', { desc: t(sound.desc) })}
       draggable
       onDragStart={(event) => {
         onDragChange(sound.id);
