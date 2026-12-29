@@ -10,6 +10,27 @@ interface UseMediaPoolPromptOptions {
   restoreFocus: () => void;
 }
 
+/** What a submit does with the typed value: ignore an empty field, refuse a
+ *  slash when the prompt rejects it, otherwise hand the trimmed name over.
+ *  Pure, so the guard is verifiable without a DOM. */
+export type PromptSubmitDecision =
+  | { kind: 'ignore' }
+  | { kind: 'error'; message: string }
+  | { kind: 'submit'; value: string };
+
+export function promptSubmitDecision(
+  rawValue: string,
+  state: Pick<MediaPromptState, 'rejectSlash'> | null,
+  translate: (key: string) => string,
+): PromptSubmitDecision {
+  const value = rawValue.trim();
+  if (!state || !value) return { kind: 'ignore' };
+  if (state.rejectSlash && value.includes('/')) {
+    return { kind: 'error', message: translate('名称不能包含 /') };
+  }
+  return { kind: 'submit', value };
+}
+
 export function useMediaPoolPrompt({ translate, setError, restoreFocus }: UseMediaPoolPromptOptions) {
   const [state, setState] = useState<MediaPromptState | null>(null);
   const [value, setValue] = useState('');
@@ -22,13 +43,13 @@ export function useMediaPoolPrompt({ translate, setError, restoreFocus }: UseMed
     restoreFocus();
   };
   const submit = () => {
-    const trimmed = value.trim();
-    if (!state || !trimmed) return;
-    if (state.rejectSlash && trimmed.includes('/')) {
-      setError(translate('名称不能包含 /'));
+    const decision = promptSubmitDecision(value, state, translate);
+    if (decision.kind === 'error') {
+      setError(decision.message);
       return;
     }
-    state.onSubmit(trimmed);
+    if (decision.kind !== 'submit' || !state) return;
+    state.onSubmit(decision.value);
     close();
   };
   return { state, value, setValue, open, close, submit };
