@@ -8,6 +8,7 @@ import { addAssetsToChat, allVisibleAssetsSelected, toggleVisibleAssetSelection 
 import { toggleMediaView } from './mediaView';
 import { assetCanTranscribe } from '../transcript/transcribe-jobs';
 import { isTimelineMediaAssetKind } from '../editor/mediaTypes';
+import { nextMediaAssetDeleteConfirm } from './mediaAssetDeleteConfirm';
 
 interface FolderMenuContext {
   folder?: MediaFolder;
@@ -100,10 +101,10 @@ function MediaAssetMenu({ asset: context }: Pick<MediaPoolMenusProps, 'asset'>) 
       context.requestRemove(context.assets);
       return;
     }
-    if (context.confirmDeleteId !== asset?.id) {
-      context.setConfirmDeleteId(asset?.id ?? null);
-      return;
-    }
+    if (!asset) return;
+    const next = nextMediaAssetDeleteConfirm(context.confirmDeleteId, asset.id);
+    context.setConfirmDeleteId(next.armedId);
+    if (!next.shouldDelete) return;
     context.remove(context.assetIds);
   };
   return <AssetMenuPortal

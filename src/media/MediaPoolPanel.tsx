@@ -131,6 +131,13 @@ export function MediaPoolPanel({
   useEffect(() => {
     if (!assetMenu) setConfirmDeleteId(null);
   }, [assetMenu]);
+  // A forgotten delete arm expires on its own (same 5s as the other
+  // two-step confirms) so it can't delete later while the menu stays open.
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const timer = setTimeout(() => setConfirmDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteId]);
   const currentFolder = folders.find((folder) => folder.id === currentFolderId);
   const childFolders = folders.filter((folder) => folder.parentId === currentFolderId);
   const { query: q, visible } = filterMediaAssets({
