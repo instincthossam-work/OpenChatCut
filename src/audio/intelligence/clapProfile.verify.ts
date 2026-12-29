@@ -6,6 +6,9 @@ import {
 } from './clapProfile';
 import { CLAP_EMBEDDING_DIMENSION } from './clapTypes';
 import type { MusicTagKind } from './types';
+import prototypeJson from './clap-prototypes.json';
+import arMusicTags from '../../i18n/dict/ar/music-data';
+import zhMusicTags from '../../i18n/dict/zh/music';
 
 function axis(index: number): number[] {
   return Array.from({ length: CLAP_EMBEDDING_DIMENSION }, (_, dimension) => dimension === index ? 1 : 0);
@@ -52,5 +55,17 @@ assert.throws(() => parseClapPrototypeProfile({
 assert.throws(() => parseClapPrototypeProfile({
   labels: labels.map((label, index) => index === 0 ? { ...label, vector: new Array(512).fill(0) } : label),
 }), /zero length/, 'zero prototype vectors are rejected');
+
+// Every bundled tag label needs a display name in the zh and ar data tables,
+// otherwise the analysis badge leaks raw English (ar) or English (zh).
+for (const { kind, label } of prototypeJson.labels) {
+  const ar = arMusicTags[label];
+  assert.ok(ar && /[؀-ۿ]/.test(ar) && !/[一-鿿]/.test(ar),
+    `music tag ${kind}:${label} has an Arabic display name`);
+  assert.ok(zhMusicTags[label], `music tag ${kind}:${label} has a Chinese display name`);
+}
+assert.deepEqual(Object.keys(arMusicTags).sort(),
+  prototypeJson.labels.map((entry) => entry.label).sort(),
+  'ar music tag table covers exactly the bundled labels');
 
 console.log('clapProfile.verify: ok');
