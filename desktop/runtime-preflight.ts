@@ -33,14 +33,14 @@ export interface PackagedAssetInput {
 
 export function packagedRuntimeAssetChecks(input: PackagedAssetInput): RuntimeAssetCheck[] {
   const checks: RuntimeAssetCheck[] = [
-    { label: '编辑器界面 / editor UI', path: join(input.resourcesPath, 'dist', 'index.html'), required: true },
+    { label: '编辑器界面 / editor UI / واجهة المحرر', path: join(input.resourcesPath, 'dist', 'index.html'), required: true },
     {
-      label: '渲染包 / Remotion render bundle',
+      label: '渲染包 / Remotion render bundle / حزمة تصيير Remotion',
       path: join(input.resourcesPath, 'remotion-bundle', 'index.html'),
       required: true,
     },
     {
-      label: '无头渲染浏览器 / headless render browser',
+      label: '无头渲染浏览器 / headless render browser / متصفح التصيير دون واجهة',
       path: join(input.resourcesPath, 'chrome-headless-shell'),
       required: false,
     },
@@ -48,7 +48,7 @@ export function packagedRuntimeAssetChecks(input: PackagedAssetInput): RuntimeAs
   // Only Windows swaps the compositor's ffmpeg for the static build at first
   // launch, so only there does a quarantined ffmpeg.exe block startup.
   if (input.platform === 'win32') {
-    checks.push({ label: '内置 FFmpeg / bundled FFmpeg', path: input.ffmpegPath, required: true });
+    checks.push({ label: '内置 FFmpeg / bundled FFmpeg / FFmpeg المدمج', path: input.ffmpegPath, required: true });
   }
   return checks;
 }
@@ -68,12 +68,16 @@ export const RUNTIME_ASSET_ADVICE = [
   'Most often antivirus software quarantined part of the install, or the',
   'installer did not finish. Reinstall OpenChatCut, and add the installation',
   'directory to your antivirus exclusions if the files disappear again.',
+  '',
+  'في الغالب عزل برنامج مكافحة الفيروسات جزءًا من التثبيت، أو لم يكتمل',
+  'المثبّت. أعد تثبيت OpenChatCut، وأضف مجلد التثبيت إلى استثناءات مكافحة',
+  'الفيروسات إذا اختفت الملفات مرة أخرى.',
 ].join('\n');
 
 export function describeMissingRuntimeAssets(missing: readonly RuntimeAssetCheck[]): string {
-  const lines = missing.map((check) => `- ${check.label}${check.required ? '' : '（可选 / optional）'}\n  ${check.path}`);
+  const lines = missing.map((check) => `- ${check.label}${check.required ? '' : '（可选 / optional / اختياري）'}\n  ${check.path}`);
   return [
-    `安装包缺少 ${missing.length} 个运行时文件 / this install is missing ${missing.length} bundled file(s):`,
+    `安装包缺少 ${missing.length} 个运行时文件 / this install is missing ${missing.length} bundled file(s) / هذا التثبيت ينقصه ${missing.length} ملف مدمج:`,
     '',
     ...lines,
     '',
