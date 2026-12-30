@@ -36,7 +36,11 @@ import {
 import type { ExportDestination } from './exportDestination';
 import { exportMediaExtension } from './exportMediaExtension';
 import { applyPlatformPreset, platformPresetById } from './platformPresets';
-import { loadPlatformSelection } from './platformSelection';
+import {
+  loadPlatformSelection,
+  platformVideoExportBase,
+  subscribePlatformSelection,
+} from './platformSelection';
 import type { ExportEngineInfo, ExportEngineReason } from './exportWorkflowTypes';
 import {
   effectiveIncludeMg,
@@ -234,13 +238,25 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
   const mgItems = useMemo(() => state.items.filter((item) => item.kind === 'motion-graphic'), [state.items]);
   const includeAvailableMg = effectiveIncludeMg(includeMg, mgItems);
   const base = sanitizeFileName(projectName, 'export');
+  // Follow the shared platform selection live: switching the preset in this
+  // dialog (or the preview picker behind it) saves through
+  // savePlatformSelection, which notifies subscribers, so the video file
+  // name updates without reopening the dialog.
+  const [platformSelection, setPlatformSelection] = useState(loadPlatformSelection);
+  useEffect(() => subscribePlatformSelection(setPlatformSelection), []);
+  // Only the video tab carries the '-<presetId>' suffix. The workflow's
+  // options.base feeds every tab's suggested/actual filename (audio goes
+  // through the same server path), so the suffixed base is threaded only
+  // while the video tab is active; other tabs keep the plain base exactly.
+  // model.base below stays the plain base for the header and jianying draft.
+  const exportBase = tab === 'video' ? platformVideoExportBase(base, platformSelection) : base;
   const workflow = useExportWorkflow({
-    state, project, timelineId: project.activeTimelineId, projectId, projectName, base, tab, codec: video.codec, resolution: video.resolution,
+    state, project, timelineId: project.activeTimelineId, projectId, projectName, base: exportBase, tab, codec: video.codec, resolution: video.resolution,
     fps: video.fps, requestedVideoBitrate: video.requestedBitrate,
     subtitleFormat: subtitles.format, subtitleCaptions: subtitles.captions,
     nleFormat, includeMg: includeAvailableMg, mgItems, onClose,
   }, exportJobs);
-  const name = outputName(base, tab, video, subtitles, nleFormat, t('{n} 个透明 MOV 文件', { n: mgItems.length }));
+  const name = outputName(exportBase, tab, video, subtitles, nleFormat, t('{n} 个透明 MOV 文件', { n: mgItems.length }));
   const qualityTag = qualityMode === 'master' ? ` · ${t('画质优先')}` : '';
   const codecLabel = video.codec === 'prores'
     ? 'MOV · ProRes 422 HQ'
