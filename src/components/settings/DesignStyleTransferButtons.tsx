@@ -7,7 +7,7 @@ import {
   parseDesignStyleRecipe,
 } from '../../persist/designStyleTransfer';
 import { saveOwnedStyle, type OwnedStyle } from '../../persist/ownedStyleStore';
-import { displayPersistError } from '../../persist/persistError';
+import { displaySurfaceError } from '../../i18n/surfaceError';
 import { theme } from '../../theme';
 
 const MAX_FILE_BYTES = 256 * 1024;
@@ -34,7 +34,7 @@ export function DesignStyleTransferButtons(props: DesignStyleTransferButtonsProp
       downloadRecipe(recipe.name, JSON.stringify(recipe, null, 2));
       setError('');
     } catch (cause) {
-      setError(displayPersistError(messageOf(cause, '配方导出失败'), t));
+      setError(displaySurfaceError(messageOf(cause, '配方导出失败'), t, '配方导出失败'));
     }
   };
 
@@ -47,7 +47,7 @@ export function DesignStyleTransferButtons(props: DesignStyleTransferButtonsProp
       props.onImported(saved);
       setError('');
     } catch (cause) {
-      setError(displayPersistError(messageOf(cause, '配方导入失败'), t));
+      setError(displaySurfaceError(messageOf(cause, '配方导入失败'), t, '配方导入失败'));
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
