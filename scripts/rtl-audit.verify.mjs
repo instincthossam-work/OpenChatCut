@@ -245,19 +245,23 @@ for (const file of stylesheets) {
 // A literal edge in an inline style pins a popover or a badge to one side;
 // a computed one (position.left) follows the pointer, and 50% centres.
 const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]|\b(left|right)\s*:\s*(?:[0-9]+|'(?!50%)[0-9.]+(?:px|%)')(?!\s*\})/g;
-// An inline style can only exist where JSX exists. A plain data module that
-// stores a platform's safe area (`safeArea: { bottom, right }`) is geometry,
-// not styling: mirroring it would move the platform's own chrome, so those
-// files are out of scope for this scan rather than counted against it.
+// One file is named here instead of being inferred from its extension: a real
+// inline style that someone later moves into a .ts module must still be caught,
+// so "no JSX" is not a reason to skip a file. This module stores each
+// platform's safe area as data (`safeArea: { bottom: 0.18, right: 0.12 }`);
+// mirroring those numbers would move that platform's own chrome, not ours.
 const INLINE_SKIP_DIRS = ['components/timeline', 'editor', 'i18n/dict'];
 const INLINE_SKIP_FILE = /\.(verify|check)\.(ts|tsx)$/;
+const INLINE_ALLOWLIST = new Map([
+  ['src/export/platformPresets.ts', 'platform safe areas are geometry data, never applied as a style'],
+]);
 
 const inlineOffenders = [];
 for (const file of walk(SRC, (name) => /\.tsx?$/.test(name) && !INLINE_SKIP_FILE.test(name))) {
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
   if (INLINE_SKIP_DIRS.some((skip) => rel.includes(`/${skip}/`))) continue;
   const source = readFileSync(file, 'utf8');
-  if (!/\.tsx$/.test(file) && !/style/.test(source)) continue;
+  if (INLINE_ALLOWLIST.has(rel)) continue;
   source.split('\n').forEach((line, index) => {
     INLINE_PROPS.lastIndex = 0;
     const match = INLINE_PROPS.exec(line);
