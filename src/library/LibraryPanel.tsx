@@ -32,6 +32,7 @@ import { customTransitionUniforms, getCustomTransition } from '../gl/customTrans
 import type { ZoomEffect } from '../editor/types';
 import { Icon } from '../components/icons';
 import { parseSrt } from '../captions/srt';
+import { displayTimelineError } from '../components/timeline/timelineError';
 
 // Two built-in LUTs implemented with published camera-log transfer functions.
 // They apply through the same pipeline as other effects.
@@ -126,7 +127,7 @@ const SUB_TABS = ['MG 动画', '音效', '转场', '特效', '缩放', 'LUT'] as
 function localizeDefaultSequenceName(name: string, t: ReturnType<typeof useT>): string {
   const match = /^序列 (\d+)$/.exec(name);
   if (match) return t('序列 {n}', { n: match[1]! });
-  const copy = /^(.+) 副本$/;
+  const copy = /^(.+) 副本$/.exec(name);
   if (copy) return `${localizeDefaultSequenceName(copy[1]!, t)} ${t('副本')}`;
   return name;
 }
@@ -188,7 +189,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
       setMainTab('字幕');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      window.alert(`${t('SRT 导入失败')}：${t(detail)}`);
+      window.alert(`${t('SRT 导入失败')}：${displayTimelineError(detail, t)}`);
     }
   };
 

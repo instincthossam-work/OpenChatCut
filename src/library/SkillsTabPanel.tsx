@@ -4,6 +4,7 @@
 // search box, per-card edit (name/summary/body via modal) and delete.
 import { useEffect, useMemo, useState } from 'react';
 import { localizedCatalogText, useT } from '../i18n/locale';
+import { displayTimelineError } from '../components/timeline/timelineError';
 import { allCreativeSkills, setCustomSkills, findSkill } from '../agent/skills/skills-catalog';
 import { loadCustomSkills, saveCustomSkill, deleteCustomSkill } from '../persist/skillStore';
 import type { CustomSkill } from '../persist/skillStore';
@@ -175,7 +176,7 @@ function SkillEditDialog({
       await saveCustomSkill({ ...skill, name: name.trim(), nameZh: name.trim(), summary: summary.trim() || name.trim(), body });
       onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(displayTimelineError(err instanceof Error ? err.message : String(err), t));
     } finally {
       setSaving(false);
     }

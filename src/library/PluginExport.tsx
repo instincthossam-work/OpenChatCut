@@ -10,6 +10,7 @@ import { listCustomTransitions } from '../gl/customTransitions';
 import { buildExportPack, fxCandidates, lutCandidates, mgCandidates, transitionCandidates, zoomCandidates, type ExportCandidate } from '../plugins/export';
 import { installFromText } from '../plugins/install';
 import { displayPluginError } from '../plugins/pluginError';
+import { displayTimelineError } from '../components/timeline/timelineError';
 import { PACK_ID_RE } from '../plugins/types';
 
 interface PluginExportProps {
@@ -88,7 +89,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
     if (!selected.length) { setErrors([t('先勾选要打包的内容')]); return null; }
     if (!PACK_ID_RE.test(packId.trim())) { setErrors([t('包 id 需为小写字母/数字/连字符(2..40 位),如 my-pack')]); return null; }
     const res = buildExportPack({ id: packId, name: packName || packId, author }, selected);
-    if (!res.ok) { setErrors(res.errors.slice(0, 4)); return null; }
+    if (!res.ok) { setErrors(res.errors.slice(0, 4).map((error) => displayPluginError(error, t))); return null; }
     setErrors([]);
     return res;
   };
@@ -109,7 +110,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
       if (!installed.ok) { setErrors(installed.errors.slice(0, 4).map((error) => displayPluginError(error, t))); return; }
       setDone(t('已保存到资源库({n} 条内容)，可在对应分类直接使用', { n: res.pack.items.length }));
     } catch (error) {
-      setErrors([t('保存失败：{message}', { message: error instanceof Error ? error.message : String(error) })]);
+      setErrors([t('保存失败：{message}', { message: displayTimelineError(error instanceof Error ? error.message : String(error), t) })]);
     } finally {
       setSaving(false);
     }
