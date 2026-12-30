@@ -16,6 +16,7 @@ import { TEMPLATES } from '../../editor/initial';
 import { t } from '../../i18n/locale';
 import { isIsolateAudioFxId, strengthFromAudioFxId } from '../../audio/isolateVoice';
 import { showAppToast } from '../../ui/appToast';
+import { displayTimelineError } from './timelineError';
 
 interface DropCtx {
   state: TimelineState;
@@ -85,7 +86,7 @@ export function applyLibraryToClip({ state, commands, notice, getState, getAsset
         showAppToast(t('人声隔离已应用'));
       })
       .catch((err: unknown) => {
-        const msg = err instanceof Error ? err.message : t('人声隔离失败');
+        const msg = err instanceof Error ? displayTimelineError(err.message, t) : t('人声隔离失败');
         showAppToast(msg, { error: true });
         notice(msg);
       });
