@@ -207,6 +207,15 @@ const ENGLISH_DYNAMIC: readonly (readonly [string, string])[] = [
   ['track A2 is locked', 'المسار A2 مقفل'],
   ['clip clip-9 has no media source', 'المقطع clip-9 ليس له مصدر وسائط'],
   ['unsupported transcription provider: bogus', 'مزوّد تفريغ غير مدعوم: bogus'],
+  ['clip clip-9 is text; remove_background needs a video or image clip', 'المقطع clip-9 من نوع text؛ remove_background يحتاج مقطع فيديو أو صورة'],
+  ['index 9 out of range (0..3)', 'الفهرس 9 خارج النطاق (0..3)'],
+  ['filters not supported on text clips', 'الفلاتر غير مدعومة على مقاطع text'],
+  ['unknown effect assetId fx1', 'assetId لتأثير غير معروف fx1'],
+  ['timeline not found: tl1', 'الخط الزمني غير موجود: tl1'],
+  ['scenes must be an array', 'يجب أن يكون scenes مصفوفة'],
+  ['sourceAssetId: unknown tool bogus', 'sourceAssetId: أداة غير معروفة bogus'],
+  ['invalid JSON: query is required', 'JSON غير صالح: query مطلوب'],
+  ['no translation-variant source for "ar"', 'لا مصدر متغير ترجمة لـar'],
 ];
 for (const [raw, expected] of ENGLISH_DYNAMIC) {
   assert.equal(displayToolError(raw, tAr), expected, `Arabic dynamic mismatch: ${raw}`);
@@ -216,6 +225,38 @@ for (const [raw, expected] of ENGLISH_DYNAMIC) {
 }
 
 
+// Dynamic English templates: every template literal produced in
+// src/agent/tools, sampled with X for each interpolation, must localize —
+// otherwise it shows raw English in the Arabic chat. Templates whose
+// interpolation is a conditional fragment (sample still contains ${) are
+// covered by explicit samples above; identifier-prefix wrappers whose
+// Arabic value equals the key are covered by nested-message samples.
+const dynamicEnglish = new Set<string>();
+const walkDynamic = (dir: string): void => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkDynamic(path);
+    else if (/\.tsx?$/.test(entry.name) && !entry.name.includes('verify')) {
+      const source = readFileSync(path, 'utf8');
+      for (const match of source.matchAll(/(?:error:\s*|throw new Error\()(['"`])((?:(?!\1)[\s\S])*?)\1/g)) {
+        const literal = match[2]!;
+        if (!literal.includes('${') || literal.length > 300 || CJK.test(literal)) continue;
+        dynamicEnglish.add(literal);
+      }
+    }
+  }
+};
+walkDynamic(toolsDir);
+assert.ok(dynamicEnglish.size > 250, `dynamic English scan found only ${dynamicEnglish.size}`);
+const WRAPPER_SAMPLES = new Set(['sourceAssetId: X', 'denoisedAssetId: X', 'source_add: X', 'exec failed (HTTP X)']);
+let dynamicChecked = 0;
+for (const literal of dynamicEnglish) {
+  const sample = literal.replace(/\$\{[^}]*\}/g, 'X');
+  if (sample.includes('${') || WRAPPER_SAMPLES.has(sample)) continue;
+  dynamicChecked += 1;
+  assert.notEqual(displayToolError(sample, tAr), sample, `dynamic English not localized: ${literal}`);
+}
+
 console.log(
-  `toolError.verify ok: ${exactEnglish.size} exact English, ${ENGLISH_DYNAMIC.length} English dynamic,  ${TOOL_ERROR_KEYS.length} error keys, ${DYNAMIC.length} dynamic templates, ${EXACT.length} exact, ${APPROVAL_DETAIL_LABELS.length} approval labels`,
+  `toolError.verify ok: ${exactEnglish.size} exact English, ${dynamicChecked}/${dynamicEnglish.size} dynamic templates scanned, ${ENGLISH_DYNAMIC.length} English dynamic,  ${TOOL_ERROR_KEYS.length} error keys, ${DYNAMIC.length} dynamic templates, ${EXACT.length} exact, ${APPROVAL_DETAIL_LABELS.length} approval labels`,
 );
