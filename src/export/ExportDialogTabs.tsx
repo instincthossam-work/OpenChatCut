@@ -42,6 +42,8 @@ import {
 } from './platformSelection';
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
+import { platformPublishPack } from './platformPublishPack';
+import { downloadBlob } from './exportFiles';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -102,6 +104,15 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   // Cover image: the current preview frame at the selected platform's
   // size (canvas size when generic), named next to the video export.
   const coverPlan = platformCoverPlan(base, presetId, canvas);
+  // Publish pack: Arabic text sheet (title/description/hashtag placeholders
+  // plus the video/cover file names) downloaded next to the export.
+  const publishPack = platformPublishPack(base, presetId, video.codec, canvas);
+  const downloadPublishPack = () => {
+    downloadBlob(
+      new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' }),
+      publishPack.filename,
+    );
+  };
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState('');
   const downloadCover = async () => {
@@ -166,6 +177,21 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
         })}
       </p>
       {coverError && <p className="cc-export-error" role="alert">{coverError}</p>}
+      <Row label={t('下载发布包')}>
+        <button
+          type="button"
+          className="cc-export-cancel"
+          onClick={downloadPublishPack}
+          disabled={busy || state.items.length === 0}
+        >
+          {t('下载发布包')}
+        </button>
+      </Row>
+      <p className="cc-export-footnote">
+        {t('发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。', {
+          filename: publishPack.filename,
+        })}
+      </p>
       <Row label={t('画质策略')}>
         <Segmented
           options={[

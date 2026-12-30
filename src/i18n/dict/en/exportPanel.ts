@@ -287,4 +287,6 @@ export default {
   '正在生成封面…': 'Generating cover…',
   '封面生成失败': 'Cover generation failed',
   '封面取当前预览帧，尺寸 {width}×{height}，文件 {filename}。': 'The cover uses the current preview frame at {width}×{height}, saved as {filename}.',
+  '下载发布包': 'Download publish pack',
+  '发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。': 'The publish pack is a text file with title/description/hashtag placeholders plus the video and cover file names, saved as {filename}.',
 } as Record<string, string>;
