@@ -142,6 +142,24 @@ export function connectedAccountCount(summaries: readonly AccountSummary[]): num
   return summaries.filter((s) => s.state === 'connected').length;
 }
 
+/**
+ * Account title in the interface language, for surfaces that cannot run the
+ * UI dictionary (the /api/accounts response). The definition title stays the
+ * Chinese i18n key; Arabic/English match src/i18n/dict/{ar,en}, other
+ * locales fall back to English like the dictionary does.
+ */
+const ACCOUNT_TITLES: Readonly<Record<AccountId, { readonly en: string; readonly ar: string }>> = {
+  claude: { en: 'Claude subscription', ar: 'اشتراك Claude' },
+  google: { en: 'Google AI Pro / Ultra', ar: 'Google AI Pro / Ultra' },
+  chatgpt: { en: 'ChatGPT subscription', ar: 'اشتراك ChatGPT' },
+};
+
+export function accountTitle(def: AccountDefinition, locale: string): string {
+  if (locale === 'zh') return def.title;
+  const titles = ACCOUNT_TITLES[def.id];
+  return locale === 'ar' ? titles.ar : titles.en;
+}
+
 // ── Expanded service catalog ────────────────────────────────────────────────
 // Beyond the three subscription CLIs above, the hub lists every service a
 // user may connect, grouped. Detection is honest: a card is "connected" only
