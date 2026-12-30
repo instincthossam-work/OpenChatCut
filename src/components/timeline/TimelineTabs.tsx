@@ -88,7 +88,7 @@ export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
                     if (next.shouldDelete) commands.deleteTimeline(tl.id);
                   }}
                   title={t('确认删除')}
-                  style={{ background: 'none', border: 'none', color: '#e5484d', cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0, whiteSpace: 'nowrap' }}
+                  style={{ background: 'none', border: 'none', color: theme.danger, cursor: 'pointer', fontSize: 12, lineHeight: 1, padding: 0, whiteSpace: 'nowrap' }}
                 >{t('确认删除')}</button>
               ) : (
                 <button
