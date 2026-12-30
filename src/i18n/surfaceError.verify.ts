@@ -48,6 +48,21 @@ const samples: Array<[string, string]> = [
   ['invalid editor bridge credential', '剪映草稿导出失败'],
   ['editor bridge writes require JSON', '剪映草稿导出失败'],
   ['Failed to fetch', '评论加载失败'],
+  // Editor boundary / music / background removal / preview proxy
+  ['Failed to fetch dynamically imported module: http://localhost/assets/Editor-abc.js', '编辑器加载失败，请重新加载或返回工程列表。'],
+  ['Loading chunk 42 failed.', '编辑器加载失败，请重新加载或返回工程列表。'],
+  ['Install rhythm-lite and music-semantics-lite before music analysis', '请重试'],
+  ['Music analysis timed out after 600000 ms', '请重试'],
+  ['Decoded media contains no audio samples', '请重试'],
+  ['Web Audio decoding is unavailable in this browser', '请重试'],
+  ['MediaPipe selfie segmenter is unavailable', '请重试'],
+  ['could not read image (HTTP 404)', '请重试'],
+  ['cannot convert this video (no usable tracks)', '请重试'],
+  ['background removal supports video and image media, not audio', '请重试'],
+  ['preview proxy request failed (502)', '请重试'],
+  ['preview media failed to play', '请重试'],
+  ['some unknown tracking failure', '运动跟踪失败，请重试。'],
+  ['some unknown readiness failure', '时间线准备失败，请重试。'],
 ];
 for (const [raw, generic] of samples) {
   const shown = displaySurfaceError(raw, tAr, generic);
@@ -79,7 +94,25 @@ const wired: Array<[string, number]> = [
   ['src/scene-detection/SceneDetectionDialog.tsx', 4],
   ['src/review/ReviewCommentsButton.tsx', 2],
   ['src/export/ExportDialogTabs.tsx', 3],
+  ['src/app/EditorGuards.tsx', 1],
+  ['src/audio/intelligence/MusicAnalysisBadge.tsx', 1],
+  ['src/captions/CaptionStyleMenu.tsx', 3],
+  ['src/components/settings/DesignStyleTransferButtons.tsx', 2],
+  ['src/editor/TimelineReadinessGate.tsx', 1],
+  ['src/script-to-video/ScriptToVideoStatus.tsx', 1],
+  ['src/tracking/MotionTrackingDialog.tsx', 1],
+  ['src/background-removal/BackgroundRemovalStatus.tsx', 1],
+  ['src/components/GenerationActivity.tsx', 1],
+  ['src/transcript/useTranscript.ts', 2],
+  ['src/media/MediaPoolCard.tsx', 1],
+  ['src/export/ExportDialogParts.tsx', 1],
+  ['src/components/chat/ChatComposerOverlays.tsx', 1],
 ];
+// Template compile overlays localize the label via t() and keep raw detail.
+for (const file of ['src/editor/TimelineGraphicLayers.tsx', 'src/editor/TimelineReadinessGate.tsx']) {
+  const source = readFileSync(join(root, file), 'utf8');
+  assert.ok(source.includes("t('模板编译错误')"), `${file} lost compile-label localization`);
+}
 for (const [file, min] of wired) {
   const source = readFileSync(join(root, file), 'utf8');
   const count = source.split('displaySurfaceError(').length - 1;
