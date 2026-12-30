@@ -59,6 +59,7 @@ import {
   resolveCaptionPreviewSceneIndex,
   stepCaptionPreviewSceneIndex,
 } from '../generate/caption-preview';
+import { displayGenerationError } from '../generate/generationError';
 import { getLocale, useT } from '../i18n/locale';
 
 // Sharpen approximation for the caption preview: an inline SVG
@@ -748,7 +749,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
         onAssets?.([asset]); setMessage(t('已添加到素材池'));
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setMessage(displayGenerationError(error instanceof Error ? error.message : String(error), t));
     } finally { setBusy(false); }
   };
 
