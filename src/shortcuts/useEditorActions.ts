@@ -3,6 +3,7 @@ import { activeEditorState, type ProjectDoc } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
 import { keyboardPreviewNudgePlan, type PreviewNudgeDirection } from '../components/preview/previewTransform';
 import { saveVersion } from '../persist/versionStore';
+import { formatLocaleDateTime, t } from '../i18n/locale';
 import type { TimelineShortcutApi } from './timelineApi';
 import type { ActionBindings } from './useActionBindings';
 import { useActionBindings } from './useActionBindings';
@@ -150,9 +151,13 @@ export function useEditorActions(deps: EditorActionDeps): void {
     ...navigationActions(deps),
     ...viewActions(deps),
     'save-version': () => {
-      const name = `版本 ${new Date().toLocaleString('zh-CN', {
-        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-      })}`;
+      // The generated name is stored user data: word it in the current UI
+      // language ('版本 {date}' already exists for display localization).
+      const name = t('版本 {date}', {
+        date: formatLocaleDateTime(Date.now(), {
+          month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+        }),
+      });
       void saveVersion(deps.projectId, name, deps.docRef.current).then(deps.openHistory);
     },
   };
