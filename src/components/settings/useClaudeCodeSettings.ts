@@ -5,6 +5,7 @@ import type { ClaudeCodeAgentModel, ClaudeCodeAgentStatus } from '../../../share
 import { fetchClaudeCodeModels, fetchClaudeCodeStatus } from '../../agent/claude-code/client';
 import { applyClaudeCodeAgentStatus } from '../../agent/model-selection';
 import { t } from '../../i18n/locale';
+import { displaySettingsError } from './settingsError';
 
 interface RemoteStatusState {
   readonly status: ClaudeCodeAgentStatus | null;
@@ -81,7 +82,7 @@ function useClaudeCodeModels(autoDiscover: boolean) {
       const response = await fetchClaudeCodeModels();
       if (generation !== requestGeneration.current) return [];
       if (response.error) {
-        if (mounted.current) setError(t('读取模型失败：{message}', { message: response.error }));
+        if (mounted.current) setError(t('读取模型失败：{message}', { message: displaySettingsError(response.error, t) }));
         return [];
       }
       if (mounted.current) setModels(response.models);

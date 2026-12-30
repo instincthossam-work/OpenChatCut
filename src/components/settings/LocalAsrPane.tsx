@@ -24,6 +24,7 @@ import {
   setVadSilenceRemovalPreference,
   vadSilenceRemovalEnabled,
 } from '../../audio/vadPreference';
+import { displaySettingsError } from './settingsError';
 
 interface AsrModelState {
   id: string;
@@ -245,7 +246,7 @@ export function LocalAsrPane({ fields, ctx }: { fields: readonly SettingsField[]
         {t('模型按需下载到本机，不随应用打包。首次使用或下载模型时自动加速下载。')}
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
-        {loadError && <div style={{ fontSize: 11.5, color: theme.danger }}>{t('无法读取模型列表：{err}', { err: loadError })}</div>}
+        {loadError && <div style={{ fontSize: 11.5, color: theme.danger }}>{t('无法读取模型列表：{err}', { err: displaySettingsError(loadError, t) })}</div>}
         {!loadError && !models && <div style={{ fontSize: 11.5, color: theme.textDim }}>{t('读取中…')}</div>}
         {(models ?? []).map((m) => {
           const row = localAsrModelRowState(m, engine);

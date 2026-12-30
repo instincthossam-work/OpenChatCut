@@ -13,6 +13,7 @@ import {
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import { nextResetConfirm } from '../../ui/resetConfirm';
+import { displaySettingsError } from './settingsError';
 
 interface ModelCapabilityEditorProps {
   readonly backend: ModelBackend;
@@ -158,7 +159,7 @@ export function ModelCapabilityEditor({
           <BooleanOverride label="推理能力" resolved={resolved.supportsReasoning}
             onChange={booleanUpdate('supportsReasoning')} />
         </div>
-        {error && <div style={{ ...summaryStyle, color: theme.danger }}>{t(error)}</div>}
+        {error && <div style={{ ...summaryStyle, color: theme.danger }}>{displaySettingsError(error, t)}</div>}
         <div style={summaryStyle}>{t('留空会使用内置模型目录；未知模型使用保守回退值。')}</div>
       </>}
     </section>

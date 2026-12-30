@@ -9,6 +9,7 @@ import { RiskWarningBox } from './RiskWarningBox';
 import { modelValue, vendorConfigured, type SettingsVendorPage } from './settingsSchema';
 import { fieldCardBox, ON, pageNote, pane, testBtn, testMsg, testRow, WARN } from './settingsVendorPane.styles';
 import type { FieldCtx } from './settingsVendorPane';
+import { displaySettingsError } from './settingsError';
 
 export const EDGE_RISK_WARNING_AR = 'تنبيه: محرك Edge TTS المجاني يستخدم خدمة «القراءة بصوت عالٍ» في متصفح Microsoft Edge عبر واجهة غير رسمية وغير موثّقة. هذا الاستخدام قد يخالف شروط خدمة Microsoft، وقد تتوقف الخدمة أو تُحظر في أي وقت دون إشعار، والنص الذي تحوّله إلى صوت يُرسَل إلى خوادم Microsoft. الاستخدام على مسؤوليتك الشخصية بالكامل.';
 export const EDGE_RISK_WARNING_EN = 'Warning: the free Edge TTS engine uses the Microsoft Edge "Read Aloud" service through an unofficial, undocumented endpoint. This may violate Microsoft\'s terms of service, the service can stop working or be blocked at any time without notice, and the text you synthesize is sent to Microsoft servers. Use entirely at your own risk.';
@@ -47,7 +48,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { error?: string } | null;
-        setResult({ ok: false, message: body?.error ?? t('试听失败 ({n})', { n: response.status }) });
+        setResult({ ok: false, message: body?.error ? displaySettingsError(body.error, t) : t('试听失败 ({n})', { n: response.status }) });
         return;
       }
       const blob = await response.blob();
@@ -57,7 +58,7 @@ export function EdgeTtsVendorPane({ page, hint, ctx, children }: {
       const words = Number(response.headers.get('X-Edge-Word-Count') ?? 0);
       setResult({ ok: true, message: t('试听成功 · {voice} · {n} 个词时间戳', { voice: voiceId, n: words }) });
     } catch (error) {
-      setResult({ ok: false, message: error instanceof Error ? error.message : String(error) });
+      setResult({ ok: false, message: displaySettingsError(error instanceof Error ? error.message : String(error), t) });
     } finally {
       setBusy(false);
     }

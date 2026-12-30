@@ -13,6 +13,7 @@ import {
 
 import { RiskWarningBox } from './RiskWarningBox';
 import { nextLogoutConfirm } from './logoutConfirm';
+import { displaySettingsError } from './settingsError';
 
 const COPY_FEEDBACK_MS = 1_600;
 
@@ -39,6 +40,7 @@ export function CodexAccountCard({
   acknowledged?: boolean;
   onToggleAcknowledge?: (checked: boolean) => void | Promise<void>;
 }) {
+  const t = useT();
   const state = accountState(controller);
   return (
     <section style={card} aria-live="polite">
@@ -48,7 +50,7 @@ export function CodexAccountCard({
       <ActionRow state={state} controller={controller} acknowledged={acknowledged}
         onLoadModels={() => { void controller.discoverModels(); }} />
       {state !== 'error' && (controller.error ?? controller.status?.error) && (
-        <div role="alert" style={errorText}>{controller.error ?? controller.status?.error}</div>
+        <div role="alert" style={errorText}>{displaySettingsError((controller.error ?? controller.status?.error)!, t)}</div>
       )}
       {state === 'signed-in' && controller.modelError && <div role="alert" style={errorText}>{controller.modelError}</div>}
     </section>
@@ -71,7 +73,7 @@ function StatusSummary({ state, controller }: {
       t('Codex CLI 正在使用 API Key'),
       t('此页面仅启用 ChatGPT 订阅；API Key 请使用 OpenAI 厂商页。'),
     ],
-    error: [t('Codex 暂时不可用'), controller.error ?? status?.error ?? t('请刷新后重试。')],
+    error: [t('Codex 暂时不可用'), controller.error ?? (status?.error ? displaySettingsError(status.error, t) : t('请刷新后重试。'))],
   };
   const [title, detail] = copy[state];
   const tone = state === 'signed-in' ? theme.success

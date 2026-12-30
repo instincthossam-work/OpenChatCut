@@ -13,6 +13,7 @@ import {
 import { VendorIcon } from './vendorIcons';
 import type { FieldCtx } from './settingsVendorPane';
 import { ON, WARN, pane } from './settingsVendorPane.styles';
+import { displaySettingsError } from './settingsError';
 
 const STATE_LABEL: Record<AccountState, string> = {
   connected: '已连接',
@@ -140,7 +141,7 @@ function AccountCard({ def, summary, onConnect }: {
       {summary.state !== 'connected' && def.loginCommand && (
         <div style={note}>{t('在终端运行')} <code style={code}>{def.loginCommand}</code> {t('完成登录')}</div>
       )}
-      {summary.error && summary.state === 'error' && <div role="alert" style={{ ...note, color: WARN }}>{summary.error}</div>}
+      {summary.error && summary.state === 'error' && <div role="alert" style={{ ...note, color: WARN }}>{displaySettingsError(summary.error, t)}</div>}
       <div>
         <button type="button" onClick={onConnect} style={summary.state === 'connected' ? ghostBtn : primaryBtn}>
           {summary.state === 'connected' ? t('管理') : summary.state === 'needs-ack' ? t('去确认') : t('连接账号')}

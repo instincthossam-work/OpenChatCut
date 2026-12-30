@@ -9,6 +9,7 @@ import {
 } from '../../agent/codex/client';
 import { applyCodexAgentStatus } from '../../agent/model-selection';
 import { t } from '../../i18n/locale';
+import { displaySettingsError } from './settingsError';
 
 const LOGIN_POLL_MS = 1_500;
 
@@ -170,7 +171,7 @@ function useCodexModels(autoDiscover: boolean) {
       const response = await fetchCodexModels();
       if (generation !== requestGeneration.current) return [];
       if (response.error) {
-        if (mounted.current) setError(t('读取模型失败：{message}', { message: response.error }));
+        if (mounted.current) setError(t('读取模型失败：{message}', { message: displaySettingsError(response.error, t) }));
         return [];
       }
       if (mounted.current) setModels(response.models);
