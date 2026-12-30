@@ -7,6 +7,7 @@ import { AUDIO_TRANSITION_ORDER, TRANSITION_LABELS, TRANSITION_ORDER, ZOOM_SHAPE
 import type { SelectedPreviewStatus } from '../../gl/previewAdapter';
 import { useT } from '../../i18n/locale';
 import { showAppToast } from '../../ui/appToast';
+import { displayTimelineError } from '../timeline/timelineError';
 import { Icon } from '../icons';
 import { SliderRow } from './InspectorKeyframeControls';
 import type { FadePatch } from './InspectorTypes';
@@ -40,7 +41,7 @@ export function IsolateVoiceControl({
         else showAppToast(t('人声隔离已应用'));
       })
       .catch((e: unknown) => {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = displayTimelineError(e instanceof Error ? e.message : String(e), t);
         setErr(msg);
         showAppToast(msg, { error: true });
       })
