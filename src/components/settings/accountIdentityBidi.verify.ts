@@ -24,7 +24,7 @@ assert.match(codex, /<span dir="ltr" title=\{account\.email\}>\{account\.email\}
 assert.match(codex, /plan: isolateLtr\(account\.planType\)/, 'the Codex plan is isolated inside the Arabic label');
 assert.match(codex, /<span dir="ltr" style=\{versionTag\}>\{t\('Codex CLI \{version\}'/, 'the Codex version tag reads left to right');
 assert.match(codex, /<code dir="ltr" tabIndex=\{0\}/, 'a Codex device code and login address read left to right');
-assert.match(codex, /role="alert" dir="auto" style=\{errorText\}>\{controller\.error/, 'a Codex runtime error follows its own language');
+assert.match(codex, /role="alert" dir="auto" style=\{errorText\}>\{displaySettingsError\(\(controller\.error/, 'a Codex runtime error follows its own language');
 
 const claude = read('ClaudeCodeAccountCard.tsx');
 assert.match(claude, /<span dir="ltr" title=\{account\.email\}>\{account\.email\}<\/span>/, 'the Claude email keeps its order');
@@ -53,8 +53,8 @@ assert.match(hub, /role="alert" dir="auto" style=\{\{ \.\.\.note, color: WARN \}
 const xai = read('XaiOauthVendorPane.tsx');
 assert.match(xai, /<span dir="ltr">\{status\.email\}<\/span>/, 'the Grok email keeps its order');
 assert.match(xai, /<span dir="ltr" style=\{code\}>npm i -g @xai-official\/grok && grok login<\/span>/, 'the Grok install command reads left to right');
-assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{status\.error\}<\/span>/, 'a Grok status error follows its own language');
-assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{actionError\}<\/span>/, 'a Grok action error follows its own language');
+assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{displaySettingsError\(status\.error, t\)\}<\/span>/, 'a Grok status error follows its own language');
+assert.match(xai, /<span dir="auto" style=\{\{ color: '#f77' \}\}>\{displaySettingsError\(actionError, t\)\}<\/span>/, 'a Grok action error follows its own language');
 
 // The expiry line stays as the locale formats it: formatUiDate already lays a
 // date out for the reading order of its own locale, so isolating it again would
