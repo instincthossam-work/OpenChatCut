@@ -45,4 +45,29 @@ for (const match of catalog.matchAll(/labelAr:\s*'((?:[^'\\]|\\.)*)'/g)) {
 }
 
 assert.deepEqual(offenders, [], `Arabic labels must use Latin digits with a spaced unit:\n${offenders.join('\n')}`);
-console.log(`numerals.verify: ${scanned.length} Arabic sources draw Latin digits only, units spaced`);
+
+// A duration carries the same promise in another shape: the Arabic interface
+// writes «4.0ث», so a Latin `s` glued to a number or a placeholder is an English
+// leak that only shows in a rendered panel. The plural forms were already
+// written that way; these were the ones that were not.
+const LATIN_SECONDS = /(?:\{[a-zA-Z]+\}|\d)s\b/;
+const leaks: string[] = [];
+for (const name of readdirSync(dictDir)) {
+  if (!name.endsWith('.ts') || /\.verify\.ts$/.test(name) || name === 'index.ts') continue;
+  const source = readFileSync(new URL(name, dictDir), 'utf8');
+  for (const match of source.matchAll(ENTRY)) {
+    const value = match[2] ?? '';
+    if (LATIN_SECONDS.test(value)) leaks.push(`src/i18n/dict/ar/${name}: Latin seconds in ${JSON.stringify(value)}`);
+  }
+}
+assert.deepEqual(leaks, [], `Arabic durations carry «ث», not a Latin s:\n${leaks.join('\n')}`);
+
+// The renderer is the other half: a panel that prints `{seconds}s` bypasses the
+// dictionary entirely, so the unit has to come from the locale formatter.
+const localeSource = readFileSync(new URL('../../locale.ts', import.meta.url), 'utf8');
+assert.match(localeSource, /export function formatLocaleDuration\(/, 'a locale duration formatter exists');
+assert.match(localeSource, /current === 'ar' \? 'ث' : 's'/, 'the formatter writes «ث» for Arabic and «s» otherwise');
+const transcript = readFileSync(new URL('../../../transcript/TranscriptPanel.tsx', import.meta.url), 'utf8');
+assert.match(transcript, /formatLocaleDuration\(c\.durationInFrames \/ fps\)/, 'the transcript prints durations in the UI language');
+assert.doesNotMatch(transcript, /\.toFixed\(1\)\}s</, 'no panel hardcodes a Latin seconds suffix');
+console.log(`numerals.verify: ${scanned.length} Arabic sources draw Latin digits only, units spaced, durations carry «ث»`);

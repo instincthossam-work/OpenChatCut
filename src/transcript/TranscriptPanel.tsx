@@ -10,6 +10,7 @@ import { analyzeSilences } from './segment';
 import { ScriptView } from './TranscriptViews';
 import { theme } from '../theme';
 import { Icon } from '../components/icons';
+import { formatLocaleDuration } from '../i18n/locale';
 import { useT } from '../i18n/locale';
 import { isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
@@ -281,7 +282,7 @@ export function TranscriptPanel({
                 <li key={c.id}>
                   <Icon name={c.kind === 'video' ? 'video' : 'volume'} size={13} />
                   <span className="cc-tx-clipname">{clipLabel(c)}</span>
-                  <span className="cc-tx-clipdur" dir="ltr">{(c.durationInFrames / fps).toFixed(1)}s</span>
+                  <span className="cc-tx-clipdur">{formatLocaleDuration(c.durationInFrames / fps)}</span>
                 </li>
               ))}
             </ul>
@@ -419,7 +420,7 @@ export function TranscriptPanel({
                         {clips.length > 1 ? `${idx + 1}. ` : ''}{clipLabel(c, 36)}
                       </span>
                       <span className="cc-tx-muted">
-                        <span dir="ltr">{(c.durationInFrames / fps).toFixed(1)}s</span>
+                        <span>{formatLocaleDuration(c.durationInFrames / fps)}</span>
                         {cWords.length ? tCount(' · {n} 词', cWords.length) : t(' · 未转写')}
                         {c.transcriptStale ? t(' · 转写已失效，仅供查看') : c.transcriptPlayOrder?.length ? t(' · 已重排语段') : ''}
                       </span>

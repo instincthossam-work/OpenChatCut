@@ -104,6 +104,11 @@ export function formatLocaleNumber(value: number): string {
   return value.toLocaleString(localeTag());
 }
 
+/** A short duration in the UI language: «4.0s» in English, «4.0ث» in Arabic. */
+export function formatLocaleDuration(seconds: number, digits = 1): string {
+  return `${seconds.toFixed(digits)}${current === 'ar' ? 'ث' : 's'}`;
+}
+
 /** Subscribe to locale switches; returns the unsubscribe function. */
 export function subscribeLocale(onChange: () => void): () => void {
   subscribers.add(onChange);
