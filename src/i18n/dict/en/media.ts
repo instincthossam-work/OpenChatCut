@@ -68,6 +68,7 @@ export default {
   '移动所选素材': 'Move selected assets',
   '移动到…': 'Move to…',
   '移动到': 'Move to',
+  '主文件夹': 'Root folder',
   '移动 {name}': 'Move {name}',
   '选择 {name}': 'Select {name}',
   '管理 {name}': 'Manage {name}',

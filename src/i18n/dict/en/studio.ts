@@ -412,6 +412,8 @@ export default {
   '在左上角显示当前场景编号，例如 2/5': 'Shows the current scene number at the top left, like 2/5',
   '品牌文字': 'Brand text',
   '开头标题': 'Hook title',
+  '例如：不是会被封的账号，而是一项会一直陪着你的技能': "It's not an account that gets banned — it's a skill that stays with you",
+  '例如：关注我们并在 WhatsApp 上联系我们': 'Follow us and message us on WhatsApp',
   '仅在第一个场景居中大字显示；留空则不显示': 'Shown large and centered on the first scene only; leave empty to hide',
   '结尾行动号召': 'Closing call to action',
   '仅在最后一个场景字幕上方大字显示；留空则不显示': 'Shown large above the captions on the last scene only; leave empty to hide',
