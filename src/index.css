@@ -324,6 +324,10 @@ button, input, select { font: inherit; }
 .cc-chat-starter-copy small { overflow:hidden; color:var(--cc-text-dim); font-size:10.5px; line-height:14px; text-overflow:ellipsis; white-space:nowrap; }
 .cc-chat-starter-arrow { color:var(--cc-text-dim); font-size:14px; transform:translateX(-3px); opacity:0; transition:opacity 160ms ease-out,transform 160ms ease-out; }
 .cc-chat-starter-list button:hover .cc-chat-starter-arrow { transform:translateX(0); opacity:1; }
+/* The starter arrow points the way the list is read: mirrored in RTL, and it
+   slides in from the reading start instead of the physical left. */
+[dir="rtl"] .cc-chat-starter-arrow { transform:translateX(3px) scaleX(-1); }
+[dir="rtl"] .cc-chat-starter-list button:hover .cc-chat-starter-arrow { transform:translateX(0) scaleX(-1); }
 .cc-creative-picker-head { display:flex; align-items:center; gap:9px; padding:6px 7px 10px; }
 .cc-creative-picker-head > span { width:30px; height:30px; flex:0 0 30px; display:grid; place-items:center; border-radius:4px; background:rgba(var(--cc-accent-rgb),0.15); color:var(--cc-accent); }
 .cc-creative-picker-head > div { min-width:0; display:flex; flex-direction:column; gap:2px; }
