@@ -32,6 +32,7 @@ import {
   importAgentPathsWithGrant,
 } from '../server/local-path-import.ts';
 import { getKey, setKeys } from '../server/keystore.ts';
+import { localized } from '../server/ui-locale.ts';
 import { AGENT_PATH_IMPORT_CHANNEL } from '../shared/directory-import.ts';
 import { AGENT_LOCAL_MEDIA_CHANNEL } from '../shared/agent-local-media.ts';
 import { browseLocalMedia } from '../server/agent-local-media.ts';
@@ -149,7 +150,7 @@ function registerDesktopHandlers(trustedOrigin: string): void {
       ? requestedPath
       : app.getPath('videos');
     const options: OpenDialogOptions = {
-      title: '选择素材保存目录',
+      title: localized({ zh: '选择素材保存目录', en: 'Choose media storage folder', ar: 'اختيار مجلد تخزين الوسائط' }),
       defaultPath: requested,
       properties: ['openDirectory', 'createDirectory'],
     };
@@ -166,7 +167,7 @@ function registerDesktopHandlers(trustedOrigin: string): void {
   ipcMain.handle('openchatcut:select-export-directory', trustedDesktopHandler(trustedOrigin, async (event) => {
     const parent = BrowserWindow.fromWebContents(event.sender);
     const options: OpenDialogOptions = {
-      title: '选择导出目录',
+      title: localized({ zh: '选择导出目录', en: 'Choose export folder', ar: 'اختيار مجلد التصدير' }),
       defaultPath: app.getPath('videos'),
       properties: ['openDirectory', 'createDirectory'],
     };
@@ -175,7 +176,7 @@ function registerDesktopHandlers(trustedOrigin: string): void {
       : await dialog.showOpenDialog(options);
     if (result.canceled || !result.filePaths[0]) return null;
     const directory = await validatedDirectory(result.filePaths[0]);
-    if (!directory) throw new Error('所选导出目录不可用');
+    if (!directory) throw new Error(localized({ zh: '所选导出目录不可用', en: 'The selected export folder is unavailable', ar: 'مجلد التصدير المختار غير متاح' }));
     const grant = createExportDirectoryGrant(directory);
     activeExportDirectory = { directory, grant };
     await persistExportDirectory(exportStatePath, directory, grant.grantId);
@@ -186,11 +187,11 @@ function registerDesktopHandlers(trustedOrigin: string): void {
     suggestedFilename: unknown,
   ) => {
     if (!validDesktopExportFilename(suggestedFilename)) {
-      throw new Error('invalid export filename');
+      throw new Error(localized({ zh: '导出文件名无效', en: 'Invalid export filename', ar: 'اسم ملف التصدير غير صالح' }));
     }
     const parent = BrowserWindow.fromWebContents(event.sender);
     const options: SaveDialogOptions = {
-      title: '选择导出文件',
+      title: localized({ zh: '选择导出文件', en: 'Choose export file', ar: 'اختيار ملف التصدير' }),
       defaultPath: join(app.getPath('videos'), suggestedFilename),
     };
     const result = parent
@@ -198,9 +199,9 @@ function registerDesktopHandlers(trustedOrigin: string): void {
       : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return null;
     const filename = basename(result.filePath);
-    if (!validDesktopExportFilename(filename)) throw new Error('导出文件名无效');
+    if (!validDesktopExportFilename(filename)) throw new Error(localized({ zh: '导出文件名无效', en: 'Invalid export filename', ar: 'اسم ملف التصدير غير صالح' }));
     const directory = await validatedDirectory(dirname(result.filePath));
-    if (!directory) throw new Error('所选导出目录不可用');
+    if (!directory) throw new Error(localized({ zh: '所选导出目录不可用', en: 'The selected export folder is unavailable', ar: 'مجلد التصدير المختار غير متاح' }));
     const grant = createExportDirectoryGrant(directory);
     activeExportDirectory = { directory, grant };
     await persistExportDirectory(exportStatePath, directory, grant.grantId);
@@ -241,7 +242,7 @@ function registerDesktopHandlers(trustedOrigin: string): void {
       minWidth: 300,
       minHeight: 220,
       backgroundColor: '#16161a',
-      title: '文字稿',
+      title: localized({ zh: '文字稿', en: 'Transcript', ar: 'النص المفرّغ' }),
       show: false,
       webPreferences: {
         preload: PRELOAD_PATH,
@@ -378,7 +379,7 @@ async function boot(): Promise<void> {
       chooseRoot: async (requestedPath) => {
         const parent = BrowserWindow.fromWebContents(event.sender);
         const options: OpenDialogOptions = {
-          title: '选择允许 Agent 访问的素材文件夹',
+          title: localized({ zh: '选择允许 Agent 访问的素材文件夹', en: 'Choose a media folder the Agent may access', ar: 'اختيار مجلد وسائط يُسمح للوكيل بالوصول إليه' }),
           defaultPath: agentImportPickerDefaultPath(requestedPath),
           properties: ['openDirectory'],
         };
@@ -474,7 +475,7 @@ if (hasSingleInstanceLock) {
       // A packaged double-click has no console: without this the process just
       // disappears and the user has nothing to report (issue #140).
       try {
-        dialog.showErrorBox('OpenChatCut 启动失败 / failed to start', detail);
+        dialog.showErrorBox(localized({ zh: 'OpenChatCut 启动失败', en: 'OpenChatCut failed to start', ar: 'فشل بدء OpenChatCut' }), detail);
       } catch {
         // A dialog is best effort; the exit below still has to happen.
       }

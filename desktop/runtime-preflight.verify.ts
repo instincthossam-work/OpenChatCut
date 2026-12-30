@@ -48,7 +48,7 @@ assert.equal(withoutBrowser.length, 1);
 assert.equal(runtimeAssetFailure(withoutBrowser), null, 'an optional asset never blocks the launch');
 assert.match(
   describeMissingRuntimeAssets(withoutBrowser),
-  /可选 \/ optional/,
+  /可选 \/ optional \/ اختياري/,
   'the report marks which entries are optional',
 );
 
@@ -63,5 +63,12 @@ for (const path of [join(resourcesPath, 'dist', 'index.html'), join(resourcesPat
 assert.match(failure, /杀毒软件/, 'the message names the usual cause in Chinese');
 assert.match(failure, /antivirus/, 'and in English');
 assert.match(failure, /Reinstall OpenChatCut/, 'and tells the user what to do');
+assert.match(failure, /مكافحة الفيروسات/, 'and names the usual cause in Arabic');
+assert.match(failure, /أعد تثبيت OpenChatCut/, 'and tells the Arabic user what to do');
+assert.match(failure, /ينقصه 3 ملف مدمج/, 'and counts the missing files in Arabic');
+assert.ok(
+  windows.every((check) => /[\u0600-\u06FF]/.test(check.label)),
+  'every asset label carries an Arabic name for the failure dialog',
+);
 
 console.log('runtime-preflight.verify: a packaged install that lost bundled files names them instead of exiting silently');
