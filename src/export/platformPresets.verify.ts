@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { MAX_VIDEO_BITRATE_MBPS, MIN_VIDEO_BITRATE_MBPS } from './bitrate';
+import { EXPORT_FPS_OPTIONS, EXPORT_RESOLUTIONS } from './mediaSettings';
+import {
+  PLATFORM_PRESETS,
+  applyPlatformPreset,
+  assessPlatformPreset,
+  platformPresetById,
+} from './platformPresets';
+
+// Catalog integrity: unique ids, sane delivery sizes, knobs the export
+// pipeline actually accepts (fps/resolution options, bitrate clamp range).
+assert.equal(new Set(PLATFORM_PRESETS.map((preset) => preset.id)).size, PLATFORM_PRESETS.length,
+  'platform preset ids are unique');
+for (const preset of PLATFORM_PRESETS) {
+  assert.ok(preset.width > 0 && preset.height > 0 && preset.width % 2 === 0 && preset.height % 2 === 0,
+    `${preset.id} target size is even and positive`);
+  assert.ok((EXPORT_FPS_OPTIONS as readonly number[]).includes(preset.fps),
+    `${preset.id} fps is an export option`);
+  assert.ok(preset.resolution in EXPORT_RESOLUTIONS, `${preset.id} resolution is an export option`);
+  assert.ok(preset.bitrateMbps >= MIN_VIDEO_BITRATE_MBPS && preset.bitrateMbps <= MAX_VIDEO_BITRATE_MBPS,
+    `${preset.id} bitrate is inside the export clamp`);
+  assert.ok(preset.safeArea.bottom > 0 && preset.safeArea.bottom < 0.5
+    && preset.safeArea.right >= 0 && preset.safeArea.right < 0.5,
+  `${preset.id} safe-area insets are fractions of the frame`);
+  // The resolution knob scales the shorter canvas side, so it must land on
+  // the preset's shorter side for a matching canvas.
+  assert.equal(EXPORT_RESOLUTIONS[preset.resolution], Math.min(preset.width, preset.height),
+    `${preset.id} resolution lands on its target size`);
+}
+
+const shorts = platformPresetById('youtube-shorts')!;
+assert.deepEqual([shorts.width, shorts.height, shorts.ratio], [1080, 1920, '9:16']);
+assert.equal(platformPresetById('custom'), null, 'custom is not a preset');
+assert.equal(platformPresetById('nope'), null, 'unknown id resolves to null');
+
+// One click applies the full settings patch.
+assert.deepEqual(applyPlatformPreset(shorts), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 16,
+});
+
+// Matching canvas, in-range duration: no advisories.
+assert.deepEqual(assessPlatformPreset(shorts, { width: 1080, height: 1920, durationSeconds: 45 }), []);
+
+// Negative: a 16:9 canvas must be flagged, never silently "converted".
+const mismatch = assessPlatformPreset(shorts, { width: 1920, height: 1080, durationSeconds: 45 });
+assert.deepEqual(mismatch.map((issue) => issue.code), ['aspect_mismatch']);
+assert.equal(mismatch[0]!.params.ratio, '9:16');
+assert.equal(mismatch[0]!.params.canvas, '1920×1080');
+
+// Negative: over the recommended short-form ceiling.
+assert.deepEqual(
+  assessPlatformPreset(shorts, { width: 1080, height: 1920, durationSeconds: 240 })
+    .map((issue) => issue.code),
+  ['duration_over_recommended'],
+);
+
+// Matching ratio but a small canvas: upscale advisory, no aspect error.
+assert.deepEqual(
+  assessPlatformPreset(shorts, { width: 540, height: 960, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['canvas_below_target'],
+);
+
+// 4:5 feed and 16:9 YouTube presets match their own canvases only.
+const feed = platformPresetById('facebook-feed')!;
+assert.deepEqual(assessPlatformPreset(feed, { width: 1080, height: 1350, durationSeconds: 900 }), []);
+assert.deepEqual(
+  assessPlatformPreset(feed, { width: 1080, height: 1920 }).map((issue) => issue.code),
+  ['aspect_mismatch'],
+);
+const youtube = platformPresetById('youtube')!;
+assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, durationSeconds: 3600 }), []);
+
+// Degenerate canvas input never throws and never invents issues.
+assert.deepEqual(assessPlatformPreset(shorts, { width: 0, height: 0 }), []);
+assert.deepEqual(assessPlatformPreset(shorts, { width: Number.NaN, height: 1920 }), []);
+
+// Wiring guard: the export dialog must actually offer and apply the presets,
+// and every user-facing key must exist in both EN and AR dictionaries.
+const dialog = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
+for (const token of ['PLATFORM_PRESETS', 'applyPlatformPreset', 'assessPlatformPreset', "t('发布平台预设')"]) {
+  assert.ok(dialog.includes(token), `ExportDialogTabs wires ${token}`);
+}
+const enDict = readFileSync(new URL('../i18n/dict/en/exportPanel.ts', import.meta.url), 'utf8');
+const arDict = readFileSync(new URL('../i18n/dict/ar/exportPanel.ts', import.meta.url), 'utf8');
+const keys = [
+  '发布平台预设', '自定义（手动）',
+  ...PLATFORM_PRESETS.map((preset) => preset.label),
+  ...assessPlatformPreset(shorts, { width: 1920, height: 1080, durationSeconds: 999 })
+    .map((issue) => issue.messageKey),
+  assessPlatformPreset(shorts, { width: 540, height: 960 })[0]!.messageKey,
+  '目标 {width}×{height}（{ratio}）· {fps} fps · {mbps} Mbps',
+  '字幕安全区：避开底部 {bottom}% 与右侧 {right}% 的平台按钮区。',
+];
+for (const key of keys) {
+  assert.ok(enDict.includes(`'${key}'`), `EN dict has platform preset key: ${key}`);
+  assert.ok(arDict.includes(`'${key}'`), `AR dict has platform preset key: ${key}`);
+}
+
+console.log(`platformPresets.verify OK (${PLATFORM_PRESETS.length} presets)`);

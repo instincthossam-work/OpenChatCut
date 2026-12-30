@@ -29,6 +29,12 @@ import {
   type JianYingDraftStore,
 } from './jianyingDraftPreference';
 import { useState } from 'react';
+import {
+  PLATFORM_PRESETS,
+  applyPlatformPreset,
+  assessPlatformPreset,
+  platformPresetById,
+} from './platformPresets';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -42,15 +48,64 @@ const clampBitrate = (value: number): number => Math.max(
 
 interface VideoSettingsProps {
   video: ExportVideoSettings;
+  canvas: { width: number; height: number; durationSeconds: number };
   busy: boolean;
   qualityMode: 'balanced' | 'master';
   setQualityMode: (mode: 'balanced' | 'master') => void;
 }
 
-function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: VideoSettingsProps) {
   const t = useT();
+  const [presetId, setPresetId] = useState('custom');
+  const preset = platformPresetById(presetId);
+  const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
+  const choosePreset = (id: string) => {
+    setPresetId(id);
+    const next = platformPresetById(id);
+    if (!next) return;
+    const settings = applyPlatformPreset(next);
+    video.setCodec(settings.codec);
+    video.setResolution(settings.resolution);
+    video.setFps(settings.fps);
+    video.setBitrateMode(settings.bitrateMode);
+    video.setCustomBitrateMbps(settings.customBitrateMbps);
+  };
+  // Any manual tweak after picking a preset means the settings are custom again.
+  const manual = <T,>(apply: (value: T) => void) => (value: T) => {
+    setPresetId('custom');
+    apply(value);
+  };
   return (
     <>
+      <Row label={t('发布平台预设')}>
+        <select
+          className="cc-export-select"
+          value={presetId}
+          onChange={(event) => choosePreset(event.target.value)}
+          disabled={busy}
+        >
+          <option value="custom">{t('自定义（手动）')}</option>
+          {PLATFORM_PRESETS.map((entry) => (
+            <option key={entry.id} value={entry.id}>{t(entry.label)}</option>
+          ))}
+        </select>
+      </Row>
+      {preset && (
+        <p className="cc-export-footnote">
+          {t('目标 {width}×{height}（{ratio}）· {fps} fps · {mbps} Mbps', {
+            width: preset.width, height: preset.height, ratio: preset.ratio,
+            fps: preset.fps, mbps: preset.bitrateMbps,
+          })}
+          {' · '}
+          {t('字幕安全区：避开底部 {bottom}% 与右侧 {right}% 的平台按钮区。', {
+            bottom: Math.round(preset.safeArea.bottom * 100),
+            right: Math.round(preset.safeArea.right * 100),
+          })}
+        </p>
+      )}
+      {presetIssues.map((issue) => (
+        <p key={issue.code} className="cc-export-error" role="alert">{t(issue.messageKey, issue.params)}</p>
+      ))}
       <Row label={t('画质策略')}>
         <Segmented
           options={[
@@ -58,7 +113,7 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
             { value: 'master', label: t('画质优先') },
           ]}
           value={qualityMode}
-          onChange={setQualityMode}
+          onChange={manual(setQualityMode)}
         />
       </Row>
       <p className="cc-export-footnote">
@@ -70,7 +125,7 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
         <select
           className="cc-export-select"
           value={video.codec}
-          onChange={(event) => video.setCodec(event.target.value as 'h264' | 'vp8' | 'prores')}
+          onChange={(event) => manual(video.setCodec)(event.target.value as 'h264' | 'vp8' | 'prores')}
           disabled={busy}
         >
           <option value="h264">MP4 (H.264)</option>
@@ -84,10 +139,10 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
         </p>
       )}
       <Row label={t('分辨率')}>
-        <Segmented options={EXPORT_RESOLUTION_OPTIONS.map((value) => ({ value, label: resolutionLabel(value) }))} value={video.resolution} onChange={video.setResolution} />
+        <Segmented options={EXPORT_RESOLUTION_OPTIONS.map((value) => ({ value, label: resolutionLabel(value) }))} value={video.resolution} onChange={manual(video.setResolution)} />
       </Row>
       <Row label={t('帧率')}>
-        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: isolateLtr(`${value} fps`) }))} value={video.fps} onChange={video.setFps} />
+        <Segmented options={EXPORT_FPS.map((value) => ({ value, label: isolateLtr(`${value} fps`) }))} value={video.fps} onChange={manual(video.setFps)} />
       </Row>
       {video.codec !== 'prores' && (
         <Row label={t('码率')}>
@@ -96,8 +151,8 @@ function VideoSettings({ video, busy, qualityMode, setQualityMode }: VideoSettin
             customMbps={video.customBitrateMbps}
             resolvedBps={video.resolvedBitrate}
             disabled={busy}
-            onModeChange={video.setBitrateMode}
-            onCustomMbpsChange={(value) => video.setCustomBitrateMbps(clampBitrate(value))}
+            onModeChange={manual(video.setBitrateMode)}
+            onCustomMbpsChange={(value) => manual(video.setCustomBitrateMbps)(clampBitrate(value))}
           />
         </Row>
       )}
@@ -128,12 +183,19 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
   );
 }
 
-interface VideoTabProps extends VideoSettingsProps, QaSettingsProps {}
+interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle }: VideoTabProps) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state }: VideoTabProps & { state: TimelineState }) {
+  const durationSeconds = state.items.reduce(
+    (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
+  ) / Math.max(1, state.fps);
   return (
     <>
-      <VideoSettings video={video} busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode} />
+      <VideoSettings
+        video={video}
+        canvas={{ width: state.width, height: state.height, durationSeconds }}
+        busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
+      />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>
   );

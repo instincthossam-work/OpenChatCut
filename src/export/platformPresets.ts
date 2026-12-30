@@ -1,0 +1,164 @@
+import type { VideoBitrateMode } from './bitrate';
+import type { ExportResolution } from './mediaSettings';
+
+/**
+ * One-click publishing presets for the export dialog.
+ *
+ * A preset only drives the existing export knobs (codec / resolution / fps /
+ * bitrate). It deliberately does NOT resize or re-ratio the canvas: the export
+ * pipeline scales the timeline canvas preserving its aspect, so pretending a
+ * 16:9 timeline becomes a 9:16 Short would silently ship the wrong shape.
+ * Instead `assessPlatformPreset` surfaces the mismatch (and duration /
+ * upscale advisories) so the user fixes the timeline ratio first.
+ *
+ * Bitrates and safe-area insets are delivery recommendations, not platform
+ * guarantees; `maxDurationSeconds` is the recommended ceiling for the
+ * short-form surface, reported as an advisory only.
+ */
+export type PlatformPresetId =
+  | 'youtube-shorts'
+  | 'instagram-reels'
+  | 'tiktok'
+  | 'facebook-reels'
+  | 'facebook-feed'
+  | 'youtube';
+
+export interface PlatformPreset {
+  id: PlatformPresetId;
+  /** i18n key (Chinese original / brand name); rendered through t(). */
+  label: string;
+  /** Target delivery size in pixels. */
+  width: number;
+  height: number;
+  /** Short ratio badge, e.g. "9:16". */
+  ratio: string;
+  resolution: ExportResolution;
+  fps: number;
+  bitrateMbps: number;
+  /** Recommended duration ceiling for the surface; null = no advisory. */
+  maxDurationSeconds: number | null;
+  /** Fraction of the frame covered by platform UI (buttons, caption text). */
+  safeArea: { bottom: number; right: number };
+}
+
+export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
+  {
+    id: 'youtube-shorts', label: 'YouTube Shorts', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 16, maxDurationSeconds: 180,
+    safeArea: { bottom: 0.18, right: 0.12 },
+  },
+  {
+    id: 'instagram-reels', label: 'Instagram Reels', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: 180,
+    safeArea: { bottom: 0.22, right: 0.14 },
+  },
+  {
+    id: 'tiktok', label: 'TikTok', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 600,
+    safeArea: { bottom: 0.2, right: 0.14 },
+  },
+  {
+    id: 'facebook-reels', label: 'Facebook Reels', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: 180,
+    safeArea: { bottom: 0.2, right: 0.12 },
+  },
+  {
+    id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',
+    resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: null,
+    safeArea: { bottom: 0.08, right: 0.04 },
+  },
+  {
+    id: 'youtube', label: 'YouTube 横屏', width: 1920, height: 1080, ratio: '16:9',
+    resolution: '1080p', fps: 30, bitrateMbps: 16, maxDurationSeconds: null,
+    safeArea: { bottom: 0.08, right: 0.04 },
+  },
+];
+
+export function platformPresetById(id: string): PlatformPreset | null {
+  return PLATFORM_PRESETS.find((preset) => preset.id === id) ?? null;
+}
+
+export interface PlatformPresetSettings {
+  codec: 'h264';
+  resolution: ExportResolution;
+  fps: number;
+  bitrateMode: VideoBitrateMode;
+  customBitrateMbps: number;
+}
+
+/** The export-dialog settings a preset applies, in one click. */
+export function applyPlatformPreset(preset: PlatformPreset): PlatformPresetSettings {
+  return {
+    codec: 'h264',
+    resolution: preset.resolution,
+    fps: preset.fps,
+    bitrateMode: 'custom',
+    customBitrateMbps: preset.bitrateMbps,
+  };
+}
+
+export type PlatformPresetIssueCode =
+  | 'aspect_mismatch'
+  | 'canvas_below_target'
+  | 'duration_over_recommended';
+
+export interface PlatformPresetIssue {
+  code: PlatformPresetIssueCode;
+  /** i18n key for the user-facing message; params fill its placeholders. */
+  messageKey: string;
+  params: Record<string, string | number>;
+}
+
+export interface PlatformPresetCanvas {
+  width: number;
+  height: number;
+  durationSeconds?: number;
+}
+
+const ASPECT_TOLERANCE = 0.01;
+
+/**
+ * Preflight a canvas against a preset. Aspect mismatch is the important one:
+ * export preserves canvas aspect, so a mismatched timeline will not become
+ * the platform shape no matter which preset is picked.
+ */
+export function assessPlatformPreset(
+  preset: PlatformPreset,
+  canvas: PlatformPresetCanvas,
+): PlatformPresetIssue[] {
+  const issues: PlatformPresetIssue[] = [];
+  const width = Number(canvas.width);
+  const height = Number(canvas.height);
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return issues;
+  }
+  const targetRatio = preset.width / preset.height;
+  const canvasRatio = width / height;
+  const aspectMatches = Math.abs(canvasRatio - targetRatio) / targetRatio <= ASPECT_TOLERANCE;
+  if (!aspectMatches) {
+    issues.push({
+      code: 'aspect_mismatch',
+      messageKey: '当前画布为 {canvas}，与该平台的 {ratio} 不一致；导出会保持画布比例，请先把时间线比例改成 {ratio}。',
+      params: { canvas: `${Math.round(width)}×${Math.round(height)}`, ratio: preset.ratio },
+    });
+  } else if (Math.min(width, height) < Math.min(preset.width, preset.height) * 0.99) {
+    issues.push({
+      code: 'canvas_below_target',
+      messageKey: '画布小于 {width}×{height}，导出会放大到该尺寸，清晰度不会因此提升。',
+      params: { width: preset.width, height: preset.height },
+    });
+  }
+  const duration = Number(canvas.durationSeconds);
+  if (
+    preset.maxDurationSeconds !== null
+    && Number.isFinite(duration)
+    && duration > preset.maxDurationSeconds
+  ) {
+    issues.push({
+      code: 'duration_over_recommended',
+      messageKey: '时长 {duration} 秒，超过该平台短视频的推荐上限 {max} 秒。',
+      params: { duration: Math.round(duration), max: preset.maxDurationSeconds },
+    });
+  }
+  return issues;
+}
