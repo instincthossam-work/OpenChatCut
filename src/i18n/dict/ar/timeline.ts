@@ -266,7 +266,7 @@ export default {
   '删除转场': 'إزالة الانتقال',
   // ── Timeline/library/media error display (timelineError.ts) ──
   '时间线操作失败，请重试': 'فشل إجراء الخط الزمني، حاول مرة أخرى',
-  'src must be /media/uploads/<safe-name>': 'مسار المصدر غير صالح (يجب أن يكون داخل /media/uploads/)',
+  'src must be /media/uploads/<safe-name>': 'مسار المصدر غير صالح (يجب أن يكون داخل ⁦/media/uploads/⁩)',
   'media not found: {name}': 'لم يتم العثور على الوسائط: {name}',
   'isolate-voice failed': 'فشل عزل الصوت البشري',
   'isolate-voice HTTP {status}': 'فشل عزل الصوت البشري (HTTP {status})',
@@ -288,7 +288,7 @@ export default {
   'presigned upload returned no destination path': 'لم يُرجع الرفع الموقّع مسار وجهة',
   'uploaded media identity is unavailable': 'هوية الوسائط المرفوعة غير متاحة',
   'auto grade analysis failed ({status})': 'فشل تحليل التصحيح اللوني التلقائي ({status})',
-  'auto grade requires a local /media/uploads source': 'يتطلب التصحيح اللوني التلقائي مصدرًا محليًا داخل /media/uploads',
+  'auto grade requires a local /media/uploads source': 'يتطلب التصحيح اللوني التلقائي مصدرًا محليًا داخل ⁦/media/uploads⁩',
   'media file not found': 'لم يتم العثور على ملف الوسائط',
   'media has no video stream': 'لا يحتوي ملف الوسائط على مسار فيديو',
   'ffmpeg signalstats returned no samples': 'لم يُرجع ffmpeg أي عيّنات لتحليل الألوان',
