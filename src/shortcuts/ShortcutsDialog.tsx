@@ -91,7 +91,7 @@ export function ShortcutsDialog({ onClose }: ShortcutsDialogProps) {
           {customizedCount() > 0 && (
             <button type="button" title={armedResetAll ? t('确认全部重置') : t('全部重置')}
               onClick={() => { const next = nextResetAllConfirm(armedResetAll); setArmedResetAll(next.armed); if (next.shouldReset) { setCapturingId(null); setPending(null); resetAllBindings(); } }}
-              style={{ fontSize: 11, color: armedResetAll ? '#e5484d' : theme.accent, background: 'none', border: `0.5px solid ${armedResetAll ? '#e5484d' : theme.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+              style={{ fontSize: 11, color: armedResetAll ? theme.danger : theme.accent, background: 'none', border: `0.5px solid ${armedResetAll ? theme.danger : theme.border}`, borderRadius: 6, padding: '3px 8px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
               {armedResetAll ? t('确认全部重置') : t('全部重置')}
             </button>
           )}
