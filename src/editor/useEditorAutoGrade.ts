@@ -3,6 +3,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { analyzeAutoGrade, type AutoGradeResponse } from '../color/autoGrade';
 import type { t as translate } from '../i18n/locale';
 import { showAppToast } from '../ui/appToast';
+import { displayTimelineError } from '../components/timeline/timelineError';
 import { sourceWindowForTimelineRange } from './sourceLimit';
 import type { EditorCommands } from './store';
 import type { TimelineItem, TimelineState } from './types';
@@ -122,7 +123,7 @@ function useAnalyzeSelectedColor(
         : t('自动校色预览已生成，可确认应用或取消'));
     } catch (error) {
       showAppToast(t('自动校色分析失败：{error}', {
-        error: error instanceof Error ? error.message : String(error),
+        error: displayTimelineError(error instanceof Error ? error.message : String(error), t),
       }), { error: true });
     } finally {
       if (requestRef.current === requestId) setBusy(false);
