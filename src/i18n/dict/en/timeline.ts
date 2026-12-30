@@ -317,4 +317,10 @@ export default {
   'import-srt: {detail}': 'import-srt: {detail}',
   'invalid editor bridge credential': 'Invalid editor bridge credential',
   'editor bridge writes require JSON': 'Editor bridge writes require JSON',
+  '请重试': 'Please try again',
+  '编辑器加载失败，请重新加载或返回工程列表。': 'The editor failed to load. Reload or go back to the project list.',
+  '编辑器模块加载失败，请重新加载。': 'An editor module failed to load. Please reload.',
+  '运动跟踪失败，请重试。': 'Motion tracking failed. Please try again.',
+  '模板编译错误': 'Template compile error',
+  '时间线准备失败，请重试。': 'The timeline could not be prepared. Please try again.',
 } as Record<string, string>;
