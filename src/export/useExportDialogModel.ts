@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch, type SetStateAction } from 'react';
 import type { CaptionsData } from '../captions/types';
 import type { IconName } from '../components/icons';
 import {
@@ -37,6 +37,8 @@ import {
 } from '../media/qualityPolicy';
 import type { ExportDestination } from './exportDestination';
 import { exportMediaExtension } from './exportMediaExtension';
+import { applyPlatformPreset, platformPresetById } from './platformPresets';
+import { loadPlatformSelection } from './platformSelection';
 import type { ExportEngineInfo, ExportEngineReason } from './exportWorkflowTypes';
 import {
   effectiveIncludeMg,
@@ -140,13 +142,36 @@ export interface ExportDialogModel {
 }
 
 function useVideoSettings(state: TimelineState, qualityMode: QualityMode): ExportVideoSettings {
-  const [codec, setCodec] = useState<ExportVideoCodec>('h264');
-  const [resolution, setResolution] = useState<ExportResolution>(() => exportResolutionForCanvas(state, qualityMode));
-  const [fps, setFps] = useState(() => nearestExportFps(state.fps));
-  const [bitrateMode, setBitrateMode] = useState<VideoBitrateMode>(() => defaultBitrateModeForQuality(qualityMode));
-  const [customBitrateMbps, setCustomBitrateMbps] = useState(DEFAULT_CUSTOM_BITRATE_MBPS);
-  // Re-apply quality defaults when the user toggles balanced ↔ master.
+  // A persisted platform selection (shared with the preview safe-zone picker)
+  // seeds the settings so the preset label in the dialog matches reality from
+  // the first render; 'generic' keeps the quality/canvas defaults below.
+  const [initialPreset] = useState(() => {
+    const preset = platformPresetById(loadPlatformSelection());
+    return preset ? applyPlatformPreset(preset) : null;
+  });
+  const [codec, setCodec] = useState<ExportVideoCodec>(initialPreset?.codec ?? 'h264');
+  const [resolution, setResolution] = useState<ExportResolution>(
+    () => initialPreset?.resolution ?? exportResolutionForCanvas(state, qualityMode),
+  );
+  const [fps, setFps] = useState(() => initialPreset?.fps ?? nearestExportFps(state.fps));
+  const [bitrateMode, setBitrateMode] = useState<VideoBitrateMode>(
+    () => initialPreset?.bitrateMode ?? defaultBitrateModeForQuality(qualityMode),
+  );
+  const [customBitrateMbps, setCustomBitrateMbps] = useState(
+    initialPreset?.customBitrateMbps ?? DEFAULT_CUSTOM_BITRATE_MBPS,
+  );
+  // Re-apply quality defaults when the user toggles balanced ↔ master (or the
+  // canvas size changes). The mount run is skipped by comparing against the
+  // previous values: the initial state already holds those defaults — or the
+  // persisted platform preset, which a mount-time reset would clobber. The
+  // comparison (not a first-run flag) also survives StrictMode's double
+  // effect invocation in development.
+  const qualityDefaultsFor = useRef({ qualityMode, width: state.width, height: state.height });
   useEffect(() => {
+    const previous = qualityDefaultsFor.current;
+    if (previous.qualityMode === qualityMode
+      && previous.width === state.width && previous.height === state.height) return;
+    qualityDefaultsFor.current = { qualityMode, width: state.width, height: state.height };
     setResolution(exportResolutionForCanvas({ width: state.width, height: state.height }, qualityMode));
     setBitrateMode(defaultBitrateModeForQuality(qualityMode));
     // Master quality keeps ProRes available but does not force it (file size).

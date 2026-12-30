@@ -35,6 +35,11 @@ import {
   assessPlatformPreset,
   platformPresetById,
 } from './platformPresets';
+import {
+  GENERIC_PLATFORM_SELECTION,
+  loadPlatformSelection,
+  savePlatformSelection,
+} from './platformSelection';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -56,12 +61,20 @@ interface VideoSettingsProps {
 
 function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: VideoSettingsProps) {
   const t = useT();
-  const [presetId, setPresetId] = useState('custom');
+  // Shared platform selection with the preview safe-zone picker: storage holds
+  // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
+  // The dialog remounts on every open, so the persisted choice (whose settings
+  // useExportDialogModel already seeded) is what shows here.
+  const [presetId, setPresetId] = useState<string>(() => {
+    const selection = loadPlatformSelection();
+    return selection === GENERIC_PLATFORM_SELECTION ? 'custom' : selection;
+  });
   const preset = platformPresetById(presetId);
   const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
   const choosePreset = (id: string) => {
     setPresetId(id);
     const next = platformPresetById(id);
+    savePlatformSelection(next ? next.id : GENERIC_PLATFORM_SELECTION);
     if (!next) return;
     const settings = applyPlatformPreset(next);
     video.setCodec(settings.codec);
@@ -70,9 +83,13 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: Vid
     video.setBitrateMode(settings.bitrateMode);
     video.setCustomBitrateMbps(settings.customBitrateMbps);
   };
-  // Any manual tweak after picking a preset means the settings are custom again.
+  // Any manual tweak after picking a preset means the settings are custom
+  // again — everywhere: the shared selection returns to generic, so the
+  // preview safe zone clears too and reopening this dialog does not silently
+  // re-apply the preset over the manual tweak.
   const manual = <T,>(apply: (value: T) => void) => (value: T) => {
     setPresetId('custom');
+    savePlatformSelection(GENERIC_PLATFORM_SELECTION);
     apply(value);
   };
   return (

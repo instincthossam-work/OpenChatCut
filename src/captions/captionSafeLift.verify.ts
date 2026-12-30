@@ -150,7 +150,12 @@ assert.deepEqual(
 // per-track updateCaptions path (undoable), never a side channel.
 const panel = readFileSync(new URL('../components/PreviewPanel.tsx', import.meta.url), 'utf8');
 assert.match(panel, /import \{ liftCaptionsAboveSafeArea \} from '\.\.\/captions\/captionSafeLift'/);
-assert.match(panel, /cc\.safeZonePlatform\.v1/);
+// The persisted platform choice is the shared platformSelection module's
+// (original preview key, now unified with the export preset picker).
+const selection = readFileSync(new URL('../export/platformSelection.ts', import.meta.url), 'utf8');
+assert.match(selection, /cc\.safeZonePlatform\.v1/);
+assert.match(panel, /loadPlatformSelection/);
+assert.doesNotMatch(panel, /cc\.safeZonePlatform\.v1/);
 assert.match(panel, /liftCaptionsAboveSafeArea\(captions, safePlatform\.safeArea\.bottom\)/);
 assert.match(panel, /onUpdateCaptions\(result\.patch, id\)/);
 assert.match(panel, /disabled=\{!safePlatform\}/);
