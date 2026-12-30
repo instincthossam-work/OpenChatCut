@@ -5,6 +5,7 @@ import type { AspectFit, TimelineItem, Watermark } from './types';
 import { VisualClipSurface } from './TimelineMediaLayer';
 import { fontFamilyCss } from '../fonts/googleFontCatalog';
 import { motionGraphicTime } from './motionGraphicTime';
+import { useT } from '../i18n/locale';
 
 export function SolidLayer({ item, canvasW, canvasH, borderRadius }: {
   item: TimelineItem;
@@ -154,6 +155,7 @@ export function ItemLayer({ item, canvasW, canvasH, fit, borderRadius }: {
   fit: AspectFit;
   borderRadius: number;
 }) {
+  const t = useT();
   const dw = item.width ?? 1920;
   const dh = item.height ?? 1080;
   const scale = fit === 'cover' ? Math.max(canvasW / dw, canvasH / dh) : Math.min(canvasW / dw, canvasH / dh);
@@ -173,7 +175,7 @@ export function ItemLayer({ item, canvasW, canvasH, fit, borderRadius }: {
   } catch (error) {
     return (
       <AbsoluteFill style={{ color: '#f88', fontFamily: 'monospace', fontSize: 20, padding: 40, whiteSpace: 'pre-wrap' }}>
-        {(item.name + ' — compile error:\n') + (error instanceof Error ? error.message : String(error))}
+        {(item.name + ' — ' + t('模板编译错误') + ':\n') + (error instanceof Error ? error.message : String(error))}
       </AbsoluteFill>
     );
   }
