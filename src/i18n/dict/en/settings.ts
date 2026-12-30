@@ -74,6 +74,7 @@ export default {
   '最大输入（tokens）': 'Maximum input (tokens)',
   '模型能力': 'Model capabilities',
   '最大输出（tokens）': 'Maximum output (tokens)',
+  '上下文 {context} · 输出 {output}': 'Context {context} · Output {output}',
   '工具调用': 'Tool calling',
   '图片输入': 'Image input',
   '推理能力': 'Reasoning',
