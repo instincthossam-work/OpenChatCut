@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { requestOpenSettings } from '../app/settingsRequest';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { EDGE_SETTINGS_ROUTE } from './browserDeps';
 import type { ScriptToVideoErrorCode } from './orchestrator';
 import type { ScriptToVideoStage, ScriptToVideoWarning } from './types';
@@ -89,7 +90,7 @@ export function RunOutcome({ state, onClose }: { state: ScriptToVideoRunState; o
   if (state.phase !== 'error') return null;
   const known = state.code ? ERROR_LABEL[state.code] : undefined;
   return <div className="cc-genimg-error" role="alert">
-    <span>{known ? t(known) : state.message}</span>
+    <span>{known ? t(known) : displaySurfaceError(state.message, t, '生成失败，请重试')}</span>
     {state.code === 'voice_not_acknowledged' && <div className="cc-genimg-hint">
       <button type="button" onClick={() => { onClose(); requestOpenSettings(EDGE_SETTINGS_ROUTE); }}>
         <Icon name="sliders" size={13} />{t('打开 Edge TTS 设置')}
