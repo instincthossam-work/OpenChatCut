@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 import { activeEditorState, type ProjectDoc } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
 import { keyboardPreviewNudgePlan, type PreviewNudgeDirection } from '../components/preview/previewTransform';
-import { t, formatLocaleDateTime } from '../i18n/locale';
+import { t } from '../i18n/locale';
 import { formatUiDate } from '../i18n/numberFormat';
 import { saveVersion } from '../persist/versionStore';
 import type { TimelineShortcutApi } from './timelineApi';
