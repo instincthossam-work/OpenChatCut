@@ -6,7 +6,6 @@ import type { MediaAsset, MediaFolder } from '../editor/types';
 import { isTimelineMediaAssetKind } from '../editor/mediaTypes';
 import { getLocale, useT } from '../i18n/locale';
 import { labelSeparator } from '../i18n/listJoin';
-import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { theme } from '../theme';
 import { setMediaAssetDrag } from './drag';

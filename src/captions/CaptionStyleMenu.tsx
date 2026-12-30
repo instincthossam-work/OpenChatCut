@@ -12,7 +12,6 @@ import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/typ
 import type { EditorCommands } from '../editor/store';
 import { documentDirection, useT } from '../i18n/locale';
 import { formatUiDate } from '../i18n/numberFormat';
-import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { captionsForTrack } from './captionTrack';
 import { newManualCaptions } from './manualCaptions';

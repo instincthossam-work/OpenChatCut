@@ -2,7 +2,6 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { PlayerRef } from '@remotion/player';
 import type { TimelineItem, TrackId } from '../editor/types';
 import { documentDirection, useT } from '../i18n/locale';
-import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { trackTitle, type TranscriptTrackOption } from '../transcript/trackOptions';
 import { msToFrame } from '../transcript/types';
