@@ -8,6 +8,7 @@ import { tCount } from '../i18n/count';
 import { getLocale } from '../i18n/locale';
 import { clauseSeparator } from '../i18n/listJoin';
 import type { PersistedToolFailure } from './toolFailure';
+import { displayToolError } from './toolError';
 
 const REASON_LIMIT = 160;
 
@@ -30,6 +31,7 @@ function clip(text: string): string {
 /** One line in the interface language; empty when there is nothing to report. */
 export function toolFailureNoteText(failures: readonly PersistedToolFailure[]): string {
   if (failures.length === 0) return '';
-  const details = failures.map((failure) => `${failure.name}: ${clip(failure.reason)}`).join(clauseSeparator(getLocale()));
+  const details = failures.map((failure) => `${failure.name}: ${clip(displayToolError(failure.reason, t))}`)
+    .join(clauseSeparator(getLocale()));
   return tCount('本轮有 {n} 个工具调用失败，模型已据此作答：{details}', failures.length, { details });
 }

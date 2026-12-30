@@ -4,6 +4,7 @@ import { Icon } from '../icons';
 import { useT } from '../../i18n/locale';
 import { tCount } from '../../i18n/count';
 import type { AgentRetry, DisplayMessage } from '../../agent/agent-session';
+import { displayToolError } from '../../agent/toolError';
 import { parseWidgets } from './widget-parse';
 import { WidgetCard } from './WidgetCard';
 import { Markdown } from './Markdown';
@@ -111,7 +112,7 @@ overflowWrap:anywhere breaks long tokens - long errors/summaries are wrapped in 
         <span style={{ minWidth: 0, overflowWrap: 'anywhere', lineHeight: 1.45 }}>
           <span dir="ltr" style={{ fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace', letterSpacing: 0.2 }}>{tool.name}</span>
           {summary && <span style={{ opacity: 0.8 }}> · {summary}</span>}
-          {!ok && <span style={{ color: theme.danger }}>：{String(r!.error)}</span>}
+          {!ok && <span style={{ color: theme.danger }}>：{displayToolError(String(r!.error), t)}</span>}
           {!ok && onOpenSettings && isMissingModelPacksResult(r) && (
             <button type="button" onClick={() => onOpenSettings(missingPacksSettingsRoute(r))}
               style={{ marginInlineStart: 8, border: `0.5px solid ${theme.accent}`, background: 'transparent', color: theme.accent, borderRadius: 6, padding: '2px 10px', fontSize: 12, cursor: 'pointer' }}>

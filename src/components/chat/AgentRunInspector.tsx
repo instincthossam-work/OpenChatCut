@@ -29,6 +29,8 @@ import {
   serverRunToolFailures,
 } from './serverRunInspector';
 import { toolFailureNoteText } from '../../agent/toolFailureNote';
+import { displayToolError } from '../../agent/toolError';
+import { displayApprovalSummary } from '../../agent/approval-details';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
 
@@ -248,7 +250,7 @@ function ToolOutcomeSection({ events, t }: { events: unknown; t: Translate }) {
         <span style={{ ...statusDot, background: statusColor(event.outcome?.kind === 'success' ? 'completed' : 'failed') }} />
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={rowTitle}><code style={mono}>{textValue(event.toolName) ?? t('未知工具')}</code><span>{outcomeLabel(event, t)}</span></div>
-          {detail && <div style={subtle}>{detail}</div>}
+          {detail && <div style={subtle}>{displayToolError(detail, t)}</div>}
         </div>
       </div>;
     })}
@@ -266,8 +268,9 @@ function ApprovalSection({ approvals, t }: { approvals: readonly AgentApprovalRe
   return <Section title={t('审批')} hint={t('本次运行涉及的确认/审批记录（只列前 6 条）')}>
     {approvals.length === 0 ? <div style={emptyLine}>{t('没有审批记录')}</div> : approvals.slice(0, 6).map((approval) => {
       // A server run's approval carries its tool call id as operationId; that is no detail.
-      const detail = firstText(approval.summary,
-        approval.operationId === approval.toolCallId ? undefined : approval.operationId);
+      const detail = approval.summary
+        ? displayApprovalSummary(approval.summary, t)
+        : firstText(approval.operationId === approval.toolCallId ? undefined : approval.operationId);
       return <div key={approval.approvalId} style={row}>
         <span style={{ ...statusDot, background: statusColor(approval.status === 'allowed' ? 'completed' : approval.status === 'pending' ? 'waiting_approval' : 'failed') }} />
         <div style={{ minWidth: 0, flex: 1 }}>
