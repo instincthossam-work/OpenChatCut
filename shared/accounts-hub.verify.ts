@@ -3,7 +3,7 @@
 // API-key Codex session is not a connected ChatGPT subscription.
 import assert from 'node:assert/strict';
 import {
-  ACCOUNT_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
+  ACCOUNT_DEFINITIONS, accountTitle, connectedAccountCount, deriveAccountSummaries,
   type AccountStatusInput,
 } from './accounts-hub.ts';
 
@@ -70,3 +70,17 @@ for (const def of SERVICE_DEFINITIONS) {
   if (!def.settingsRoute) assert.ok(['manual', 'paid-off'].includes(def.cost), def.id);
 }
 console.log('accounts-hub.verify: expanded catalog OK');
+
+// /api/accounts titles follow the interface language; zh keeps the i18n key,
+// ar/en match the UI dictionary, other locales fall back to English.
+{
+  const byId = (id: string) => ACCOUNT_DEFINITIONS.find((d) => d.id === id)!;
+  assert.equal(accountTitle(byId('claude'), 'zh'), 'Claude 订阅');
+  assert.equal(accountTitle(byId('claude'), 'ar'), 'اشتراك Claude');
+  assert.equal(accountTitle(byId('chatgpt'), 'ar'), 'اشتراك ChatGPT');
+  assert.equal(accountTitle(byId('google'), 'ar'), 'Google AI Pro / Ultra');
+  assert.equal(accountTitle(byId('claude'), 'en'), 'Claude subscription');
+  assert.equal(accountTitle(byId('chatgpt'), 'it'), 'ChatGPT subscription');
+  assert.equal(accountTitle(byId('chatgpt'), 'ru'), 'ChatGPT subscription');
+}
+console.log('accounts-hub.verify: localized titles OK');
