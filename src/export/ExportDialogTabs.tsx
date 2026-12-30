@@ -5,7 +5,6 @@ import { Icon } from '../components/icons';
 import { getLocale, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
 import { joinList } from '../i18n/listJoin';
-import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
