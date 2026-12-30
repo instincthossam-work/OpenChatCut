@@ -2,6 +2,7 @@ import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { connectedProjectIds, editorStatuses, registeredTools } from './broker.ts';
 import { bindingMode } from './mcp-binding.ts';
 import { MCP_CONTROL_TOOL_NAMES, MCP_CONTROL_TOOLS } from './mcp-controls.ts';
+import { localizeMcpTool } from './mcp-tool-descriptions.ts';
 import { offlineExternalToolSchemas } from './offline-tools.ts';
 import { mcpSessionStatus } from './mcp-session-status.ts';
 import {
@@ -40,7 +41,7 @@ export function fullMcpTools(session?: McpSession): Tool[] {
       },
     },
   }));
-  return [...MCP_CONTROL_TOOLS, ...editorTools];
+  return [...MCP_CONTROL_TOOLS, ...editorTools].map((tool) => localizeMcpTool(tool));
 }
 
 export function mcpTools(session?: McpSession): Tool[] {
