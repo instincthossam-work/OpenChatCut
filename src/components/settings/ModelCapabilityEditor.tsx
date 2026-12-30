@@ -10,7 +10,7 @@ import {
   type ModelCapabilities,
   type ModelCapabilityOverride,
 } from '../../../shared/model-capabilities';
-import { useT } from '../../i18n/locale';
+import { formatLocaleNumber, t, useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import { nextResetConfirm } from '../../ui/resetConfirm';
 import { displaySettingsError } from './settingsError';
@@ -29,7 +29,10 @@ type CapabilityBoolean = 'supportsTools' | 'supportsImages' | 'supportsReasoning
 function resolvedSummary(capabilities: ModelCapabilities): string {
   const context = capabilities.contextWindowTokens;
   const output = capabilities.maxOutputTokens;
-  return `Context ${context.value.toLocaleString()} · Output ${output.value.toLocaleString()}`;
+  return t('上下文 {context} · 输出 {output}', {
+    context: formatLocaleNumber(context.value),
+    output: formatLocaleNumber(output.value),
+  });
 }
 
 function parseRecords(raw: string): readonly ModelCapabilityOverride[] {
@@ -121,8 +124,8 @@ export function ModelCapabilityEditor({
           {(resolved.contextWindowTokens.estimated || resolved.maxOutputTokens.estimated) && (
             <div style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 4, color: theme.textDim, maxWidth: 420 }}>
               {t('该模型不在内置目录，以上数值为估算（上下文 {context} / 输出 {output}）。若与实际不符，点「展开」手动修改。', {
-                context: resolved.contextWindowTokens.value.toLocaleString(),
-                output: resolved.maxOutputTokens.value.toLocaleString(),
+                context: formatLocaleNumber(resolved.contextWindowTokens.value),
+                output: formatLocaleNumber(resolved.maxOutputTokens.value),
               })}
             </div>
           )}
