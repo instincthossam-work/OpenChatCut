@@ -377,7 +377,7 @@ export function MediaPoolPanel({
       <MusicModelsNotice cards={musicAnalysis} />
 
       {(currentFolder || favoritesOnly || childFolders.length > 0) && <div className="cc-media-breadcrumb">
-        <button aria-label={t('返回上级文件夹')} disabled={!currentFolder && !favoritesOnly} onClick={() => {
+        <button className="cc-media-back" aria-label={t('返回上级文件夹')} disabled={!currentFolder && !favoritesOnly} onClick={() => {
           if (favoritesOnly) setFavoritesOnly(false);
           else setCurrentFolderId(currentFolder?.parentId);
         }}>←</button>

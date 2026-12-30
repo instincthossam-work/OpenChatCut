@@ -610,6 +610,9 @@ button, input, select { font: inherit; }
  .cc-media-actions-menu button,.cc-media-menu-label { display:flex; align-items:center; gap:7px; }
 .cc-media-solid-icon { width:16px; height:16px; display:grid; place-items:center; border:0.5px solid var(--cc-border); border-radius:3px; font-size:9px; font-weight:700; }
 .cc-media-upload-pct { min-width:36px; color:var(--cc-text-dim); font-size:11px; font-variant-numeric:tabular-nums; }
+/* The pool's back arrow points at the parent folder: in RTL that is to the
+   right, so the glyph is mirrored. */
+[dir="rtl"] .cc-media-back { transform:scaleX(-1); }
 .cc-media-breadcrumb, .cc-media-selection { display:flex; align-items:center; gap:7px; min-height:30px; margin:-4px 0 10px; color:var(--cc-text-dim); font-size:11px; }
 .cc-media-breadcrumb span, .cc-media-selection span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cc-media-breadcrumb button, .cc-media-selection button, .cc-media-selection select { padding:4px 7px; border:0.5px solid var(--cc-border); border-radius:5px; background:var(--cc-panel-alt); color:var(--cc-text-muted); cursor:pointer; font-size:10px; }
