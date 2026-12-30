@@ -5,6 +5,7 @@ import { theme, themeAlpha } from '../theme';
 import { useT } from '../i18n/locale';
 import { Icon } from '../components/icons';
 import { scanUnreferenced, deleteUploadFile, nextCleanupDeleteConfirm, type UploadFileInfo } from '../persist/mediaCleanup';
+import { displayTimelineError } from '../components/timeline/timelineError';
 
 interface MediaCleanupDialogProps {
   onClose: () => void;
@@ -49,7 +50,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
       if (scan.orphanDocsPurged > 0) setNote(t('已顺手清掉 {n} 份孤儿工程文档(测试残留)', { n: scan.orphanDocsPurged }));
     } catch (err) {
       setFiles([]);
-      setNote(t('扫描失败:{msg}', { msg: err instanceof Error ? err.message : String(err) }));
+      setNote(t('扫描失败:{msg}', { msg: displayTimelineError(err instanceof Error ? err.message : String(err), t) }));
     }
   }, [t]);
   useEffect(() => { void rescan(); }, [rescan]);

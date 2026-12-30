@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MediaAsset } from '../editor/types';
 import { useT } from '../i18n/locale';
 import { exportMediaAsset } from './assetExport';
+import { displayTimelineError } from '../components/timeline/timelineError';
 
 interface AssetExportButtonProps {
   asset: MediaAsset;
@@ -21,7 +22,7 @@ export function AssetExportButton({ asset, fps, onError, onComplete }: AssetExpo
       await exportMediaAsset(asset, fps);
       onComplete?.();
     } catch (error) {
-      onError(t('素材导出失败：{message}', { message: error instanceof Error ? error.message : String(error) }));
+      onError(t('素材导出失败：{message}', { message: displayTimelineError(error instanceof Error ? error.message : String(error), t) }));
     } finally {
       setBusy(false);
     }
