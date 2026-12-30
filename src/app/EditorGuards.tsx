@@ -1,5 +1,6 @@
 import { Component, type CSSProperties, type ErrorInfo, type ReactNode } from 'react';
 import { theme } from '../theme';
+import { displaySurfaceError } from '../i18n/surfaceError';
 
 type Translate = (zh: string, params?: Record<string, string | number>) => string;
 
@@ -99,7 +100,7 @@ export class EditorErrorBoundary extends Component<EditorErrorBoundaryProps, Edi
           </>
         )}
       >
-        <span style={{ ...BODY_TEXT, wordBreak: 'break-word' }}>{error.message}</span>
+        <span style={{ ...BODY_TEXT, wordBreak: 'break-word' }}>{displaySurfaceError(error.message, translate, '编辑器加载失败，请重新加载或返回工程列表。')}</span>
       </GuardScreen>
     );
   }
