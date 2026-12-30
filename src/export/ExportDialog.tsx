@@ -12,9 +12,11 @@ interface ExportDialogProps {
   projectName: string;
   exportJobs: ExportJobStore;
   onClose: () => void;
+  /** Current preview frame, for the cover download. */
+  getPlayhead?: () => number;
 }
 
-export function ExportDialog({ state, project, projectId, projectName, exportJobs, onClose }: ExportDialogProps) {
+export function ExportDialog({ state, project, projectId, projectName, exportJobs, onClose, getPlayhead }: ExportDialogProps) {
   const model = useExportDialogModel({ state, project, projectId, projectName, exportJobs, onClose });
   const selectTab = (tab: ExportTab) => {
     model.setTab(tab);
@@ -23,7 +25,7 @@ export function ExportDialog({ state, project, projectId, projectName, exportJob
   return (
     <ExportDialogShell base={model.base} state={state} onClose={onClose}>
       <ExportSidebar tab={model.tab} busy={!!model.workflow.busy} onTabChange={selectTab} />
-      <ExportDialogMain state={state} project={project} model={model} />
+      <ExportDialogMain state={state} project={project} model={model} getPlayhead={getPlayhead} />
     </ExportDialogShell>
   );
 }

@@ -95,7 +95,7 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   );
 }
 
-export function ExportDialogMain({ state, project, model }: { state: TimelineState; project: ProjectDoc; model: ExportDialogModel }) {
+export function ExportDialogMain({ state, project, model, getPlayhead }: { state: TimelineState; project: ProjectDoc; model: ExportDialogModel; getPlayhead?: () => number }) {
   const { workflow } = model;
   return (
     <main className="cc-export-main">
@@ -108,7 +108,7 @@ export function ExportDialogMain({ state, project, model }: { state: TimelineSta
           qualityMode={model.qualityMode} setQualityMode={model.setQualityMode}
           onToggle={workflow.toggleAutoQa} nleFormat={model.nleFormat}
           setNleFormat={model.setNleFormat} includeMg={model.includeMg}
-          setIncludeMg={model.setIncludeMg} mgCount={model.mgItems.length} base={model.base}
+          setIncludeMg={model.setIncludeMg} mgCount={model.mgItems.length} base={model.base} getPlayhead={getPlayhead}
         />
         <StructuredExportFailure model={model} />
       </div>

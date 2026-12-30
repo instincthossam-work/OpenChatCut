@@ -37,6 +37,8 @@ import {
   loadPlatformSelection,
   savePlatformSelection,
 } from './platformSelection';
+import { platformCoverPlan } from './platformCover';
+import { downloadPlatformCover } from './platformCoverDownload';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -54,9 +56,14 @@ interface VideoSettingsProps {
   busy: boolean;
   qualityMode: 'balanced' | 'master';
   setQualityMode: (mode: 'balanced' | 'master') => void;
+  /** Cover download inputs: plain export base, timeline, current frame. */
+  base: string;
+  state: TimelineState;
+  project: ProjectDoc;
+  getPlayhead?: () => number;
 }
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, getPlayhead }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -89,6 +96,26 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: Vid
     savePlatformSelection(GENERIC_PLATFORM_SELECTION);
     apply(value);
   };
+  // Cover image: the current preview frame at the selected platform's
+  // size (canvas size when generic), named next to the video export.
+  const coverPlan = platformCoverPlan(base, presetId, canvas);
+  const [coverBusy, setCoverBusy] = useState(false);
+  const [coverError, setCoverError] = useState('');
+  const downloadCover = async () => {
+    setCoverBusy(true);
+    setCoverError('');
+    try {
+      await downloadPlatformCover({
+        state, project, base, selection: presetId, frame: getPlayhead?.() ?? 0,
+      });
+    } catch (reason) {
+      setCoverError(displaySurfaceError(
+        reason instanceof Error ? reason.message : String(reason), t, '封面生成失败',
+      ));
+    } finally {
+      setCoverBusy(false);
+    }
+  };
   return (
     <>
       <Row label={t('发布平台预设')}>
@@ -120,6 +147,22 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode }: Vid
       {presetIssues.map((issue) => (
         <p key={issue.code} className="cc-export-error" role="alert">{t(issue.messageKey, issue.params)}</p>
       ))}
+      <Row label={t('下载封面图')}>
+        <button
+          type="button"
+          className="cc-export-cancel"
+          onClick={() => void downloadCover()}
+          disabled={busy || coverBusy || state.items.length === 0}
+        >
+          {coverBusy ? t('正在生成封面…') : t('下载封面图')}
+        </button>
+      </Row>
+      <p className="cc-export-footnote">
+        {t('封面取当前预览帧，尺寸 {width}×{height}，文件 {filename}。', {
+          width: coverPlan.width, height: coverPlan.height, filename: coverPlan.filename,
+        })}
+      </p>
+      {coverError && <p className="cc-export-error" role="alert">{coverError}</p>}
       <Row label={t('画质策略')}>
         <Segmented
           options={[
@@ -199,7 +242,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, getPlayhead }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -209,6 +252,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         video={video}
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
+        base={base} state={state} project={project} getPlayhead={getPlayhead}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>
