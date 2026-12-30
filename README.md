@@ -5,7 +5,7 @@
 <h1 align="center">OpenChatCut</h1>
 
 <p align="center">
-  <a href="README_ZH.md">简体中文</a> · <strong>English</strong>
+  <a href="README_ZH.md">简体中文</a> · <strong>English</strong> · <a href="README_AR.md">العربية</a>
 </p>
 
 <p align="center">

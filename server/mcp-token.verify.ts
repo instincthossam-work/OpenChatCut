@@ -60,8 +60,9 @@ try {
   // A filesystem that refuses writes degrades to the old per-process token
   // instead of refusing to serve: MCP access survives a read-only HOME.
   // Windows ignores POSIX directory mode bits, so chmod cannot simulate an
-  // unwritable directory there.
-  if (process.platform !== 'win32') {
+  // unwritable directory there. Root bypasses those bits too, so the same
+  // simulation cannot work when the suite runs as uid 0 (e.g. in a container).
+  if (process.platform !== 'win32' && process.getuid?.() !== 0) {
     const lockedHome = join(home, 'locked');
     mkdirSync(join(lockedHome, '.openchatcut'), { recursive: true });
     chmodSync(join(lockedHome, '.openchatcut'), 0o500);

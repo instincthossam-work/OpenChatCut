@@ -11,6 +11,7 @@ import {
   hwDecodeArgs,
   isHardwareH264Encoder,
   resolveH264TargetBitrate,
+  resolveHwDecodeArgs,
   resolveVaapiDevice,
   selectWorkingH264Encoder,
   shouldFallbackH264Encoder,
@@ -48,6 +49,16 @@ assert.equal(
 assert.equal(shouldFallbackH264Encoder('h264_nvenc', new Error('asset returned HTTP 404')), false);
 assert.equal(shouldFallbackH264Encoder('h264_nvenc', new DOMException('cancelled', 'AbortError')), false);
 assert.equal(resolveVaapiDevice('/dev/dri/renderD129'), '/dev/dri/renderD129');
+if (process.platform === 'linux') {
+  const { existsSync } = await import('node:fs');
+  if (!existsSync(resolveVaapiDevice())) {
+    assert.deepEqual(
+      await resolveHwDecodeArgs(ffmpegBin(), undefined),
+      [],
+      'VAAPI compiled in but no render node: decode must fall back to software',
+    );
+  }
+}
 assert.equal(resolveVaapiDevice('../../tmp/fake-device'), '/dev/dri/renderD128');
 assert.deepEqual(h264GlobalArgs('h264_vaapi', '/dev/dri/renderD130'), [
   '-vaapi_device', '/dev/dri/renderD130',

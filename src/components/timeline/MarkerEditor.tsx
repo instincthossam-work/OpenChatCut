@@ -54,7 +54,7 @@ export function MarkerEditor({ editing, fps, commands, onClose }: MarkerEditorPr
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button onClick={() => { const next = nextMarkerDeleteConfirm(armedDeleteId, editing.id); setArmedDeleteId(next.armedId); if (next.shouldDelete) { commands.removeMarker(editing.id); onClose(); } }}
           title={armed ? t('确认删除') : t('删除')}
-          style={{ ...toolBtn, color: armed ? '#e5484d' : theme.accent, fontSize: 12, whiteSpace: 'nowrap' }}>{armed ? t('确认删除') : t('删除')}</button>
+          style={{ ...toolBtn, color: armed ? theme.danger : theme.accent, fontSize: 12, whiteSpace: 'nowrap' }}>{armed ? t('确认删除') : t('删除')}</button>
         <span style={{ flex: 1 }} />
         <button onClick={onClose} style={{ background: theme.accent, border: 'none', borderRadius: 6, color: theme.onAccent, cursor: 'pointer', fontSize: 12, padding: '4px 12px' }}>{t('完成')}</button>
       </div>
