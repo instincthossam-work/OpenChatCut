@@ -1,4 +1,8 @@
-import { platformPresetById, type PlatformPresetId } from './platformPresets';
+import {
+  PLATFORM_PRESETS,
+  platformPresetById,
+  type PlatformPresetId,
+} from './platformPresets';
 
 /**
  * The one shared platform selection behind both pickers: the preview
@@ -65,4 +69,37 @@ export function subscribePlatformSelection(
 ): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
+}
+
+// Longest first, so a future id that extends another ('youtube-shorts' vs
+// 'youtube') strips whole instead of leaving a '-shorts' remainder.
+const KNOWN_PLATFORM_SUFFIXES: readonly string[] = PLATFORM_PRESETS
+  .map((preset) => `-${preset.id}`)
+  .sort((a, b) => b.length - a.length);
+
+/**
+ * The video export file base for a platform selection: '<base>-<presetId>',
+ * so exports for different platforms never overwrite or confuse each other.
+ *
+ * Generic / unknown selections return the base exactly as-is. When a preset
+ * is selected, a trailing known preset suffix already on the base is
+ * stripped first (repeatedly, so an already-stacked name heals instead of
+ * growing): re-exporting or switching platforms replaces the suffix rather
+ * than stacking '-tiktok-tiktok'. Only known preset ids strip — arbitrary
+ * suffixes are part of the project name and stay. Matching is exact and
+ * case-sensitive: preset ids are lowercase, so 'my-TikTok' is a project
+ * name, not a suffix this feature wrote, and is preserved.
+ */
+export function platformVideoExportBase(base: string, selection: unknown): string {
+  const selected = normalizePlatformSelection(selection);
+  if (selected === GENERIC_PLATFORM_SELECTION) return base;
+  let stem = base;
+  for (;;) {
+    const known = KNOWN_PLATFORM_SUFFIXES.find(
+      (suffix) => stem.length > suffix.length && stem.endsWith(suffix),
+    );
+    if (!known) break;
+    stem = stem.slice(0, -known.length);
+  }
+  return `${stem}-${selected}`;
 }
