@@ -9,6 +9,7 @@ import { mediaAssetRelinkPatch } from '../../media/mediaAssetRelink';
 import type { LibraryDragPayload } from '../../library/drag';
 import { t as translate } from '../../i18n/locale';
 import { applyLibraryToClip as applyToClip, applyLibraryToTrack as applyToTrack } from './libraryDropActions';
+import { displayTimelineError } from './timelineError';
 
 interface UseTimelineMediaActionsOptions {
   state: TimelineState;
@@ -65,7 +66,7 @@ export function useTimelineMediaActions({
       setClipJob({ msg });
       window.setTimeout(() => setClipJob((current) => current?.msg === msg && !current.error ? null : current), 5_000);
     } catch (error) {
-      setClipJob({ msg: error instanceof Error ? error.message : t('重新链接文件失败'), error: true });
+      setClipJob({ msg: error instanceof Error ? displayTimelineError(error.message, t) : t('重新链接文件失败'), error: true });
     }
   };
 
@@ -94,7 +95,7 @@ export function useTimelineMediaActions({
       await exportClipMov(state, item);
       setClipJob(null);
     } catch (error) {
-      setClipJob({ msg: error instanceof Error ? error.message : t('导出失败'), error: true });
+      setClipJob({ msg: error instanceof Error ? displayTimelineError(error.message, t) : t('导出失败'), error: true });
     }
   };
 
@@ -105,7 +106,7 @@ export function useTimelineMediaActions({
       commands.replaceItemMedia(item.id, src);
       setClipJob(null);
     } catch (error) {
-      setClipJob({ msg: error instanceof Error ? error.message : t('转换失败'), error: true });
+      setClipJob({ msg: error instanceof Error ? displayTimelineError(error.message, t) : t('转换失败'), error: true });
     }
   };
 

@@ -47,4 +47,8 @@ export default {
   '数量': 'Quantità',
   '生成': 'Genera',
   '取消生成': 'Annulla generazione',
+  // ── Timeline/library/media error display (timelineError.ts) ──
+  '时间线操作失败，请重试': 'Operazione sulla timeline non riuscita, riprova',
+  '扩展存储请求失败 ({status})': 'Richiesta di archiviazione estensioni non riuscita ({status})',
+  'LUT「{name}」缺少 frag': 'Al LUT "{name}" manca il frag',
 } as Record<string, string>;

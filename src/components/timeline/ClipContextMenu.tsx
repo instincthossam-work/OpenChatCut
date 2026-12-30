@@ -11,6 +11,7 @@ import { useT } from '../../i18n/locale';
 import { isolateLtr } from '../../i18n/bidi';
 import { tCount } from '../../i18n/count';
 import { contextReferenceItems } from './clipContextSelection';
+import { displayTimelineError } from './timelineError';
 import { startBackgroundRemoval } from '../../background-removal/runBackgroundRemoval';
 import { getBackgroundRemovalHost } from '../../background-removal/removalHost';
 import { removalSourceKind } from '../../background-removal/removalPlan';
@@ -126,14 +127,14 @@ export function ClipContextMenu({ item, transitions, x, y, playhead, commands, t
         : result.status === 'already_synced'
           ? t('已经对齐（偏移小于 1 帧）')
           : result.status === 'failed'
-            ? result.message
+            ? displayTimelineError(result.message, t)
             : t('无法对齐所选片段（缺少时间码且音频置信度过低）'));
       if (result.changed) {
         // brief toast then close
         window.setTimeout(() => onClose(), 900);
       }
     } catch (e) {
-      setSyncMsg(e instanceof Error ? e.message : t('多机位同步失败'));
+      setSyncMsg(e instanceof Error ? displayTimelineError(e.message, t) : t('多机位同步失败'));
     } finally {
       setSyncBusy(false);
     }
