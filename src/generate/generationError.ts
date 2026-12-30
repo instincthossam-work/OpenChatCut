@@ -1,0 +1,247 @@
+// Generation failures are produced with English templates inside the server
+// generation plugins (image/video/music/sound/voice/motion) and the client
+// submit helpers, then shown verbatim in the Studio message line and the
+// generate-image dialog. Translate them at the display point — the internal
+// text stays untouched for programmatic matching, like displayToolError.
+// Known exact messages and pattern keys go through t(); an unknown message
+// that still contains Chinese collapses to a generic localized failure in
+// locales whose dictionary translates that generic key (ar/en, it via
+// English fallback), while zh — where t() returns the Chinese key itself —
+// keeps the original text verbatim. Already-localized server messages
+// (Arabic from localized()) pass through unchanged.
+
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+const GENERIC_KEY = '生成失败，请重试';
+const CJK = /[\u3400-\u9fff]/;
+
+/** Every generation error key displayGenerationError can emit (dictionary keys). */
+export const GENERATION_ERROR_KEYS: readonly string[] = [
+  "生成失败，请重试",
+  "{subject} is required and must be at most {max} characters",
+  "{subject} is not configured. Set {env} in .env.local.",
+  "{subject} API key is not configured",
+  "{subject} must be a boolean",
+  "{subject} must be one of {options}",
+  "{subject} must be at most {max} characters",
+  "{subject} must be at most {max}",
+  "{subject} must be at least {min}",
+  "{subject} must be between {min} and {max}",
+  "{subject} must be an integer {rest}",
+  "{subject} must be an integer",
+  "{subject} must be a string",
+  "{subject} must be {value} when set",
+  "{subject} must be {value}",
+  "{subject} returned no {what}",
+  "{subject} returned a {what}",
+  "{subject} returned invalid {what}",
+  "{subject} returned empty {what}",
+  "{subject} did not return a {what}",
+  "{subject} completed without {what}",
+  "{subject} succeeded without {what}",
+  "{subject} generation timed out",
+  "{subject} timed out",
+  "ffmpeg timed out after {seconds}s",
+  "{subject} does not support {what}; allowed: {allowed}",
+  "{subject} does not support duration {duration}s; allowed: {allowed}",
+  "{subject} does not support {what}",
+  "{subject} does not accept {what}",
+  "{subject} do not accept {what}",
+  "{subject} requires {what}",
+  "{subject} require {what}",
+  "{subject} is required",
+  "unsupported {what}",
+  "invalid {what}",
+  "{subject} not found: {id}",
+  "{subject} supports at most {what}",
+  "{subject} accepts at most {what}",
+  "{subject} cannot be combined with {what}",
+  "{subject} cannot combine {what}",
+  "{subject} cannot contain {what}",
+  "{subject} is supported by {provider} only",
+  "{subject} are supported by {provider} only",
+  "{subject} is supported for {what} only",
+  "{subject} is text-to-video only",
+  "{subject} support {what} only",
+  "custom width/height are not supported by {provider}; use aspectRatio",
+  "{subject} is not supported by {provider}",
+  "{subject} are not supported by {provider}",
+  "{subject} generation failed ({status})",
+  "{subject} failed ({status})",
+  "{subject} generation failed",
+  "external {kind} URLs are not accepted: {id}",
+  "{subject} must be a project upload: {id}",
+  "{subject} must be a project upload",
+  "{subject} is not {kind}: {id}",
+  "{subject} is ambiguous: {id}",
+  "{subject} adapter is missing for {model}",
+  "{subject} reference exceeds {mb} MB",
+  "{subject} upload exceeds {limit}",
+  "{subject} could not be resolved",
+  "{subject} provider task id is unavailable",
+  "unable to probe generated {what}",
+  "ffmpeg exit {code}: {detail}",
+  "ffmpeg motion render failed ({code}): {detail}",
+  "grok-imagine-video generation {status}",
+  "ofox generation {status}",
+  "failed to materialize generation timeline slice: {detail}",
+  "Unknown Fal model: {model}",
+  "image generation continues as job {job}; poll /generate/progress",
+  "too many reference images for {model}",
+  "{subject} does not expose audio generation control",
+  "{subject} is not a Fal {kind} model",
+  "{subject} must contain non-empty uploaded URLs",
+  "{subject} reference limit exceeded",
+  "{subject} failed",
+  "Choose a Fal image model in Settings or specify falModel",
+  "Choose a Fal video model in Settings or specify falModel",
+  "Fal is not configured. Set FAL_KEY in .env.local and restart.",
+  "Image generation is not configured. Set IMAGE_API_KEY or OPENAI_API_KEY in .env.local.",
+  "Image generation failed.",
+  "Image generation was cancelled.",
+  "MiniMax bitrate applies to MP3 only",
+  "MiniMax reference images require configured R2 storage so the provider can fetch a temporary HTTPS URL",
+  "video references require configured R2 storage so the provider can fetch a temporary HTTPS URL",
+  "MiniMax subtitle file is empty or too large",
+  "MiniMax voiceModify supports non-streaming mp3/wav/flac or streaming mp3 only",
+  "New Fal video requests require model=fal and a concrete falModel",
+  "body too large",
+  "request body too large",
+  "method not allowed — use POST",
+  "hailuo 1080p only supports durationSeconds 6; use 720p for 10s or set durationSeconds to 6",
+  "image provider returned neither bytes nor URL",
+  "kling mode and resolution conflict",
+  "kling multiPrompt durations must sum to durationSeconds",
+  "lyricsOptimizer/isInstrumental are not used for music-cover",
+  "motion render produced no file",
+  "motion video needs at least one image",
+  "motion video needs still images (png/jpg/webp)",
+  "mureka styles contains an unsupported value",
+  "omit prompt for kling customize; use multiPrompts",
+  "project state required to resolve music source asset",
+  "reference audio is empty",
+  "scenes must not be empty",
+  "sonilo output format is not configurable (m4a is returned)",
+  "sonilo sound is generated from the video; prompt is not supported",
+  "sonilo v2m does not take lyrics; music is generated from the video",
+  "sonilo v2m returns exactly one result; count must be 1",
+  "the caption track has no captions to export",
+  "timbreWeights must contain 1–4 voiceId/weight entries with integer weights 1–100",
+  "unable to determine generated music duration",
+  "voiceId is required unless MiniMax timbreWeights are provided",
+  "agy does not support imageSize; output is about 1K (1024 px long edge)",
+  "hailuo does not accept ratio; framing follows the first frame when present",
+  "hailuo does not support refImages/refVideos/refAudios; use firstFrame (and optional lastFrame) only",
+  "grok-imagine-video is text-to-video only; references and frames are not supported",
+  "ofox refVideos/refAudios are not wired in this integration yet; use refImages or firstFrame/lastFrame",
+  "{subject} do not support {what}",
+  "{subject} generation {status}",
+  "method not allowed — use GET",
+  "method not allowed",
+  "isolated audio is empty (source may have no audio track)",
+];
+
+type Pattern = [RegExp, string, string[]];
+
+// Ordered specific-first: compound shapes before the generic must-be /
+// requires / failed tails they would otherwise be captured by.
+const PATTERNS: Pattern[] = [
+  [/^(.+?) is required and must be at most (.+?) characters$/, '{subject} is required and must be at most {max} characters', ['subject', 'max']],
+  [/^(.+?) is not configured\. Set (\w+) in \.env\.local\.(?: restart\.)?$/, '{subject} is not configured. Set {env} in .env.local.', ['subject', 'env']],
+  [/^(.+?) API key is not configured$/, '{subject} API key is not configured', ['subject']],
+  [/^ffmpeg timed out after (.+?)s$/, 'ffmpeg timed out after {seconds}s', ['seconds']],
+  [/^ffmpeg motion render failed \((.+?)\): ([\s\S]+)$/, 'ffmpeg motion render failed ({code}): {detail}', ['code', 'detail']],
+  [/^ffmpeg exit (.+?): ([\s\S]+)$/, 'ffmpeg exit {code}: {detail}', ['code', 'detail']],
+  [/^failed to materialize generation timeline slice: ([\s\S]+)$/, 'failed to materialize generation timeline slice: {detail}', ['detail']],
+  [/^custom width\/height are not supported by (.+?); use aspectRatio$/, 'custom width/height are not supported by {provider}; use aspectRatio', ['provider']],
+  [/^image generation continues as job (.+?); poll \/generate\/progress$/, 'image generation continues as job {job}; poll /generate/progress', ['job']],
+  [/^Unknown Fal model: (.+)$/, 'Unknown Fal model: {model}', ['model']],
+  [/^too many reference images for (.+)$/, 'too many reference images for {model}', ['model']],
+  [/^unable to probe generated (.+)$/, 'unable to probe generated {what}', ['what']],
+  [/^grok-imagine-video generation (.+)$/, 'grok-imagine-video generation {status}', ['status']],
+  [/^ofox generation (.+)$/, 'ofox generation {status}', ['status']],
+  [/^(.+?) must be a boolean$/, '{subject} must be a boolean', ['subject']],
+  [/^(.+?) must be one of (.+)$/, '{subject} must be one of {options}', ['subject', 'options']],
+  [/^(.+?) must be at most (.+?) characters$/, '{subject} must be at most {max} characters', ['subject', 'max']],
+  [/^(.+?) must be at most (.+)$/, '{subject} must be at most {max}', ['subject', 'max']],
+  [/^(.+?) must be at least (.+)$/, '{subject} must be at least {min}', ['subject', 'min']],
+  [/^(.+?) must be between (.+?) and (.+?)(?: \(per-model limits are enforced by the API\))?$/, '{subject} must be between {min} and {max}', ['subject', 'min', 'max']],
+  [/^(.+?) must be an integer (.+)$/, '{subject} must be an integer {rest}', ['subject', 'rest']],
+  [/^(.+?) must be an integer$/, '{subject} must be an integer', ['subject']],
+  [/^(.+?) must be a string$/, '{subject} must be a string', ['subject']],
+  [/^(.+?) must be (.+?) when set$/, '{subject} must be {value} when set', ['subject', 'value']],
+  [/^(.+?) must contain non-empty uploaded URLs$/, '{subject} must contain non-empty uploaded URLs', ['subject']],
+  [/^(.+?) must be a project upload: (.+)$/, '{subject} must be a project upload: {id}', ['subject', 'id']],
+  [/^(.+?) must be a project upload$/, '{subject} must be a project upload', ['subject']],
+  [/^(.+?) returned no (.+)$/, '{subject} returned no {what}', ['subject', 'what']],
+  [/^(.+?) returned invalid (.+)$/, '{subject} returned invalid {what}', ['subject', 'what']],
+  [/^(.+?) returned empty (.+)$/, '{subject} returned empty {what}', ['subject', 'what']],
+  [/^(.+?) returned an? (.+)$/, '{subject} returned a {what}', ['subject', 'what']],
+  [/^(.+?) did not return an? (.+)$/, '{subject} did not return a {what}', ['subject', 'what']],
+  [/^(.+?) completed without (.+)$/, '{subject} completed without {what}', ['subject', 'what']],
+  [/^(.+?) succeeded without (.+)$/, '{subject} succeeded without {what}', ['subject', 'what']],
+  [/^(.+?) generation timed out$/, '{subject} generation timed out', ['subject']],
+  [/^(.+?) does not support duration (.+?)s; allowed: (.+)$/, '{subject} does not support duration {duration}s; allowed: {allowed}', ['subject', 'duration', 'allowed']],
+  [/^(.+?) does not support (.+?); allowed: (.+)$/, '{subject} does not support {what}; allowed: {allowed}', ['subject', 'what', 'allowed']],
+  [/^(.+?) does not expose audio generation control$/, '{subject} does not expose audio generation control', ['subject']],
+  [/^(.+?) does not support (.+)$/, '{subject} does not support {what}', ['subject', 'what']],
+  [/^(.+?) does not accept (.+)$/, '{subject} does not accept {what}', ['subject', 'what']],
+  [/^(.+?) do not accept (.+)$/, '{subject} do not accept {what}', ['subject', 'what']],
+  [/^(.+?) do not support (.+)$/, '{subject} do not support {what}', ['subject', 'what']],
+  [/^(.+?) adapter is missing for (.+)$/, '{subject} adapter is missing for {model}', ['subject', 'model']],
+  [/^(.+?) reference exceeds (.+?) MB$/, '{subject} reference exceeds {mb} MB', ['subject', 'mb']],
+  [/^(.+?) upload exceeds (.+)$/, '{subject} upload exceeds {limit}', ['subject', 'limit']],
+  [/^(.+?) could not be resolved$/, '{subject} could not be resolved', ['subject']],
+  [/^(.+?) provider task id is unavailable$/, '{subject} provider task id is unavailable', ['subject']],
+  [/^(.+?) reference limit exceeded$/, '{subject} reference limit exceeded', ['subject']],
+  [/^(.+?) is not a Fal (.+?) model$/, '{subject} is not a Fal {kind} model', ['subject', 'kind']],
+  [/^(.+?) is supported by (.+?) only$/, '{subject} is supported by {provider} only', ['subject', 'provider']],
+  [/^(.+?) are supported by (.+?) only$/, '{subject} are supported by {provider} only', ['subject', 'provider']],
+  [/^(.+?) is supported for (.+?) only$/, '{subject} is supported for {what} only', ['subject', 'what']],
+  [/^(.+?) is text-to-video only$/, '{subject} is text-to-video only', ['subject']],
+  [/^(.+?) is not supported by (.+)$/, '{subject} is not supported by {provider}', ['subject', 'provider']],
+  [/^(.+?) are not supported by (.+)$/, '{subject} are not supported by {provider}', ['subject', 'provider']],
+  [/^external (.+?) URLs are not accepted: (.+)$/, 'external {kind} URLs are not accepted: {id}', ['kind', 'id']],
+  [/^(.+?) supports at most (.+)$/, '{subject} supports at most {what}', ['subject', 'what']],
+  [/^(.+?) accepts at most (.+)$/, '{subject} accepts at most {what}', ['subject', 'what']],
+  [/^(.+?) cannot be combined with (.+)$/, '{subject} cannot be combined with {what}', ['subject', 'what']],
+  [/^(.+?) cannot combine (.+)$/, '{subject} cannot combine {what}', ['subject', 'what']],
+  [/^(.+?) cannot contain (.+)$/, '{subject} cannot contain {what}', ['subject', 'what']],
+  [/^(.+?) support (.+?) only$/, '{subject} support {what} only', ['subject', 'what']],
+  [/^(.+?) not found: (.+)$/, '{subject} not found: {id}', ['subject', 'id']],
+  [/^(.+?) is not (.+?): (.+)$/, '{subject} is not {kind}: {id}', ['subject', 'kind', 'id']],
+  [/^(.+?) is ambiguous: (.+)$/, '{subject} is ambiguous: {id}', ['subject', 'id']],
+  [/^unsupported (.+)$/, 'unsupported {what}', ['what']],
+  [/^[Ii]nvalid (.+)$/, 'invalid {what}', ['what']],
+  [/^(.+?) requires (.+)$/, '{subject} requires {what}', ['subject', 'what']],
+  [/^(.+?) require (.+)$/, '{subject} require {what}', ['subject', 'what']],
+  [/^(.+?) is required$/, '{subject} is required', ['subject']],
+  [/^(.+?) generation failed \((.+?)\)$/, '{subject} generation failed ({status})', ['subject', 'status']],
+  [/^(.+?) failed \((.+?)\)$/, '{subject} failed ({status})', ['subject', 'status']],
+  [/^(.+?) generation failed$/, '{subject} generation failed', ['subject']],
+  [/^(.+?) timed out$/, '{subject} timed out', ['subject']],
+  [/^(.+?) must be (.+?)(?: \(per-model support is enforced by the API\))?$/, '{subject} must be {value}', ['subject', 'value']],
+  [/^(.+?) generation (.+)$/, '{subject} generation {status}', ['subject', 'status']],
+  [/^(.+?) failed$/, '{subject} failed', ['subject']],
+];
+
+export function displayGenerationError(message: string, t: Translate): string {
+  // Exact dictionary messages win over generic patterns.
+  const exact = t(message);
+  if (exact !== message) return exact;
+  for (const [pattern, key, params] of PATTERNS) {
+    const match = pattern.exec(message);
+    if (match) {
+      const values: Record<string, string> = {};
+      params.forEach((name, index) => {
+        values[name] = match[index + 1]!;
+      });
+      return t(key, values);
+    }
+  }
+  if (CJK.test(message)) {
+    const generic = t(GENERIC_KEY);
+    if (generic !== GENERIC_KEY) return generic;
+  }
+  return message;
+}
