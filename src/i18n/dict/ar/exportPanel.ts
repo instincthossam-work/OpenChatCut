@@ -254,7 +254,7 @@ export default {
   'Media source exceeds the materialization limit: {source}': 'مصدر الوسائط يتجاوز حد التجهيز: {source}',
   'Media source could not be materialized: {source}': 'تعذّر تجهيز مصدر الوسائط: {source}',
   'Blob URL is not readable by the export server: {source}': 'رابط Blob غير قابل للقراءة من خادم التصدير: {source}',
-  'Local file source is not mapped for export: {source}': 'مصدر الملف المحلي غير مربوط للتصدير: {source}. هذا مسار ملف على القرص، لا مرجع وسائط في المكتبة — التصدير يقبل فقط مكتبة الوسائط (/media/uploads/…) أو رابطًا مجهّزًا من نفس المصدر. أعد استيراد المادة إلى مكتبة الوسائط أو اربط المقطع بمادته في المكتبة ليصبح المصدر مسار /media/uploads/….',
+  'Local file source is not mapped for export: {source}': 'مصدر الملف المحلي غير مربوط للتصدير: {source}. هذا مسار ملف على القرص، لا مرجع وسائط في المكتبة — التصدير يقبل فقط مكتبة الوسائط (⁦/media/uploads/…⁩) أو رابطًا مجهّزًا من نفس المصدر. أعد استيراد المادة إلى مكتبة الوسائط أو اربط المقطع بمادته في المكتبة ليصبح المصدر مسار ⁦/media/uploads/…⁩.',
   'Media source has invalid path encoding: {source}': 'ترميز مسار مصدر الوسائط غير صالح: {source}',
   'Media upload name is unsafe: {source}': 'اسم الوسائط المرفوعة غير آمن: {source}',
   'Media upload is not readable: {source}': 'الوسائط المرفوعة غير قابلة للقراءة: {source}',
