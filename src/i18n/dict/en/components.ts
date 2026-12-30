@@ -166,6 +166,8 @@ export default {
   '选择模式：在画面上拖框选区作为引用': 'Select mode: drag a box on the frame to use the region as a reference',
   '切换标题/动作安全区参考框（竖屏成片构图辅助）': 'Toggle title/action safe-area guides (framing aid for vertical deliverables)',
   '安全框': 'Safe Area',
+  '通用安全框': 'Generic safe area',
+  '选择平台字幕安全区': 'Choose platform caption safe area',
   '预览画质': 'Preview quality',
   '自动': 'Auto',
   '高清': 'High quality',
