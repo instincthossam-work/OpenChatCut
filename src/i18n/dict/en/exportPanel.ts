@@ -283,4 +283,8 @@ export default {
   '当前画布为 {canvas}，与该平台的 {ratio} 不一致；导出会保持画布比例，请先把时间线比例改成 {ratio}。': 'The canvas is {canvas}, which does not match this platform\'s {ratio}; export keeps the canvas aspect, so change the timeline ratio to {ratio} first.',
   '画布小于 {width}×{height}，导出会放大到该尺寸，清晰度不会因此提升。': 'The canvas is smaller than {width}×{height}; export will upscale to that size without adding sharpness.',
   '时长 {duration} 秒，超过该平台短视频的推荐上限 {max} 秒。': 'Duration is {duration}s, over the {max}s recommended ceiling for this short-form surface.',
+  '下载封面图': 'Download cover image',
+  '正在生成封面…': 'Generating cover…',
+  '封面生成失败': 'Cover generation failed',
+  '封面取当前预览帧，尺寸 {width}×{height}，文件 {filename}。': 'The cover uses the current preview frame at {width}×{height}, saved as {filename}.',
 } as Record<string, string>;
