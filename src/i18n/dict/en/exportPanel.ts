@@ -272,5 +272,11 @@ export default {
   '封面生成失败': 'Cover generation failed',
   '封面取当前预览帧，尺寸 {width}×{height}，文件 {filename}。': 'The cover uses the current preview frame at {width}×{height}, saved as {filename}.',
   '下载发布包': 'Download publish pack',
-  '发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。': 'The publish pack is a text file with title/description/hashtag placeholders plus the video and cover file names, saved as {filename}.',
+  '发布标题': 'Publish title',
+  '发布描述': 'Publish description',
+  '发布标签': 'Publish hashtags',
+  '输入发布标题（可选）': 'Type the publish title (optional)',
+  '输入发布描述（可选）': 'Type the publish description (optional)',
+  '输入标签，如 #AI #视频（可选）': 'Type hashtags, e.g. #AI #Video (optional)',
+  '发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。': 'The publish pack is a text file with the title/description/hashtags above (placeholders when left empty) plus the video and cover file names, saved as {filename}.',
 } as Record<string, string>;
