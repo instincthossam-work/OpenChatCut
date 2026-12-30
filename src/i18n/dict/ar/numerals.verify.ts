@@ -70,4 +70,10 @@ assert.match(localeSource, /current === 'ar' \? 'ث' : 's'/, 'the formatter writ
 const transcript = readFileSync(new URL('../../../transcript/TranscriptPanel.tsx', import.meta.url), 'utf8');
 assert.match(transcript, /formatLocaleDuration\(c\.durationInFrames \/ fps\)/, 'the transcript prints durations in the UI language');
 assert.doesNotMatch(transcript, /\.toFixed\(1\)\}s</, 'no panel hardcodes a Latin seconds suffix');
+
+// The sound library is the second renderer of the same value: a sound's length
+// is «1.3ث» in Arabic, and a minute or more stays a neutral timecode.
+const soundLibrary = readFileSync(new URL('../../../audio/soundLibrary.ts', import.meta.url), 'utf8');
+assert.match(soundLibrary, /formatLocaleDuration\(seconds, 1\)/, 'sound durations carry the UI unit');
+assert.doesNotMatch(soundLibrary, /toFixed\(1\)\}s/, 'no sound length hardcodes a Latin seconds suffix');
 console.log(`numerals.verify: ${scanned.length} Arabic sources draw Latin digits only, units spaced, durations carry «ث»`);
