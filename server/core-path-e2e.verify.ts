@@ -3,26 +3,35 @@
 // Run with: npm run verify:core-path-e2e
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtempSync } from 'node:fs';
+import { rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { seedKeystore } from './keystore.ts';
-import { ffmpegBin, ffprobeBin } from './media-binaries.ts';
-import { importAgentPaths } from './local-path-import.ts';
-import { canonicalCurrentUploadDirectory } from './directory-watch-import.ts';
-import { mediaReferenceManifestPath } from './media-references.ts';
-import { planExport } from './plugins/export-plan.ts';
-import { acceptExportSubmission } from './plugins/export-submission.ts';
-import { renderExportPlan, setUploadsDirProvider } from './plugins/export-rendering.ts';
-import { uploadDir as currentUploadDir } from './media-dir.ts';
-import { reduce } from '../src/editor/reduce.ts';
-import { activeEditorState } from '../src/editor/projectTypes.ts';
 import type { TimelineState } from '../src/editor/types.ts';
-import { docFromTimeline, migrateProjectDoc } from '../src/persist/projectStore.ts';
+
+// The runtime profile (project store, uploads, keystore) resolves when the
+// server modules load, so the isolated data dir must be pinned BEFORE those
+// imports. Setting HOME afterwards left this verify writing into the real
+// profile store, where a previously deleted 'core-e2e' project id made
+// setStoredEntry silently drop the save (deleted-project registry).
+const workRoot = mkdtempSync(join(tmpdir(), 'occ-core-e2e-'));
+process.env.OPENCHATCUT_DATA_DIR = join(workRoot, 'data');
+
+const { seedKeystore } = await import('./keystore.ts');
+const { ffmpegBin, ffprobeBin } = await import('./media-binaries.ts');
+const { importAgentPaths } = await import('./local-path-import.ts');
+const { canonicalCurrentUploadDirectory } = await import('./directory-watch-import.ts');
+const { mediaReferenceManifestPath } = await import('./media-references.ts');
+const { planExport } = await import('./plugins/export-plan.ts');
+const { acceptExportSubmission } = await import('./plugins/export-submission.ts');
+const { renderExportPlan, setUploadsDirProvider } = await import('./plugins/export-rendering.ts');
+const { uploadDir: currentUploadDir } = await import('./media-dir.ts');
+const { reduce } = await import('../src/editor/reduce.ts');
+const { activeEditorState } = await import('../src/editor/projectTypes.ts');
+const { docFromTimeline, migrateProjectDoc } = await import('../src/persist/projectStore.ts');
 
 const run = promisify(execFile);
-const workRoot = await mkdtemp(join(tmpdir(), 'occ-core-e2e-'));
 const previousHome = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
 process.env.HOME = workRoot;
 process.env.USERPROFILE = workRoot;

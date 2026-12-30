@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { ffmpegThreadArgs } from './media-process.ts';
 
@@ -146,6 +147,10 @@ export async function probeEncoderQualityMode(
 export async function resolveHwDecodeArgs(ffmpeg: string, encoder?: H264Encoder): Promise<string[]> {
   const candidate = hwDecodeArgs(encoder);
   if (!candidate.length) return [];
+  // Compiled-in VAAPI support does not mean a GPU is present: on a Linux
+  // host/container without a render node, `-hwaccel vaapi` makes ffmpeg fail
+  // device creation instead of decoding, so fall back to software decode.
+  if (candidate[1] === 'vaapi' && !existsSync(resolveVaapiDevice())) return [];
   const available = await availableHwAccels(ffmpeg);
   return available.has(candidate[1]!) ? candidate : [];
 }
