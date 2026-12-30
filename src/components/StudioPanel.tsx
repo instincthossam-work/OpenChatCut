@@ -1830,7 +1830,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('开头标题')}
               <input type="text" value={hookText} maxLength={80}
                 onChange={(e) => setHookText(e.target.value)}
-                placeholder="مش حساب هيتقفل.. دي مهارة هتفضل معاك" dir="auto"
+                placeholder={t('例如：不是会被封的账号，而是一项会一直陪着你的技能')} dir="auto"
                 aria-label={t('开头标题')} style={{ fontSize: 12, width: 190 }} />
               <small>{t('仅在第一个场景居中大字显示；留空则不显示')}</small>
             </label>
@@ -1838,7 +1838,7 @@ export function StudioPanel({ state, onAssets, onImportGenerated }: {
               {t('结尾行动号召')}
               <input type="text" value={ctaText} maxLength={80}
                 onChange={(e) => setCtaText(e.target.value)}
-                placeholder="تابعنا وابعتلنا واتساب" dir="auto"
+                placeholder={t('例如：关注我们并在 WhatsApp 上联系我们')} dir="auto"
                 aria-label={t('结尾行动号召')} style={{ fontSize: 12, width: 190 }} />
               <small>{t('仅在最后一个场景字幕上方大字显示；留空则不显示')}</small>
             </label>
