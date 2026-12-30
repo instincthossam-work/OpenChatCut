@@ -43,6 +43,7 @@ import {
   type KeyStatusResponse, type SettingsCategory, type SettingsField, type SettingsGroup,
   type SettingsVendorPage, type StagedValues as Values,
 } from './settingsSchema';
+import { displaySettingsError } from './settingsError';
 import {
   bodyRow, btnGhost, btnPrimary, catRow, chevronBox, code, dot, foot, footMsg,
   head, iconBtn, licenseLink, navLabel, navRowStyle, overlay, panel, revealLabel,
@@ -315,7 +316,7 @@ export function SettingsDialog({ onClose, initialVendor }: { onClose: () => void
   const claudeCodeStatus = ctx.claudeCode.status;
   const antigravityStatus = ctx.antigravity.status;
 
-  const shownError = error ?? loadError;
+  const shownError = error ? displaySettingsError(error, t) : loadError;
   const message = shownError ? { text: shownError, color: WARN }
     : warn ? { text: warn, color: theme.gold }
       : msg ? { text: msg, color: ON } : null;

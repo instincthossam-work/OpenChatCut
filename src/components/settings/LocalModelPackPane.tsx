@@ -12,6 +12,7 @@ import {
 } from '../../../shared/model-packs';
 import { executeModelPackMutation, type ModelPackMutation } from './model-pack-actions';
 import { nextLocalModelDeleteConfirm } from './localModelDeleteConfirm';
+import { displaySettingsError } from './settingsError';
 
 const POLL_MS = 1_000;
 type PackErrors = Partial<Record<ModelPackId, string | undefined>>;
@@ -104,7 +105,7 @@ export function LocalModelPackPane({ packIds, title = '本地智能模型', desc
         <div id="local-model-packs-heading" style={{ fontSize: 12.5, fontWeight: 650 }}>{t(title)}</div>
         <div style={{ marginTop: 3, fontSize: 11.5, color: theme.textDim }}>{t(description)}</div>
       </div>
-      {loadError && <div role="alert" style={errorStyle}>{t('无法读取模型包列表：{err}', { err: loadError })}</div>}
+      {loadError && <div role="alert" style={errorStyle}>{t('无法读取模型包列表：{err}', { err: displaySettingsError(loadError, t) })}</div>}
       {!loadError && !packs && <div style={hintStyle}>{t('读取中…')}</div>}
       {visiblePacks.map((pack) => (
         <PackCard key={pack.id} pack={pack} busy={actions.busyId === pack.id}
@@ -142,7 +143,7 @@ function PackCard({ pack, busy, error: actionError, install, deleteArmed, onDele
         <PackActions pack={pack} busy={busy} install={install} deleteArmed={deleteArmed} onDeleteClick={onDeleteClick} cancel={cancel} />
       </div>
       {pack.status === 'downloading' && <PackProgress pack={pack} />}
-      {error && <div role="alert" style={{ ...errorStyle, marginTop: 7 }}>{error}</div>}
+      {error && <div role="alert" style={{ ...errorStyle, marginTop: 7 }}>{displaySettingsError(error, t)}</div>}
     </div>
   );
 }

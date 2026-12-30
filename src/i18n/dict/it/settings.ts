@@ -406,6 +406,11 @@ const overrides: Record<string, string> = {
   '已指定': 'Personalizzato',
   '橙色': 'Arancione',
   '黄色': 'Giallo',
+
+  // ── Settings/accounts error display (settingsError.ts) ──
+  '设置操作失败，请重试': 'Operazione nelle impostazioni non riuscita, riprova',
+  '必须是绝对路径（可用 ~/ 开头）': 'Deve essere un percorso assoluto (~/ è consentito)',
+  '目录不可写 · {detail}': 'Cartella non scrivibile · {detail}',
 }
 
 export default overrides;

@@ -3,6 +3,7 @@ import type { AntigravityAgentModel, AntigravityAgentStatus } from '../../../sha
 import { fetchAntigravityModels, fetchAntigravityStatus } from '../../agent/antigravity/client';
 import { applyAntigravityAgentStatus } from '../../agent/model-selection';
 import { t } from '../../i18n/locale';
+import { displaySettingsError } from './settingsError';
 
 export interface AntigravitySettingsController {
   readonly status: AntigravityAgentStatus | null;
@@ -65,7 +66,7 @@ export function useAntigravitySettings(enabled: boolean): AntigravitySettingsCon
       if (!mounted.current) return response.models;
       setModels(response.models);
       setModelBusy(false);
-      if (response.error) setModelError(response.error);
+      if (response.error) setModelError(displaySettingsError(response.error, t));
       const current = await fetchAntigravityStatus().catch(() => null);
       if (current && mounted.current) {
         setStatus(current);

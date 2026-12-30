@@ -5,6 +5,7 @@ import { useT } from '../../i18n/locale';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
 import type { ClaudeCodeSettingsController } from './useClaudeCodeSettings';
+import { displaySettingsError } from './settingsError';
 
 const COPY_FEEDBACK_MS = 1_600;
 
@@ -23,6 +24,7 @@ function accountState(controller: ClaudeCodeSettingsController): AccountState {
 export function ClaudeCodeAccountCard({ controller }: {
   controller: ClaudeCodeSettingsController;
 }) {
+  const t = useT();
   const state = accountState(controller);
   return (
     <section style={card} aria-live="polite">
@@ -31,7 +33,7 @@ export function ClaudeCodeAccountCard({ controller }: {
       <ActionRow state={state} controller={controller}
         onLoadModels={() => { void controller.discoverModels(); }} />
       {state !== 'error' && (controller.error ?? controller.status?.error) && (
-        <div role="alert" dir="auto" style={errorText}>{controller.error ?? controller.status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{displaySettingsError((controller.error ?? controller.status?.error)!, t)}</div>
       )}
       {state === 'signed-in' && controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>
@@ -48,7 +50,7 @@ function StatusSummary({ state, controller }: {
     missing: [t('未检测到 Claude Code CLI'), t('请先安装官方 Claude Code CLI，然后刷新状态。')],
     'signed-out': [t('尚未登录 Claude'), t('在终端完成登录后点击“重新检测”。')],
     'signed-in': [t('已登录 Claude'), t('凭据与续期均由 Claude Code CLI 管理。')],
-    error: [t('Claude Code 暂时不可用'), controller.error ?? status?.error ?? t('请刷新后重试。')],
+    error: [t('Claude Code 暂时不可用'), controller.error ?? (status?.error ? displaySettingsError(status.error, t) : t('请刷新后重试。'))],
   };
   const [title, detail] = copy[state];
   const tone = state === 'signed-in' ? theme.success

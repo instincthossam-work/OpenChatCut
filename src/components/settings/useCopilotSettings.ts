@@ -3,6 +3,7 @@ import type { CopilotAgentModel, CopilotAgentStatus } from '../../../shared/copi
 import { fetchCopilotModels, fetchCopilotStatus } from '../../agent/copilot/client';
 import { applyCopilotAgentStatus } from '../../agent/model-selection';
 import { t } from '../../i18n/locale';
+import { displaySettingsError } from './settingsError';
 
 export interface CopilotSettingsController {
   readonly status: CopilotAgentStatus | null;
@@ -65,7 +66,7 @@ export function useCopilotSettings(enabled: boolean): CopilotSettingsController 
       if (!mounted.current) return response.models;
       setModels(response.models);
       setModelBusy(false);
-      if (response.error) setModelError(response.error);
+      if (response.error) setModelError(displaySettingsError(response.error, t));
       const current = await fetchCopilotStatus().catch(() => null);
       if (current && mounted.current) {
         setStatus(current);

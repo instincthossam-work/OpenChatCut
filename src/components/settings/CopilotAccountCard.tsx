@@ -2,6 +2,7 @@ import { isolateLtr } from '../../i18n/bidi';
 import { useT } from '../../i18n/locale';
 import { theme } from '../../theme';
 import type { CopilotSettingsController } from './useCopilotSettings';
+import { displaySettingsError } from './settingsError';
 
 type AccountState = 'loading' | 'missing' | 'unsupported' | 'signed-out' | 'signed-in' | 'error';
 
@@ -78,7 +79,7 @@ export function CopilotAccountCard({ controller }: {
         )}
       </div>
       {(controller.error ?? status?.error) && (
-        <div role="alert" dir="auto" style={errorText}>{controller.error ?? status?.error}</div>
+        <div role="alert" dir="auto" style={errorText}>{displaySettingsError((controller.error ?? status?.error)!, t)}</div>
       )}
       {controller.modelError && <div role="alert" dir="auto" style={errorText}>{controller.modelError}</div>}
     </section>

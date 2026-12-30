@@ -12,6 +12,7 @@ import { ModelCapabilityEditor } from './ModelCapabilityEditor';
 import { MODEL_CAPABILITY_OVERRIDES_KEY } from '../../../shared/model-capabilities';
 import { normalizeLlmProvider } from '../../../shared/llm-providers';
 import { nextLogoutConfirm } from './logoutConfirm';
+import { displaySettingsError } from './settingsError';
 
 interface XaiOauthStatus {
   found: boolean;
@@ -124,8 +125,8 @@ export function XaiOauthVendorPane({ page, hint, ctx }: {
         <div style={{ fontSize: 11.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
           {loggedIn && status.email && <span dir="ltr">{status.email}</span>}
           {expiryText && <span style={note}>{expiryText}</span>}
-          {status?.error && <span dir="auto" style={{ color: '#f77' }}>{status.error}</span>}
-          {actionError && <span dir="auto" style={{ color: '#f77' }}>{actionError}</span>}
+          {status?.error && <span dir="auto" style={{ color: '#f77' }}>{displaySettingsError(status.error, t)}</span>}
+          {actionError && <span dir="auto" style={{ color: '#f77' }}>{displaySettingsError(actionError, t)}</span>}
           {!loggedIn && (
             <>
               <span>{t('请先在终端运行官方 Grok CLI 登录，再回到这里导入登录状态：')}</span>

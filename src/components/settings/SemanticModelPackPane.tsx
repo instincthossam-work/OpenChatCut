@@ -7,6 +7,7 @@ import {
   installModelPack,
 } from '../../../shared/model-packs/client';
 import type { ModelPackStatus, ModelPackTask } from '../../../shared/model-packs/catalog';
+import { displaySettingsError } from './settingsError';
 
 const SEMANTIC_PACK_ID = 'visual-semantics-lite' as const;
 const PACK_POLL_MS = 1500;
@@ -78,7 +79,7 @@ export function SemanticModelPackPane() {
           {t('按画面内容搜索素材的本地向量模型（约 178MB）。模型在本机运行，素材不会上传。')}
         </div>
       </div>
-      {error && <div role="alert" style={errorStyle}>{t('操作失败：{err}', { err: error })}</div>}
+      {error && <div role="alert" style={errorStyle}>{t('操作失败：{err}', { err: displaySettingsError(error, t) })}</div>}
       {status === 'checking' && <div style={hintStyle}>{t('读取中…')}</div>}
       {status === 'skipped' && <div style={hintStyle}>{t('未检测到模型包服务。')}</div>}
       {absent && (

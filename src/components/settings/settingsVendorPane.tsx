@@ -40,6 +40,7 @@ import {
   browseBtn, clearBtn, fieldCardBox, fieldHead, fieldHint, input, ON, pageNote,
   pane, select, sourceTag, testBtn, testMsg, testRow, WARN,
 } from './settingsVendorPane.styles';
+import { displaySettingsError } from './settingsError';
 export { ON, WARN } from './settingsVendorPane.styles';
 
 /** Field rendering shared context: server status + temporary storage + plain text switch + temporary storage/clear callback. */
@@ -221,7 +222,7 @@ export function TestConnectionRow({ page, ctx }: { page: SettingsVendorPage; ctx
         ctx.onModelsDiscovered(modelField.name, body.models);
       }
     } catch (err) {
-      setResult({ page: page.key, ok: false, message: err instanceof Error ? err.message : String(err) });
+      setResult({ page: page.key, ok: false, message: displaySettingsError(err instanceof Error ? err.message : String(err), t) });
     } finally {
       setBusy(false);
     }
@@ -451,7 +452,7 @@ function DirectoryInput({ field, shown, stagedClear, onStage }: {
       const selected = await picker(shown || undefined);
       if (selected) onStage(field, selected);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : t('无法打开目录选择器'));
+      setError(reason instanceof Error ? displaySettingsError(reason.message, t) : t('无法打开目录选择器'));
     } finally {
       setBusy(false);
     }
