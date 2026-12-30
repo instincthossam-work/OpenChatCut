@@ -38,6 +38,13 @@ import { PREVIEW_SHARED_AUDIO_TAGS } from './previewAudioPool';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
 import { liftCaptionsAboveSafeArea } from '../captions/captionSafeLift';
 import { PLATFORM_PRESETS, platformPresetById } from '../export/platformPresets';
+import {
+  GENERIC_PLATFORM_SELECTION,
+  loadPlatformSelection,
+  normalizePlatformSelection,
+  savePlatformSelection,
+  subscribePlatformSelection,
+} from '../export/platformSelection';
 import { PreviewTransformOverlay } from './preview/PreviewTransformOverlay';
 import { fitPreviewCanvasSize, previewPaddedClientSize, previewStageContentSize, type PreviewCanvasSize } from './preview/previewCanvasGeometry';
 
@@ -45,19 +52,9 @@ const MEDIA_LOADING_NOTICE_DELAY_MS = 160;
 
 const PREVIEW_SOURCE_CYCLE: readonly PreviewSourceMode[] = ['auto', 'original', 'proxy'];
 
-/** Safe-frame platform choice: 'generic' frames, or a platform preset id whose
- * caption danger zones shade over the preview. Unknown stored values (older
- * build, hand-edited storage) fall back to generic. */
-const SAFE_ZONE_PLATFORM_KEY = 'cc.safeZonePlatform.v1';
-const SAFE_ZONE_GENERIC = 'generic';
-
-function readSafeZonePlatform(): string {
-  try {
-    const raw = localStorage.getItem(SAFE_ZONE_PLATFORM_KEY);
-    if (raw && platformPresetById(raw)) return raw;
-  } catch { /* private mode */ }
-  return SAFE_ZONE_GENERIC;
-}
+// Safe-frame platform choice ('generic' frames, or a platform preset id whose
+// caption danger zones shade over the preview) is the shared selection also
+// used by the export dialog's platform preset picker; see platformSelection.
 
 function previewStatusKey(status: Pick<SelectedPreviewStatus, 'kind' | 'targetId'>): string {
   return `${status.kind}\u0000${status.targetId}`;
@@ -158,14 +155,20 @@ export const PreviewPanel = memo(function PreviewPanel({
   const [stageSize, setStageSize] = useState<PreviewCanvasSize>({ width: 0, height: 0 });
   const [busy, setBusy] = useState(false);
   const [showSafe, setShowSafe] = useState(false);
-  const [safePlatformId, setSafePlatformId] = useState(readSafeZonePlatform);
+  const [safePlatformId, setSafePlatformId] = useState(loadPlatformSelection);
   const safePlatform = platformPresetById(safePlatformId);
   const [safeLiftNotice, setSafeLiftNotice] = useState<string | null>(null);
-  const chooseSafePlatform = (id: string) => {
-    const next = platformPresetById(id) ? id : SAFE_ZONE_GENERIC;
+  // The export dialog writes the same shared selection while this panel stays
+  // mounted behind it; follow those changes instead of showing a stale zone.
+  useEffect(() => subscribePlatformSelection((next) => {
     setSafePlatformId(next);
     setSafeLiftNotice(null);
-    try { localStorage.setItem(SAFE_ZONE_PLATFORM_KEY, next); } catch { /* ignore */ }
+  }), []);
+  const chooseSafePlatform = (id: string) => {
+    const next = normalizePlatformSelection(id);
+    setSafePlatformId(next);
+    setSafeLiftNotice(null);
+    savePlatformSelection(next);
   };
   // One-click fix for the danger band the overlay shades: raise every
   // bottom-anchored caption placement above the selected platform's safe
@@ -385,7 +388,7 @@ export const PreviewPanel = memo(function PreviewPanel({
                 border: `0.5px solid ${theme.border}`, background: theme.panelAlt, color: theme.text,
                 maxWidth: 150,
               }}>
-              <option value={SAFE_ZONE_GENERIC}>{t('通用安全框')}</option>
+              <option value={GENERIC_PLATFORM_SELECTION}>{t('通用安全框')}</option>
               {PLATFORM_PRESETS.map((preset) => (
                 <option key={preset.id} value={preset.id}>{t(preset.label)}</option>
               ))}

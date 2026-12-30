@@ -49,8 +49,14 @@ assert.equal(platformPresetById('not-a-platform'), null);
 const panel = readFileSync(new URL('./PreviewPanel.tsx', import.meta.url), 'utf8');
 assert.match(panel, /import \{ PLATFORM_PRESETS, platformPresetById \} from '\.\.\/export\/platformPresets'/);
 assert.match(panel, /PLATFORM_PRESETS\.map/);
-assert.match(panel, /cc\.safeZonePlatform\.v1/);
-assert.match(panel, /localStorage\.setItem\(SAFE_ZONE_PLATFORM_KEY/);
+// Persisted choice lives in the shared platformSelection module (same key
+// the preview always used, now also driving the export preset picker); the
+// panel must go through it, never hard-code the key itself.
+const selection = readFileSync(new URL('../export/platformSelection.ts', import.meta.url), 'utf8');
+assert.match(selection, /cc\.safeZonePlatform\.v1/);
+assert.match(panel, /loadPlatformSelection/);
+assert.match(panel, /savePlatformSelection\(next\)/);
+assert.doesNotMatch(panel, /cc\.safeZonePlatform\.v1/);
 assert.match(panel, /<SafeZoneOverlay platform=\{safePlatform\} \/>/);
 
 console.log('SafeZoneOverlay.verify: generic frames + 6 platform caption danger zones passed');
