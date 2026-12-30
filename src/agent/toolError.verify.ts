@@ -6,6 +6,9 @@
 // English / user text passes through. Approval summaries localize their
 // stored Chinese labels the same way.
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { displayToolError, TOOL_ERROR_KEYS } from './toolError';
 import {
   APPROVAL_DETAIL_LABELS,
@@ -159,6 +162,60 @@ assert.ok(summaryAr.includes(`${AR['输出目标']}=/media/uploads/a · b.mp4`),
 assert.equal(displayApprovalSummary(presentation.summary, tZh), presentation.summary);
 assert.equal(displayApprovalSummary('edit_item', tAr), 'edit_item');
 
+// English exact tool errors: every static English error literal produced in
+// src/agent/tools must exist in EN + AR, or it shows raw English in the
+// Arabic chat (displayToolError exact lookup). Concatenation fragments
+// (trailing space) and single-word codes are not complete messages.
+const toolsDir = join(dirname(fileURLToPath(import.meta.url)), 'tools');
+const exactEnglish = new Set<string>();
+const walkTools = (dir: string): void => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkTools(path);
+    else if (/\.tsx?$/.test(entry.name) && !entry.name.includes('verify')) {
+      const source = readFileSync(path, 'utf8');
+      for (const match of source.matchAll(/(?:error:\s*|throw new Error\()(['"`])((?:(?!\1)[\s\S])*?)\1/g)) {
+        const literal = match[2]!;
+        if (literal.length > 220 || literal.includes('${') || CJK.test(literal)) continue;
+        if (!literal.includes(' ') || literal !== literal.trim()) continue;
+        exactEnglish.add(literal);
+      }
+    }
+  }
+};
+walkTools(toolsDir);
+assert.ok(exactEnglish.size > 250, `exact English scan found only ${exactEnglish.size}`);
+for (const key of exactEnglish) {
+  assert.ok(key in EN, `English tool error missing EN entry: ${key}`);
+  assert.ok(key in AR, `English tool error missing AR translation: ${key}`);
+  assert.ok(AR[key]!.trim().length > 0 && AR[key] !== key, `AR not translated: ${key}`);
+  assert.equal(displayToolError(key, tAr), AR[key], `Arabic exact display mismatch: ${key}`);
+  assert.equal(displayToolError(key, tEn), key, `English exact must stay verbatim: ${key}`);
+}
+
+// English dynamic templates localize with parameters intact; en/zh verbatim.
+const ENGLISH_DYNAMIC: readonly (readonly [string, string])[] = [
+  ['unknown tool edit_thing', 'أداة غير معروفة edit_thing'],
+  ['unknown action "bogus"; use list|get', 'إجراء غير معروف bogus؛ استخدم list|get'],
+  ['item not found: clip-9', 'العنصر غير موجود: clip-9'],
+  ['assets not found: a1, b2', 'الأصول غير موجودة: a1, b2'],
+  ['no template "intro"', 'لا قالب intro'],
+  ['no track "A2"', 'لا مسار A2'],
+  ['ambiguous asset prefix "inter"', 'بادئة أصل ملتبسة inter'],
+  ['export tool not implemented: export_thing', 'أداة export غير منفّذة: export_thing'],
+  ['generation failed: query is required', 'فشل التوليد: query مطلوب'],
+  ['track A2 is locked', 'المسار A2 مقفل'],
+  ['clip clip-9 has no media source', 'المقطع clip-9 ليس له مصدر وسائط'],
+  ['unsupported transcription provider: bogus', 'مزوّد تفريغ غير مدعوم: bogus'],
+];
+for (const [raw, expected] of ENGLISH_DYNAMIC) {
+  assert.equal(displayToolError(raw, tAr), expected, `Arabic dynamic mismatch: ${raw}`);
+  // en/zh stay verbatim modulo quote normalization around captured values.
+  assert.equal(displayToolError(raw, tEn), raw.replace(/"/g, ''), `English dynamic mismatch: ${raw}`);
+  assert.equal(displayToolError(raw, tZh), raw.replace(/"/g, ''), `zh dynamic mismatch: ${raw}`);
+}
+
+
 console.log(
-  `toolError.verify ok: ${TOOL_ERROR_KEYS.length} error keys, ${DYNAMIC.length} dynamic templates, ${EXACT.length} exact, ${APPROVAL_DETAIL_LABELS.length} approval labels`,
+  `toolError.verify ok: ${exactEnglish.size} exact English, ${ENGLISH_DYNAMIC.length} English dynamic,  ${TOOL_ERROR_KEYS.length} error keys, ${DYNAMIC.length} dynamic templates, ${EXACT.length} exact, ${APPROVAL_DETAIL_LABELS.length} approval labels`,
 );
