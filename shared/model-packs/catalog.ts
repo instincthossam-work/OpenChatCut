@@ -162,17 +162,24 @@ export function modelPackDefinition(id: string): ModelPackDefinition | undefined
   return MODEL_PACKS.find((pack) => pack.id === id);
 }
 
-const MUSIC_PACK_PAGE = { zh: '节拍与音乐分析', en: 'Beat and music analysis' } as const;
+const MUSIC_PACK_PAGE = { zh: '节拍与音乐分析', en: 'Beat and music analysis', ar: 'تحليل الإيقاع والموسيقى' } as const;
 /** The 设置 → 本地模型 page whose buttons install each pack. */
-const PACK_SETTINGS_PAGES = new Map<string, { readonly zh: string; readonly en: string }>([
+const PACK_SETTINGS_PAGES = new Map<string, { readonly zh: string; readonly en: string; readonly ar: string }>([
   ['rhythm-lite', MUSIC_PACK_PAGE],
   ['music-semantics-lite', MUSIC_PACK_PAGE],
-  ['visual-semantics-lite', { zh: '画面语义搜索', en: 'Visual semantic search' }],
+  ['visual-semantics-lite', { zh: '画面语义搜索', en: 'Visual semantic search', ar: 'البحث الدلالي البصري' }],
 ]);
+
+/** Arabic pack names, matching the settings dictionary (src/i18n/dict/ar). */
+const PACK_LABELS_AR: Readonly<Record<string, string>> = {
+  'rhythm-lite': 'حزمة الإيقاع الخفيفة',
+  'music-semantics-lite': 'حزمة دلالة الموسيقى الخفيفة',
+  'visual-semantics-lite': 'حزمة دلالات الصورة الخفيفة',
+};
 
 /**
  * User-facing install guidance for missing model packs (used by agent tools).
- * Bilingual because the assistant relays it in the user's language. It names
+ * Trilingual because the assistant relays it in the user's language. It names
  * the page that has the install buttons; it used to send users to
  * 设置 → 转写 → 本地模型, which has none (#126).
  */
@@ -181,10 +188,19 @@ export function modelPackInstallGuidance(packs: readonly { id: string }[]): stri
     const def = MODEL_PACKS.find((entry) => entry.id === pack.id);
     return def ? `${def.label}（${def.id}）` : pack.id;
   }).join('、');
+  const namesAr = packs.map((pack) => {
+    const label = PACK_LABELS_AR[pack.id];
+    return label ? `${label} (${pack.id})` : pack.id;
+  }).join('، ');
   const pages = packs.flatMap((pack) => PACK_SETTINGS_PAGES.get(pack.id) ?? []);
   const page = (language: 'zh' | 'en'): string => {
     const titles = [...new Set(pages.map((entry) => entry[language]))];
     return titles.length > 0 ? ` → ${titles.join(' / ')}` : '';
   };
-  return `请到 设置 → 本地模型${page('zh')} 下载：${names}（Settings → Local models${page('en')}: ${packs.map((pack) => pack.id).join(', ')}）`;
+  const pageAr = (): string => {
+    const titles = [...new Set(pages.map((entry) => entry.ar))];
+    return titles.length > 0 ? ` ← ${titles.join(' / ')}` : '';
+  };
+  return `请到 设置 → 本地模型${page('zh')} 下载：${names}（Settings → Local models${page('en')}: ${packs.map((pack) => pack.id).join(', ')}）`
+    + ` — نزّلها من الإعدادات ← النماذج المحلية${pageAr()}: ${namesAr}`;
 }
