@@ -1,3 +1,4 @@
+import { localeTag } from '../i18n/locale';
 import type { MediaAsset } from '../editor/types';
 import type { SemanticMatch } from './semantic-search/types';
 
@@ -34,7 +35,7 @@ export function filterMediaAssets(options: MediaFilterOptions) {
     .filter((asset) => !favoritesOnly || asset.favorite)
     .toSorted((left, right) => semanticResults
       ? (semanticOrder.get(left.id) ?? 0) - (semanticOrder.get(right.id) ?? 0)
-      : sort === 'name' ? left.name.localeCompare(right.name, 'zh-CN')
+      : sort === 'name' ? left.name.localeCompare(right.name, localeTag())
         : sort === 'duration' ? right.durationInFrames - left.durationInFrames
           : (importOrder.get(right.id) ?? 0) - (importOrder.get(left.id) ?? 0));
   return { query, visible };
