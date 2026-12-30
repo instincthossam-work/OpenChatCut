@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { theme, themeAlpha } from '../theme';
 import {
   cancelRemovalJob, dismissRemovalJob, getRemovalJobSnapshot, subscribeRemovalJob,
@@ -17,7 +18,7 @@ function statusText(job: RemovalJobSnapshot, t: ReturnType<typeof useT>): string
     case 'saving': return t('正在保存到素材池…');
     case 'done': return t('背景已去除，新素材已加入素材池');
     case 'cancelled': return t('已取消去除背景');
-    default: return t('去除背景失败：{error}', { error: job.error ?? '' });
+    default: return t('去除背景失败：{error}', { error: displaySurfaceError(job.error ?? '', t, '请重试') });
   }
 }
 
