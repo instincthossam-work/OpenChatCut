@@ -13,16 +13,118 @@ export type ExportFailureStage =
 
 export type ExportCleanupStatus = 'not-required' | 'succeeded' | 'failed';
 
+/** Every export media-issue / preflight key displayExportFailureMessage can
+ *  emit for the English templates built in exportMediaPlan and the server
+ *  export-media-plan plugin (dictionary keys, EN + AR). */
+export const EXPORT_ERROR_KEYS: readonly string[] = [
+  '导出媒体不可用',
+  '导出媒体预检失败（{count} 个引用）',
+  'Media item {id} has no source',
+  'Sequence {id} references missing timeline {timelineId}',
+  'Sequence {id} has no timeline reference',
+  'Captions reference missing item {id}',
+  'Browser export cannot read local file source: {source}',
+  'Media source resolved to HTML instead of media (HTTP {status}): {source}',
+  'Media source is not readable (HTTP {status}): {source}',
+  'Media source is not readable: {source}',
+  'Media source exceeds the materialization limit: {source}',
+  'Media source could not be materialized: {source}',
+  'Blob URL is not readable by the export server: {source}',
+  'Local file source is not mapped for export: {source}',
+  'Media source has invalid path encoding: {source}',
+  'Media upload name is unsafe: {source}',
+  'Media upload is not readable: {source}',
+  'Media upload could not be restored: {source}',
+  'Media upload is missing: {source}',
+  'Media upload resolved to HTML instead of media: {source}',
+  'Restored media upload is not readable: {source}',
+  'Relative media source is not mapped for export: {source}',
+  'Media source escapes the public directory: {source}',
+  'Public or product media source is missing or unreadable: {source}',
+];
+
+type ExportPattern = [RegExp, string, string[]];
+
+// Nested raw detail in parentheses (fetch/fs errors) is dropped at display;
+// the source itself stays so the user can find the broken reference.
+const EXPORT_PATTERNS: ExportPattern[] = [
+  [/^Export media preflight failed for (\d+) references?: [\s\S]+$/,
+    '导出媒体预检失败（{count} 个引用）', ['count']],
+  [/^Media item (.+?) has no source$/, 'Media item {id} has no source', ['id']],
+  [/^Sequence (.+?) references missing timeline (.+)$/,
+    'Sequence {id} references missing timeline {timelineId}', ['id', 'timelineId']],
+  [/^Sequence (.+?) has no timeline reference$/, 'Sequence {id} has no timeline reference', ['id']],
+  [/^Captions reference missing item (.+)$/, 'Captions reference missing item {id}', ['id']],
+  [/^Browser export cannot read local file source: (.+)$/,
+    'Browser export cannot read local file source: {source}', ['source']],
+  [/^Media source resolved to HTML instead of media \(HTTP (.+?)\): (.+)$/,
+    'Media source resolved to HTML instead of media (HTTP {status}): {source}', ['status', 'source']],
+  [/^Media source is not readable \(HTTP (.+?)\): (.+)$/,
+    'Media source is not readable (HTTP {status}): {source}', ['status', 'source']],
+  [/^Media source is not readable: (.+?) \([\s\S]+\)$/, 'Media source is not readable: {source}', ['source']],
+  [/^Media source exceeds the materialization limit: (.+)$/,
+    'Media source exceeds the materialization limit: {source}', ['source']],
+  [/^Media source could not be materialized: (.+?) \([\s\S]+\)$/,
+    'Media source could not be materialized: {source}', ['source']],
+  [/^Blob URL is not readable by the export server: (.+)$/,
+    'Blob URL is not readable by the export server: {source}', ['source']],
+  // The server appends long English guidance after the source; the localized
+  // value carries the same guidance, so only the source is captured.
+  [/^Local file source is not mapped for export: (.+?)\. This is a file path on disk[\s\S]*$/,
+    'Local file source is not mapped for export: {source}', ['source']],
+  [/^Media source has invalid path encoding: (.+)$/,
+    'Media source has invalid path encoding: {source}', ['source']],
+  [/^Media upload name is unsafe: (.+)$/, 'Media upload name is unsafe: {source}', ['source']],
+  [/^Media upload is not readable: (.+)$/, 'Media upload is not readable: {source}', ['source']],
+  [/^Media upload could not be restored: (.+?) \([\s\S]+\)$/,
+    'Media upload could not be restored: {source}', ['source']],
+  [/^Media upload is missing: (.+)$/, 'Media upload is missing: {source}', ['source']],
+  [/^Media upload resolved to HTML instead of media: (.+)$/,
+    'Media upload resolved to HTML instead of media: {source}', ['source']],
+  [/^Restored media upload is not readable: (.+)$/,
+    'Restored media upload is not readable: {source}', ['source']],
+  [/^Relative media source is not mapped for export: (.+)$/,
+    'Relative media source is not mapped for export: {source}', ['source']],
+  [/^Media source escapes the public directory: (.+)$/,
+    'Media source escapes the public directory: {source}', ['source']],
+  [/^Public or product media source is missing or unreadable: (.+)$/,
+    'Public or product media source is missing or unreadable: {source}', ['source']],
+];
+
+const ARABIC = /[\u0600-\u06ff]/;
+
 /** Failure messages are stored as Chinese dictionary keys (or templates with
- * an interpolated status); translate at the display point so the stored
- * failure stays locale-independent. Unknown text passes through t(). */
+ * an interpolated status) and media-issue messages as English templates;
+ * translate at the display point so the stored failure stays
+ * locale-independent. With a generic key, unknown text collapses to it in
+ * locales whose dictionary translates it (ar/en); zh keeps the original,
+ * and already-Arabic text passes through. Without a generic key, unknown
+ * text passes through t() as before. */
 export function displayExportFailureMessage(
   message: string,
   t: (key: string, params?: Record<string, string | number>) => string,
+  genericKey?: string,
 ): string {
+  if (!message || ARABIC.test(message)) return message;
   const read = message.match(/^读取导出文件失败（HTTP (\d+)）$/);
   if (read) return t('读取导出文件失败（HTTP {status}）', { status: read[1]! });
-  return t(message);
+  const exact = t(message);
+  if (exact !== message) return exact;
+  for (const [pattern, key, params] of EXPORT_PATTERNS) {
+    const match = pattern.exec(message);
+    if (match) {
+      const values: Record<string, string> = {};
+      params.forEach((name, index) => {
+        values[name] = match[index + 1]!;
+      });
+      return t(key, values);
+    }
+  }
+  if (genericKey) {
+    const generic = t(genericKey);
+    if (generic !== genericKey) return generic;
+  }
+  return message;
 }
 
 function isExportFailureStage(value: unknown): value is ExportFailureStage {

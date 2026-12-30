@@ -74,11 +74,11 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
-    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t)}</p>
+    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t, '导出失败')}</p>
     : null;
   return (
     <div className="cc-export-error" role="alert">
-      <strong>{displayExportFailureMessage(failure.message, t)}</strong>
+      <strong>{displayExportFailureMessage(failure.message, t, '导出失败')}</strong>
       <div><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{failure.stage} · {failure.code}</span> · {failure.retryable ? t('可重试') : t('不可重试')}</div>
       <div>{t('清理：{status}', { status: t(CLEANUP_LABEL_KEYS[failure.cleanupStatus] ?? failure.cleanupStatus) })}</div>
       {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{failure.targetPath}</bdi></div>}
@@ -86,7 +86,7 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
         <ul>
           {failure.mediaIssues.map((issue, index) => (
             <li key={`${issue.code}-${issue.itemId ?? issue.source ?? index}`}>
-              {issue.itemId ? `${issue.itemId}: ` : ''}{issue.message}
+              {issue.itemId ? `${issue.itemId}: ` : ''}{displayExportFailureMessage(issue.message, t, '导出媒体不可用')}
             </li>
           ))}
         </ul>
