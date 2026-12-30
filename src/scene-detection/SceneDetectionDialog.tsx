@@ -4,6 +4,7 @@ import type { EditorCommands } from '../editor/store';
 import type { TimelineItem, TimelineState } from '../editor/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { mapScenesToItem, sceneMarkerActions, sceneSplitActions } from './apply';
 import {
   cancelSceneDetectionJob,
@@ -48,7 +49,7 @@ export function SceneDetectionDialog({ state, commands, item, onClose }: SceneDe
       void getSceneDetectionJob(jobId).then((next) => {
         if (!disposed) setJob(next);
       }).catch((cause) => {
-        if (!disposed) setError(cause instanceof Error ? cause.message : String(cause));
+        if (!disposed) setError(displaySurfaceError(cause instanceof Error ? cause.message : String(cause), t, '场景检测失败'));
       });
     }, 300);
     return () => {
@@ -79,7 +80,7 @@ export function SceneDetectionDialog({ state, commands, item, onClose }: SceneDe
         maxScenes,
       }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(displaySurfaceError(cause instanceof Error ? cause.message : String(cause), t, '场景检测失败'));
     }
   };
 
@@ -88,7 +89,7 @@ export function SceneDetectionDialog({ state, commands, item, onClose }: SceneDe
     try {
       setJob(await cancelSceneDetectionJob(job.id));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(displaySurfaceError(cause instanceof Error ? cause.message : String(cause), t, '场景检测失败'));
     }
   };
 
@@ -168,6 +169,7 @@ export function SceneDetectionDialog({ state, commands, item, onClose }: SceneDe
               <button type="button" className="cc-scene-button primary" onClick={() => void start()}>{job ? t('重新检测') : t('开始检测')}</button>
             )}
             {error && <p className="cc-scene-error">{error}</p>}
+            {!error && job?.error && <p className="cc-scene-error">{displaySurfaceError(job.error, t, '场景检测失败')}</p>}
           </aside>
 
           <main className="cc-scene-results">

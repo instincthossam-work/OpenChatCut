@@ -4,6 +4,8 @@ import { AbsoluteFill, cancelRender, continueRender, delayRender } from 'remotio
 import { loadTimelineFonts } from '../fonts/projectFonts';
 import { prepareTemplate } from '../template-host';
 import type { TimelineState } from './types';
+import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 
 interface TimelineReadinessGateProps {
   state: TimelineState;
@@ -24,6 +26,7 @@ function prepareTimelineTemplates(state: TimelineState): Promise<void> {
 }
 
 export function TimelineReadinessGate({ state, dependencies = [], children }: TimelineReadinessGateProps) {
+  const t = useT();
   const [readinessStates] = useState(() => [state, ...dependencies]);
   const [handle] = useState(() => delayRender('Preparing project fonts and templates'));
   const [ready, setReady] = useState(false);
@@ -56,6 +59,14 @@ export function TimelineReadinessGate({ state, dependencies = [], children }: Ti
     return () => { active = false; release(); };
   }, [handle, readinessStates]);
 
-  if (error) return <AbsoluteFill style={{ color: '#f88', fontFamily: 'monospace', fontSize: 20, padding: 40, whiteSpace: 'pre-wrap' }}>{error}</AbsoluteFill>;
+  if (error) {
+    // Compile failures keep their raw detail for the template author; only
+    // the label localizes. Other readiness failures collapse to a generic.
+    const compile = /^([\s\S]+?) — compile error:\n([\s\S]+)$/.exec(error);
+    const shown = compile
+      ? `${compile[1]} — ${t('模板编译错误')}:\n${compile[2]}`
+      : displaySurfaceError(error, t, '时间线准备失败，请重试。');
+    return <AbsoluteFill style={{ color: '#f88', fontFamily: 'monospace', fontSize: 20, padding: 40, whiteSpace: 'pre-wrap' }}>{shown}</AbsoluteFill>;
+  }
   return ready ? children() : null;
 }

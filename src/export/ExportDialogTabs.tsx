@@ -5,6 +5,8 @@ import { Icon } from '../components/icons';
 import { getLocale, useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
 import { joinList } from '../i18n/listJoin';
+import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
   MAX_VIDEO_BITRATE_MBPS,
@@ -256,13 +258,13 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
       });
       const data = (await response.json().catch(() => null)) as (JianyingExportOutcome & { ok?: boolean; error?: string }) | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? t('剪映草稿导出失败'));
+        setError(data?.error ? displaySurfaceError(data.error, t, '剪映草稿导出失败') : t('剪映草稿导出失败'));
         return;
       }
       saveJianYingDraftPreference({ store, customDir, draftName: draftName.trim() });
       setOutcome(data);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(displaySurfaceError(reason instanceof Error ? reason.message : String(reason), t, '剪映草稿导出失败'));
     } finally {
       setBusy(false);
     }
@@ -316,7 +318,7 @@ function JianyingTab({ project, base }: { project: ProjectDoc; base: string }) {
               <br />
               <span dir="ltr" style={{ unicodeBidi: 'isolate' }}><bdi>{outcome.draftPath}</bdi></span>
               {outcome.warnings.length > 0 && (
-                <><br />{joinList(outcome.warnings, getLocale())}</>
+                <><br />{joinList(outcome.warnings.map((warning) => displaySurfaceError(warning, t)), getLocale())}</>
               )}
             </p>
           </div>

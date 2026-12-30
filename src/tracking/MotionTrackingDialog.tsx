@@ -5,6 +5,7 @@ import type { TimelineItem, TimelineState } from '../editor/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
 import { tCount } from '../i18n/count';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { analyzeMotion } from './analyzeMotion';
 import { buildTrackingKeyframeActions, trackingTargets, type TrackingApplyMode } from './keyframeActions';
 import { TrackingError, type TrackingProgress, type TrackingRegion, type TrackingResult } from './types';
@@ -21,7 +22,7 @@ const STABILIZE = '__stabilize__';
 const INITIAL_REGION: TrackingRegion = { x: 0.35, y: 0.3, width: 0.3, height: 0.4 };
 
 function errorLabel(error: unknown, t: ReturnType<typeof useT>): string {
-  if (!(error instanceof TrackingError)) return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof TrackingError)) return displaySurfaceError(error instanceof Error ? error.message : String(error), t, '运动跟踪失败，请重试。');
   return ({
     'load-failed': t('无法读取所选视频'),
     'seek-failed': t('读取视频帧超时'),

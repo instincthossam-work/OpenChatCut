@@ -6,6 +6,8 @@ import type { MediaAsset, MediaFolder } from '../editor/types';
 import { isTimelineMediaAssetKind } from '../editor/mediaTypes';
 import { getLocale, useT } from '../i18n/locale';
 import { labelSeparator } from '../i18n/listJoin';
+import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { theme } from '../theme';
 import { setMediaAssetDrag } from './drag';
 import { assetIdsFromFolderDrop } from './folderDrop';
@@ -94,6 +96,7 @@ function VideoPoster({ src, name }: { src?: string; name: string }) {
 }
 
 function AssetPreview({ asset, fps, active, onLoadError, onLoadSuccess }: AssetPreviewProps) {
+  const t = useT();
   const preview = usePreviewMediaSource(asset.kind === 'video' ? asset.src : undefined);
   if (asset.kind === 'image' || asset.kind === 'gif' || asset.kind === 'svg') {
     return <img src={asset.src} alt={asset.name} draggable={false} onError={() => onLoadError(asset.id)} onLoad={() => onLoadSuccess(asset.id)} />;
@@ -119,7 +122,7 @@ function AssetPreview({ asset, fps, active, onLoadError, onLoadSuccess }: AssetP
       <>
         {media}
         {preview.proxy.status === 'failed' && (
-          <span className="cc-asset-preview-failed" title={preview.proxy.error}>!</span>
+          <span className="cc-asset-preview-failed" title={displaySurfaceError(preview.proxy.error, t, '请重试')}>!</span>
         )}
       </>
     );

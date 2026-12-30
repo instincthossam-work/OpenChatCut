@@ -2,6 +2,7 @@ import type { RefObject } from 'react';
 import { isSelectionRefKind } from '../../agent/selection-refs';
 import type { SkillDefinition } from '../../agent/skills/skill-types';
 import { localizedCatalogText, tData, useT } from '../../i18n/locale';
+import { displaySurfaceError } from '../../i18n/surfaceError';
 import { theme } from '../../theme';
 import { Icon } from '../icons';
 import { REF_ICON, type RefItem } from './ChatComposerContract';
@@ -76,7 +77,7 @@ function ImportStatus({ pending, reason, error, onDismiss }: {
       )}
       {error && (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: theme.accent, minWidth: 0 }}>
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{error}</span>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{displaySurfaceError(error, t, '导入失败')}</span>
           {onDismiss && (
             <button type="button" title={t('关闭')} onClick={onDismiss}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.accent, padding: 0, lineHeight: 0, display: 'grid', flexShrink: 0 }}>

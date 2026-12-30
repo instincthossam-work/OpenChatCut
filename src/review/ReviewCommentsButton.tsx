@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { Icon } from '../components/icons';
 import type { TimelineItem, TimelineState } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { theme, themeAlpha } from '../theme';
 import {
   appendReviewReply,
@@ -90,7 +91,7 @@ function useStoredComments(projectId: string) {
     loadReviewComments(projectId)
       .then((loaded) => { if (!cancelled) setComments(loaded); })
       .catch((cause) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : t('评论加载失败'));
+        if (!cancelled) setError(cause instanceof Error ? displaySurfaceError(cause.message, t, '评论加载失败') : t('评论加载失败'));
       });
     return () => { cancelled = true; };
   }, [projectId, t]);
@@ -103,7 +104,7 @@ function useStoredComments(projectId: string) {
       setComments(next);
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t('评论保存失败'));
+      setError(cause instanceof Error ? displaySurfaceError(cause.message, t, '评论保存失败') : t('评论保存失败'));
       return false;
     } finally {
       setBusy(false);

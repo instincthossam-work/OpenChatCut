@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useT } from '../i18n/locale';
 import { isolateLtr } from '../i18n/bidi';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { Icon, type IconName } from '../components/icons';
 import type { ExportQaIssue } from './quality';
 import type { ExportQaUiState } from './useExportWorkflow';
@@ -57,7 +58,7 @@ export function ExportQaCard({ qa }: { qa: ExportQaUiState }) {
     return (
       <div className="cc-export-qa-card error">
         <strong>{t('自动质量检查未完成')}</strong>
-        <p>{t('成片仍会正常下载；你可以稍后重新导出复检。')} {qa.message}</p>
+        <p>{t('成片仍会正常下载；你可以稍后重新导出复检。')} {displaySurfaceError(qa.message ?? '', t, '自动质量检查未完成')}</p>
       </div>
     );
   }

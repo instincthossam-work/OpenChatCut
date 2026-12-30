@@ -36,6 +36,7 @@ export default {
   '当前地址：{origin}': 'Indirizzo attuale: {origin}',
   '编辑器出现错误': 'Si è verificato un errore nell\'editor',
   '重新加载': 'Ricarica',
+  '编辑器加载失败，请重新加载或返回工程列表。': 'Impossibile caricare l\'editor. Ricarica o torna all\'elenco dei progetti.',
   '· 我的工程': '· I miei progetti',
   '示例工程': 'Progetto di esempio',
   '设置 · API 密钥': 'Impostazioni · chiavi API',

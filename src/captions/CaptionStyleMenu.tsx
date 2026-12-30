@@ -12,6 +12,8 @@ import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/typ
 import type { EditorCommands } from '../editor/store';
 import { documentDirection, useT } from '../i18n/locale';
 import { formatUiDate } from '../i18n/numberFormat';
+import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { captionsForTrack } from './captionTrack';
 import { newManualCaptions } from './manualCaptions';
 import { captionTemplatePatch } from './captionTemplatePatch';
@@ -37,16 +39,16 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [translateOpen, setTranslateOpen] = useState(initialTranslateOpen);
-    // Two-step saved-preset deletion: first click arms, second deletes.
-    // The armed state expires on its own and never survives applying a
-    // preset/style or opening the translate submenu.
-    const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
-    useEffect(() => {
-      if (!armedDeleteId) return;
-      const timer = setTimeout(() => setArmedDeleteId(null), 5000);
-      return () => clearTimeout(timer);
-    }, [armedDeleteId]);
-    const current = captionsOnTrack(state, trackId);
+  // Two-step saved-preset deletion: first click arms, second deletes.
+  // The armed state expires on its own and never survives applying a
+  // preset/style or opening the translate submenu.
+  const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armedDeleteId) return;
+    const timer = setTimeout(() => setArmedDeleteId(null), 5000);
+    return () => clearTimeout(timer);
+  }, [armedDeleteId]);
+  const current = captionsOnTrack(state, trackId);
   useEffect(() => {
     void listCaptionPresets().then(setPresets).catch(() => {});
   }, []);
@@ -78,7 +80,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
       onError(null);
       setNameDraft(null);
     } catch (e) {
-      onError(e instanceof Error ? e.message : t('保存样式失败'));
+      onError(displaySurfaceError(e instanceof Error ? e.message : t('保存样式失败'), t, '保存样式失败'));
     }
   };
   const removePreset = async (id: string) => {
@@ -86,7 +88,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
       await deleteCaptionPreset(id);
       setPresets(await listCaptionPresets());
     } catch (e) {
-      onError(e instanceof Error ? e.message : t('删除样式失败'));
+      onError(displaySurfaceError(e instanceof Error ? e.message : t('删除样式失败'), t, '删除样式失败'));
     }
   };
   const applyPreset = (preset: CaptionPreset) => {
@@ -117,7 +119,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
       else commands.setCaptions({ ...captions, ...patch }, trackId);
       onClose();
     } catch (err) {
-      onError(err instanceof Error ? err.message : t('字幕翻译失败'));
+      onError(displaySurfaceError(err instanceof Error ? err.message : t('字幕翻译失败'), t, '字幕翻译失败'));
     } finally { setBusy(false); }
   };
 

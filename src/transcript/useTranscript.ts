@@ -4,6 +4,7 @@ import {
 } from './provider';
 import type { TranscriptResult, TranscriptStatus } from './types';
 import { t } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 
 function transcriptErrorMessage(error: unknown): string {
   if (error instanceof TranscriptionError) {
@@ -11,13 +12,13 @@ function transcriptErrorMessage(error: unknown): string {
       return t('素材文件不可用，请在“我的素材”中重新链接后再转写');
     }
     if (preferredTranscriptionProvider() === 'local' && error.detail) {
-      return t('本地转写失败：{detail}', { detail: error.detail });
+      return t('本地转写失败：{detail}', { detail: displaySurfaceError(error.detail, t, '请重试') });
     }
     return preferredTranscriptionProvider() === 'local'
       ? t('本地转写失败：模型未就绪或音频无法处理，请检查模型下载后重试')
       : t('无法连接转写服务，请检查网络和 AssemblyAI 配置后重试');
   }
-  return error instanceof Error ? error.message : String(error);
+  return displaySurfaceError(error instanceof Error ? error.message : String(error), t, '转写失败');
 }
 
 // Drives transcription against a same-origin media path.

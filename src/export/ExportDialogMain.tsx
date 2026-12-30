@@ -76,11 +76,11 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   const t = useT();
   const failure = model.workflow.failure;
   if (!failure) return model.workflow.error
-    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t)}</p>
+    ? <p className="cc-export-error">{displayExportFailureMessage(model.workflow.error, t, '导出失败')}</p>
     : null;
   return (
     <div className="cc-export-error" role="alert">
-      <strong>{displayExportFailureMessage(failure.message, t)}</strong>
+      <strong>{displayExportFailureMessage(failure.message, t, '导出失败')}</strong>
       {/* The stage and code are diagnostics: the stage is translated, and the
           raw pair stays in the tooltip so a report can still quote it. */}
       <div title={`${failure.stage} · ${failure.code}`}>
@@ -92,7 +92,7 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
         <ul>
           {failure.mediaIssues.map((issue, index) => (
             <li key={`${issue.code}-${issue.itemId ?? issue.source ?? index}`}>
-              {issue.itemId ? `${issue.itemId}: ` : ''}{issue.message}
+              {issue.itemId ? `${issue.itemId}: ` : ''}{displayExportFailureMessage(issue.message, t, '导出媒体不可用')}
             </li>
           ))}
         </ul>
