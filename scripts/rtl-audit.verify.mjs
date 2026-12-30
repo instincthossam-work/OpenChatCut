@@ -245,6 +245,10 @@ for (const file of stylesheets) {
 // A literal edge in an inline style pins a popover or a badge to one side;
 // a computed one (position.left) follows the pointer, and 50% centres.
 const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderLeft|borderRight|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius)\s*:|textAlign\s*:\s*['"](left|right)['"]|\b(left|right)\s*:\s*(?:[0-9]+|'(?!50%)[0-9.]+(?:px|%)')(?!\s*\})/g;
+// An inline style can only exist where JSX exists. A plain data module that
+// stores a platform's safe area (`safeArea: { bottom, right }`) is geometry,
+// not styling: mirroring it would move the platform's own chrome, so those
+// files are out of scope for this scan rather than counted against it.
 const INLINE_SKIP_DIRS = ['components/timeline', 'editor', 'i18n/dict'];
 const INLINE_SKIP_FILE = /\.(verify|check)\.(ts|tsx)$/;
 
@@ -252,7 +256,9 @@ const inlineOffenders = [];
 for (const file of walk(SRC, (name) => /\.tsx?$/.test(name) && !INLINE_SKIP_FILE.test(name))) {
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
   if (INLINE_SKIP_DIRS.some((skip) => rel.includes(`/${skip}/`))) continue;
-  readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
+  const source = readFileSync(file, 'utf8');
+  if (!/\.tsx$/.test(file) && !/style/.test(source)) continue;
+  source.split('\n').forEach((line, index) => {
     INLINE_PROPS.lastIndex = 0;
     const match = INLINE_PROPS.exec(line);
     if (!match) return;
