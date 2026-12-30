@@ -4,6 +4,7 @@ import { capabilityProviderChoices } from '../agent/capabilities';
 import { Icon } from '../components/icons';
 import type { MediaAsset } from '../editor/types';
 import { requestOpenSettings } from '../app/settingsRequest';
+import { displayGenerationError } from '../generate/generationError';
 import { fetchAgyImageRoute, type AgyImageRouteStatus } from '../generate/image';
 import { useT } from '../i18n/locale';
 import type { ImageGeneration } from './useImageGeneration';
@@ -107,7 +108,7 @@ function Outcome({ generation, onClose }: { generation: ImageGeneration; onClose
   if (state.phase !== 'error') return null;
   const known = knownError(state.code, state.message);
   return <div className="cc-genimg-error" role="alert">
-    <span>{known ? t(known.key) : state.message}</span>
+    <span>{known ? t(known.key) : displayGenerationError(state.message, t)}</span>
     {known?.settings && <SettingsHint onClose={onClose} />}
   </div>;
 }
