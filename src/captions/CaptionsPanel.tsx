@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from 'react';
 import type { PlayerRef } from '@remotion/player';
 import type { TimelineItem, TrackId } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { displaySurfaceError } from '../i18n/surfaceError';
 import { trackTitle, type TranscriptTrackOption } from '../transcript/trackOptions';
 import { msToFrame } from '../transcript/types';
 import { CaptionsControls } from './CaptionsControls';
@@ -52,6 +53,7 @@ function CaptionTrackBar({ options, track, onChange }: { options: Props['caption
 }
 
 function useCaptionTranslation(captions: CaptionsData | null, items: TimelineItem[], fps: number, onUpdate: (patch: Partial<CaptionsData>) => void) {
+  const t = useT();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (lang: string) => {
@@ -65,7 +67,7 @@ function useCaptionTranslation(captions: CaptionsData | null, items: TimelineIte
         translationFingerprint: fingerprint,
       });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(displaySurfaceError(cause instanceof Error ? cause.message : String(cause), t, '字幕翻译失败'));
     } finally {
       setRunning(false);
     }
