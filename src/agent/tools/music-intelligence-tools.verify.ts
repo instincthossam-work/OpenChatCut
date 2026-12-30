@@ -430,6 +430,8 @@ function state(items: TimelineItem[], tracks: TimelineState['tracks'] = {}): Tim
     assert.ok(result.error, 'missing packs must reject');
     assert.ok(result.error!.includes('设置 → 本地模型 → 节拍与音乐分析'), 'error must carry the settings guidance (zh)');
     assert.ok(result.error!.includes('Settings → Local models → Beat and music analysis'), 'error must carry the settings guidance (en)');
+    assert.ok(result.error!.includes('الإعدادات ← النماذج المحلية ← تحليل الإيقاع والموسيقى'), 'error must carry the settings guidance (ar)');
+    assert.ok(result.error!.includes('حزمة الإيقاع الخفيفة (rhythm-lite)'), 'error must name the packs in Arabic');
     assert.equal(result.modelPacks?.length, 2, 'the missing pack ids must be reported');
   } finally {
     globalThis.fetch = previousFetch;
