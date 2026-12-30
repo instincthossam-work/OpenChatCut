@@ -5,10 +5,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 import {
-  ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, connectedAccountCount, deriveAccountSummaries,
-  deriveServiceSummaries,
+  ACCOUNT_DEFINITIONS, SERVICE_DEFINITIONS, accountTitle, connectedAccountCount,
+  deriveAccountSummaries, deriveServiceSummaries,
   type AccountSummary, type ServiceSummary,
 } from '../../shared/accounts-hub.ts';
+import { uiLocale } from '../ui-locale.ts';
 import { readCopilotAuth } from '../copilot/client.ts';
 import { getKey } from '../keystore.ts';
 import { claudeCodeStatus } from './claude-code-agent.ts';
@@ -61,7 +62,7 @@ export async function accountsHubStatus(): Promise<AccountsHubResponse> {
     }),
     accounts: summaries.map((summary) => {
       const def = ACCOUNT_DEFINITIONS.find((d) => d.id === summary.id)!;
-      return { ...summary, title: def.title, settingsRoute: def.settingsRoute, powers: def.powers };
+      return { ...summary, title: accountTitle(def, uiLocale()), settingsRoute: def.settingsRoute, powers: def.powers };
     }),
     connected: connectedAccountCount(summaries),
     total: summaries.length,

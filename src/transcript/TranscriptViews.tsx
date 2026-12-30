@@ -199,7 +199,7 @@ export function ScriptView({
                 onClick={() => setAdjustGi(open ? null : row.afterWordGi)}
                 title={t('点击调整气口时长')}
               >
-                Gap: {formatGapClock(displayMs || (row.removed ? 0 : row.gapMs))}
+                {t('气口 {clock}', { clock: formatGapClock(displayMs || (row.removed ? 0 : row.gapMs)) })}
                 {row.removed ? t(' · 已删除') : ''}
               </button>
               {!row.removed ? (

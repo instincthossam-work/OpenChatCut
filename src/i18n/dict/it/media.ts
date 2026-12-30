@@ -1,6 +1,7 @@
 // Italian translations for the primary media-pool and directory-import flows.
 export default {
   '搜索素材': 'Cerca media',
+  '主文件夹': 'Cartella principale',
   '搜索': 'Cerca',
   '上传素材': 'Carica media',
   '添加纯色': 'Aggiungi colore pieno',

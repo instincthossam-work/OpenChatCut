@@ -197,7 +197,7 @@ function AssetMenuActions(props: AssetMenuPortalProps & { asset: MediaAsset }) {
       <label className="cc-asset-menu-move">
         <span>{t('移动到')}</span>
         <select aria-label={t('移动 {name}', { name: asset.name })} value={asset.folderId ?? ''} onChange={(event) => props.onMove(event.target.value || undefined)}>
-          <option value="">{t('Master')}</option>
+          <option value="">{t('主文件夹')}</option>
           {props.folders.map((folder) => <option key={folder.id} value={folder.id}>{isolateAuto(folderPath(folder, props.folders))}</option>)}
         </select>
       </label>
