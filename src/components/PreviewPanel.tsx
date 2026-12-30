@@ -37,6 +37,7 @@ import type { SlipPreview } from '../editor/slip';
 import { SlipTwoUpPreview } from './SlipTwoUpPreview';
 import { PREVIEW_SHARED_AUDIO_TAGS } from './previewAudioPool';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
+import { liftCaptionsAboveSafeArea } from '../captions/captionSafeLift';
 import { PLATFORM_PRESETS, platformPresetById } from '../export/platformPresets';
 import { PreviewTransformOverlay } from './preview/PreviewTransformOverlay';
 import { fitPreviewCanvasSize, previewPaddedClientSize, previewStageContentSize, type PreviewCanvasSize } from './preview/previewCanvasGeometry';
@@ -160,10 +161,45 @@ export const PreviewPanel = memo(function PreviewPanel({
   const [showSafe, setShowSafe] = useState(false);
   const [safePlatformId, setSafePlatformId] = useState(readSafeZonePlatform);
   const safePlatform = platformPresetById(safePlatformId);
+  const [safeLiftNotice, setSafeLiftNotice] = useState<string | null>(null);
   const chooseSafePlatform = (id: string) => {
     const next = platformPresetById(id) ? id : SAFE_ZONE_GENERIC;
     setSafePlatformId(next);
+    setSafeLiftNotice(null);
     try { localStorage.setItem(SAFE_ZONE_PLATFORM_KEY, next); } catch { /* ignore */ }
+  };
+  // One-click fix for the danger band the overlay shades: raise every
+  // bottom-anchored caption placement above the selected platform's safe
+  // area, through the normal per-track updateCaptions path (undoable).
+  const hasEnabledCaptions = captionTrackEntries(state)
+    .some(({ captions }) => captions?.enabled);
+  const liftCaptionsAbovePlatformSafeArea = () => {
+    if (!safePlatform || !onUpdateCaptions) return;
+    let lifted = 0;
+    let alreadySafe = 0;
+    let skippedNotBottom = 0;
+    for (const { id, captions } of captionTrackEntries(state)) {
+      if (!captions?.enabled) continue;
+      const result = liftCaptionsAboveSafeArea(captions, safePlatform.safeArea.bottom);
+      lifted += result.lifted;
+      alreadySafe += result.alreadySafe;
+      skippedNotBottom += result.skippedNotBottom;
+      if (result.patch) onUpdateCaptions(result.patch, id);
+    }
+    const platform = t(safePlatform.label);
+    setSafeLiftNotice(
+      lifted > 0 && skippedNotBottom > 0
+        ? t('已抬高 {count} 处底部字幕；另有 {skipped} 处不在底部，未修改', { count: lifted, skipped: skippedNotBottom })
+        : lifted > 0
+          ? t('已把 {count} 处底部字幕抬到 {platform} 安全区上方', { count: lifted, platform })
+          : alreadySafe > 0 && skippedNotBottom > 0
+            ? t('底部字幕已在安全区上方；另有 {skipped} 处不在底部，未修改', { skipped: skippedNotBottom })
+            : alreadySafe > 0
+              ? t('字幕已经在 {platform} 安全区上方，无需抬高', { platform })
+              : skippedNotBottom > 0
+                ? t('只有底部锚定的字幕能一键抬高；当前字幕不在底部，未做修改')
+                : t('没有可见字幕可抬高'),
+    );
   };
   const [autoEditCaption, setAutoEditCaption] = useState<{ trackId: TrackId; laneId: string } | null>(null);
   // Expose Player during full screen preview (` shortcut key/timeline toolbar button to make Player full screen)
@@ -329,7 +365,7 @@ export const PreviewPanel = memo(function PreviewPanel({
             <PreviewSourceToggle />
           )}
           {state.items.length > 0 && (
-            <button type="button" onClick={() => setShowSafe((v) => !v)} aria-pressed={showSafe}
+            <button type="button" onClick={() => { setShowSafe((v) => !v); setSafeLiftNotice(null); }} aria-pressed={showSafe}
               title={t('切换标题/动作安全区参考框（竖屏成片构图辅助）')}
               style={{
                 fontSize: 11, lineHeight: 1, padding: '3px 8px', borderRadius: 5, cursor: 'pointer',
@@ -355,6 +391,23 @@ export const PreviewPanel = memo(function PreviewPanel({
                 <option key={preset.id} value={preset.id}>{t(preset.label)}</option>
               ))}
             </select>
+          )}
+          {state.items.length > 0 && showSafe && onUpdateCaptions && hasEnabledCaptions && (
+            <button type="button" onClick={liftCaptionsAbovePlatformSafeArea}
+              disabled={!safePlatform}
+              title={safePlatform
+                ? t('把底部字幕抬到所选平台安全区上方（已更高的位置不会降低）')
+                : t('先选择一个平台，再抬高字幕')}
+              style={{
+                fontSize: 11, lineHeight: 1, padding: '3px 8px', borderRadius: 5,
+                cursor: safePlatform ? 'pointer' : 'not-allowed',
+                border: `0.5px solid ${theme.border}`,
+                background: 'transparent',
+                color: safePlatform ? theme.text : theme.textDim,
+                opacity: safePlatform ? 1 : 0.6,
+              }}>
+              {t('抬高字幕避开平台按钮')}
+            </button>
           )}
           {selectedItem && (
             <button type="button" onClick={onToggleInspector} aria-pressed={inspectorOpen}
@@ -474,6 +527,16 @@ export const PreviewPanel = memo(function PreviewPanel({
               </div>
             )}
             {showSafe && <SafeZoneOverlay platform={safePlatform} />}
+            {showSafe && safeLiftNotice && (
+              <div role="status" aria-live="polite" style={{
+                position: 'absolute', top: 8, left: '50%', transform: 'translateX(-50%)',
+                zIndex: 12, maxWidth: 'calc(100% - 16px)', textAlign: 'center',
+                padding: '5px 10px', borderRadius: 6, background: themeAlpha.shadow(0.88),
+                border: `0.5px solid ${theme.border}`, color: theme.text, fontSize: 11,
+              }}>
+                {safeLiftNotice}
+              </div>
+            )}
             {pickMode && <RegionPickOverlay state={state} playerRef={playerRef} />}
             {!pickMode && !fullscreen && transformApi && (
               <PreviewTransformOverlay state={state} playerRef={playerRef} {...transformApi} />
