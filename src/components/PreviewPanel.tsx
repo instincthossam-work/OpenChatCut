@@ -37,12 +37,27 @@ import type { SlipPreview } from '../editor/slip';
 import { SlipTwoUpPreview } from './SlipTwoUpPreview';
 import { PREVIEW_SHARED_AUDIO_TAGS } from './previewAudioPool';
 import { SafeZoneOverlay } from './SafeZoneOverlay';
+import { PLATFORM_PRESETS, platformPresetById } from '../export/platformPresets';
 import { PreviewTransformOverlay } from './preview/PreviewTransformOverlay';
 import { fitPreviewCanvasSize, previewPaddedClientSize, previewStageContentSize, type PreviewCanvasSize } from './preview/previewCanvasGeometry';
 
 const MEDIA_LOADING_NOTICE_DELAY_MS = 160;
 
 const PREVIEW_SOURCE_CYCLE: readonly PreviewSourceMode[] = ['auto', 'original', 'proxy'];
+
+/** Safe-frame platform choice: 'generic' frames, or a platform preset id whose
+ * caption danger zones shade over the preview. Unknown stored values (older
+ * build, hand-edited storage) fall back to generic. */
+const SAFE_ZONE_PLATFORM_KEY = 'cc.safeZonePlatform.v1';
+const SAFE_ZONE_GENERIC = 'generic';
+
+function readSafeZonePlatform(): string {
+  try {
+    const raw = localStorage.getItem(SAFE_ZONE_PLATFORM_KEY);
+    if (raw && platformPresetById(raw)) return raw;
+  } catch { /* private mode */ }
+  return SAFE_ZONE_GENERIC;
+}
 
 function previewStatusKey(status: Pick<SelectedPreviewStatus, 'kind' | 'targetId'>): string {
   return `${status.kind}\u0000${status.targetId}`;
@@ -143,6 +158,13 @@ export const PreviewPanel = memo(function PreviewPanel({
   const [stageSize, setStageSize] = useState<PreviewCanvasSize>({ width: 0, height: 0 });
   const [busy, setBusy] = useState(false);
   const [showSafe, setShowSafe] = useState(false);
+  const [safePlatformId, setSafePlatformId] = useState(readSafeZonePlatform);
+  const safePlatform = platformPresetById(safePlatformId);
+  const chooseSafePlatform = (id: string) => {
+    const next = platformPresetById(id) ? id : SAFE_ZONE_GENERIC;
+    setSafePlatformId(next);
+    try { localStorage.setItem(SAFE_ZONE_PLATFORM_KEY, next); } catch { /* ignore */ }
+  };
   const [autoEditCaption, setAutoEditCaption] = useState<{ trackId: TrackId; laneId: string } | null>(null);
   // Expose Player during full screen preview (` shortcut key/timeline toolbar button to make Player full screen)
   // Comes with a control bar; the editing state still uses the timeline transport, and does not display dual sets of controls.
@@ -317,6 +339,23 @@ export const PreviewPanel = memo(function PreviewPanel({
               {t('安全框')}
             </button>
           )}
+          {state.items.length > 0 && showSafe && (
+            <select
+              value={safePlatformId}
+              onChange={(event) => chooseSafePlatform(event.target.value)}
+              title={t('选择平台字幕安全区')}
+              aria-label={t('选择平台字幕安全区')}
+              style={{
+                fontSize: 11, lineHeight: 1, padding: '2px 4px', borderRadius: 5, cursor: 'pointer',
+                border: `0.5px solid ${theme.border}`, background: theme.panelAlt, color: theme.text,
+                maxWidth: 150,
+              }}>
+              <option value={SAFE_ZONE_GENERIC}>{t('通用安全框')}</option>
+              {PLATFORM_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>{t(preset.label)}</option>
+              ))}
+            </select>
+          )}
           {selectedItem && (
             <button type="button" onClick={onToggleInspector} aria-pressed={inspectorOpen}
               title={inspectorOpen ? t('收起属性') : t('展开属性')}
@@ -434,7 +473,7 @@ export const PreviewPanel = memo(function PreviewPanel({
                     : t('着色器预览不可用；当前显示未处理源画面')}
               </div>
             )}
-            {showSafe && <SafeZoneOverlay />}
+            {showSafe && <SafeZoneOverlay platform={safePlatform} />}
             {pickMode && <RegionPickOverlay state={state} playerRef={playerRef} />}
             {!pickMode && !fullscreen && transformApi && (
               <PreviewTransformOverlay state={state} playerRef={playerRef} {...transformApi} />
