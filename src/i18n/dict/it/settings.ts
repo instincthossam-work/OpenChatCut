@@ -73,6 +73,7 @@ const overrides: Record<string, string> = {
   '上下文窗口（tokens）': 'Finestra contesto (token)',
   '最大输入（tokens）': 'Input massimo (token)',
   '最大输出（tokens）': 'Output massimo (token)',
+  '上下文 {context} · 输出 {output}': 'Contesto {context} · Output {output}',
   '模型能力': 'Capacita modello',
   '工具调用': 'Chiamata strumenti',
   '图片输入': 'Input immagini',

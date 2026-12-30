@@ -69,6 +69,41 @@ export function getLocale(): Locale {
   return current;
 }
 
+/** BCP-47 tag for Intl formatting in the UI language. Arabic pins Latin
+ * digits (nu-latn): bare 'ar' already renders Latin digits in most
+ * environments, but ar-EG systems would flip dates/numbers to Arabic-Indic
+ * digits (٠١٢) while the rest of the UI (timecodes, token counts) stays
+ * Latin — pin it so formatting is identical everywhere. */
+const FORMAT_LOCALE: Record<Locale, string> = {
+  zh: 'zh-CN',
+  en: 'en',
+  it: 'it',
+  ru: 'ru',
+  ar: 'ar-u-nu-latn',
+};
+
+export function localeTag(locale: Locale = current): string {
+  return FORMAT_LOCALE[locale];
+}
+
+/** Date+time in the UI language (never the OS/browser language). */
+export function formatLocaleDateTime(
+  value: Date | number,
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  return new Date(value).toLocaleString(localeTag(), options);
+}
+
+/** Date only, in the UI language. */
+export function formatLocaleDate(value: Date | number): string {
+  return new Date(value).toLocaleDateString(localeTag());
+}
+
+/** Grouped number in the UI language. */
+export function formatLocaleNumber(value: number): string {
+  return value.toLocaleString(localeTag());
+}
+
 /** Subscribe to locale switches; returns the unsubscribe function. */
 export function subscribeLocale(onChange: () => void): () => void {
   subscribers.add(onChange);

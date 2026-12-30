@@ -1,4 +1,4 @@
-import { useT } from '../i18n/locale';
+import { useT, formatLocaleDate } from '../i18n/locale';
 import { isolateLtr } from '../i18n/bidi';
 import { formatUiDate } from '../i18n/numberFormat';
 import type { InstalledPack } from '../plugins/store';

@@ -3,7 +3,7 @@
 // shows the account, and refreshes or clears the imported session.
 import { useEffect, useState } from 'react';
 import { theme } from '../../theme';
-import { useT } from '../../i18n/locale';
+import { useT, formatLocaleDateTime } from '../../i18n/locale';
 import { formatUiDate } from '../../i18n/numberFormat';
 import { VendorIcon } from './vendorIcons';
 import { FieldRow, ON, TestConnectionRow, type FieldCtx } from './settingsVendorPane';

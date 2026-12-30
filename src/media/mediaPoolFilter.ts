@@ -1,3 +1,4 @@
+import { localeTag } from '../i18n/locale';
 import type { MediaAsset } from '../editor/types';
 import { getLocale } from '../i18n/locale';
 import { collationLocale, matchesSearch } from '../i18n/searchText';
