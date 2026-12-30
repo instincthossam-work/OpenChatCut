@@ -252,6 +252,7 @@ const INLINE_PROPS = /\b(marginLeft|marginRight|paddingLeft|paddingRight|borderL
 // mirroring those numbers would move that platform's own chrome, not ours.
 const INLINE_SKIP_DIRS = ['components/timeline', 'editor', 'i18n/dict'];
 const INLINE_SKIP_FILE = /\.(verify|check)\.(ts|tsx)$/;
+const INLINE_PHYSICAL_OK = /rtl-audit:\s*physical/;
 const INLINE_ALLOWLIST = new Map([
   ['src/export/platformPresets.ts', 'platform safe areas are geometry data, never applied as a style'],
 ]);
@@ -263,6 +264,10 @@ for (const file of walk(SRC, (name) => /\.tsx?$/.test(name) && !INLINE_SKIP_FILE
   const source = readFileSync(file, 'utf8');
   if (INLINE_ALLOWLIST.has(rel)) continue;
   source.split('\n').forEach((line, index) => {
+    // A physical edge that is genuinely physical - a platform's own safe area
+    // drawn on the video, which never mirrors - says so at the site, so the
+    // exception is visible where it applies instead of hidden in a list.
+    if (INLINE_PHYSICAL_OK.test(line)) return;
     INLINE_PROPS.lastIndex = 0;
     const match = INLINE_PROPS.exec(line);
     if (!match) return;

@@ -47,14 +47,14 @@ export function SafeZoneOverlay({ platform = null }: { platform?: PlatformPreset
             boxSizing: 'border-box',
           }} />
           <div data-safezone-band="right" style={{
-            position: 'absolute', top: 0, bottom: 0, right: 0,
+            position: 'absolute', top: 0, bottom: 0, right: 0, // rtl-audit: physical - the platform's own edge, drawn on the video
             width: pct(platform.safeArea.right),
             background: dangerFill,
-            borderLeft: `0.5px dashed ${theme.danger}`,
+            borderLeft: `0.5px dashed ${theme.danger}`, // rtl-audit: physical - faces the platform's own edge
             boxSizing: 'border-box',
           }} />
           <div dir="ltr" style={{
-            position: 'absolute', top: 6, left: 6,
+            position: 'absolute', top: 6, left: 6, // rtl-audit: physical - the badge sits in the video's corner
             fontSize: 10, lineHeight: 1, padding: '3px 6px', borderRadius: 4,
             background: 'rgba(0,0,0,0.55)', color: 'rgba(255,255,255,0.92)',
             border: `0.5px solid ${theme.danger}`,
