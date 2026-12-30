@@ -10,7 +10,7 @@ import type { CaptionsData, CaptionTemplate } from './types';
 import { deleteCaptionPreset, listCaptionPresets, nextDeleteCaptionPresetConfirm, saveCaptionPreset, type CaptionPreset } from './presetStore';
 import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
-import { useT } from '../i18n/locale';
+import { formatLocaleDate, useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { captionsForTrack } from './captionTrack';
 import { newManualCaptions } from './manualCaptions';
@@ -189,7 +189,7 @@ export function CaptionStyleMenu({ state, commands, trackId, pos, error, onError
           className="cc-caption-style-save"
           disabled={!current}
           title={current ? t('把当前模板/覆盖样式保存为用户预设') : t('请先启用字幕')}
-          onClick={() => setNameDraft(`${t('我的样式')} ${new Date().toLocaleDateString()}`)}
+          onClick={() => setNameDraft(`${t('我的样式')} ${formatLocaleDate(Date.now())}`)}
         >
           {t('＋ 保存当前样式...')}
         </button>
