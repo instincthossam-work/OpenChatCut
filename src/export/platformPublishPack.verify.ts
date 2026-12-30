@@ -104,7 +104,7 @@ assert.ok(platformPublishPack('my-short', 'tiktok', 'h264',
 // busy or on an empty timeline.
 const tabs = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
 for (const token of [
-  'platformPublishPack(base, presetId, video.codec, canvas)',
+  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta)',
   "new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' })",
   'downloadBlob(',
   "t('下载发布包')",
