@@ -469,14 +469,9 @@ export function MediaPoolPanel({
       <PoolTranscriptViewer asset={viewerAsset} entries={transcriptEntries} onClose={closeTranscriptViewer} onStep={stepViewer} />
 
       <MediaPoolDialogs
-        prompt={promptState}
-        promptValue={promptValue}
-        folderDelete={deleteState}
-        assetDelete={assetDeleteState}
-        assetDeleteTitle={assetDeleteTitle}
-        onPromptValue={setPromptValue}
-        onSubmitPrompt={submitPrompt}
-        onClosePrompt={closePrompt}
+        prompt={promptState} promptValue={promptValue} folderDelete={deleteState}
+        assetDelete={assetDeleteState} assetDeleteTitle={assetDeleteTitle}
+        onPromptValue={setPromptValue} onSubmitPrompt={submitPrompt} onClosePrompt={closePrompt}
         onDeleteFolder={(state) => {
           onDeleteFolder(state.id);
           if (currentFolderId === state.id) setCurrentFolderId(state.parentId);
@@ -488,14 +483,9 @@ export function MediaPoolPanel({
       />
 
       <RelinkAllDialog
-        open={showRelinkAll}
-        busy={relinkBusy}
-        message={relinkMessage}
-        missingAssets={missingList}
-        inputRef={directoryInputRef}
-        onClose={() => setShowRelinkAll(false)}
-        onPickFolder={relinkFromFolder}
-        onRelink={startRelink}
+        open={showRelinkAll} busy={relinkBusy} message={relinkMessage} missingAssets={missingList}
+        inputRef={directoryInputRef} onClose={() => setShowRelinkAll(false)}
+        onPickFolder={relinkFromFolder} onRelink={startRelink}
       />
       {mobileUploadOpen && <MobileUploadDialog onClose={() => { setMobileUploadOpen(false); modalFocus.restore(); }} onImport={onImportMobile} />}
     </div>
