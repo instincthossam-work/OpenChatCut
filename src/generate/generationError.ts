@@ -150,7 +150,7 @@ const PATTERNS: Pattern[] = [
   [/^(.+?) is not configured\. Set (\w+) in \.env\.local\.(?: restart\.)?$/, '{subject} is not configured. Set {env} in .env.local.', ['subject', 'env']],
   [/^(.+?) API key is not configured$/, '{subject} API key is not configured', ['subject']],
   [/^ffmpeg timed out after (.+?)s$/, 'ffmpeg timed out after {seconds}s', ['seconds']],
-  [/^ffmpeg motion render failed \((.+?)\): ([\s\S]+)$/, 'ffmpeg motion render failed ({code}): {detail}', ['code', 'detail']],
+  [/^ffmpeg motion render failed \((.+?)\):\s*([\s\S]+)$/, 'ffmpeg motion render failed ({code}): {detail}', ['code', 'detail']],
   [/^ffmpeg exit (.+?): ([\s\S]+)$/, 'ffmpeg exit {code}: {detail}', ['code', 'detail']],
   [/^failed to materialize generation timeline slice: ([\s\S]+)$/, 'failed to materialize generation timeline slice: {detail}', ['detail']],
   [/^custom width\/height are not supported by (.+?); use aspectRatio$/, 'custom width/height are not supported by {provider}; use aspectRatio', ['provider']],

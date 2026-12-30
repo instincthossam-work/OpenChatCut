@@ -324,6 +324,13 @@ button, input, select { font: inherit; }
 .cc-chat-starter-copy small { overflow:hidden; color:var(--cc-text-dim); font-size:10.5px; line-height:14px; text-overflow:ellipsis; white-space:nowrap; }
 .cc-chat-starter-arrow { color:var(--cc-text-dim); font-size:14px; transform:translateX(-3px); opacity:0; transition:opacity 160ms ease-out,transform 160ms ease-out; }
 .cc-chat-starter-list button:hover .cc-chat-starter-arrow { transform:translateX(0); opacity:1; }
+/* The creation-extension disclosure triangle points along the reading
+   direction: in RTL it opens toward the left, so the glyph is mirrored and the
+   open state rotates the mirrored triangle. */
+.cc-plugin-disclosure { display:inline-block; transition:transform 150ms ease-out; }
+.cc-plugin-disclosure[data-open="true"] { transform:rotate(90deg); }
+[dir="rtl"] .cc-plugin-disclosure { transform:scaleX(-1); }
+[dir="rtl"] .cc-plugin-disclosure[data-open="true"] { transform:rotate(90deg) scaleX(-1); }
 /* The starter arrow points the way the list is read: mirrored in RTL, and it
    slides in from the reading start instead of the physical left. */
 [dir="rtl"] .cc-chat-starter-arrow { transform:translateX(3px) scaleX(-1); }

@@ -123,7 +123,7 @@ export function PluginExport({ items, transitions, fxDefs, defaultOpen = false }
     <div style={{ borderTop: `0.5px solid ${theme.border}`, paddingTop: 10 }}>
       <button onClick={() => setOpen((o) => !o)}
         style={{ background: 'none', border: 'none', cursor: 'pointer', color: theme.text, fontSize: 12, fontWeight: 600, padding: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ display: 'inline-block', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms ease-out', fontSize: 10, color: theme.textDim }}>▶</span>
+        <span className="cc-plugin-disclosure" data-open={open ? 'true' : 'false'} style={{ fontSize: 10, color: theme.textDim }}>▶</span>
         {t('创作扩展')}
         <span style={{ fontWeight: 400, color: theme.textDim, fontSize: 11 }}>{t('把 Agent 生成和时间线创作保存到资源库，或导出投稿包')}</span>
       </button>
