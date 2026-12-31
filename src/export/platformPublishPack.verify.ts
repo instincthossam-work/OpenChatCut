@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { platformCoverPlan } from './platformCover';
 import { PLATFORM_PRESETS } from './platformPresets';
-import { platformPublishPack } from './platformPublishPack';
+import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
 
 const canvas = { width: 1080, height: 1920, durationSeconds: 42.6 };
 
@@ -118,4 +118,83 @@ assert.ok(
   'publish pack sits under the cover button',
 );
 
-console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders)`);
+// Copy caption: title, blank line, description, blank line, hashtags with
+// the platform tag first — the same merge as the pack, no placeholders.
+assert.equal(
+  buildPublishCaptionText('youtube-shorts', {
+    title: 'عنوان الفيديو',
+    description: 'سطر أول\nسطر ثانٍ',
+    hashtags: 'ai فيديو',
+  }),
+  'عنوان الفيديو\n\nسطر أول\nسطر ثانٍ\n\n#Shorts #ai #فيديو',
+  'full caption joins fields with blank lines, platform tag first',
+);
+// Platform tag already typed (any case) is not duplicated in the caption.
+assert.equal(
+  buildPublishCaptionText('youtube-shorts', { title: 'عنوان', hashtags: '#shorts #ai' }),
+  'عنوان\n\n#shorts #ai',
+  'caption does not duplicate the platform tag',
+);
+// Generic / unknown / tag-less platforms add no platform tag.
+assert.equal(
+  buildPublishCaptionText('generic', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'generic caption lists user hashtags only',
+);
+assert.equal(
+  buildPublishCaptionText('youtube', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'tag-less platform caption lists user hashtags only',
+);
+assert.equal(
+  buildPublishCaptionText('not-a-platform', { title: 'عنوان' }),
+  'عنوان',
+  'unknown selection behaves as generic',
+);
+// Empty fields drop out: no leading/trailing or doubled blank lines.
+assert.equal(buildPublishCaptionText('generic', { description: 'بس وصف' }), 'بس وصف');
+assert.equal(buildPublishCaptionText('generic', { hashtags: 'ai' }), '#ai');
+assert.equal(
+  buildPublishCaptionText('generic', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'empty description leaves a single blank line',
+);
+assert.equal(
+  buildPublishCaptionText('tiktok', { title: 'عنوان' }),
+  'عنوان\n\n#TikTok',
+  'typed title still gets the platform tag line',
+);
+// All fields empty (or whitespace-only) copies nothing, even with a
+// platform tag available — the dialog disables the button on ''.
+for (const meta of [undefined, null, {}, { title: '  ', description: ' ', hashtags: ' ,' }]) {
+  assert.equal(buildPublishCaptionText('youtube-shorts', meta), '',
+    'empty meta caption is empty');
+  assert.equal(buildPublishCaptionText('generic', meta), '', 'empty generic caption is empty');
+}
+// Raw typing is canonicalized exactly like the pack (trim + hashtag form).
+assert.equal(
+  buildPublishCaptionText('generic', { title: '  عنوان  ', hashtags: 'AI, #ai فيديو' }),
+  'عنوان\n\n#AI #فيديو',
+  'caption canonicalizes raw meta',
+);
+
+// Wiring guard: copy button sits next to the publish-pack download, uses
+// the pure caption builder, clipboard API with execCommand fallback, and
+// honest copied/failed feedback through t().
+for (const token of [
+  'buildPublishCaptionText(presetId, publishMeta)',
+  'navigator.clipboard.writeText',
+  "document.execCommand('copy')",
+  "t('复制发布文本')",
+  "t('发布文本已复制')",
+  "t('复制发布文本失败，请手动复制')",
+  'disabled={busy || publishCaption.length === 0}',
+]) {
+  assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
+}
+assert.ok(
+  tabs.indexOf("t('下载发布包')") < tabs.indexOf("t('复制发布文本')"),
+  'copy button sits after the publish-pack download',
+);
+
+console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders, copy caption)`);
