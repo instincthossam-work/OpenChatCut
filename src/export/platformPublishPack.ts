@@ -65,6 +65,7 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   'whatsapp-status': 'WhatsApp Status',
   linkedin: 'LinkedIn',
   'snapchat-spotlight': 'Snapchat Spotlight',
+  'x-video': 'X (Twitter)',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
@@ -72,9 +73,10 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
 // Only the platform's own factual tag; surfaces without one get none
 // (Facebook Feed / YouTube, WhatsApp Status, which has no hashtag
 // system at all, LinkedIn, where hashtags exist but '#LinkedIn'
-// is not a discovery norm, and Snapchat Spotlight, where discovery
-// runs on content topics rather than a platform tag — the user's own
-// tags still pass through in both cases).
+// is not a discovery norm, Snapchat Spotlight, where discovery
+// runs on content topics rather than a platform tag, and X, where
+// '#X'/'#Twitter' is not a discovery norm either — the user's own
+// tags still pass through in all cases).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',
   'instagram-reels': '#Reels',

@@ -251,6 +251,50 @@ assert.equal(byCode(snapchatCaption, 'description')?.status, 'warn',
 assert.equal(byCode(snapchatCaption, 'hashtags')?.status, 'ok',
   'snapchat-spotlight topics never warn on count');
 
+// X (Twitter): same eight items, duration ceiling 140 —
+// exactly 140s is ok, 141s warns; a caption over the 280
+// free-account ceiling warns on description, hashtag count
+// never warns.
+const xReady = assessPlatformPublishReadiness({
+  selection: 'x-video',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 140 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  xReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'x-video gets all eight items in order',
+);
+assert.equal(xReady.readyCount, 8);
+assert.equal(xReady.totalCount, 8);
+assert.equal(xReady.allReady, true);
+assert.deepEqual(byCode(xReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(xReady, 'duration')?.params, { max: 140 });
+const xLong = assessPlatformPublishReadiness({
+  selection: 'x-video',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 141 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(xLong, 'duration')?.status, 'warn',
+  'x-video duration over 140 warns');
+assert.deepEqual(byCode(xLong, 'duration')?.params, { duration: 141, max: 140 });
+assert.equal(xLong.readyCount, 7);
+assert.equal(xLong.allReady, false);
+const xCaption = assessPlatformPublishReadiness({
+  selection: 'x-video',
+  meta: { ...filledMeta, description: 'd'.repeat(281) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(xCaption, 'description')?.status, 'warn',
+  'x-video caption over 280 warns on the description item');
+assert.equal(byCode(xCaption, 'hashtags')?.status, 'ok',
+  'x-video hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {

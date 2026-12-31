@@ -39,12 +39,16 @@ import { buildPublishCaptionText } from './platformPublishPack';
  * - Snapchat Spotlight: one description box, 160 characters
  *   including hashtags/topics (Snap Public Profile API). No
  *   officially published topic-count cap, so hashtagMax is null.
+ * - X: one post box, 280 characters on a free account (Premium
+ *   long posts allow 25,000, so 280 is the safe advisory). No set
+ *   hashtag-count cap (X advises no more than 2 — guidance, not a
+ *   limit), so hashtagMax is null.
  *
  * Field mapping follows how the text is actually pasted: YouTube has
  * separate title and description boxes, so the title field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
- * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight) get one
+ * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X) get one
  * caption box, so the exact copied caption — title + description +
  * hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
@@ -71,6 +75,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   'whatsapp-status': { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null },
   linkedin: { titleMax: null, descriptionMax: null, captionMax: 3000, hashtagMax: null },
   'snapchat-spotlight': { titleMax: null, descriptionMax: null, captionMax: 160, hashtagMax: null },
+  'x-video': { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };
