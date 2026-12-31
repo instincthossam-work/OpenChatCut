@@ -101,10 +101,12 @@ interface VideoSettingsProps {
   base: string;
   state: TimelineState;
   project: ProjectDoc;
+  /** Publish meta is stored per project, keyed by this id. */
+  projectId: string;
   getPlayhead?: () => number;
 }
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, getPlayhead }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -142,17 +144,18 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   const coverPlan = platformCoverPlan(base, presetId, canvas);
   // Publish pack: Arabic text sheet (title/description/hashtags plus the
   // video/cover file names) downloaded next to the export. The meta
-  // fields persist across exports, so the pack downloads filled; state
+  // fields persist per project across exports, so the pack downloads
+  // filled with this project's own text; state
   // keeps the raw typing (hashtags canonicalize on save/in the pack, so
   // a trailing space while typing the next tag is never eaten).
   const [publishMeta, setPublishMeta] = useState<PlatformPublishMeta>(
-    () => loadPlatformPublishMeta(),
+    () => loadPlatformPublishMeta(projectId),
   );
   const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
   const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
     const next = { ...publishMeta, ...patch };
     setPublishMeta(next);
-    savePlatformPublishMeta(next);
+    savePlatformPublishMeta(next, projectId);
     setPublishCopyState('');
   };
   const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta);
@@ -383,7 +386,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, getPlayhead }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -393,7 +396,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         video={video}
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
-        base={base} state={state} project={project} getPlayhead={getPlayhead}
+        base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>

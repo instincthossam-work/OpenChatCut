@@ -20,9 +20,10 @@ import { buildPublishCaptionText } from './platformPublishPack';
  * - YouTube / Shorts: title 100 characters, description 5000 characters.
  *   More than 60 hashtags in title+description makes YouTube ignore all
  *   of them (only the first 3 are ever shown above the title), so 60 is
- *   the hashtag advisory. Note the dialog's own description cap (2000,
- *   platformPublishMeta) keeps the 5000 ceiling unreachable today; the
- *   check stays so raising that cap cannot silently lose the warning.
+ *   the hashtag advisory. Note the dialog's own description cap (5000,
+ *   platformPublishMeta) matches this ceiling, so a maxed-out
+ *   description plus the appended hashtag line can still exceed it —
+ *   which is exactly what this warning catches.
  * - Instagram Reels: caption 2200 characters, at most 30 hashtags.
  * - TikTok: caption 2200 characters; no separate hashtag-count ceiling.
  * - Facebook Reels / Feed: the post-text ceiling is so large (tens of
