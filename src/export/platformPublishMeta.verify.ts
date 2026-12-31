@@ -598,6 +598,38 @@ assert.equal(loadPlatformPublishMeta('telegram-proj', undefined, telegramFake).t
 assert.equal(loadPlatformPublishMeta('other-proj', 'telegram', telegramFake).title, '',
   'telegram variant does not leak into another project');
 
+// Likee: a v3 record written before it existed (no likee key) loads
+// from shared; its variant save stays isolated from other variants,
+// shared, and other projects.
+const likeeStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'likee-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const likeeFake: PlatformPublishMetaStorage = {
+  getItem: (key) => likeeStore.get(key) ?? null,
+  setItem: (key, value) => { likeeStore.set(key, value); },
+  removeItem: (key) => { likeeStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('likee-proj', 'likee', likeeFake).title,
+  'مشترك قديم', 'old v3 record without likee slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور لايكي', description: 'نص قصير' }, 'likee-proj', 'likee', likeeFake,
+);
+assert.equal(loadPlatformPublishMeta('likee-proj', 'likee', likeeFake).title, 'منشور لايكي');
+assert.equal(loadPlatformPublishMeta('likee-proj', 'likee', likeeFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('likee-proj', 'tiktok', likeeFake).title, 'تيك قديم',
+  'likee variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('likee-proj', undefined, likeeFake).title, 'مشترك قديم',
+  'likee variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'likee', likeeFake).title, '',
+  'likee variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

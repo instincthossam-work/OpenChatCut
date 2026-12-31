@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai', 'pinterest', 'telegram'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai', 'pinterest', 'telegram', 'likee'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -314,6 +314,27 @@ assert.equal(
   buildPublishCaptionText('telegram', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'telegram caption is the typed text only',
+);
+
+const likeePack = platformPublishPack(
+  'my-short', 'likee', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(likeePack.filename, 'my-short-likee-publish.txt');
+assert.equal(likeePack.videoFilename, 'my-short-likee.mp4');
+assert.equal(likeePack.coverFilename, 'my-short-likee-cover.jpg');
+assert.equal(likeePack.subtitlesFilename, 'my-short-likee.srt');
+assert.equal(likeePack.presetId, 'likee');
+assert.ok(likeePack.content.includes('المنصة: Likee'));
+assert.ok(likeePack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'likee', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'likee pack keeps only the user tag, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('likee', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'likee caption adds no platform tag',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

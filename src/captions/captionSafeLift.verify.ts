@@ -25,10 +25,11 @@ const EXPECTED_OFFSET_Y: Record<string, number> = {
   kwai: 0.14, // 0.20 + 0.02 − 0.08
   pinterest: 0.35, // 0.41 + 0.02 − 0.08 (Pinterest's published 790px bottom margin)
   telegram: 0.02, // 0.08 + 0.02 − 0.08 (caption below media, minimal insets)
+  likee: 0.14, // 0.20 + 0.02 − 0.08 (mirrors TikTok immersive surface)
   'facebook-feed': 0.02, // 0.08 + 0.02 − 0.08
   youtube: 0.02, // 0.08 + 0.02 − 0.08
 };
-assert.equal(PLATFORM_PRESETS.length, 14);
+assert.equal(PLATFORM_PRESETS.length, 15);
 for (const preset of PLATFORM_PRESETS) {
   const expected = EXPECTED_OFFSET_Y[preset.id];
   assert.ok(expected !== undefined, `no expected lift for ${preset.id}`);
@@ -187,4 +188,4 @@ for (const key of [
   }
 }
 
-console.log('captionSafeLift.verify: 14 platform lifts + already-safe + non-bottom + lane/slot placements passed');
+console.log('captionSafeLift.verify: 15 platform lifts + already-safe + non-bottom + lane/slot placements passed');

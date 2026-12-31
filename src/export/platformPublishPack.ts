@@ -70,6 +70,7 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   kwai: 'Kwai',
   pinterest: 'Pinterest',
   telegram: 'Telegram',
+  likee: 'Likee',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
@@ -87,8 +88,9 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
 // as plain search words since 2023 — '#Pinterest' adds nothing a
 // keyword in the title/description does not, and Telegram, where
 // channel discovery runs on links/search and '#Telegram' is not a
-// discovery norm — the user's own tags still pass through in all
-// cases).
+// discovery norm, and Likee, where '#Likee' is not a discovery
+// norm either (specific topic tags are the guidance) — the user's
+// own tags still pass through in all cases).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',
   'instagram-reels': '#Reels',
