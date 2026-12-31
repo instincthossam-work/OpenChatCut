@@ -123,6 +123,15 @@ assert.equal(normalizePlatformSelection('pinterest'), 'pinterest');
     'stored pinterest loads as itself, not generic');
 }
 
+// The fourteenth preset persists like the rest (round-trip loop covers it
+// too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('telegram'), 'telegram');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'telegram' });
+  assert.equal(loadPlatformSelection(storage), 'telegram',
+    'stored telegram loads as itself, not generic');
+}
+
 // Saving an unknown selection stores generic, not the unknown value.
 {
   const storage = memoryStorage();
