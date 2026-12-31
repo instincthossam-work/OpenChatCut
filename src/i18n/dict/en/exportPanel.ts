@@ -282,4 +282,8 @@ export default {
   '复制发布文本': 'Copy publish text',
   '发布文本已复制': 'Publish text copied',
   '复制发布文本失败，请手动复制': 'Could not copy the publish text. Copy it manually.',
+  '发布标题共 {actual} 个字符，超过该平台上限 {limit} 个字符，上传时可能被截断或拒绝。': 'The publish title is {actual} characters, over this platform\'s {limit}-character limit; it may be truncated or rejected at upload.',
+  '发布描述共 {actual} 个字符，超过该平台上限 {limit} 个字符，上传时可能被截断或拒绝。': 'The publish description is {actual} characters, over this platform\'s {limit}-character limit; it may be truncated or rejected at upload.',
+  '发布文本共 {actual} 个字符，超过该平台文案上限 {limit} 个字符，上传时可能被截断或拒绝。': 'The publish text is {actual} characters, over this platform\'s {limit}-character caption limit; it may be truncated or rejected at upload.',
+  '标签共 {actual} 个，超过该平台上限 {limit} 个，多余标签可能被忽略或导致发布失败。': 'There are {actual} hashtags, over this platform\'s limit of {limit}; extra hashtags may be ignored or block posting.',
 } as Record<string, string>;
