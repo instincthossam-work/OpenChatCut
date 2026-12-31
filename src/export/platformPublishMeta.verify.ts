@@ -498,7 +498,7 @@ for (const token of [
   "t('每个平台在该项目中保留自己的发布文本。')",
   'projectId: string;',
   'projectId={projectId}',
-  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles })',
+  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles, chaptersText: youtubeChaptersText })',
   "t('发布标题')",
   "t('发布描述')",
   "t('发布标签')",

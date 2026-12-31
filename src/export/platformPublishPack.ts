@@ -24,8 +24,10 @@ import {
  * fields the user already filled in (platformPublishMeta) land in the
  * pack as-is, empty fields keep clearly-marked placeholders. When the
  * dialog reports subtitles (options.hasSubtitles), a 'ملف الترجمة:' line
- * names the platform SRT next to the cover line; without it the pack is
- * byte-identical to before. The only
+ * names the platform SRT next to the cover line; valid YouTube chapters
+ * (options.chaptersText, already validated by platformChapters) append
+ * as a paste-ready section after the hashtags. Without either, the
+ * pack is byte-identical to before. The only
  * suggested hashtag is the platform's own factual tag (e.g. #Shorts) —
  * no invented marketing claims, prices, or guarantees.
  */
@@ -37,6 +39,8 @@ export interface PlatformPublishPack {
   coverFilename: string;
   /** Platform SRT file name, or null when no subtitles were reported. */
   subtitlesFilename: string | null;
+  /** Validated YouTube chapter lines, or null when none were reported. */
+  chaptersText: string | null;
   presetId: PlatformPresetId | null;
 }
 
@@ -119,7 +123,7 @@ export function platformPublishPack(
   codec: ExportMediaCodec | string,
   canvas: PlatformPublishPackCanvas,
   meta?: Partial<PlatformPublishMeta> | null,
-  options?: { hasSubtitles?: boolean },
+  options?: { hasSubtitles?: boolean; chaptersText?: string },
 ): PlatformPublishPack {
   const selected = normalizePlatformSelection(selection);
   const preset = selected === GENERIC_PLATFORM_SELECTION
@@ -143,6 +147,10 @@ export function platformPublishPack(
   const subtitlesFilename = options?.hasSubtitles === true
     ? platformSubtitlesFilename(base, selection)
     : null;
+  const chaptersText = typeof options?.chaptersText === 'string'
+    && options.chaptersText.trim().length > 0
+    ? options.chaptersText.trim()
+    : null;
   const lines = [
     'حزمة النشر',
     '',
@@ -163,6 +171,9 @@ export function platformPublishPack(
     '',
     'الهاشتاجات:',
     hashtagLine,
+    ...(chaptersText
+      ? ['', 'فصول يوتيوب (انسخها في الوصف):', chaptersText]
+      : []),
     '',
   ];
   return {
@@ -171,6 +182,7 @@ export function platformPublishPack(
     videoFilename,
     coverFilename: cover.filename,
     subtitlesFilename,
+    chaptersText,
     presetId: preset?.id ?? null,
   };
 }

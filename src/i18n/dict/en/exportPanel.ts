@@ -323,4 +323,12 @@ export default {
   '开启字幕后可在此下载 SRT 字幕文件。': 'Turn captions on to download the SRT subtitles file here.',
   '字幕文件已就绪，可随视频一起上传。': 'The subtitles file is ready to upload with the video.',
   '还没有字幕，先开启字幕再下载 SRT 文件。': 'No subtitles yet; turn captions on, then download the SRT file.',
+  'YouTube 章节': 'YouTube chapters',
+  '复制 YouTube 章节': 'Copy YouTube chapters',
+  '章节从时间线片段生成，第一章固定为 00:00。': 'Chapters are generated from the timeline clips; the first chapter is fixed at 00:00.',
+  '已生成 {count} 个章节，复制后粘贴到 YouTube 描述即可。': '{count} chapters generated; copy and paste them into the YouTube description.',
+  '章节已复制': 'Chapters copied',
+  '复制章节失败，请手动复制': 'Copying the chapters failed; please copy them manually',
+  'YouTube 章节至少需要 3 个，当前只有 {count} 个。': 'YouTube chapters need at least 3 chapters; there are only {count} now.',
+  '章节「{title}」只有 {seconds} 秒，YouTube 要求每章至少 10 秒。': 'Chapter "{title}" is only {seconds}s; YouTube requires every chapter to be at least 10s.',
 } as Record<string, string>;
