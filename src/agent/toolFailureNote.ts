@@ -5,7 +5,7 @@
 // muted line and the inspector lists the calls, so a reply that glosses over a failure
 // can still be caught without contradicting the reply itself.
 import { tCount } from '../i18n/count';
-import { getLocale } from '../i18n/locale';
+import { getLocale, t } from '../i18n/locale';
 import { clauseSeparator } from '../i18n/listJoin';
 import type { PersistedToolFailure } from './toolFailure';
 import { displayToolError } from './toolError';
