@@ -1066,6 +1066,9 @@ button, input, select { font: inherit; }
 .cc-export-field { display:grid; grid-template-columns:78px minmax(0, 1fr); align-items:start; gap:8px; }
 .cc-export-field > span { padding-top:9px; color:var(--cc-text-muted); font-size:11px; font-weight:600; }
 .cc-export-select { width:100%; height:34px; padding:0 9px; border:0.5px solid var(--cc-border-light); border-radius:4px; background:var(--cc-bg); color:var(--cc-text); font:12px inherit; cursor:pointer; }
+.cc-export-meta-input { cursor:text; }
+textarea.cc-export-meta-input { height:auto; min-height:64px; padding:8px 9px; line-height:1.45; resize:vertical; }
+.cc-export-meta-input:disabled { cursor:default; opacity:.5; }
 .cc-export-bitrate { min-width:0; display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:start; gap:5px 8px; }
 .cc-export-bitrate > .cc-export-select { min-width:0; }
 .cc-export-bitrate-custom { min-width:96px; display:flex; align-items:center; border:0.5px solid var(--cc-border-light); border-radius:4px; background:var(--cc-bg); }

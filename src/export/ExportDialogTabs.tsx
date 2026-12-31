@@ -43,6 +43,14 @@ import {
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { platformPublishPack } from './platformPublishPack';
+import {
+  PUBLISH_DESCRIPTION_MAX,
+  PUBLISH_HASHTAGS_MAX,
+  PUBLISH_TITLE_MAX,
+  loadPlatformPublishMeta,
+  savePlatformPublishMeta,
+  type PlatformPublishMeta,
+} from './platformPublishMeta';
 import { downloadBlob } from './exportFiles';
 
 /** The local server this page exports through runs on the same machine, so the
@@ -104,9 +112,20 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   // Cover image: the current preview frame at the selected platform's
   // size (canvas size when generic), named next to the video export.
   const coverPlan = platformCoverPlan(base, presetId, canvas);
-  // Publish pack: Arabic text sheet (title/description/hashtag placeholders
-  // plus the video/cover file names) downloaded next to the export.
-  const publishPack = platformPublishPack(base, presetId, video.codec, canvas);
+  // Publish pack: Arabic text sheet (title/description/hashtags plus the
+  // video/cover file names) downloaded next to the export. The meta
+  // fields persist across exports, so the pack downloads filled; state
+  // keeps the raw typing (hashtags canonicalize on save/in the pack, so
+  // a trailing space while typing the next tag is never eaten).
+  const [publishMeta, setPublishMeta] = useState<PlatformPublishMeta>(
+    () => loadPlatformPublishMeta(),
+  );
+  const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
+    const next = { ...publishMeta, ...patch };
+    setPublishMeta(next);
+    savePlatformPublishMeta(next);
+  };
+  const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta);
   const downloadPublishPack = () => {
     downloadBlob(
       new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' }),
@@ -177,6 +196,37 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
         })}
       </p>
       {coverError && <p className="cc-export-error" role="alert">{coverError}</p>}
+      <Row label={t('发布标题')}>
+        <input
+          className="cc-export-select cc-export-meta-input"
+          value={publishMeta.title}
+          maxLength={PUBLISH_TITLE_MAX}
+          placeholder={t('输入发布标题（可选）')}
+          onChange={(event) => updatePublishMeta({ title: event.target.value })}
+          disabled={busy}
+        />
+      </Row>
+      <Row label={t('发布描述')}>
+        <textarea
+          className="cc-export-select cc-export-meta-input"
+          value={publishMeta.description}
+          rows={3}
+          maxLength={PUBLISH_DESCRIPTION_MAX}
+          placeholder={t('输入发布描述（可选）')}
+          onChange={(event) => updatePublishMeta({ description: event.target.value })}
+          disabled={busy}
+        />
+      </Row>
+      <Row label={t('发布标签')}>
+        <input
+          className="cc-export-select cc-export-meta-input"
+          value={publishMeta.hashtags}
+          maxLength={PUBLISH_HASHTAGS_MAX}
+          placeholder={t('输入标签，如 #AI #视频（可选）')}
+          onChange={(event) => updatePublishMeta({ hashtags: event.target.value })}
+          disabled={busy}
+        />
+      </Row>
       <Row label={t('下载发布包')}>
         <button
           type="button"

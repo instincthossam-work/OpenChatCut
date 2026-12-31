@@ -6,6 +6,10 @@ import {
   normalizePlatformSelection,
   platformVideoExportBase,
 } from './platformSelection';
+import {
+  normalizePlatformPublishMeta,
+  type PlatformPublishMeta,
+} from './platformPublishMeta';
 
 /**
  * Publish pack: a plain-text checklist that sits next to the exported
@@ -15,10 +19,11 @@ import {
  * downloadBlob helper. The file name follows the video export base
  * ('<base>-<presetId>-publish.txt', generic '<base>-publish.txt') via
  * platformVideoExportBase, so it never stacks suffixes and always sits
- * next to the video/cover it belongs to. Content is an Arabic template
- * with clearly-marked placeholders the user fills in; the only suggested
- * hashtag is the platform's own factual tag (e.g. #Shorts) — no invented
- * marketing claims, prices, or guarantees.
+ * next to the video/cover it belongs to. Content is an Arabic template:
+ * fields the user already filled in (platformPublishMeta) land in the
+ * pack as-is, empty fields keep clearly-marked placeholders; the only
+ * suggested hashtag is the platform's own factual tag (e.g. #Shorts) —
+ * no invented marketing claims, prices, or guarantees.
  */
 export interface PlatformPublishPack {
   filename: string;
@@ -59,6 +64,7 @@ export function platformPublishPack(
   selection: unknown,
   codec: ExportMediaCodec | string,
   canvas: PlatformPublishPackCanvas,
+  meta?: Partial<PlatformPublishMeta> | null,
 ): PlatformPublishPack {
   const selected = normalizePlatformSelection(selection);
   const preset = selected === GENERIC_PLATFORM_SELECTION
@@ -72,6 +78,18 @@ export function platformPublishPack(
     ? Math.round(canvas.durationSeconds)
     : 0;
   const hashtag = preset ? PLATFORM_HASHTAGS[preset.id] : undefined;
+  // Filled meta replaces the placeholders; without meta (or with empty
+  // fields) the pack is byte-identical to the placeholder template.
+  const filled = normalizePlatformPublishMeta(meta);
+  const userTags = filled.hashtags ? filled.hashtags.split(' ') : [];
+  const hashtagLine = userTags.length === 0
+    ? (hashtag ? `${hashtag} [أضف هاشتاجاتك هنا]` : '[أضف هاشتاجاتك هنا]')
+    : [
+      ...(hashtag && !userTags.some((tag) => tag.toLowerCase() === hashtag.toLowerCase())
+        ? [hashtag]
+        : []),
+      ...userTags,
+    ].join(' ');
   const lines = [
     'حزمة النشر',
     '',
@@ -84,13 +102,13 @@ export function platformPublishPack(
     `المدة: ${duration} ثانية`,
     '',
     'العنوان:',
-    '[اكتب العنوان هنا]',
+    filled.title || '[اكتب العنوان هنا]',
     '',
     'الوصف:',
-    '[اكتب الوصف هنا]',
+    filled.description || '[اكتب الوصف هنا]',
     '',
     'الهاشتاجات:',
-    hashtag ? `${hashtag} [أضف هاشتاجاتك هنا]` : '[أضف هاشتاجاتك هنا]',
+    hashtagLine,
     '',
   ];
   return {
