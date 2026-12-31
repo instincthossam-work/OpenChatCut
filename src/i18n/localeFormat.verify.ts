@@ -20,14 +20,17 @@ function walk(dir: string): string[] {
   });
 }
 
+const FORMATTERS = new Set(['src/i18n/locale.ts', 'src/i18n/numberFormat.ts']);
 const offenders: string[] = [];
 for (const file of walk(SRC)) {
   const rel = path.relative(ROOT, file).split(path.sep).join('/');
   if (!/\.tsx?$/.test(rel) || /\.verify\.tsx?$/.test(rel)) continue;
   if (rel.startsWith('src/i18n/dict/')) continue; // dictionary copy, not code
   const source = fs.readFileSync(file, 'utf8');
-  // The helpers in locale.ts are the one place Intl formatting happens.
-  if (rel !== 'src/i18n/locale.ts' && /\.toLocale(String|DateString|TimeString)\s*\(/.test(source)) {
+  // locale.ts and numberFormat.ts are the i18n formatting layer itself: the
+  // first owns Intl for the interface, the second pins Latin digits on top of it.
+  // Every other file must call them instead of formatting on its own.
+  if (!FORMATTERS.has(rel) && /\.toLocale(String|DateString|TimeString)\s*\(/.test(source)) {
     offenders.push(`${rel}: bare toLocale*() — use formatLocaleDateTime/Date/Number from i18n/locale`);
   }
   if (/\.localeCompare\([^,()]+,\s*['"][a-z]{2}(?:-[A-Za-z0-9]+)*['"]\s*\)/.test(source)) {
