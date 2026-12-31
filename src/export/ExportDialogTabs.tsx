@@ -53,6 +53,7 @@ import {
 import { downloadBlob } from './exportFiles';
 import { captionPages, captionsToSrt } from '../captions/exportCaptions';
 import { platformSubtitlesPlan } from './platformSubtitles';
+import { buildYoutubeChapters } from './platformChapters';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -134,6 +135,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     () => loadPlatformPublishMeta(projectId, metaPlatform),
   );
   const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
+  const [chaptersCopyState, setChaptersCopyState] = useState<'' | 'copied' | 'failed'>('');
   const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
     const next = { ...publishMeta, ...patch };
     setPublishMeta(next);
@@ -149,6 +151,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     setMetaPlatform(id);
     setPublishMeta(loadPlatformPublishMeta(projectId, id));
     setPublishCopyState('');
+    setChaptersCopyState('');
     const next = platformPresetById(id);
     savePlatformSelection(next ? next.id : GENERIC_PLATFORM_SELECTION);
     if (!next) return;
@@ -195,7 +198,19 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       subtitlesPlan.filename,
     );
   };
-  const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles });
+  // YouTube chapters from the timeline scenes (visual clips in order):
+  // first chapter forced to 00:00, and only valid chapters (>=3, each
+  // >=10s) are copyable or enter the publish pack; otherwise the
+  // dialog explains why instead of producing chapters YouTube would
+  // silently ignore. YouTube preset only — other surfaces have no
+  // chapter timestamps to paste.
+  const chaptersPlan = buildYoutubeChapters(state.items, state.fps, {
+    fallbackTitle: (index) => t('场景 {n}', { n: index + 1 }),
+  });
+  const youtubeChaptersText = presetId === 'youtube' && chaptersPlan.valid
+    ? chaptersPlan.text
+    : undefined;
+  const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles, chaptersText: youtubeChaptersText });
   const downloadPublishPack = () => {
     downloadBlob(
       new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' }),
@@ -220,6 +235,12 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     hasTimelineItems: state.items.length > 0,
     hasSubtitles,
   });
+  const copyYoutubeChapters = async () => {
+    if (!youtubeChaptersText) return;
+    const copied = await copyTextToClipboard(youtubeChaptersText);
+    setChaptersCopyState(copied ? 'copied' : 'failed');
+    if (copied) setTimeout(() => setChaptersCopyState(''), 2000);
+  };
   const copyPublishCaption = async () => {
     if (!publishCaption) return;
     const copied = await copyTextToClipboard(publishCaption);
@@ -373,6 +394,49 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           })
           : t('开启字幕后可在此下载 SRT 字幕文件。')}
       </p>
+      {presetId === 'youtube' && (
+        <>
+          <Row label={t('YouTube 章节')}>
+            <button
+              type="button"
+              className="cc-export-cancel"
+              onClick={() => void copyYoutubeChapters()}
+              disabled={busy || !chaptersPlan.valid}
+            >
+              {t('复制 YouTube 章节')}
+            </button>
+          </Row>
+          <p className="cc-export-footnote">
+            {t('章节从时间线片段生成，第一章固定为 00:00。')}
+          </p>
+          {chaptersPlan.valid ? (
+            <>
+              <p className="cc-export-footnote">
+                {t('已生成 {count} 个章节，复制后粘贴到 YouTube 描述即可。', {
+                  count: chaptersPlan.chapters.length,
+                })}
+              </p>
+              <pre
+                className="cc-export-footnote"
+                dir="auto"
+                style={{ margin: 0, whiteSpace: 'pre-wrap', unicodeBidi: 'plaintext' }}
+              >
+                {chaptersPlan.text}
+              </pre>
+            </>
+          ) : chaptersPlan.issues.map((issue, index) => (
+            <p key={`${issue.code}-${index}`} className="cc-export-error" role="alert">
+              {t(issue.messageKey, issue.params)}
+            </p>
+          ))}
+          {chaptersCopyState === 'copied' && (
+            <p className="cc-export-footnote" role="status">{t('章节已复制')}</p>
+          )}
+          {chaptersCopyState === 'failed' && (
+            <p className="cc-export-error" role="alert">{t('复制章节失败，请手动复制')}</p>
+          )}
+        </>
+      )}
       <p className="cc-export-footnote" role="status">
         {t('发布就绪清单（{ready}/{total}）', {
           ready: publishReadiness.readyCount, total: publishReadiness.totalCount,
