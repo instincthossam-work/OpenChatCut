@@ -11,7 +11,12 @@ const PDI = '\u2069';
 
 const read = (name: string) => readFileSync(new URL(`./${name}`, import.meta.url), 'utf8');
 
-assert.match(read('ExportBitrateControl.tsx'), /value: isolateLtr\(\(resolvedBps \/ 1_000_000\)\.toFixed\(1\)\)/, 'the bitrate value keeps its order');
+const bitrateSource = read('ExportBitrateControl.tsx');
+assert.match(bitrateSource, /t\('预计视频码率：\{value\} Mbps', \{ value: \(resolvedBps \/ 1_000_000\)\.toFixed\(1\) \}\)/, 'the bitrate value keeps its order');
+// The isolation sits in the Arabic value, once: the component must not wrap it again.
+assert.doesNotMatch(bitrateSource, /isolateLtr/, 'the bitrate value is isolated once, in the Arabic dictionary');
+const arExportPanel = readFileSync(new URL('../i18n/dict/ar/exportPanel.ts', import.meta.url), 'utf8');
+assert.match(arExportPanel, /'预计视频码率：\{value\} Mbps': 'معدل بت الفيديو التقديري: \u2066\{value\} Mbps\u2069'/, 'the Arabic bitrate value isolates the number');
 assert.match(read('ExportDialogFooter.tsx'), /size: isolateLtr\(formatBytes\(progress\.outputSize\)\)/, 'the file size keeps its order');
 assert.match(read('ExportDialogParts.tsx'), /isolateLtr\(`\$\{issue\.startSeconds\.toFixed\(2\)\}–/, 'the QA time range keeps its order');
 
@@ -34,7 +39,7 @@ assert.match(footer, /<strong>\{label\}<\/strong><span dir="ltr">\{progress\.per
 assert.match(footer, /busy \? <span dir="ltr">\{`\$\{progress\?\.percent \?\? 0\}%`\}<\/span>/, 'the busy button percentage keeps its sign on the right');
 
 const main = read('ExportDialogMain.tsx');
-assert.match(main, /\{isolateAuto\(job\.label\)\} · \{isolateLtr\(job\.progress\.phase\)\} · <span dir="ltr">\{job\.progress\.percent\}%<\/span>/, 'a queue row keeps each part in its own order');
+assert.match(main, /\{isolateAuto\(job\.label\)\} · \{phaseLabel\(job\.progress\.phase, t\)\} · <span dir="ltr">\{job\.progress\.percent\}%<\/span>/, 'a queue row keeps each part in its own order');
 
 // The footer's video summary mixes Latin codec names with translated words, so
 // each part is isolated by its own nature rather than the line as a whole.
