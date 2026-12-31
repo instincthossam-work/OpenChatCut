@@ -43,6 +43,7 @@ import {
 } from './platformSelection';
 import {
   batchExportProgress,
+  retryableBatchPresetIds,
   toggleBatchSelection,
   type BatchExportItem,
   type BatchExportItemStatus,
@@ -178,6 +179,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     () => (presetId === 'custom' ? [] : [presetId]),
   );
   const batchProgress = batchExportProgress(batchQueue);
+  // Platforms that failed or were cancelled in the last batch, offered
+  // for a retry run of just those instead of the whole selection.
+  const retryIds = retryableBatchPresetIds(batchQueue);
   const choosePreset = (id: string) => {
     setPresetId(id);
     // Reload that platform's variant (shared text as the starting point
@@ -479,13 +483,27 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
             ))}
           </ul>
           {batchProgress.finished && (
-            <p className="cc-export-footnote" role="status">
-              {t('批量导出已完成：成功 {done}，失败 {failed}，取消 {cancelled}。', {
-                done: batchProgress.done,
-                failed: batchProgress.failed,
-                cancelled: batchProgress.cancelled,
-              })}
-            </p>
+            <>
+              <p className="cc-export-footnote" role="status">
+                {t('批量导出已完成：成功 {done}，失败 {failed}，取消 {cancelled}。', {
+                  done: batchProgress.done,
+                  failed: batchProgress.failed,
+                  cancelled: batchProgress.cancelled,
+                })}
+              </p>
+              {retryIds.length > 0 && (
+                <div className="cc-export-publish-actions">
+                  <button
+                    type="button"
+                    className="cc-export-cancel"
+                    onClick={() => void onRunBatch(retryIds)}
+                    disabled={busy || batchRunning || state.items.length === 0}
+                  >
+                    {t('重试失败/已取消的平台（{count}）', { count: retryIds.length })}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
