@@ -8,7 +8,7 @@ const source = readFileSync(new URL('./VersionHistory.tsx', import.meta.url), 'u
 
 assert.match(
   source,
-  /<div dir="auto" style=\{\{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' \}\}>\{v\.name\}<\/div>/,
+  /<div dir="auto" style=\{\{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' \}\}>\{displayVersionName\(v\.name, t\)\}<\/div>/,
   'a saved version name follows its own text',
 );
 assert.match(source, /<input autoFocus dir="auto" value=\{savingName\}/, 'the name being typed follows its own text');
