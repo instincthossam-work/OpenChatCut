@@ -6,6 +6,7 @@ import { parse } from '@babel/parser';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE_ROOT = path.join(ROOT, 'src');
 const EN_ROOT = path.join(SOURCE_ROOT, 'i18n', 'dict', 'en');
+const DICT_ROOTS = ['ar', 'en', 'it', 'ru'].map((locale) => path.join(SOURCE_ROOT, 'i18n', 'dict', locale));
 const CJK = /[\u3400-\u9fff]/;
 // Test files (*.verify.ts/tsx, *.check.ts) are exempt: their Chinese literals are
 // assertion messages / CLI output, not user-facing UI copy (see AGENTS.md console.log rule).
@@ -360,8 +361,32 @@ const uiFiles = walk(SOURCE_ROOT).filter((filePath) => {
   if (relative.startsWith('src/editor/')) return false;
   return !isTestFile(relative);
 });
+// A dictionary literal cannot repeat a key. TypeScript refuses the file outright
+// (TS1117) and the JS build silently keeps the last value, so two translations of
+// the same string can sit in the file and only one of them ever shows. Duplicates
+// reached the English dictionaries twice through merges, so they are checked here,
+// across every locale, where the message can name the file and both lines.
+const duplicateKeyIssues = [];
+for (const dictRoot of DICT_ROOTS) {
+  for (const filePath of walk(dictRoot)) {
+    if (!filePath.endsWith('.ts')) continue;
+    const seen = new Map();
+    fs.readFileSync(filePath, 'utf8').split('\n').forEach((line, index) => {
+      const match = line.match(/^\s{2}'((?:[^'\\]|\\.)*)':/);
+      if (!match) return;
+      const key = match[1];
+      if (seen.has(key)) {
+        duplicateKeyIssues.push(`${path.relative(SOURCE_ROOT, filePath)}:${index + 1} repeats the key first defined at line ${seen.get(key)}: ${key}`);
+      } else {
+        seen.set(key, index + 1);
+      }
+    });
+  }
+}
+
 const issues = [
   ...translationIssues,
+  ...duplicateKeyIssues,
   ...uiFiles.flatMap((filePath) => auditUiFile(filePath, keys)),
 ];
 
