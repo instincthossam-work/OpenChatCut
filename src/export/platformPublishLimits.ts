@@ -43,12 +43,17 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   long posts allow 25,000, so 280 is the safe advisory). No set
  *   hashtag-count cap (X advises no more than 2 — guidance, not a
  *   limit), so hashtagMax is null.
+ * - Threads: one post box, 500 characters. Exactly one topic tag
+ *   per post — the first valid tag counts and any extras are inert
+ *   plain text — so hashtagMax is 1. (The 10,000-character text
+ *   attachment is for text-only posts, so it does not apply here.)
  *
  * Field mapping follows how the text is actually pasted: YouTube has
  * separate title and description boxes, so the title field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
- * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X) get one
+ * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X,
+ * Threads) get one
  * caption box, so the exact copied caption — title + description +
  * hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
@@ -76,6 +81,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   linkedin: { titleMax: null, descriptionMax: null, captionMax: 3000, hashtagMax: null },
   'snapchat-spotlight': { titleMax: null, descriptionMax: null, captionMax: 160, hashtagMax: null },
   'x-video': { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null },
+  threads: { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

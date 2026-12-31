@@ -155,6 +155,30 @@ assert.equal(
   'an already-stacked x-video name heals',
 );
 
+// Threads suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'threads'), 'my-short-threads',
+);
+assert.equal(
+  platformVideoExportBase('my-short-threads', 'threads'),
+  'my-short-threads',
+  're-exporting for Threads never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-threads', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the threads suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'threads'),
+  'my-short-threads',
+  'switching to Threads replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-threads-threads', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked threads name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

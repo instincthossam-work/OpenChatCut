@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 10, 'ten platform presets');
+assert.equal(PLATFORM_PRESETS.length, 11, 'eleven platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -199,6 +199,38 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'X (Twitter) flags a 16:9 canvas',
+);
+
+// Threads: the eleventh preset, exact delivery specs pinned —
+// 1080×1920 9:16, lean 10 Mbps (Threads re-encodes), 300s advisory
+// (5-minute hard cap / 1 GB), bottom caption + like/comment/reshare
+// row 16%, right action buttons 6% (feed surface, like LinkedIn).
+const threads = platformPresetById('threads')!;
+assert.deepEqual(
+  [threads.label, threads.width, threads.height, threads.ratio,
+    threads.resolution, threads.fps, threads.bitrateMbps,
+    threads.maxDurationSeconds, threads.safeArea],
+  ['Threads', 1080, 1920, '9:16', '1080p', 30, 10, 300,
+    { bottom: 0.16, right: 0.06 }],
+);
+assert.deepEqual(applyPlatformPreset(threads), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 10,
+});
+// Exactly 300s on a matching canvas passes; 301s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(threads, { width: 1080, height: 1920, durationSeconds: 300 }), [],
+  'Threads at exactly 300s passes',
+);
+const threadsLong = assessPlatformPreset(
+  threads, { width: 1080, height: 1920, durationSeconds: 301 },
+);
+assert.deepEqual(threadsLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(threadsLong[0]!.params, { duration: 301, max: 300 });
+assert.deepEqual(
+  assessPlatformPreset(threads, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Threads flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.

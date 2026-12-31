@@ -38,6 +38,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS['snapchat-spotlight'],
 // allow 25,000); no set hashtag-count cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS['x-video'],
   { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null });
+// Threads: one 500-character post box; exactly one topic tag per
+// post (extras are inert plain text), so hashtagMax is 1.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.threads,
+  { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -266,6 +270,51 @@ assert.deepEqual(
   assessPlatformPublishLimits('x-video',
     { hashtags: Array.from({ length: 80 }, () => '#a').join(' ') }), [],
   'X hashtag count is not advised',
+);
+
+// Threads post: the whole copied caption (title + description + the
+// user's own tag, no platform tag appended) is measured against
+// the 500 ceiling — exactly 500 passes, one more character flags.
+// Topic-tag count IS advised, distinctively: one tag is the whole
+// allowance, a second flags too_many_hashtags (extras are inert).
+assert.deepEqual(
+  assessPlatformPublishLimits('threads', { description: 'd'.repeat(500) }), [],
+  'Threads caption exactly at the 500 limit passes',
+);
+const [threadsCaptionIssue] = assessPlatformPublishLimits('threads',
+  { description: 'd'.repeat(501) });
+assert.equal(threadsCaptionIssue?.code, 'caption_too_long');
+assert.equal(threadsCaptionIssue?.field, 'caption');
+assert.equal(threadsCaptionIssue?.actual, 501);
+assert.equal(threadsCaptionIssue?.limit, 500);
+// Title and description combine into the one post: 200 + 2 + 298.
+assert.deepEqual(
+  assessPlatformPublishLimits('threads',
+    { title: 't'.repeat(200), description: 'd'.repeat(298) }), [],
+  'Threads title+description at exactly 500 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('threads',
+    { title: 't'.repeat(200), description: 'd'.repeat(299) })[0]?.code,
+  'caption_too_long',
+  'Threads combined caption over 500 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('threads', { hashtags: '#ai' }), [],
+  'Threads single topic tag passes',
+);
+const [threadsTagIssue] = assessPlatformPublishLimits('threads',
+  { hashtags: '#ai #video' });
+assert.equal(threadsTagIssue?.code, 'too_many_hashtags');
+assert.equal(threadsTagIssue?.field, 'hashtags');
+assert.equal(threadsTagIssue?.actual, 2);
+assert.equal(threadsTagIssue?.limit, 1);
+// An inline tag in the description counts toward the single slot too.
+assert.equal(
+  assessPlatformPublishLimits('threads',
+    { description: 'نص #داخلي', hashtags: '#ai' })[0]?.code,
+  'too_many_hashtags',
+  'Threads inline tag plus typed tag exceeds the one topic slot',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

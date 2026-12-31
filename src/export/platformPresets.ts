@@ -24,6 +24,7 @@ export type PlatformPresetId =
   | 'linkedin'
   | 'snapchat-spotlight'
   | 'x-video'
+  | 'threads'
   | 'facebook-feed'
   | 'youtube';
 
@@ -116,6 +117,21 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'x-video', label: 'X (Twitter)', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 140,
     safeArea: { bottom: 0.22, right: 0.14 },
+  },
+  {
+    // Threads vertical video is 9:16 1080×1920 (Meta's Threads API
+    // accepts VBR up to 100 Mbps; delivery guides recommend
+    // 8–10 Mbps at 1080p). Duration: 300s (5 minutes) is the hard
+    // cap, with a 1 GB file ceiling. Threads re-encodes, so a lean
+    // 10 Mbps gives the re-encode a clean source while a full 300s
+    // file stays ~375 MB, well under 1 GB. Safe area: Meta
+    // publishes no safe zone, so this is a third-party estimate for
+    // the feed surface (not an immersive rail) — caption plus
+    // like/comment/reshare row at the bottom (~290px of 1920),
+    // action buttons on the right (~60px of 1080), like LinkedIn.
+    id: 'threads', label: 'Threads', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
+    safeArea: { bottom: 0.16, right: 0.06 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

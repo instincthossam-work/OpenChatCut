@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -198,6 +198,35 @@ assert.equal(
   buildPublishCaptionText('x-video', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'x-video caption is the typed text only',
+);
+// Threads pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested tag — a suggested tag
+// would consume the post's single topic-tag slot, so only the
+// user's own tag passes through, in pack and caption alike.
+const threadsPack = platformPublishPack(
+  'my-short', 'threads', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(threadsPack.filename, 'my-short-threads-publish.txt');
+assert.equal(threadsPack.videoFilename, 'my-short-threads.mp4');
+assert.equal(threadsPack.coverFilename, 'my-short-threads-cover.jpg');
+assert.equal(threadsPack.subtitlesFilename, 'my-short-threads.srt');
+assert.equal(threadsPack.presetId, 'threads');
+assert.ok(threadsPack.content.includes('المنصة: Threads'));
+assert.ok(threadsPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'threads', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'threads pack keeps only the user tag, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('threads', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'threads caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('threads', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'threads caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

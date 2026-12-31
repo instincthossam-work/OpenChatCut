@@ -96,6 +96,15 @@ assert.equal(normalizePlatformSelection('x-video'), 'x-video');
     'stored x-video loads as itself, not generic');
 }
 
+// The eleventh preset persists like the rest (round-trip loop covers it
+// too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('threads'), 'threads');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'threads' });
+  assert.equal(loadPlatformSelection(storage), 'threads',
+    'stored threads loads as itself, not generic');
+}
+
 // Saving an unknown selection stores generic, not the unknown value.
 {
   const storage = memoryStorage();
