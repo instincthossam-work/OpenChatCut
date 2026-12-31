@@ -41,6 +41,7 @@ import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
 import { assessPlatformPublishLimits } from './platformPublishLimits';
+import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
@@ -186,6 +187,16 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   // Advisory only: warn live when the typed text exceeds what the
   // selected platform accepts; export/copy/download stay available.
   const publishLimitIssues = assessPlatformPublishLimits(presetId, publishMeta);
+  // One glanceable readiness summary over everything above (timeline,
+  // shape/duration, publish text, cover), derived each render so it
+  // updates live while typing or switching platform. Advisory only:
+  // it never disables export, copy, or downloads.
+  const publishReadiness = assessPlatformPublishReadiness({
+    selection: presetId,
+    meta: publishMeta,
+    canvas,
+    hasTimelineItems: state.items.length > 0,
+  });
   const copyPublishCaption = async () => {
     if (!publishCaption) return;
     const copied = await copyTextToClipboard(publishCaption);
@@ -324,6 +335,23 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           filename: publishPack.filename,
         })}
       </p>
+      <p className="cc-export-footnote" role="status">
+        {t('发布就绪清单（{ready}/{total}）', {
+          ready: publishReadiness.readyCount, total: publishReadiness.totalCount,
+        })}
+        {' · '}
+        {publishReadiness.allReady
+          ? t('全部就绪，可以导出了。')
+          : t('还有项目未就绪（仅提醒，不阻止导出）。')}
+      </p>
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
+        {publishReadiness.items.map((item) => (
+          <li key={item.code} className="cc-export-footnote">
+            {item.status === 'ok' ? '✓ ' : '! '}
+            {t(item.messageKey, item.params)}
+          </li>
+        ))}
+      </ul>
       <Row label={t('画质策略')}>
         <Segmented
           options={[
