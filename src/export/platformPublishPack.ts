@@ -26,8 +26,11 @@ import {
  * dialog reports subtitles (options.hasSubtitles), a 'ملف الترجمة:' line
  * names the platform SRT next to the cover line; valid YouTube chapters
  * (options.chaptersText, already validated by platformChapters) append
- * as a paste-ready section after the hashtags. Without either, the
- * pack is byte-identical to before. The only
+ * as a paste-ready section after the hashtags, and a typed pinned
+ * comment (meta.pinnedComment) appends after that, ready to paste as
+ * the first comment and pin. Without any of them, the pack is
+ * byte-identical to before. The pinned comment never enters the
+ * copied caption — it is a comment, not part of the post text. The only
  * suggested hashtag is the platform's own factual tag (e.g. #Shorts) —
  * no invented marketing claims, prices, or guarantees.
  */
@@ -41,6 +44,8 @@ export interface PlatformPublishPack {
   subtitlesFilename: string | null;
   /** Validated YouTube chapter lines, or null when none were reported. */
   chaptersText: string | null;
+  /** Normalized pinned comment, or null when none was typed. */
+  pinnedComment: string | null;
   presetId: PlatformPresetId | null;
 }
 
@@ -151,6 +156,11 @@ export function platformPublishPack(
     && options.chaptersText.trim().length > 0
     ? options.chaptersText.trim()
     : null;
+  // Already normalized (trimmed, capped, controls stripped) with the
+  // rest of the meta; empty means no section, byte-identical pack.
+  const pinnedComment = filled.pinnedComment.length > 0
+    ? filled.pinnedComment
+    : null;
   const lines = [
     'حزمة النشر',
     '',
@@ -174,6 +184,9 @@ export function platformPublishPack(
     ...(chaptersText
       ? ['', 'فصول يوتيوب (انسخها في الوصف):', chaptersText]
       : []),
+    ...(pinnedComment
+      ? ['', 'تعليق مثبّت (انسخه وثبّته بعد النشر):', pinnedComment]
+      : []),
     '',
   ];
   return {
@@ -183,6 +196,7 @@ export function platformPublishPack(
     coverFilename: cover.filename,
     subtitlesFilename,
     chaptersText,
+    pinnedComment,
     presetId: preset?.id ?? null,
   };
 }
