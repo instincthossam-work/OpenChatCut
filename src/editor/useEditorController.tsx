@@ -111,12 +111,12 @@ function buildEditorWorkspaceViewProps(
   const { handleHome } = ui.persistence;
   const { chatCollapsed, setChatCollapsed, panelLayout, inspectorCollapsed, setInspectorCollapsed, addTemplate } = ui.panels;
   const { startAssetTranscription, ingestToPool, importMobileUpload, importToPool, dropExternalFilesToTimeline, addMediaAssetsToTimeline, importToCanvas, pasteMediaAssets, useMediaAI, useTemplateAI } = ui.ingest;
-  const { exportJobs, activeExportJobs, exportOpen, setExportOpen, relinkMediaAsset } = ui.exportActions;
+  const { exportJobs, batchSession, activeExportJobs, exportOpen, setExportOpen, relinkMediaAsset } = ui.exportActions;
   return {
     gridTemplateColumns: panelLayout.gridTemplateColumns,
     gridTemplateRows: panelLayout.gridTemplateRows,
     topBar: { projectId: project.id, projectName: project.name, exporting: activeExportJobs > 0, exportJobCount: activeExportJobs, canUndo, canRedo, onHome: handleHome, onRename, onResumeGeneration: () => resumeOpenGenerationJobs(project.id, { getState: () => stateRef.current, onAsset: (asset) => { if ((docRef.current.assets ?? []).some((item) => item.id === asset.id || item.src === asset.src)) return; commands.addAsset(asset); if (asset.kind !== 'audio') enqueueVisualAnalysis(asset); }, timeoutSeconds: 180 }).then(() => undefined) },
-    exportDialog: exportOpen ? { state, project: doc, projectId: project.id, projectName: project.name, exportJobs, onClose: () => setExportOpen(false), getPlayhead } : null,
+    exportDialog: exportOpen ? { state, project: doc, projectId: project.id, projectName: project.name, exportJobs, batchSession, onClose: () => setExportOpen(false), getPlayhead } : null,
     designStylePanel: showDesign ? { style: doc.designStyle, onApply: commands.setDesignStyle, onClose: () => setShowDesign(false) } : null,
     versionHistory: showVersions ? { projectId: project.id, currentDoc: doc, onRestore: (d) => { commands.applyDoc(d); setShowVersions(false); }, onClose: () => setShowVersions(false) } : null,
     shortcutsDialog: showShortcuts ? { onClose: () => setShowShortcuts(false) } : null,

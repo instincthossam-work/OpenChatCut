@@ -37,6 +37,7 @@ import {
 } from '../media/qualityPolicy';
 import type { ExportDestination } from './exportDestination';
 import type { BatchExportItem } from './platformBatchExport';
+import type { PlatformBatchSession } from './platformBatchSession';
 import { exportMediaExtension } from './exportMediaExtension';
 import { applyPlatformPreset, platformPresetById } from './platformPresets';
 import {
@@ -227,12 +228,13 @@ function outputName(base: string, tab: ExportTab, video: ExportVideoSettings, su
   return mgOutput;
 }
 
-export function useExportDialogModel({ state, project, projectId, projectName, exportJobs, onClose }: {
+export function useExportDialogModel({ state, project, projectId, projectName, exportJobs, batchSession, onClose }: {
   state: TimelineState;
   project: ProjectDoc;
   projectId: string;
   projectName: string;
   exportJobs: ExportJobStore;
+  batchSession: PlatformBatchSession;
   onClose: () => void;
 }): ExportDialogModel {
   const t = useT();
@@ -262,7 +264,7 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
     fps: video.fps, requestedVideoBitrate: video.requestedBitrate,
     subtitleFormat: subtitles.format, subtitleCaptions: subtitles.captions,
     nleFormat, includeMg: includeAvailableMg, mgItems, onClose,
-  }, exportJobs);
+  }, exportJobs, batchSession);
   const name = outputName(exportBase, tab, video, subtitles, nleFormat, tCount('{n} 个透明 MOV 文件', mgItems.length));
   const qualityTag = qualityMode === 'master' ? ` · ${t('画质优先')}` : '';
   const codecLabel = video.codec === 'prores'
