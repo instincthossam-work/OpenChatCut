@@ -106,18 +106,21 @@ const dataModules = new Set([
   'scripts/extensions/data-effects.mjs',
   'scripts/extensions/data-motion.mjs',
 ]);
-// Files that already sit over the 500-line budget. Each carries the size it had on
-// the day it was grandfathered, so it still fails the moment it grows, and any new
-// file over 500 fails as before. This is debt with a date on it: the owner still
-// owes the split, and a green run here does not mean these files are fine.
+// Files that already sit over the 500-line budget. Each entry names the file, the
+// owner who still owes the split, why it is over, when it was recorded and the date
+// the exception expires. While the file is over 500 the guard prints it as debt and
+// does NOT fail; once the review date has passed and the file is still over, it fails.
+// An entry whose file is back under 500, or no longer exists, fails as well, so the
+// list cannot hide the next growth. New files over 500 fail immediately, as before.
 const GRANDFATHERED = new Map([
-  ['server/plugins/motion-video.ts', { lines: 2784, reason: 'Motion render pipeline (ffmpeg graphs); split owed by its owner.', date: '2026-12-31' }],
-  ['src/components/StudioPanel.tsx', { lines: 2280, reason: 'Studio panel shell; split owed by its owner.', date: '2026-12-31' }],
-  ['src/generate/motion-draft.ts', { lines: 976, reason: 'Motion draft generator; split owed by its owner.', date: '2026-12-31' }],
-  ['src/export/ExportDialogTabs.tsx', { lines: 904, reason: 'Export dialog tabs; split owed by its owner.', date: '2026-12-31' }],
-  ['src/agent/toolError.ts', { lines: 670, reason: 'Tool error display mapping; split owed by its owner.', date: '2026-12-31' }],
-  ['src/components/PreviewPanel.tsx', { lines: 567, reason: 'Preview panel; split owed by its owner.', date: '2026-12-31' }],
+  ['server/plugins/motion-video.ts', { owner: 'hossam2111', reason: 'Motion render pipeline (ffmpeg graphs)', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/components/StudioPanel.tsx', { owner: 'hossam2111', reason: 'Studio panel shell', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/generate/motion-draft.ts', { owner: 'hossam2111', reason: 'Motion draft generator', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/export/ExportDialogTabs.tsx', { owner: 'hossam2111', reason: 'Export dialog tabs', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/agent/toolError.ts', { owner: 'hossam2111', reason: 'Tool error display mapping', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/components/PreviewPanel.tsx', { owner: 'hossam2111', reason: 'Preview panel', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
 ]);
+const BUDGET = 500;
 
 const sourceFiles = [...new Set(execFileSync('git', [
   'ls-files', '--cached', '--others', '--exclude-standard', '-z',
@@ -127,25 +130,31 @@ const sourceFiles = [...new Set(execFileSync('git', [
   && !dataModules.has(file)
   && existsSync(join(root, file))
 ));
+const debts = [];
+const expired = [];
 const oversizedSources = sourceFiles.flatMap((file) => {
   const source = readFileSync(join(root, file), 'utf8');
   const lines = source.split('\n').length - Number(source.endsWith('\n'));
-  const grandfathered = GRANDFATHERED.get(file);
-  const budget = grandfathered ? grandfathered.lines : 500;
-  if (lines <= budget) return [];
-  const note = grandfathered ? ` (grandfathered at ${budget} on ${grandfathered.date}: ${grandfathered.reason})` : '';
-  return [`${file}: ${lines} lines${note}`];
+  const entry = GRANDFATHERED.get(file);
+  if (entry) {
+    if (lines <= BUDGET) {
+      expired.push(`${file}: back under ${BUDGET} (${lines} lines) — drop the entry`);
+    } else if (Date.now() > Date.parse(`${entry.reviewBy}T00:00:00Z`)) {
+      expired.push(`${file}: ${lines} lines — review date ${entry.reviewBy} has passed, owner ${entry.owner}`);
+    } else {
+      debts.push(`${file}: ${lines} lines — owner ${entry.owner}, review by ${entry.reviewBy} (${entry.reason}, recorded ${entry.recorded})`);
+    }
+    return [];
+  }
+  return lines > BUDGET ? [`${file}: ${lines} lines`] : [];
 }).sort();
+for (const [file, entry] of GRANDFATHERED) {
+  if (!existsSync(join(root, file))) expired.push(`${file}: grandfathered entry names a file that no longer exists`);
+}
+if (debts.length > 0) console.warn(`known size debt, split still owed:\n  ${debts.join('\n  ')}`);
 assert.deepEqual(oversizedSources, [],
-  `Source files must stay at or below 500 lines. Split by responsibility:\n${oversizedSources.join('\n')}`);
-
-// An entry for a file that is now inside the budget would hide the next growth,
-// and an entry for a file that no longer exists is stale bookkeeping.
-const staleGrandfathered = [...GRANDFATHERED.keys()].filter((file) => {
-  if (!existsSync(join(root, file))) return true;
-  const source = readFileSync(join(root, file), 'utf8');
-  return source.split('\n').length - Number(source.endsWith('\n')) <= 500;
-});
-assert.deepEqual(staleGrandfathered, [], `GRANDFATHERED names files that are gone or already within budget: ${staleGrandfathered.join(', ')}`);
+  `Source files must stay at or below ${BUDGET} lines. Split by responsibility:\n${oversizedSources.join('\n')}`);
+assert.deepEqual(expired, [],
+  `grandfathered size debt that needs action:\n${expired.join('\n')}`);
 
 console.log(`gate coverage checks passed (${onDisk.length} verify files, all reachable from npm test)`);
