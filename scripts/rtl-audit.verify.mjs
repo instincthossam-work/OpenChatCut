@@ -164,10 +164,9 @@ function declarations(body) {
 
 /** Base properties an Arabic declaration overrides (left <-> right, etc.). */
 function covers(decl) {
-  const swap = (prop) => prop
-    .replace(/left/, '\u0000')
-    .replace(/right/, 'left')
-    .replace(/\u0000/, 'right');
+  // One pass, one callback: a NUL sentinel did the same job but a literal
+  // control character in the source is a lint error, and rightly so.
+  const swap = (prop) => prop.replace(/\b(left|right)\b/, (side) => (side === 'left' ? 'right' : 'left'));
   if (decl.prop === 'text-align') {
     if (decl.value === 'right') return ['text-align'];
     if (decl.value === 'left') return ['text-align'];
