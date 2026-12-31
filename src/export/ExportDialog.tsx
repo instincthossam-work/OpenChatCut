@@ -1,5 +1,6 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import type { ExportJobStore } from './backgroundExportStore';
+import type { PlatformBatchSession } from './platformBatchSession';
 import { ExportDialogMain } from './ExportDialogMain';
 import { ExportDialogShell, ExportSidebar } from './ExportDialogShell';
 import { useExportDialogModel } from './useExportDialogModel';
@@ -11,13 +12,14 @@ interface ExportDialogProps {
   projectId: string;
   projectName: string;
   exportJobs: ExportJobStore;
+  batchSession: PlatformBatchSession;
   onClose: () => void;
   /** Current preview frame, for the cover download. */
   getPlayhead?: () => number;
 }
 
-export function ExportDialog({ state, project, projectId, projectName, exportJobs, onClose, getPlayhead }: ExportDialogProps) {
-  const model = useExportDialogModel({ state, project, projectId, projectName, exportJobs, onClose });
+export function ExportDialog({ state, project, projectId, projectName, exportJobs, batchSession, onClose, getPlayhead }: ExportDialogProps) {
+  const model = useExportDialogModel({ state, project, projectId, projectName, exportJobs, batchSession, onClose });
   const selectTab = (tab: ExportTab) => {
     model.setTab(tab);
     model.workflow.resetFeedback();

@@ -218,6 +218,16 @@ async function main(): Promise<void> {
   assert.ok(tabs.includes('toggleBatchSelection'), 'video tab has batch multi-select');
   assert.ok(tabs.includes('onRunBatch'), 'video tab has export-all-selected action');
   assert.ok(tabs.includes('onCancelBatch'), 'video tab has batch cancel');
+  // The batch session lives in the workspace, not the dialog hook: closing
+  // the dialog must not lose the queue, and reopening must not allow a
+  // second batch alongside the running one.
+  assert.ok(workflow.includes('batchSession.tryStart'), 'batch claims the workspace session');
+  assert.ok(workflow.includes('batchSession.requestCancel'), 'cancel goes through the session');
+  assert.ok(!workflow.includes('batchCancelRef') && !workflow.includes('batchJobIdRef'),
+    'no dialog-local batch cancel/job refs left');
+  const workspaceUi = readFileSync(new URL('../editor/useEditorWorkspaceUi.ts', import.meta.url), 'utf8');
+  assert.ok(workspaceUi.includes('createPlatformBatchSession'),
+    'session created next to exportJobs in the workspace');
 
   console.log('platformBatchExport.verify OK (dedupe/order/naming/progress/failure-isolation/cancel/empty)');
 }

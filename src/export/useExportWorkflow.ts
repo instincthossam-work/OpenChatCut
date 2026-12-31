@@ -30,9 +30,9 @@ import { applyPlatformPreset, platformPresetById } from './platformPresets';
 import {
   buildBatchExportQueue,
   runBatchExportQueue,
-  type BatchExportItem,
   type BatchExportItemOutcome,
 } from './platformBatchExport';
+import type { PlatformBatchSession } from './platformBatchSession';
 import type {
   BrowserAbortRef,
   ExportEngineInfo,
@@ -162,7 +162,11 @@ function recoveredServerRenderId(jobId: string | null): string | null {
     : null;
 }
 
-export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs: ExportJobStore) {
+export function useExportWorkflow(
+  options: UseExportWorkflowOptions,
+  exportJobs: ExportJobStore,
+  batchSession: PlatformBatchSession,
+) {
   const t = useT();
   const initialJobs = exportJobs.getSnapshot().jobs;
   const [viewedJobId, setViewedJobId] = useState<string | null>(() => initialExportDialogJobId(initialJobs));
@@ -170,15 +174,22 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
   const browserAbortRef = useRef<AbortController | null>(null);
   const [autoQaEnabled, setAutoQaEnabled] = useState(() => loadExportAutoQaPreference().enabled);
   const destinationState = useExportDestination(suggestedExportFilename(options));
-  const [batchQueue, setBatchQueue] = useState<BatchExportItem[]>([]);
-  const [batchRunning, setBatchRunning] = useState(false);
-  const batchCancelRef = useRef(false);
-  const batchJobIdRef = useRef<string | null>(null);
+  // The batch session lives in the workspace, not this dialog hook, so
+  // closing/reopening the dialog keeps the queue, its progress and cancel.
+  const batchSnapshot = useSyncExternalStore(
+    batchSession.subscribe, batchSession.getSnapshot, batchSession.getSnapshot,
+  );
   const jobSnapshot = useSyncExternalStore(exportJobs.subscribe, exportJobs.getSnapshot, exportJobs.getSnapshot);
   const viewedJob = viewedJobId ? jobSnapshot.jobs.find((job) => job.id === viewedJobId) : undefined;
   const state = viewedJob ?? EMPTY_WORKFLOW;
 
   const run = async () => {
+    // A running batch owns the export path even if the viewed job already
+    // finished (e.g. dialog reopened between batch items).
+    if (batchSnapshot.running) {
+      setSetupError(t('批量导出正在进行，请等它完成后再导出。'));
+      return;
+    }
     if (state.busy) return;
     if (state.progress?.phase === 'completed') {
       options.onClose();
@@ -283,7 +294,7 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
     })
   );
   const runBatch = async (selectedPresetIds: readonly string[]) => {
-    if (batchRunning || state.busy) return;
+    if (batchSnapshot.running || state.busy) return;
     const queue = buildBatchExportQueue(
       options.base, selectedPresetIds, exportMediaExtension('video', 'h264'),
     );
@@ -307,11 +318,13 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
       return;
     }
     setSetupError(null);
-    batchCancelRef.current = false;
-    setBatchRunning(true);
+    let started = false;
     try {
       const capturedOptions = await captureOptions();
-      setBatchQueue(queue);
+      // Claim the session only once capture succeeded; tryStart refuses if
+      // another batch began meanwhile, and then this run must not proceed.
+      started = batchSession.tryStart(queue);
+      if (!started) return;
       await runBatchExportQueue(queue, async (item, reportPercent): Promise<BatchExportItemOutcome> => {
         const preset = platformPresetById(item.presetId);
         if (!preset) return { status: 'failed', error: null };
@@ -333,27 +346,28 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
         };
         const targetPath = exportDestinationTargetPath(destination, item.filename);
         const jobId = startExportJob(variant, item.filename, targetPath, destination);
-        batchJobIdRef.current = jobId;
+        batchSession.setCurrentJobId(jobId);
         setViewedJobId(jobId);
         const job = await waitForJob(jobId, reportPercent);
-        batchJobIdRef.current = null;
+        batchSession.setCurrentJobId(null);
         if (job.progress.phase === 'completed') return { status: 'done' };
         if (job.progress.phase === 'cancelled') return { status: 'cancelled' };
         return { status: 'failed', error: job.error };
       }, {
-        shouldCancel: () => batchCancelRef.current,
-        onUpdate: setBatchQueue,
+        shouldCancel: () => batchSession.isCancelRequested(),
+        onUpdate: (nextQueue) => batchSession.update(nextQueue),
       });
     } catch (error) {
       setSetupError(exportDestinationErrorMessage(error, t));
     } finally {
-      batchJobIdRef.current = null;
-      setBatchRunning(false);
+      // Only the run that claimed the session may finish it; a refused
+      // tryStart (or a failed capture) leaves the other batch untouched.
+      if (started) batchSession.finish();
     }
   };
   const cancelBatch = () => {
-    batchCancelRef.current = true;
-    if (batchJobIdRef.current) exportJobs.cancel(batchJobIdRef.current);
+    const jobId = batchSession.requestCancel();
+    if (jobId) exportJobs.cancel(jobId);
     browserAbortRef.current?.abort();
   };
   const chooseDestination = async () => {
@@ -388,14 +402,14 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
     destination: destinationState.destination,
     engineInfo: state.engineInfo,
     engineReason: state.engineReason,
-    batchQueue,
-    batchRunning,
+    batchQueue: batchSnapshot.queue,
+    batchRunning: batchSnapshot.running,
     runBatch,
     cancelBatch,
     cancelExport: () => {
       // Cancelling the viewed job mid-batch must not let the queue quietly
       // start the next platform: stop the batch as a whole.
-      if (batchRunning) batchCancelRef.current = true;
+      if (batchSnapshot.running) batchSession.requestCancel();
       if (viewedJobId) exportJobs.cancel(viewedJobId);
       browserAbortRef.current?.abort();
     },
