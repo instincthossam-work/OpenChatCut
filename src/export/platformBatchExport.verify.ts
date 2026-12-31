@@ -8,6 +8,7 @@ import {
   completeBatchItem,
   failBatchItem,
   normalizeBatchSelection,
+  retryableBatchPresetIds,
   runBatchExportQueue,
   startBatchItem,
   toggleBatchSelection,
@@ -103,6 +104,37 @@ assert.deepEqual(toggleBatchSelection(['tiktok'], 'bogus'), ['tiktok'], 'toggle 
   assert.deepEqual(batchExportProgress([]), {
     total: 0, pending: 0, running: 0, done: 0, failed: 0, cancelled: 0, percent: 0, finished: false,
   });
+}
+
+// Retry selection: only failed/cancelled items, deduped, in preset order
+// regardless of queue order; done/pending/running never retry.
+{
+  assert.deepEqual(retryableBatchPresetIds([]), [], 'empty queue -> nothing to retry');
+  const allDone = buildBatchExportQueue('v', ['tiktok', 'youtube'])
+    .map((item) => ({ ...item, status: 'done' as const, percent: 100 }));
+  assert.deepEqual(retryableBatchPresetIds(allDone), [], 'all done -> nothing to retry');
+  // Queue order deliberately reversed vs preset order (youtube before
+  // tiktok in the queue, tiktok first in PLATFORM_PRESETS), with a done,
+  // a pending and a running item mixed in.
+  const mixed = [
+    { ...buildBatchExportQueue('v', ['youtube'])[0], status: 'cancelled' as const },
+    { ...buildBatchExportQueue('v', ['youtube-shorts'])[0], status: 'done' as const, percent: 100 },
+    { ...buildBatchExportQueue('v', ['tiktok'])[0], status: 'failed' as const, error: 'boom' },
+    { ...buildBatchExportQueue('v', ['instagram-reels'])[0], status: 'pending' as const },
+    { ...buildBatchExportQueue('v', ['facebook-reels'])[0], status: 'running' as const },
+  ];
+  assert.deepEqual(
+    retryableBatchPresetIds(mixed),
+    ['tiktok', 'youtube'],
+    'failed+cancelled picked in preset order, done/pending/running excluded',
+  );
+  // Duplicated queue entries (same preset twice, both retryable) dedupe.
+  const duplicated = [...mixed, mixed[2], mixed[0]];
+  assert.deepEqual(
+    retryableBatchPresetIds(duplicated),
+    ['tiktok', 'youtube'],
+    'duplicate retryable entries deduped',
+  );
 }
 
 async function main(): Promise<void> {
@@ -218,6 +250,7 @@ async function main(): Promise<void> {
   assert.ok(tabs.includes('toggleBatchSelection'), 'video tab has batch multi-select');
   assert.ok(tabs.includes('onRunBatch'), 'video tab has export-all-selected action');
   assert.ok(tabs.includes('onCancelBatch'), 'video tab has batch cancel');
+  assert.ok(tabs.includes('retryableBatchPresetIds'), 'video tab offers retry of failed/cancelled');
   // The batch session lives in the workspace, not the dialog hook: closing
   // the dialog must not lose the queue, and reopening must not allow a
   // second batch alongside the running one.
@@ -229,7 +262,7 @@ async function main(): Promise<void> {
   assert.ok(workspaceUi.includes('createPlatformBatchSession'),
     'session created next to exportJobs in the workspace');
 
-  console.log('platformBatchExport.verify OK (dedupe/order/naming/progress/failure-isolation/cancel/empty)');
+  console.log('platformBatchExport.verify OK (dedupe/order/naming/progress/retry/failure-isolation/cancel/empty)');
 }
 
 await main();

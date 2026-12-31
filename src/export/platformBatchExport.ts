@@ -192,6 +192,20 @@ export function batchExportProgress(queue: BatchExportQueue): BatchExportProgres
 }
 
 /**
+ * Presets worth re-running after a batch: the failed and cancelled items
+ * only, deduped and in preset-list order (via normalizeBatchSelection),
+ * so retrying never re-exports a platform that already succeeded.
+ * Empty queue, all done, or only pending/running items -> [].
+ */
+export function retryableBatchPresetIds(queue: BatchExportQueue): PlatformPresetId[] {
+  return normalizeBatchSelection(
+    queue
+      .filter((item) => item.status === 'failed' || item.status === 'cancelled')
+      .map((item) => item.presetId),
+  );
+}
+
+/**
  * What one item's executor reports back. 'cancelled' is distinct from a
  * thrown failure so a user-cancelled running item is not shown as failed;
  * anything thrown (or an explicit failed result) marks only that item.
