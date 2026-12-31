@@ -116,10 +116,34 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     const selection = loadPlatformSelection();
     return selection === GENERIC_PLATFORM_SELECTION ? 'custom' : selection;
   });
+  // Publish meta follows the chosen platform: each known preset keeps
+  // its own title/description/hashtags variant in this project, and
+  // 'custom' edits the shared text. metaPlatform is its own state,
+  // updated only in choosePreset — a manual tweak flipping presetId to
+  // 'custom' must not swap the visible text mid-edit.
+  const [metaPlatform, setMetaPlatform] = useState<string>(() => {
+    const selection = loadPlatformSelection();
+    return selection === GENERIC_PLATFORM_SELECTION ? 'custom' : selection;
+  });
+  const [publishMeta, setPublishMeta] = useState<PlatformPublishMeta>(
+    () => loadPlatformPublishMeta(projectId, metaPlatform),
+  );
+  const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
+  const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
+    const next = { ...publishMeta, ...patch };
+    setPublishMeta(next);
+    savePlatformPublishMeta(next, projectId, metaPlatform);
+    setPublishCopyState('');
+  };
   const preset = platformPresetById(presetId);
   const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
   const choosePreset = (id: string) => {
     setPresetId(id);
+    // Reload that platform's variant (shared text as the starting point
+    // when it has none yet, so the first edit seeds from shared).
+    setMetaPlatform(id);
+    setPublishMeta(loadPlatformPublishMeta(projectId, id));
+    setPublishCopyState('');
     const next = platformPresetById(id);
     savePlatformSelection(next ? next.id : GENERIC_PLATFORM_SELECTION);
     if (!next) return;
@@ -144,20 +168,10 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   const coverPlan = platformCoverPlan(base, presetId, canvas);
   // Publish pack: Arabic text sheet (title/description/hashtags plus the
   // video/cover file names) downloaded next to the export. The meta
-  // fields persist per project across exports, so the pack downloads
-  // filled with this project's own text; state
+  // fields above persist per project and per platform across exports,
+  // so the pack downloads filled with this platform's own text; state
   // keeps the raw typing (hashtags canonicalize on save/in the pack, so
   // a trailing space while typing the next tag is never eaten).
-  const [publishMeta, setPublishMeta] = useState<PlatformPublishMeta>(
-    () => loadPlatformPublishMeta(projectId),
-  );
-  const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
-  const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
-    const next = { ...publishMeta, ...patch };
-    setPublishMeta(next);
-    savePlatformPublishMeta(next, projectId);
-    setPublishCopyState('');
-  };
   const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta);
   const downloadPublishPack = () => {
     downloadBlob(
@@ -242,6 +256,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
         })}
       </p>
       {coverError && <p className="cc-export-error" role="alert">{coverError}</p>}
+      <p className="cc-export-footnote">
+        {t('每个平台在该项目中保留自己的发布文本。')}
+      </p>
       <Row label={t('发布标题')}>
         <input
           className="cc-export-select cc-export-meta-input"
