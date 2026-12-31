@@ -18,7 +18,8 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
  * combining the checks that already exist elsewhere in it: timeline
  * contents, canvas shape / duration against the selected platform
  * preset (assessPlatformPreset), publish-text presence and limits
- * (assessPlatformPublishLimits), and cover availability.
+ * (assessPlatformPublishLimits), cover availability, and subtitles
+ * (an SRT to upload next to the video).
  *
  * Advisory only, like the modules it reuses: nothing here blocks
  * export, copy, or downloads, and no logic is duplicated — shape,
@@ -36,7 +37,10 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
  *
  * The cover item means "ready to download from the current frame",
  * not "already downloaded" — the dialog cannot know whether the
- * user saved a cover earlier.
+ * user saved a cover earlier. The subtitles item is 'ok' only when
+ * the caller reports caption cues (hasSubtitles === true); absent
+ * captions are a real publish gap, so undefined counts as missing —
+ * still advisory only, it never blocks anything.
  */
 export type PlatformPublishReadinessCode =
   | 'timeline'
@@ -45,7 +49,8 @@ export type PlatformPublishReadinessCode =
   | 'title'
   | 'description'
   | 'hashtags'
-  | 'cover';
+  | 'cover'
+  | 'subtitles';
 
 export type PlatformPublishReadinessStatus = 'ok' | 'warn' | 'missing';
 
@@ -62,6 +67,8 @@ export interface PlatformPublishReadinessInput {
   meta?: Partial<PlatformPublishMeta> | null;
   canvas: PlatformPresetCanvas;
   hasTimelineItems: boolean;
+  /** True only when caption cues exist for an SRT download. */
+  hasSubtitles?: boolean;
 }
 
 export interface PlatformPublishReadiness {
@@ -161,6 +168,10 @@ export function assessPlatformPublishReadiness(
   items.push(hasTimelineItems
     ? item('cover', 'ok', '封面可从当前帧下载（尚未下载）。')
     : item('cover', 'missing', '还没有可下载的封面，先加片段。'));
+
+  items.push(source.hasSubtitles === true
+    ? item('subtitles', 'ok', '字幕文件已就绪，可随视频一起上传。')
+    : item('subtitles', 'missing', '还没有字幕，先开启字幕再下载 SRT 文件。'));
 
   const readyCount = items.filter((entry) => entry.status === 'ok').length;
   return {
