@@ -203,6 +203,30 @@ assert.equal(
   'an already-stacked kwai name heals',
 );
 
+// Pinterest suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'pinterest'), 'my-short-pinterest',
+);
+assert.equal(
+  platformVideoExportBase('my-short-pinterest', 'pinterest'),
+  'my-short-pinterest',
+  're-exporting for Pinterest never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-pinterest', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the pinterest suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'pinterest'),
+  'my-short-pinterest',
+  'switching to Pinterest replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-pinterest-pinterest', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked pinterest name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

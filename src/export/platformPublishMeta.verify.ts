@@ -534,6 +534,38 @@ assert.equal(loadPlatformPublishMeta('kwai-proj', undefined, kwaiFake).title, '�
 assert.equal(loadPlatformPublishMeta('other-proj', 'kwai', kwaiFake).title, '',
   'kwai variant does not leak into another project');
 
+// Pinterest (thirteenth preset) gets its own variant slot; a v3
+// record written before it existed (no pinterest key) loads
+// fine and the platform starts from the shared text.
+const pinterestStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'pinterest-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const pinterestFake: PlatformPublishMetaStorage = {
+  getItem: (key) => pinterestStore.get(key) ?? null,
+  setItem: (key, value) => { pinterestStore.set(key, value); },
+  removeItem: (key) => { pinterestStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('pinterest-proj', 'pinterest', pinterestFake).title,
+  'مشترك قديم', 'old v3 record without pinterest slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور بنترست', description: 'نص قصير' }, 'pinterest-proj', 'pinterest', pinterestFake,
+);
+assert.equal(loadPlatformPublishMeta('pinterest-proj', 'pinterest', pinterestFake).title, 'منشور بنترست');
+assert.equal(loadPlatformPublishMeta('pinterest-proj', 'pinterest', pinterestFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('pinterest-proj', 'tiktok', pinterestFake).title, 'تيك قديم',
+  'pinterest variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('pinterest-proj', undefined, pinterestFake).title, 'مشترك قديم',
+  'pinterest variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'pinterest', pinterestFake).title, '',
+  'pinterest variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

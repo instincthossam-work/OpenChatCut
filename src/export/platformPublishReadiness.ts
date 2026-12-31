@@ -33,7 +33,8 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
  * description field as the caption body on caption-only platforms
  * (Instagram / TikTok / Facebook / WhatsApp Status / LinkedIn /
  * Snapchat Spotlight / X / Threads / Kwai), where that is how the copied caption is
- * composed; the over-limit warning
+ * composed (Pinterest, like YouTube, has separate title and
+ * description boxes, so it is not in that list); the over-limit warning
  * still measures the whole copied caption via
  * assessPlatformPublishLimits.
  *

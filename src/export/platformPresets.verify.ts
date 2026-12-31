@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 12, 'twelve platform presets');
+assert.equal(PLATFORM_PRESETS.length, 13, 'thirteen platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -263,6 +263,40 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'Kwai flags a 16:9 canvas',
+);
+
+// Pinterest: the thirteenth preset, exact delivery specs pinned —
+// 1080×1920 9:16 (Pinterest's full-bleed recommendation), lean
+// 10 Mbps (no published bitrate; Pinterest recompresses), 300s
+// (Pinterest's stated 5-minute organic video Pin maximum), and
+// Pinterest's published safe zone rounded: bottom 790/1920 ≈ 41%,
+// right 195/1080 ≈ 18%.
+const pinterest = platformPresetById('pinterest')!;
+assert.deepEqual(
+  [pinterest.label, pinterest.width, pinterest.height, pinterest.ratio,
+    pinterest.resolution, pinterest.fps, pinterest.bitrateMbps,
+    pinterest.maxDurationSeconds, pinterest.safeArea],
+  ['Pinterest', 1080, 1920, '9:16', '1080p', 30, 10, 300,
+    { bottom: 0.41, right: 0.18 }],
+);
+assert.deepEqual(applyPlatformPreset(pinterest), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 10,
+});
+// Exactly 300s on a matching canvas passes; 301s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(pinterest, { width: 1080, height: 1920, durationSeconds: 300 }), [],
+  'Pinterest at exactly 300s passes',
+);
+const pinterestLong = assessPlatformPreset(
+  pinterest, { width: 1080, height: 1920, durationSeconds: 301 },
+);
+assert.deepEqual(pinterestLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(pinterestLong[0]!.params, { duration: 301, max: 300 });
+assert.deepEqual(
+  assessPlatformPreset(pinterest, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Pinterest flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.

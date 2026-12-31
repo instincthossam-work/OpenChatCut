@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai', 'pinterest'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -256,6 +256,35 @@ assert.equal(
   buildPublishCaptionText('kwai', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'kwai caption is the typed text only',
+);
+// Pinterest pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested tag (discovery is
+// keyword/search based; '#Pinterest' is not a discovery norm) —
+// only the user's own tag passes through, in pack and caption alike.
+const pinterestPack = platformPublishPack(
+  'my-short', 'pinterest', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(pinterestPack.filename, 'my-short-pinterest-publish.txt');
+assert.equal(pinterestPack.videoFilename, 'my-short-pinterest.mp4');
+assert.equal(pinterestPack.coverFilename, 'my-short-pinterest-cover.jpg');
+assert.equal(pinterestPack.subtitlesFilename, 'my-short-pinterest.srt');
+assert.equal(pinterestPack.presetId, 'pinterest');
+assert.ok(pinterestPack.content.includes('المنصة: Pinterest'));
+assert.ok(pinterestPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'pinterest', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'pinterest pack keeps only the user tag, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('pinterest', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'pinterest caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('pinterest', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'pinterest caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

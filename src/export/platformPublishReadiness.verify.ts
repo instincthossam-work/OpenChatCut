@@ -398,6 +398,63 @@ assert.equal(byCode(kwaiCaption, 'description')?.status, 'warn',
 assert.equal(byCode(kwaiCaption, 'hashtags')?.status, 'ok',
   'kwai hashtags never warn on count');
 
+// Pinterest: same eight items, duration ceiling 300 (Pinterest's
+// stated 5-minute maximum) — exactly 300s is ok, 301s warns; a
+// title over 100 warns on title and a description over 800 warns
+// on description (separate boxes); hashtag count never warns (no
+// published cap), so the shared filledMeta's two tags stay ok.
+const pinterestReady = assessPlatformPublishReadiness({
+  selection: 'pinterest',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 300 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  pinterestReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'pinterest gets all eight items in order',
+);
+assert.equal(pinterestReady.readyCount, 8);
+assert.equal(pinterestReady.totalCount, 8);
+assert.equal(pinterestReady.allReady, true);
+assert.deepEqual(byCode(pinterestReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(pinterestReady, 'duration')?.params, { max: 300 });
+assert.deepEqual(byCode(pinterestReady, 'hashtags')?.params, { count: 2 });
+const pinterestLong = assessPlatformPublishReadiness({
+  selection: 'pinterest',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 301 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(pinterestLong, 'duration')?.status, 'warn',
+  'pinterest duration over 300 warns');
+assert.deepEqual(byCode(pinterestLong, 'duration')?.params, { duration: 301, max: 300 });
+assert.equal(pinterestLong.readyCount, 7);
+assert.equal(pinterestLong.allReady, false);
+const pinterestTitle = assessPlatformPublishReadiness({
+  selection: 'pinterest',
+  meta: { ...filledMeta, title: 't'.repeat(101) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(pinterestTitle, 'title')?.status, 'warn',
+  'pinterest title over 100 warns on the title item');
+assert.deepEqual(byCode(pinterestTitle, 'title')?.params, { actual: 101, limit: 100 });
+assert.equal(byCode(pinterestTitle, 'description')?.status, 'ok',
+  'pinterest over-long title does not warn on description');
+const pinterestDescription = assessPlatformPublishReadiness({
+  selection: 'pinterest',
+  meta: { ...filledMeta, description: 'd'.repeat(801) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(pinterestDescription, 'description')?.status, 'warn',
+  'pinterest description over 800 warns on the description item');
+assert.equal(byCode(pinterestDescription, 'hashtags')?.status, 'ok',
+  'pinterest hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {
