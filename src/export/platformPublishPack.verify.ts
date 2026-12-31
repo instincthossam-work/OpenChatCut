@@ -226,4 +226,91 @@ for (const options of [{ hasSubtitles: false }, {}, undefined,
     'absent/false/hostile hasSubtitles → content identical to before');
 }
 
-console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders, copy caption, subtitles line)`);
+// Pinned comment: a typed comment appends after the hashtags (and after
+// the chapters section when present) under its exact header, exposed as
+// pinnedComment; empty / whitespace / hostile values add no section and
+// the content stays byte-identical, with pinnedComment null.
+const pinnedMeta = {
+  title: 'عنوان', description: 'وصف', hashtags: 'ai',
+  pinnedComment: 'رابط الكورس في أول تعليق\nثبّته بعد النشر',
+};
+const withPinned = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas, pinnedMeta);
+assert.equal(withPinned.pinnedComment, pinnedMeta.pinnedComment, 'pinned comment exposed');
+assert.ok(
+  withPinned.content.includes(
+    'الهاشتاجات:\n#Shorts #ai\n\nتعليق مثبّت (انسخه وثبّته بعد النشر):\n'
+      + 'رابط الكورس في أول تعليق\nثبّته بعد النشر\n',
+  ),
+  'pinned section after hashtags under its header',
+);
+const chaptersLine = '00:00 مقدمة\n00:30 شرح\n01:00 خاتمة';
+const withBoth = platformPublishPack('my-short', 'youtube', 'h264', canvas, pinnedMeta,
+  { chaptersText: chaptersLine });
+assert.equal(withBoth.chaptersText, chaptersLine);
+assert.ok(
+  withBoth.content.indexOf('فصول يوتيوب (انسخها في الوصف):')
+    < withBoth.content.indexOf('تعليق مثبّت (انسخه وثبّته بعد النشر):'),
+  'pinned section after the chapters section',
+);
+assert.ok(withBoth.content.endsWith(`${pinnedMeta.pinnedComment}\n`),
+  'pinned comment is the last section');
+const noPinned = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas,
+  { title: 'عنوان', description: 'وصف', hashtags: 'ai' });
+assert.equal(noPinned.pinnedComment, null, 'absent pinned comment → null');
+assert.ok(!noPinned.content.includes('تعليق مثبّت'), 'absent pinned comment → no section');
+for (const meta of [
+  { title: 'عنوان', description: 'وصف', hashtags: 'ai', pinnedComment: '' },
+  { title: 'عنوان', description: 'وصف', hashtags: 'ai', pinnedComment: '  \n ' },
+  { title: 'عنوان', description: 'وصف', hashtags: 'ai', pinnedComment: ' \u0000 ' },
+  { title: 'عنوان', description: 'وصف', hashtags: 'ai', pinnedComment: 42 as unknown as string },
+]) {
+  const pack = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas, meta);
+  assert.equal(pack.pinnedComment, null, 'empty/hostile pinned comment → null');
+  assert.equal(pack.content, noPinned.content,
+    'empty/hostile pinned comment → content byte-identical');
+}
+// The caption never carries the pinned comment — it is a comment, not
+// post text; a lone pinned comment is not a caption either.
+assert.equal(
+  buildPublishCaptionText('youtube-shorts', pinnedMeta),
+  'عنوان\n\nوصف\n\n#Shorts #ai',
+  'caption excludes the pinned comment',
+);
+assert.equal(
+  buildPublishCaptionText('youtube-shorts', { pinnedComment: 'بس تعليق مثبّت' }), '',
+  'pinned comment alone copies no caption',
+);
+
+// Wiring guard: pinned textarea near the publish fields (rows=2, capped,
+// persisted through updatePublishMeta) and its copy button next to copy
+// caption, disabled while empty, copied/failed feedback through t().
+for (const token of [
+  "t('置顶评论')",
+  "placeholder={t('输入置顶评论（可选）')}",
+  'rows={2}',
+  'maxLength={PUBLISH_PINNED_COMMENT_MAX}',
+  'value={publishMeta.pinnedComment}',
+  'updatePublishMeta({ pinnedComment: event.target.value })',
+  "t('置顶评论会进入发布包，发布后粘贴为第一条评论并置顶。')",
+  "t('复制置顶评论')",
+  "t('置顶评论已复制')",
+  "t('复制置顶评论失败，请手动复制')",
+  'disabled={busy || publishMeta.pinnedComment.trim().length === 0}',
+  'setPinnedCopyState(copied ? \'copied\' : \'failed\')',
+]) {
+  assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
+}
+assert.ok(
+  tabs.indexOf("t('发布标签')") < tabs.indexOf("t('置顶评论')")
+    && tabs.indexOf("t('置顶评论')") < tabs.indexOf("t('下载发布包')"),
+  'pinned field sits with the publish fields, above the pack button',
+);
+assert.ok(
+  tabs.indexOf("t('复制发布文本')") < tabs.indexOf("t('复制置顶评论')"),
+  'pinned copy button sits after copy caption',
+);
+const chooseBodyPinned = tabs.slice(tabs.indexOf('const choosePreset'), tabs.indexOf('const manual'));
+assert.ok(chooseBodyPinned.includes("setPinnedCopyState('');"),
+  'preset switch resets pinned copy state');
+
+console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders, copy caption, subtitles line, pinned comment section)`);

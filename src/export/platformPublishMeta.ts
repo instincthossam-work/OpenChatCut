@@ -1,6 +1,6 @@
 /**
- * Publish metadata behind the publish pack: the title, description, and
- * hashtags the user typed once, persisted per project so the next
+ * Publish metadata behind the publish pack: the title, description,
+ * hashtags, and pinned comment the user typed once, persisted per project so the next
  * export's pack downloads filled instead of placeholders every time,
  * without one project's text leaking into another project's pack.
  *
@@ -25,7 +25,8 @@
  * Pure normalize + injectable storage, following platformSelection.ts:
  * unknown / corrupt stored values fall back to empty fields instead of
  * leaking into the dialog or the pack. Normalization caps lengths and
- * strips control characters (newlines survive in the description only),
+ * strips control characters (newlines survive in the description and
+ * the pinned comment only),
  * and hashtags are canonicalized to '#tag #tag' form.
  */
 import { platformPresetById } from './platformPresets';
@@ -43,17 +44,24 @@ export const PUBLISH_TITLE_MAX = 200;
 // maxed-out description past it, which is what that warning is for.
 export const PUBLISH_DESCRIPTION_MAX = 5000;
 export const PUBLISH_HASHTAGS_MAX = 500;
+// The first comment the user pins under the post after publishing;
+// generous for a link + call to action, well under platform ceilings.
+export const PUBLISH_PINNED_COMMENT_MAX = 2000;
 
 export interface PlatformPublishMeta {
   title: string;
   description: string;
   hashtags: string;
+  /** First comment to pin under the post; '' when none was typed.
+   * Records stored before this field existed load as ''. */
+  pinnedComment: string;
 }
 
 export const EMPTY_PLATFORM_PUBLISH_META: PlatformPublishMeta = {
   title: '',
   description: '',
   hashtags: '',
+  pinnedComment: '',
 };
 
 export interface PlatformPublishMetaStorage {
@@ -114,6 +122,7 @@ export function normalizePlatformPublishMeta(raw: unknown): PlatformPublishMeta 
     title: cleanText(record.title, PUBLISH_TITLE_MAX, false),
     description: cleanText(record.description, PUBLISH_DESCRIPTION_MAX, true),
     hashtags: normalizePublishHashtags(record.hashtags),
+    pinnedComment: cleanText(record.pinnedComment, PUBLISH_PINNED_COMMENT_MAX, true),
   };
 }
 
@@ -263,8 +272,8 @@ export function loadPlatformPublishMeta(
   if (entry?.shared) return { ...entry.shared };
   const legacy = readPublishMetaMap(store).get(id);
   if (legacy) {
-    const { title, description, hashtags } = legacy;
-    return { title, description, hashtags };
+    const { title, description, hashtags, pinnedComment } = legacy;
+    return { title, description, hashtags, pinnedComment };
   }
   return readLegacyPublishMeta(store) ?? { ...EMPTY_PLATFORM_PUBLISH_META };
 }
@@ -299,16 +308,16 @@ export function savePlatformPublishMeta(
     // an existing v3 shared text wins over its stale v2 copy, a
     // variant-only v3 record gains the v2 text as its shared slot.
     for (const [legacyId, legacy] of readPublishMetaMap(store)) {
-      const { title, description, hashtags } = legacy;
+      const { title, description, hashtags, pinnedComment } = legacy;
       const existing = entries.get(legacyId);
       if (!existing) {
         entries.set(legacyId, {
-          shared: { title, description, hashtags },
+          shared: { title, description, hashtags, pinnedComment },
           platforms: new Map(),
           updatedAt: legacy.updatedAt,
         });
       } else if (!existing.shared) {
-        existing.shared = { title, description, hashtags };
+        existing.shared = { title, description, hashtags, pinnedComment };
         existing.updatedAt = Math.max(existing.updatedAt, legacy.updatedAt);
       }
     }

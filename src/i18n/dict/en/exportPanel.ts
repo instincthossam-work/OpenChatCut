@@ -331,4 +331,10 @@ export default {
   '复制章节失败，请手动复制': 'Copying the chapters failed; please copy them manually',
   'YouTube 章节至少需要 3 个，当前只有 {count} 个。': 'YouTube chapters need at least 3 chapters; there are only {count} now.',
   '章节「{title}」只有 {seconds} 秒，YouTube 要求每章至少 10 秒。': 'Chapter "{title}" is only {seconds}s; YouTube requires every chapter to be at least 10s.',
+  '置顶评论': 'Pinned comment',
+  '输入置顶评论（可选）': 'Type the pinned comment (optional)',
+  '复制置顶评论': 'Copy pinned comment',
+  '置顶评论已复制': 'Pinned comment copied',
+  '复制置顶评论失败，请手动复制': 'Could not copy the pinned comment. Copy it manually.',
+  '置顶评论会进入发布包，发布后粘贴为第一条评论并置顶。': 'The pinned comment goes into the publish pack; after posting, paste it as the first comment and pin it.',
 } as Record<string, string>;

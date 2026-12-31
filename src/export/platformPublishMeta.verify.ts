@@ -7,6 +7,7 @@ import {
   PUBLISH_META_MAX_PROJECTS,
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
+  PUBLISH_PINNED_COMMENT_MAX,
   PUBLISH_TITLE_MAX,
   loadPlatformPublishMeta,
   normalizePlatformPublishMeta,
@@ -17,16 +18,16 @@ import {
 import { platformPublishPack } from './platformPublishPack';
 
 const canvas = { width: 1080, height: 1920, durationSeconds: 42.6 };
-const empty = { title: '', description: '', hashtags: '' };
+const empty = { title: '', description: '', hashtags: '', pinnedComment: '' };
 
 // Normalize: non-string / missing / non-object input falls back to empty.
 assert.deepEqual(normalizePlatformPublishMeta(undefined), empty);
 assert.deepEqual(normalizePlatformPublishMeta(null), empty);
 assert.deepEqual(normalizePlatformPublishMeta('nope'), empty);
-assert.deepEqual(normalizePlatformPublishMeta({ title: 42, description: {}, hashtags: [] }), empty);
+assert.deepEqual(normalizePlatformPublishMeta({ title: 42, description: {}, hashtags: [], pinnedComment: 42 }), empty);
 assert.deepEqual(
   normalizePlatformPublishMeta({ title: '  عنوان  ' }),
-  { title: 'عنوان', description: '', hashtags: '' },
+  { title: 'عنوان', description: '', hashtags: '', pinnedComment: '' },
   'title trimmed, missing fields empty',
 );
 
@@ -53,6 +54,65 @@ assert.equal(
   'description keeps newline, strips other controls',
 );
 
+// Pinned comment: newlines kept (CRLF unified) like the description,
+// other controls stripped, trimmed, capped at 2000; hostile non-string
+// and old-shape records without the field load as ''.
+assert.equal(PUBLISH_PINNED_COMMENT_MAX, 2000, 'pinned comment cap');
+assert.equal(
+  normalizePlatformPublishMeta({ pinnedComment: 'سطر\u0000أول\r\nسطر ثانٍ\tتمام' }).pinnedComment,
+  'سطرأول\nسطر ثانٍتمام',
+  'pinned comment keeps newline, strips other controls',
+);
+assert.equal(
+  normalizePlatformPublishMeta({ pinnedComment: '  تعليق  ' }).pinnedComment,
+  'تعليق',
+  'pinned comment trimmed',
+);
+assert.equal(
+  normalizePlatformPublishMeta({ pinnedComment: 'c'.repeat(3000) }).pinnedComment.length,
+  PUBLISH_PINNED_COMMENT_MAX,
+  'pinned comment capped',
+);
+for (const hostile of [42, {}, [], null, true]) {
+  assert.equal(
+    normalizePlatformPublishMeta({ pinnedComment: hostile }).pinnedComment, '',
+    'hostile pinned comment loads empty',
+  );
+}
+assert.deepEqual(
+  normalizePlatformPublishMeta({ title: 'قديم', description: 'وصف', hashtags: '#ai' }),
+  { title: 'قديم', description: 'وصف', hashtags: '#ai', pinnedComment: '' },
+  'old-shape meta without pinnedComment loads it empty',
+);
+// Old stored records (v1 shared, v2 per-project, v3 shared + variant)
+// written before the field existed load pinnedComment as ''.
+const oldShapeStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_KEY, JSON.stringify({ title: 'v1 قديم' })],
+]);
+const oldShapeFake: PlatformPublishMetaStorage = {
+  getItem: (key) => oldShapeStore.get(key) ?? null,
+  setItem: (key, value) => { oldShapeStore.set(key, value); },
+  removeItem: (key) => { oldShapeStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta(undefined, undefined, oldShapeFake).pinnedComment, '',
+  'old v1 record pinned comment empty');
+oldShapeStore.set(PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify({
+  'old-proj': { title: 'v2 قديم', updatedAt: 1 },
+}));
+assert.equal(loadPlatformPublishMeta('old-proj', undefined, oldShapeFake).pinnedComment, '',
+  'old v2 record pinned comment empty');
+oldShapeStore.set(PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+  'old-proj': {
+    shared: { title: 'مشترك قديم' },
+    platforms: { tiktok: { title: 'تيك قديم' } },
+    updatedAt: 2,
+  },
+}));
+assert.equal(loadPlatformPublishMeta('old-proj', undefined, oldShapeFake).pinnedComment, '',
+  'old v3 shared pinned comment empty');
+assert.equal(loadPlatformPublishMeta('old-proj', 'tiktok', oldShapeFake).pinnedComment, '',
+  'old v3 variant pinned comment empty');
+
 // Hashtags: leading # ensured, split on whitespace/commas, dedupe
 // case-insensitive keeping first spelling, empty stays empty.
 assert.equal(normalizePublishHashtags('AI #فيديو, shorts'), '#AI #فيديو #shorts');
@@ -70,9 +130,12 @@ const fake: PlatformPublishMetaStorage = {
 };
 assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, fake), empty, 'missing key loads empty');
 const saved = savePlatformPublishMeta(
-  { title: ' عنواني ', description: 'وصف\nمتعدد', hashtags: 'ai #AI فيديو' }, undefined, undefined, fake,
+  { title: ' عنواني ', description: 'وصف\nمتعدد', hashtags: 'ai #AI فيديو', pinnedComment: ' ثبّت ده\nرابط ' },
+  undefined, undefined, fake,
 );
-assert.deepEqual(saved, { title: 'عنواني', description: 'وصف\nمتعدد', hashtags: '#ai #فيديو' },
+assert.deepEqual(saved, {
+  title: 'عنواني', description: 'وصف\nمتعدد', hashtags: '#ai #فيديو', pinnedComment: 'ثبّت ده\nرابط',
+},
   'save returns the normalized meta');
 assert.ok(store.has(PLATFORM_PUBLISH_META_KEY), 'stored under cc.publishMeta.v1');
 assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, fake), saved, 'roundtrip');
@@ -89,7 +152,7 @@ const throwing: PlatformPublishMetaStorage = {
 assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, throwing), empty, 'throwing storage loads empty');
 assert.deepEqual(loadPlatformPublishMeta('proj-a', undefined, throwing), empty, 'throwing storage loads empty per project');
 assert.deepEqual(savePlatformPublishMeta({ title: 'x' }, undefined, undefined, throwing),
-  { title: 'x', description: '', hashtags: '' }, 'throwing storage still returns normalized');
+  { title: 'x', description: '', hashtags: '', pinnedComment: '' }, 'throwing storage still returns normalized');
 
 // Per-project storage (v2 map): two projects keep independent meta,
 // saving one preserves the other, and the legacy v1 key is untouched
@@ -509,6 +572,8 @@ for (const token of [
   'maxLength={PUBLISH_TITLE_MAX}',
   'maxLength={PUBLISH_DESCRIPTION_MAX}',
   'maxLength={PUBLISH_HASHTAGS_MAX}',
+  'maxLength={PUBLISH_PINNED_COMMENT_MAX}',
+  'rows={2}',
 ]) {
   assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
 }
@@ -544,4 +609,4 @@ assert.ok(dialogMain.includes('projectId: string'), 'ExportDialogMain declares p
 assert.ok(dialogMain.includes('projectId={projectId}'),
   'ExportDialogMain passes projectId to ExportTabContent');
 
-console.log('platformPublishMeta.verify OK (normalize caps/controls, hashtags #/dedupe, legacy + per-project + per-platform storage, v1 claim/supersede, v2 full migration, corrupt fallback, prune to 50, hostile project/platform ids, filled pack, placeholder pack unchanged)');
+console.log('platformPublishMeta.verify OK (normalize caps/controls incl. pinned comment + old-shape records, hashtags #/dedupe, legacy + per-project + per-platform storage, v1 claim/supersede, v2 full migration, corrupt fallback, prune to 50, hostile project/platform ids, filled pack, placeholder pack unchanged)');
