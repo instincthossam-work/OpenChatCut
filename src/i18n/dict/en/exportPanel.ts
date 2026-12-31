@@ -271,6 +271,7 @@ export default {
   '发布平台预设': 'Publishing platform preset',
   '批量导出到多个平台': 'Batch export to multiple platforms',
   '导出所选全部平台（{count}）': 'Export all selected platforms ({count})',
+  '下载所选平台发布包（{count}）': 'Download publish packs for selected platforms ({count})',
   '取消批量导出': 'Cancel batch export',
   '可多选平台，将按列表顺序逐个导出，每个平台一个文件；某个平台失败不会影响其余平台。': 'Select multiple platforms; they export one by one in list order, one file per platform, and one platform failing does not affect the rest.',
   '请至少选择一个平台。': 'Select at least one platform.',

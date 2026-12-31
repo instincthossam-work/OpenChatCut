@@ -50,6 +50,7 @@ import {
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
+import { buildBatchPublishPack } from './platformBatchPublishPack';
 import { assessPlatformPublishLimits } from './platformPublishLimits';
 import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import {
@@ -250,6 +251,33 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       publishPack.filename,
     );
   };
+  // Batch publish packs: one text file with the pack of every platform
+  // ticked in the batch list, each section filled from that platform's
+  // own saved meta. The visible platform uses the live publishMeta
+  // state (freshest, raw hashtags included) instead of reloading it.
+  // Downloading text is harmless while a batch renders, so this stays
+  // enabled during busy/batchRunning; only an empty selection disables.
+  const downloadBatchPublishPack = () => {
+    const metaByPreset: Record<string, PlatformPublishMeta> = {};
+    for (const id of batchSelected) {
+      metaByPreset[id] = id === metaPlatform
+        ? publishMeta
+        : loadPlatformPublishMeta(projectId, id);
+    }
+    const batchPack = buildBatchPublishPack({
+      base,
+      selected: batchSelected,
+      canvas,
+      metaByPreset,
+      hasSubtitles,
+      chaptersText: chaptersPlan.valid ? chaptersPlan.text : undefined,
+    });
+    if (!batchPack) return;
+    downloadBlob(
+      new Blob([batchPack.content], { type: 'text/plain;charset=utf-8' }),
+      batchPack.filename,
+    );
+  };
   // Ready-to-paste caption (title/description/hashtags, platform tag
   // first) for the platform's post box; '' while nothing is typed, which
   // disables the button instead of copying a lone platform tag.
@@ -346,6 +374,14 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
             disabled={busy || batchRunning || batchSelected.length === 0 || state.items.length === 0}
           >
             {t('导出所选全部平台（{count}）', { count: batchSelected.length })}
+          </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={downloadBatchPublishPack}
+            disabled={batchSelected.length === 0}
+          >
+            {t('下载所选平台发布包（{count}）', { count: batchSelected.length })}
           </button>
           {batchRunning && (
             <button type="button" className="cc-export-cancel" onClick={onCancelBatch}>
