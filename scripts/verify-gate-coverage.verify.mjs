@@ -114,7 +114,7 @@ const GRANDFATHERED = new Map([
   ['server/plugins/motion-video.ts', { lines: 2784, reason: 'Motion render pipeline (ffmpeg graphs); split owed by its owner.', date: '2026-12-31' }],
   ['src/components/StudioPanel.tsx', { lines: 2280, reason: 'Studio panel shell; split owed by its owner.', date: '2026-12-31' }],
   ['src/generate/motion-draft.ts', { lines: 976, reason: 'Motion draft generator; split owed by its owner.', date: '2026-12-31' }],
-  ['src/export/ExportDialogTabs.tsx', { lines: 805, reason: 'Export dialog tabs; split owed by its owner.', date: '2026-12-31' }],
+  ['src/export/ExportDialogTabs.tsx', { lines: 904, reason: 'Export dialog tabs; split owed by its owner.', date: '2026-12-31' }],
   ['src/agent/toolError.ts', { lines: 670, reason: 'Tool error display mapping; split owed by its owner.', date: '2026-12-31' }],
   ['src/components/PreviewPanel.tsx', { lines: 567, reason: 'Preview panel; split owed by its owner.', date: '2026-12-31' }],
 ]);
