@@ -288,6 +288,7 @@ export default {
   '封面生成失败': 'Cover generation failed',
   '封面取当前预览帧，尺寸 {width}×{height}，文件 {filename}。': 'The cover uses the current preview frame at {width}×{height}, saved as {filename}.',
   '下载发布包': 'Download publish pack',
+  '每个平台在该项目中保留自己的发布文本。': 'Each platform keeps its own publish text in this project.',
   '发布标题': 'Publish title',
   '发布描述': 'Publish description',
   '发布标签': 'Publish hashtags',

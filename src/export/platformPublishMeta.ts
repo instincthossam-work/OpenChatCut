@@ -4,13 +4,23 @@
  * export's pack downloads filled instead of placeholders every time,
  * without one project's text leaking into another project's pack.
  *
- * Storage v2 ('cc.publishMeta.v2') is a JSON map of projectId to meta
- * plus an updatedAt stamp, pruned to the most recently updated
- * projects. The v1 key held one shared meta for every project; the
- * first project opened after the upgrade inherits it (migration claim)
- * and the v1 key is removed on that project's first save, so the old
- * shared text cannot leak into a second project later. Callers without
- * a projectId keep the legacy shared v1 behavior.
+ * Storage v3 ('cc.publishMeta.v3') is a JSON map of projectId to
+ * { shared, platforms, updatedAt }: one shared meta plus an independent
+ * variant per known platform preset, so a TikTok caption and a YouTube
+ * title/description coexist in one project. Unknown / 'custom' /
+ * 'generic' platforms use the shared slot. The map is pruned to the
+ * most recently updated projects.
+ *
+ * Migration: v2 held one meta per project for MANY projects, so the
+ * first successful v3 save migrates EVERY v2 entry into v3 as that
+ * project's shared slot before the v2 key is removed — migrating only
+ * the current project would destroy the others' text. The v1 key held
+ * one shared meta for every project with no owner; it is claimed into
+ * the current project's shared slot only when that project has no
+ * shared/variant text yet, and removed on that first v3 save either
+ * way: claimed, or superseded by the project's own text, so the old
+ * shared text cannot leak into an unrelated project later. Callers
+ * without a projectId keep the legacy shared v1 behavior.
  *
  * Pure normalize + injectable storage, following platformSelection.ts:
  * unknown / corrupt stored values fall back to empty fields instead of
@@ -18,8 +28,11 @@
  * strips control characters (newlines survive in the description only),
  * and hashtags are canonicalized to '#tag #tag' form.
  */
+import { platformPresetById } from './platformPresets';
+
 export const PLATFORM_PUBLISH_META_KEY = 'cc.publishMeta.v1';
 export const PLATFORM_PUBLISH_META_V2_KEY = 'cc.publishMeta.v2';
+export const PLATFORM_PUBLISH_META_V3_KEY = 'cc.publishMeta.v3';
 
 /** Most projects whose publish meta is kept; older entries prune away. */
 export const PUBLISH_META_MAX_PROJECTS = 50;
@@ -108,6 +121,15 @@ interface StoredPublishMetaEntry extends PlatformPublishMeta {
   updatedAt: number;
 }
 
+/** One project's v3 record. `shared` is null when no shared text was
+ * ever stored (variant-only project), so load can still fall back to a
+ * legacy v2/v1 text instead of treating "absent" as "cleared". */
+interface StoredProjectPublishMeta {
+  shared: PlatformPublishMeta | null;
+  platforms: Map<string, PlatformPublishMeta>;
+  updatedAt: number;
+}
+
 function resolveStorage(
   storage?: PlatformPublishMetaStorage,
 ): PlatformPublishMetaStorage | undefined {
@@ -125,6 +147,20 @@ function isRecord(raw: unknown): raw is Record<string, unknown> {
 /** Empty / whitespace project ids mean "no project": legacy shared meta. */
 function projectKey(projectId?: string): string {
   return typeof projectId === 'string' ? projectId.trim() : '';
+}
+
+/** A known preset id keeps its own variant; 'custom' / 'generic' /
+ * unknown / empty platforms all mean the shared slot (null). */
+function platformKey(platform?: string): string | null {
+  return typeof platform === 'string' && platformPresetById(platform)
+    ? platform
+    : null;
+}
+
+function stampOf(raw: Record<string, unknown>): number {
+  return typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
+    ? raw.updatedAt
+    : 0;
 }
 
 /**
@@ -145,12 +181,47 @@ function readPublishMetaMap(
     if (!isRecord(parsed)) return entries;
     for (const [id, raw] of Object.entries(parsed)) {
       if (!isRecord(raw)) continue;
-      const updatedAt = typeof raw.updatedAt === 'number'
-        && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
-      entries.set(id, { ...normalizePlatformPublishMeta(raw), updatedAt });
+      entries.set(id, { ...normalizePlatformPublishMeta(raw), updatedAt: stampOf(raw) });
     }
   } catch {
     // Blocked/corrupt storage reads as "no per-project meta yet".
+  }
+  return entries;
+}
+
+/**
+ * The v3 per-project, per-platform map. Same hostile-id safety as v2,
+ * extended to platform keys inside `platforms`: both levels are real
+ * Maps, unknown platform variants are dropped (they are unreachable —
+ * unknown platforms read the shared slot), corrupt shared/variant
+ * entries are dropped while good ones survive normalized. Never throws.
+ */
+function readPublishMetaV3Map(
+  store: PlatformPublishMetaStorage | undefined,
+): Map<string, StoredProjectPublishMeta> {
+  const entries = new Map<string, StoredProjectPublishMeta>();
+  try {
+    const stored = store?.getItem(PLATFORM_PUBLISH_META_V3_KEY);
+    if (!stored) return entries;
+    const parsed: unknown = JSON.parse(stored);
+    if (!isRecord(parsed)) return entries;
+    for (const [id, raw] of Object.entries(parsed)) {
+      if (!isRecord(raw)) continue;
+      const platforms = new Map<string, PlatformPublishMeta>();
+      if (isRecord(raw.platforms)) {
+        for (const [platform, variant] of Object.entries(raw.platforms)) {
+          if (!platformKey(platform) || !isRecord(variant)) continue;
+          platforms.set(platform, normalizePlatformPublishMeta(variant));
+        }
+      }
+      entries.set(id, {
+        shared: isRecord(raw.shared) ? normalizePlatformPublishMeta(raw.shared) : null,
+        platforms,
+        updatedAt: stampOf(raw),
+      });
+    }
+  } catch {
+    // Blocked/corrupt storage reads as "no v3 meta yet".
   }
   return entries;
 }
@@ -169,21 +240,30 @@ function readLegacyPublishMeta(
 }
 
 /**
- * With a projectId: that project's own meta, else the legacy shared v1
- * meta (migration claim — the first project opened after the upgrade
- * inherits the old text), else empty. Without one: the legacy shared
- * meta exactly as before. Corrupt storage loads empty, never throws.
+ * With a projectId: that project's variant for a known platform, else
+ * its shared meta, else its legacy v2 entry (treated as shared), else
+ * the legacy shared v1 meta (migration claim — the first project
+ * opened after the upgrade inherits the old text), else empty. A
+ * platform with no variant yet therefore starts from the shared text.
+ * Without a projectId: the legacy shared meta exactly as before.
+ * Corrupt storage loads empty, never throws.
  */
 export function loadPlatformPublishMeta(
   projectId?: string,
+  platform?: string,
   storage?: PlatformPublishMetaStorage,
 ): PlatformPublishMeta {
   const store = resolveStorage(storage);
   const id = projectKey(projectId);
   if (!id) return readLegacyPublishMeta(store) ?? { ...EMPTY_PLATFORM_PUBLISH_META };
-  const entry = readPublishMetaMap(store).get(id);
-  if (entry) {
-    const { title, description, hashtags } = entry;
+  const entry = readPublishMetaV3Map(store).get(id);
+  const key = platformKey(platform);
+  const variant = key ? entry?.platforms.get(key) : undefined;
+  if (variant) return { ...variant };
+  if (entry?.shared) return { ...entry.shared };
+  const legacy = readPublishMetaMap(store).get(id);
+  if (legacy) {
+    const { title, description, hashtags } = legacy;
     return { title, description, hashtags };
   }
   return readLegacyPublishMeta(store) ?? { ...EMPTY_PLATFORM_PUBLISH_META };
@@ -191,15 +271,19 @@ export function loadPlatformPublishMeta(
 
 /** Persists the normalized meta and returns it, so callers can show
  * exactly what was stored. With a projectId the meta lands in that
- * project's v2 entry (other projects preserved, map pruned to the
- * PUBLISH_META_MAX_PROJECTS most recently updated, legacy v1 removed
- * after a successful write so it cannot leak into another project).
- * Without one it writes the legacy shared v1 key. Storage failure is
- * silent: the values still apply to this session's download through
- * component state. */
+ * project's v3 record — the variant for a known platform, the shared
+ * slot otherwise — preserving the shared text, the other variants, and
+ * every other project; the map is pruned to the
+ * PUBLISH_META_MAX_PROJECTS most recently updated. The first v3 save
+ * also migrates every v2 entry to its project's shared slot and
+ * claims/supersedes v1 (see header), removing both legacy keys after
+ * a successful write. Without a projectId it writes the legacy shared
+ * v1 key. Storage failure is silent: the values still apply to this
+ * session's download through component state. */
 export function savePlatformPublishMeta(
   meta: Partial<PlatformPublishMeta> | PlatformPublishMeta,
   projectId?: string,
+  platform?: string,
   storage?: PlatformPublishMetaStorage,
 ): PlatformPublishMeta {
   const next = normalizePlatformPublishMeta(meta);
@@ -210,27 +294,74 @@ export function savePlatformPublishMeta(
       store?.setItem(PLATFORM_PUBLISH_META_KEY, JSON.stringify(next));
       return next;
     }
-    const entries = readPublishMetaMap(store);
-    entries.set(id, { ...next, updatedAt: Date.now() });
+    const entries = readPublishMetaV3Map(store);
+    // Migrate ALL v2 projects into v3 shared slots before v2 removal;
+    // an existing v3 shared text wins over its stale v2 copy, a
+    // variant-only v3 record gains the v2 text as its shared slot.
+    for (const [legacyId, legacy] of readPublishMetaMap(store)) {
+      const { title, description, hashtags } = legacy;
+      const existing = entries.get(legacyId);
+      if (!existing) {
+        entries.set(legacyId, {
+          shared: { title, description, hashtags },
+          platforms: new Map(),
+          updatedAt: legacy.updatedAt,
+        });
+      } else if (!existing.shared) {
+        existing.shared = { title, description, hashtags };
+        existing.updatedAt = Math.max(existing.updatedAt, legacy.updatedAt);
+      }
+    }
+    const current = entries.get(id) ?? {
+      shared: null,
+      platforms: new Map<string, PlatformPublishMeta>(),
+      updatedAt: 0,
+    };
+    // v1 claim: only a project with no shared/variant text of its own
+    // inherits the ownerless legacy text, into its shared slot. A
+    // project that already has text supersedes v1 instead (header).
+    if (!current.shared && current.platforms.size === 0) {
+      const claimed = readLegacyPublishMeta(store);
+      if (claimed) current.shared = claimed;
+    }
+    const key = platformKey(platform);
+    if (key) current.platforms.set(key, next);
+    else current.shared = next;
+    current.updatedAt = Date.now();
+    entries.set(id, current);
     // Prune to the most recently updated projects; the entry just saved
     // is always kept, so hostile future stamps cannot evict fresh text.
     const others = [...entries]
       .filter(([entryId]) => entryId !== id)
       .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
       .slice(0, PUBLISH_META_MAX_PROJECTS - 1);
-    const kept = new Map<string, StoredPublishMetaEntry>([
-      [id, entries.get(id) as StoredPublishMetaEntry],
+    const kept = new Map<string, StoredProjectPublishMeta>([
+      [id, entries.get(id) as StoredProjectPublishMeta],
       ...others,
     ]);
-    // Null-prototype object: '__proto__' stays an own key in the JSON.
-    const serialized: Record<string, StoredPublishMetaEntry> = Object.create(null);
-    for (const [entryId, entry] of kept) serialized[entryId] = entry;
-    store?.setItem(PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify(serialized));
-    try {
-      store?.removeItem?.(PLATFORM_PUBLISH_META_KEY);
-    } catch {
-      // A stuck v1 key only risks the old text resurfacing in a project
-      // with no entry of its own; the save itself already landed.
+    // Null-prototype objects at both levels: '__proto__' stays an own
+    // key in the JSON, as a project id and as a platform key alike.
+    const serialized: Record<string, unknown> = Object.create(null);
+    for (const [entryId, entry] of kept) {
+      const platforms: Record<string, PlatformPublishMeta> = Object.create(null);
+      for (const [platformId, variant] of entry.platforms) {
+        platforms[platformId] = variant;
+      }
+      serialized[entryId] = {
+        shared: entry.shared ?? { ...EMPTY_PLATFORM_PUBLISH_META },
+        platforms,
+        updatedAt: entry.updatedAt,
+      };
+    }
+    store?.setItem(PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify(serialized));
+    for (const legacyKey of [PLATFORM_PUBLISH_META_V2_KEY, PLATFORM_PUBLISH_META_KEY]) {
+      try {
+        store?.removeItem?.(legacyKey);
+      } catch {
+        // A stuck legacy key only risks old text resurfacing where v3
+        // has no entry; the save itself already landed, and the next
+        // save re-migrates v2 / re-supersedes v1 the same way.
+      }
     }
   } catch {
     // Meta still applies for this session when storage is unavailable.

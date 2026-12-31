@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import {
   PLATFORM_PUBLISH_META_KEY,
   PLATFORM_PUBLISH_META_V2_KEY,
+  PLATFORM_PUBLISH_META_V3_KEY,
   PUBLISH_META_MAX_PROJECTS,
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
@@ -67,27 +68,27 @@ const fake: PlatformPublishMetaStorage = {
   getItem: (key) => store.get(key) ?? null,
   setItem: (key, value) => { store.set(key, value); },
 };
-assert.deepEqual(loadPlatformPublishMeta(undefined, fake), empty, 'missing key loads empty');
+assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, fake), empty, 'missing key loads empty');
 const saved = savePlatformPublishMeta(
-  { title: ' عنواني ', description: 'وصف\nمتعدد', hashtags: 'ai #AI فيديو' }, undefined, fake,
+  { title: ' عنواني ', description: 'وصف\nمتعدد', hashtags: 'ai #AI فيديو' }, undefined, undefined, fake,
 );
 assert.deepEqual(saved, { title: 'عنواني', description: 'وصف\nمتعدد', hashtags: '#ai #فيديو' },
   'save returns the normalized meta');
 assert.ok(store.has(PLATFORM_PUBLISH_META_KEY), 'stored under cc.publishMeta.v1');
-assert.deepEqual(loadPlatformPublishMeta(undefined, fake), saved, 'roundtrip');
+assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, fake), saved, 'roundtrip');
 
 // Corrupt / hostile storage falls back to empty, never throws.
 for (const corrupt of ['{not json', '"just a string"', '42', '{"title":123}']) {
   store.set(PLATFORM_PUBLISH_META_KEY, corrupt);
-  assert.deepEqual(loadPlatformPublishMeta(undefined, fake), empty, `corrupt ${corrupt} loads empty`);
+  assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, fake), empty, `corrupt ${corrupt} loads empty`);
 }
 const throwing: PlatformPublishMetaStorage = {
   getItem: () => { throw new Error('blocked'); },
   setItem: () => { throw new Error('blocked'); },
 };
-assert.deepEqual(loadPlatformPublishMeta(undefined, throwing), empty, 'throwing storage loads empty');
-assert.deepEqual(loadPlatformPublishMeta('proj-a', throwing), empty, 'throwing storage loads empty per project');
-assert.deepEqual(savePlatformPublishMeta({ title: 'x' }, undefined, throwing),
+assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, throwing), empty, 'throwing storage loads empty');
+assert.deepEqual(loadPlatformPublishMeta('proj-a', undefined, throwing), empty, 'throwing storage loads empty per project');
+assert.deepEqual(savePlatformPublishMeta({ title: 'x' }, undefined, undefined, throwing),
   { title: 'x', description: '', hashtags: '' }, 'throwing storage still returns normalized');
 
 // Per-project storage (v2 map): two projects keep independent meta,
@@ -99,25 +100,28 @@ const perFake: PlatformPublishMetaStorage = {
   setItem: (key, value) => { perStore.set(key, value); },
   removeItem: (key) => { perStore.delete(key); },
 };
-assert.deepEqual(loadPlatformPublishMeta('proj-a', perFake), empty, 'unknown project loads empty');
-savePlatformPublishMeta({ title: 'مشروع أ', hashtags: 'a' }, 'proj-a', perFake);
-savePlatformPublishMeta({ title: 'مشروع ب', description: 'وصف ب' }, 'proj-b', perFake);
-assert.ok(perStore.has(PLATFORM_PUBLISH_META_V2_KEY), 'stored under cc.publishMeta.v2');
-assert.equal(loadPlatformPublishMeta('proj-a', perFake).title, 'مشروع أ');
-assert.equal(loadPlatformPublishMeta('proj-b', perFake).title, 'مشروع ب');
-savePlatformPublishMeta({ title: 'أ جديد' }, 'proj-a', perFake);
-assert.equal(loadPlatformPublishMeta('proj-a', perFake).title, 'أ جديد', 'own entry updated');
-assert.equal(loadPlatformPublishMeta('proj-b', perFake).description, 'وصف ب',
+assert.deepEqual(loadPlatformPublishMeta('proj-a', undefined, perFake), empty, 'unknown project loads empty');
+savePlatformPublishMeta({ title: 'مشروع أ', hashtags: 'a' }, 'proj-a', undefined, perFake);
+savePlatformPublishMeta({ title: 'مشروع ب', description: 'وصف ب' }, 'proj-b', undefined, perFake);
+assert.ok(perStore.has(PLATFORM_PUBLISH_META_V3_KEY), 'stored under cc.publishMeta.v3');
+assert.ok(!perStore.has(PLATFORM_PUBLISH_META_V2_KEY), 'no v2 key written');
+assert.equal(loadPlatformPublishMeta('proj-a', undefined, perFake).title, 'مشروع أ');
+assert.equal(loadPlatformPublishMeta('proj-b', undefined, perFake).title, 'مشروع ب');
+savePlatformPublishMeta({ title: 'أ جديد' }, 'proj-a', undefined, perFake);
+assert.equal(loadPlatformPublishMeta('proj-a', undefined, perFake).title, 'أ جديد', 'own entry updated');
+assert.equal(loadPlatformPublishMeta('proj-b', undefined, perFake).description, 'وصف ب',
   'other project preserved on save');
-assert.deepEqual(loadPlatformPublishMeta('proj-c', perFake), empty,
+assert.deepEqual(loadPlatformPublishMeta('proj-c', undefined, perFake), empty,
   'third project does not inherit either');
-assert.deepEqual(loadPlatformPublishMeta(undefined, perFake), empty,
+assert.deepEqual(loadPlatformPublishMeta(undefined, undefined, perFake), empty,
   'no projectId still reads legacy v1 only');
-assert.deepEqual(loadPlatformPublishMeta('   ', perFake), empty,
+assert.deepEqual(loadPlatformPublishMeta('   ', undefined, perFake), empty,
   'whitespace projectId falls back to legacy');
 // Stored entries carry an updatedAt stamp for pruning.
-const v2Parsed = JSON.parse(perStore.get(PLATFORM_PUBLISH_META_V2_KEY) as string);
-assert.equal(typeof v2Parsed['proj-a'].updatedAt, 'number', 'entry stamped with updatedAt');
+const v3Parsed = JSON.parse(perStore.get(PLATFORM_PUBLISH_META_V3_KEY) as string);
+assert.equal(typeof v3Parsed['proj-a'].updatedAt, 'number', 'entry stamped with updatedAt');
+assert.equal(v3Parsed['proj-a'].shared.title, 'أ جديد', 'shared slot holds the text');
+assert.deepEqual(v3Parsed['proj-a'].platforms, {}, 'no variants yet');
 
 // Migration claim: with only legacy v1 present, the first project opened
 // inherits the shared meta; its first save writes v2 and removes v1, so
@@ -130,50 +134,52 @@ const migFake: PlatformPublishMetaStorage = {
   setItem: (key, value) => { migStore.set(key, value); },
   removeItem: (key) => { migStore.delete(key); },
 };
-assert.equal(loadPlatformPublishMeta('first', migFake).title, 'قديم مشترك',
+assert.equal(loadPlatformPublishMeta('first', undefined, migFake).title, 'قديم مشترك',
   'first project inherits legacy meta');
 assert.ok(migStore.has(PLATFORM_PUBLISH_META_KEY), 'load alone does not consume v1');
-savePlatformPublishMeta({ title: 'قديم مشترك', hashtags: 'old' }, 'first', migFake);
+savePlatformPublishMeta({ title: 'قديم مشترك', hashtags: 'old' }, 'first', undefined, migFake);
 assert.ok(!migStore.has(PLATFORM_PUBLISH_META_KEY), 'v1 removed after first per-project save');
-assert.equal(loadPlatformPublishMeta('first', migFake).title, 'قديم مشترك', 'now owned by first');
-assert.deepEqual(loadPlatformPublishMeta('second', migFake), empty,
+assert.equal(loadPlatformPublishMeta('first', undefined, migFake).title, 'قديم مشترك', 'now owned by first');
+assert.deepEqual(loadPlatformPublishMeta('second', undefined, migFake), empty,
   'legacy meta cannot leak into a second project');
 // A storage without removeItem still saves per-project (v1 just lingers).
 const noRemove: PlatformPublishMetaStorage = {
   getItem: migFake.getItem,
   setItem: migFake.setItem,
 };
-savePlatformPublishMeta({ title: 'بدون حذف' }, 'third', noRemove);
-assert.equal(loadPlatformPublishMeta('third', noRemove).title, 'بدون حذف',
+savePlatformPublishMeta({ title: 'بدون حذف' }, 'third', undefined, noRemove);
+assert.equal(loadPlatformPublishMeta('third', undefined, noRemove).title, 'بدون حذف',
   'save works without removeItem');
 
 // Corrupt v2 falls back (to legacy v1 when present, else empty), and a
 // save over corrupt v2 rewrites a clean map; corrupt entries inside an
 // otherwise valid map are dropped while good ones survive normalized.
+perStore.delete(PLATFORM_PUBLISH_META_V3_KEY);
 for (const corrupt of ['{not json', '"just a string"', '42', '[1,2]', 'null']) {
   perStore.set(PLATFORM_PUBLISH_META_V2_KEY, corrupt);
-  assert.deepEqual(loadPlatformPublishMeta('proj-a', perFake), empty,
+  assert.deepEqual(loadPlatformPublishMeta('proj-a', undefined, perFake), empty,
     `corrupt v2 ${corrupt} loads empty`);
 }
 perStore.set(PLATFORM_PUBLISH_META_V2_KEY, '{not json');
 perStore.set(PLATFORM_PUBLISH_META_KEY, JSON.stringify({ title: 'احتياطي' }));
-assert.equal(loadPlatformPublishMeta('proj-a', perFake).title, 'احتياطي',
+assert.equal(loadPlatformPublishMeta('proj-a', undefined, perFake).title, 'احتياطي',
   'corrupt v2 still falls back to legacy v1');
-savePlatformPublishMeta({ title: 'نظيف' }, 'proj-a', perFake);
-assert.equal(loadPlatformPublishMeta('proj-a', perFake).title, 'نظيف', 'save rewrites corrupt v2');
+savePlatformPublishMeta({ title: 'نظيف' }, 'proj-a', undefined, perFake);
+assert.equal(loadPlatformPublishMeta('proj-a', undefined, perFake).title, 'نظيف', 'save rewrites corrupt v2');
 assert.ok(!perStore.has(PLATFORM_PUBLISH_META_KEY), 'v1 removed after rewrite');
+assert.ok(!perStore.has(PLATFORM_PUBLISH_META_V2_KEY), 'corrupt v2 removed after rewrite');
 perStore.set(PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify({
   good: { title: '  سليم  ', updatedAt: 5 },
   bad: 'nope',
   alsoBad: 42,
   noStamp: { title: 'بدون ختم' },
 }));
-assert.equal(loadPlatformPublishMeta('good', perFake).title, 'سليم', 'kept entry normalized');
-assert.deepEqual(loadPlatformPublishMeta('bad', perFake), empty, 'corrupt entry loads empty');
-savePlatformPublishMeta({ title: 'جديد' }, 'fresh', perFake);
-const cleaned = JSON.parse(perStore.get(PLATFORM_PUBLISH_META_V2_KEY) as string);
-assert.deepEqual(Object.keys(cleaned).sort(), ['fresh', 'good', 'noStamp'],
-  'corrupt entries dropped on save, good ones kept');
+assert.equal(loadPlatformPublishMeta('good', undefined, perFake).title, 'سليم', 'kept entry normalized');
+assert.deepEqual(loadPlatformPublishMeta('bad', undefined, perFake), empty, 'corrupt entry loads empty');
+savePlatformPublishMeta({ title: 'جديد' }, 'fresh', undefined, perFake);
+const cleaned = JSON.parse(perStore.get(PLATFORM_PUBLISH_META_V3_KEY) as string);
+assert.deepEqual(Object.keys(cleaned).sort(), ['fresh', 'good', 'noStamp', 'proj-a'],
+  'corrupt v2 entries dropped on migration, good ones + existing v3 kept');
 
 // Prune: seeding more than the cap with old stamps, one more save keeps
 // exactly PUBLISH_META_MAX_PROJECTS, newest kept, oldest dropped.
@@ -189,13 +195,15 @@ const pruneFake: PlatformPublishMetaStorage = {
   setItem: (key, value) => { pruneStore.set(key, value); },
   removeItem: (key) => { pruneStore.delete(key); },
 };
-savePlatformPublishMeta({ title: 'الأحدث' }, 'brand-new', pruneFake);
-const pruned = JSON.parse(pruneStore.get(PLATFORM_PUBLISH_META_V2_KEY) as string);
+savePlatformPublishMeta({ title: 'الأحدث' }, 'brand-new', undefined, pruneFake);
+assert.ok(!pruneStore.has(PLATFORM_PUBLISH_META_V2_KEY), 'v2 removed after migration+prune');
+const pruned = JSON.parse(pruneStore.get(PLATFORM_PUBLISH_META_V3_KEY) as string);
 assert.equal(Object.keys(pruned).length, PUBLISH_META_MAX_PROJECTS, 'pruned to the cap');
-assert.equal(pruned['brand-new'].title, 'الأحدث', 'just-saved project kept');
+assert.equal(pruned['brand-new'].shared.title, 'الأحدث', 'just-saved project kept');
+assert.equal(pruned['old-54'].shared.title, 'old 54', 'migrated entry kept as shared');
 assert.ok(pruned['old-54'], 'newest seeded entry kept');
 assert.ok(!pruned['old-0'] && !pruned['old-5'], 'oldest seeded entries dropped');
-assert.equal(loadPlatformPublishMeta('old-0', pruneFake).title, '', 'pruned project loads empty');
+assert.equal(loadPlatformPublishMeta('old-0', undefined, pruneFake).title, '', 'pruned project loads empty');
 
 // Hostile project ids roundtrip as ordinary keys and never pollute
 // Object.prototype, whether they arrive as the projectId or inside
@@ -206,23 +214,233 @@ const hostileFake: PlatformPublishMetaStorage = {
   setItem: (key, value) => { hostileStore.set(key, value); },
   removeItem: (key) => { hostileStore.delete(key); },
 };
-savePlatformPublishMeta({ title: 'proto' }, '__proto__', hostileFake);
-savePlatformPublishMeta({ title: 'ctor' }, 'constructor', hostileFake);
-assert.equal(loadPlatformPublishMeta('__proto__', hostileFake).title, 'proto',
+savePlatformPublishMeta({ title: 'proto' }, '__proto__', undefined, hostileFake);
+savePlatformPublishMeta({ title: 'ctor' }, 'constructor', undefined, hostileFake);
+assert.equal(loadPlatformPublishMeta('__proto__', undefined, hostileFake).title, 'proto',
   '__proto__ project roundtrips');
-assert.equal(loadPlatformPublishMeta('constructor', hostileFake).title, 'ctor',
+assert.equal(loadPlatformPublishMeta('constructor', undefined, hostileFake).title, 'ctor',
   'constructor project roundtrips');
 assert.equal(({} as Record<string, unknown>).polluted, undefined, 'no prototype pollution');
 assert.equal(({} as Record<string, unknown>).title, undefined, 'meta did not land on prototype');
 hostileStore.set(PLATFORM_PUBLISH_META_V2_KEY,
   '{"__proto__":{"title":"stored","updatedAt":1},"x":{"title":"y","updatedAt":2}}');
-assert.equal(loadPlatformPublishMeta('__proto__', hostileFake).title, 'stored',
-  'stored __proto__ entry loads as data');
-savePlatformPublishMeta({ title: 'z' }, 'x', hostileFake);
+assert.equal(loadPlatformPublishMeta('__proto__', undefined, hostileFake).title, 'proto',
+  'v3 __proto__ entry wins over stale stored v2 entry');
+assert.equal(loadPlatformPublishMeta('x', undefined, hostileFake).title, 'y',
+  'stored v2 entry without v3 loads as data');
+savePlatformPublishMeta({ title: 'z' }, 'x', undefined, hostileFake);
 assert.equal(({} as Record<string, unknown>).polluted, undefined,
   'rewriting a map with __proto__ key stays clean');
-assert.equal(loadPlatformPublishMeta('__proto__', hostileFake).title, 'stored',
+assert.equal(loadPlatformPublishMeta('__proto__', undefined, hostileFake).title, 'proto',
   '__proto__ entry preserved across another save');
+
+// Per-platform variants (v3): TikTok and YouTube keep independent text
+// in one project, the shared slot is untouched by variant saves (and
+// vice versa), a third platform falls back to shared, and
+// custom/generic/unknown/empty platforms all mean the shared slot.
+const platStore = new Map<string, string>();
+const platFake: PlatformPublishMetaStorage = {
+  getItem: (key) => platStore.get(key) ?? null,
+  setItem: (key, value) => { platStore.set(key, value); },
+  removeItem: (key) => { platStore.delete(key); },
+};
+savePlatformPublishMeta({ title: 'مشترك', description: 'وصف مشترك' }, 'proj', undefined, platFake);
+assert.equal(loadPlatformPublishMeta('proj', 'tiktok', platFake).title, 'مشترك',
+  'platform without variant falls back to shared');
+savePlatformPublishMeta({ title: 'تيك توك بس', hashtags: 'tt' }, 'proj', 'tiktok', platFake);
+savePlatformPublishMeta({ title: 'يوتيوب', description: 'وصف يوتيوب طويل' }, 'proj', 'youtube', platFake);
+assert.equal(loadPlatformPublishMeta('proj', 'tiktok', platFake).title, 'تيك توك بس');
+assert.equal(loadPlatformPublishMeta('proj', 'youtube', platFake).description, 'وصف يوتيوب طويل');
+assert.equal(loadPlatformPublishMeta('proj', 'instagram-reels', platFake).title, 'مشترك',
+  'third platform still falls back to shared');
+assert.equal(loadPlatformPublishMeta('proj', undefined, platFake).title, 'مشترك',
+  'variant saves left shared untouched');
+savePlatformPublishMeta({ title: 'مشترك جديد' }, 'proj', 'custom', platFake);
+assert.equal(loadPlatformPublishMeta('proj', 'tiktok', platFake).title, 'تيك توك بس',
+  'shared save left variants untouched');
+assert.equal(loadPlatformPublishMeta('proj', 'generic', platFake).title, 'مشترك جديد',
+  'generic reads shared');
+assert.equal(loadPlatformPublishMeta('proj', 'nope-unknown', platFake).title, 'مشترك جديد',
+  'unknown platform reads shared');
+assert.equal(loadPlatformPublishMeta('proj', '', platFake).title, 'مشترك جديد',
+  'empty platform reads shared');
+savePlatformPublishMeta({ title: 'منصة وهمية' }, 'proj', 'nope-unknown', platFake);
+assert.equal(loadPlatformPublishMeta('proj', undefined, platFake).title, 'منصة وهمية',
+  'unknown platform saves to shared');
+assert.equal(loadPlatformPublishMeta('proj', 'youtube', platFake).title, 'يوتيوب',
+  'other variant preserved across shared saves');
+// Clearing a variant is a real empty variant, not a shared fallback.
+savePlatformPublishMeta(empty, 'proj', 'tiktok', platFake);
+assert.deepEqual(loadPlatformPublishMeta('proj', 'tiktok', platFake), empty,
+  'cleared variant stays empty');
+assert.equal(loadPlatformPublishMeta('other-proj', 'tiktok', platFake).title, '',
+  'variants do not leak into another project');
+savePlatformPublishMeta({ title: 'مشروع تاني' }, 'other-proj', 'tiktok', platFake);
+assert.equal(loadPlatformPublishMeta('proj', 'youtube', platFake).title, 'يوتيوب',
+  'other project save preserves this project');
+
+// Migration: v2 with 3 projects, first save is a platform variant of
+// project A — ALL v2 entries land in v3 as shared slots, v2 is
+// removed, and B/C text is intact. A's variant does not clobber A's
+// migrated shared text.
+const mig3Store = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify({
+    'proj-a': { title: 'أ قديم', updatedAt: 300 },
+    'proj-b': { title: 'ب قديم', description: 'وصف ب', updatedAt: 200 },
+    'proj-c': { title: 'ج قديم', hashtags: '#c', updatedAt: 100 },
+  })],
+]);
+const mig3Fake: PlatformPublishMetaStorage = {
+  getItem: (key) => mig3Store.get(key) ?? null,
+  setItem: (key, value) => { mig3Store.set(key, value); },
+  removeItem: (key) => { mig3Store.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('proj-b', 'tiktok', mig3Fake).title, 'ب قديم',
+  'pre-migration platform load falls back to v2 shared');
+savePlatformPublishMeta({ title: 'أ تيك توك' }, 'proj-a', 'tiktok', mig3Fake);
+assert.ok(mig3Store.has(PLATFORM_PUBLISH_META_V3_KEY), 'v3 written');
+assert.ok(!mig3Store.has(PLATFORM_PUBLISH_META_V2_KEY), 'v2 removed after full migration');
+const mig3 = JSON.parse(mig3Store.get(PLATFORM_PUBLISH_META_V3_KEY) as string);
+assert.deepEqual(Object.keys(mig3).sort(), ['proj-a', 'proj-b', 'proj-c'],
+  'all 3 v2 projects migrated, none dropped');
+assert.equal(mig3['proj-b'].shared.title, 'ب قديم', 'B migrated as shared');
+assert.equal(mig3['proj-c'].shared.hashtags, '#c', 'C migrated as shared');
+assert.equal(loadPlatformPublishMeta('proj-a', 'tiktok', mig3Fake).title, 'أ تيك توك');
+assert.equal(loadPlatformPublishMeta('proj-a', undefined, mig3Fake).title, 'أ قديم',
+  'A shared survived its variant save');
+assert.equal(loadPlatformPublishMeta('proj-b', undefined, mig3Fake).description, 'وصف ب',
+  'B text intact on load');
+assert.equal(loadPlatformPublishMeta('proj-c', 'youtube', mig3Fake).title, 'ج قديم',
+  'C text intact via platform fallback');
+
+// v1 claim into shared on a variant-first save; no leak afterwards.
+// And when the project already has v3 text, v1 is superseded (removed,
+// never overwriting or leaking into a second project).
+const claimStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_KEY, JSON.stringify({ title: 'قديم مشترك' })],
+]);
+const claimFake: PlatformPublishMetaStorage = {
+  getItem: (key) => claimStore.get(key) ?? null,
+  setItem: (key, value) => { claimStore.set(key, value); },
+  removeItem: (key) => { claimStore.delete(key); },
+};
+savePlatformPublishMeta({ title: 'تيك توك جديد' }, 'claimer', 'tiktok', claimFake);
+assert.equal(loadPlatformPublishMeta('claimer', undefined, claimFake).title, 'قديم مشترك',
+  'v1 claimed into shared on variant-first save');
+assert.equal(loadPlatformPublishMeta('claimer', 'tiktok', claimFake).title, 'تيك توك جديد');
+assert.ok(!claimStore.has(PLATFORM_PUBLISH_META_KEY), 'v1 removed after claim');
+assert.deepEqual(loadPlatformPublishMeta('second', 'tiktok', claimFake), empty,
+  'claimed v1 cannot leak into a second project');
+claimStore.set(PLATFORM_PUBLISH_META_KEY, JSON.stringify({ title: 'شبح قديم' }));
+savePlatformPublishMeta({ title: 'يوتيوب المطالب' }, 'claimer', 'youtube', claimFake);
+assert.equal(loadPlatformPublishMeta('claimer', undefined, claimFake).title, 'قديم مشترك',
+  'lingering v1 never overwrites existing v3 shared');
+assert.ok(!claimStore.has(PLATFORM_PUBLISH_META_KEY), 'superseded v1 removed');
+assert.deepEqual(loadPlatformPublishMeta('second', undefined, claimFake), empty,
+  'superseded v1 cannot leak into a second project');
+
+// Corrupt v3 shapes fall back (to v2/v1 when present, else empty);
+// corrupt variant entries drop while good variants/shared survive.
+const corrupt3Store = new Map<string, string>();
+const corrupt3Fake: PlatformPublishMetaStorage = {
+  getItem: (key) => corrupt3Store.get(key) ?? null,
+  setItem: (key, value) => { corrupt3Store.set(key, value); },
+  removeItem: (key) => { corrupt3Store.delete(key); },
+};
+for (const corrupt of ['{not json', '"just a string"', '42', '[1,2]', 'null']) {
+  corrupt3Store.set(PLATFORM_PUBLISH_META_V3_KEY, corrupt);
+  assert.deepEqual(loadPlatformPublishMeta('proj', 'tiktok', corrupt3Fake), empty,
+    `corrupt v3 ${corrupt} loads empty`);
+}
+corrupt3Store.set(PLATFORM_PUBLISH_META_V3_KEY, '{not json');
+corrupt3Store.set(PLATFORM_PUBLISH_META_V2_KEY,
+  JSON.stringify({ proj: { title: 'من v2', updatedAt: 1 } }));
+assert.equal(loadPlatformPublishMeta('proj', 'tiktok', corrupt3Fake).title, 'من v2',
+  'corrupt v3 still falls back to v2 shared');
+corrupt3Store.set(PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+  proj: {
+    shared: { title: '  مشترك سليم  ' },
+    platforms: {
+      tiktok: { title: 'تيك سليم' },
+      youtube: 'nope',
+      'instagram-reels': 42,
+      'unknown-platform': { title: 'شبح' },
+    },
+    updatedAt: 5,
+  },
+  broken: 'nope',
+  variantOnly: { platforms: { tiktok: { title: 'بس تيك' } }, updatedAt: 6 },
+}));
+assert.equal(loadPlatformPublishMeta('proj', 'tiktok', corrupt3Fake).title, 'تيك سليم',
+  'good variant survives corrupt siblings');
+assert.equal(loadPlatformPublishMeta('proj', 'youtube', corrupt3Fake).title, 'مشترك سليم',
+  'corrupt variant falls back to shared');
+assert.equal(loadPlatformPublishMeta('variantOnly', 'tiktok', corrupt3Fake).title, 'بس تيك');
+savePlatformPublishMeta({ title: 'جديد' }, 'fresh3', 'tiktok', corrupt3Fake);
+const cleaned3 = JSON.parse(corrupt3Store.get(PLATFORM_PUBLISH_META_V3_KEY) as string);
+assert.deepEqual(Object.keys(cleaned3).sort(), ['fresh3', 'proj', 'variantOnly'],
+  'corrupt project entries dropped on save, good ones kept');
+assert.deepEqual(Object.keys(cleaned3.proj.platforms), ['tiktok'],
+  'corrupt/unknown variants dropped on save');
+assert.ok(!corrupt3Store.has(PLATFORM_PUBLISH_META_V2_KEY), 'v2 migrated+removed');
+
+// Hostile platform keys inside stored JSON and hostile project ids with
+// variants: ordinary keys, no prototype pollution, roundtrip intact.
+const hostile3Store = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY,
+    '{"__proto__":{"shared":{"title":"مشترك بروتو"},"platforms":{"__proto__":{"title":"polluted"},"constructor":{"title":"polluted"},"tiktok":{"title":"تيك بروتو"}},"updatedAt":1}}'],
+]);
+const hostile3Fake: PlatformPublishMetaStorage = {
+  getItem: (key) => hostile3Store.get(key) ?? null,
+  setItem: (key, value) => { hostile3Store.set(key, value); },
+  removeItem: (key) => { hostile3Store.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('__proto__', 'tiktok', hostile3Fake).title, 'تيك بروتو',
+  'hostile project variant loads as data');
+assert.equal(loadPlatformPublishMeta('__proto__', '__proto__', hostile3Fake).title, 'مشترك بروتو',
+  'hostile platform key means shared, not a variant');
+assert.equal(({} as Record<string, unknown>).polluted, undefined, 'no prototype pollution');
+savePlatformPublishMeta({ title: 'يوتيوب بروتو' }, '__proto__', 'youtube', hostile3Fake);
+savePlatformPublishMeta({ title: 'كونستركتور' }, 'constructor', 'tiktok', hostile3Fake);
+assert.equal(loadPlatformPublishMeta('__proto__', 'youtube', hostile3Fake).title, 'يوتيوب بروتو');
+assert.equal(loadPlatformPublishMeta('__proto__', 'tiktok', hostile3Fake).title, 'تيك بروتو',
+  'hostile project variants preserved across saves');
+assert.equal(loadPlatformPublishMeta('constructor', 'tiktok', hostile3Fake).title, 'كونستركتور');
+assert.equal(({} as Record<string, unknown>).polluted, undefined,
+  'rewriting hostile keys stays clean');
+assert.equal(({} as Record<string, unknown>).title, undefined, 'meta did not land on prototype');
+
+// No-removeItem storage: v3 save + migration still work, legacy keys
+// linger but v3 wins on every load.
+const lingerStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify({ a: { title: 'أ v2', updatedAt: 1 } })],
+  [PLATFORM_PUBLISH_META_KEY, JSON.stringify({ title: 'v1' })],
+]);
+const lingerFake: PlatformPublishMetaStorage = {
+  getItem: (key) => lingerStore.get(key) ?? null,
+  setItem: (key, value) => { lingerStore.set(key, value); },
+};
+savePlatformPublishMeta({ title: 'أ تيك' }, 'a', 'tiktok', lingerFake);
+assert.equal(loadPlatformPublishMeta('a', 'tiktok', lingerFake).title, 'أ تيك',
+  'variant save works without removeItem');
+assert.equal(loadPlatformPublishMeta('a', undefined, lingerFake).title, 'أ v2',
+  'migrated shared wins over lingering v1/v2');
+savePlatformPublishMeta({ title: 'أ مشترك جديد' }, 'a', undefined, lingerFake);
+assert.equal(loadPlatformPublishMeta('a', undefined, lingerFake).title, 'أ مشترك جديد',
+  'lingering v2 does not overwrite newer v3 shared');
+
+// Whitespace projectId keeps legacy v1 behavior even with a platform.
+const wsStore = new Map<string, string>();
+const wsFake: PlatformPublishMetaStorage = {
+  getItem: (key) => wsStore.get(key) ?? null,
+  setItem: (key, value) => { wsStore.set(key, value); },
+  removeItem: (key) => { wsStore.delete(key); },
+};
+savePlatformPublishMeta({ title: 'ليجاسي' }, '   ', 'tiktok', wsFake);
+assert.ok(wsStore.has(PLATFORM_PUBLISH_META_KEY), 'whitespace id writes legacy v1');
+assert.ok(!wsStore.has(PLATFORM_PUBLISH_META_V3_KEY), 'whitespace id writes no v3');
+assert.equal(loadPlatformPublishMeta('  ', 'tiktok', wsFake).title, 'ليجاسي',
+  'whitespace id loads legacy v1');
 
 // Pack with filled meta: title/description replace placeholders (multiline
 // description preserved), user hashtags land with the platform tag first.
@@ -273,8 +491,11 @@ assert.equal(
 // busy, and labels everything through t().
 const tabs = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
 for (const token of [
-  'useState<PlatformPublishMeta>(\n    () => loadPlatformPublishMeta(projectId),',
-  'savePlatformPublishMeta(next, projectId)',
+  'useState<PlatformPublishMeta>(\n    () => loadPlatformPublishMeta(projectId, metaPlatform),',
+  'savePlatformPublishMeta(next, projectId, metaPlatform)',
+  'setMetaPlatform(id);',
+  'setPublishMeta(loadPlatformPublishMeta(projectId, id));',
+  "t('每个平台在该项目中保留自己的发布文本。')",
   'projectId: string;',
   'projectId={projectId}',
   'platformPublishPack(base, presetId, video.codec, canvas, publishMeta)',
@@ -297,6 +518,21 @@ assert.ok(
   tabs.indexOf("t('发布标题')") < tabs.indexOf("t('下载发布包')"),
   'meta fields sit above the publish-pack button',
 );
+assert.ok(
+  tabs.indexOf("t('每个平台在该项目中保留自己的发布文本。')") < tabs.indexOf("t('发布标题')"),
+  'per-platform hint sits above the meta fields',
+);
+// manual() must not touch the meta platform: a manual tweak flipping
+// presetId to 'custom' keeps the visible publish text as-is.
+const manualBody = tabs.slice(tabs.indexOf('const manual'), tabs.indexOf('// Cover image'));
+assert.ok(manualBody.length > 0, 'manual() found');
+for (const forbidden of ['metaPlatform', 'setPublishMeta', 'loadPlatformPublishMeta']) {
+  assert.ok(!manualBody.includes(forbidden), `manual() does not touch ${forbidden}`);
+}
+const chooseBody = tabs.slice(tabs.indexOf('const choosePreset'), tabs.indexOf('const manual'));
+assert.ok(chooseBody.includes('setMetaPlatform(id);'), 'choosePreset switches meta platform');
+assert.ok(chooseBody.includes('loadPlatformPublishMeta(projectId, id)'),
+  'choosePreset reloads that platform variant');
 
 // Threading guard: projectId flows ExportDialog -> ExportDialogMain ->
 // ExportTabContent so the video tab keys publish meta by project.
@@ -308,4 +544,4 @@ assert.ok(dialogMain.includes('projectId: string'), 'ExportDialogMain declares p
 assert.ok(dialogMain.includes('projectId={projectId}'),
   'ExportDialogMain passes projectId to ExportTabContent');
 
-console.log('platformPublishMeta.verify OK (normalize caps/controls, hashtags #/dedupe, legacy + per-project storage, v1 migration claim, corrupt fallback, prune to 50, hostile project ids, filled pack, placeholder pack unchanged)');
+console.log('platformPublishMeta.verify OK (normalize caps/controls, hashtags #/dedupe, legacy + per-project + per-platform storage, v1 claim/supersede, v2 full migration, corrupt fallback, prune to 50, hostile project/platform ids, filled pack, placeholder pack unchanged)');
