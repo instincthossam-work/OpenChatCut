@@ -566,6 +566,38 @@ assert.equal(loadPlatformPublishMeta('pinterest-proj', undefined, pinterestFake)
 assert.equal(loadPlatformPublishMeta('other-proj', 'pinterest', pinterestFake).title, '',
   'pinterest variant does not leak into another project');
 
+// Telegram (fourteenth preset) gets its own variant slot; a v3
+// record written before it existed (no telegram key) loads
+// fine and the platform starts from the shared text.
+const telegramStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'telegram-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const telegramFake: PlatformPublishMetaStorage = {
+  getItem: (key) => telegramStore.get(key) ?? null,
+  setItem: (key, value) => { telegramStore.set(key, value); },
+  removeItem: (key) => { telegramStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('telegram-proj', 'telegram', telegramFake).title,
+  'مشترك قديم', 'old v3 record without telegram slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور تيليجرام', description: 'نص قصير' }, 'telegram-proj', 'telegram', telegramFake,
+);
+assert.equal(loadPlatformPublishMeta('telegram-proj', 'telegram', telegramFake).title, 'منشور تيليجرام');
+assert.equal(loadPlatformPublishMeta('telegram-proj', 'telegram', telegramFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('telegram-proj', 'tiktok', telegramFake).title, 'تيك قديم',
+  'telegram variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('telegram-proj', undefined, telegramFake).title, 'مشترك قديم',
+  'telegram variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'telegram', telegramFake).title, '',
+  'telegram variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

@@ -27,6 +27,7 @@ export type PlatformPresetId =
   | 'threads'
   | 'kwai'
   | 'pinterest'
+  | 'telegram'
   | 'facebook-feed'
   | 'youtube';
 
@@ -164,6 +165,24 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'pinterest', label: 'Pinterest', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
     safeArea: { bottom: 0.41, right: 0.18 },
+  },
+  {
+    // Telegram channels/chats: video is sent as media with a file-size
+    // cap only (2 GB free / 4 GB Premium, per the Telegram FAQ) and NO
+    // video duration limit, so maxDurationSeconds is null — the first
+    // vertical preset without a duration advisory. Vertical 9:16
+    // 1080×1920 matches how channel/chat media is watched on phones.
+    // Telegram does not force recompression like the swipe feeds and
+    // allows 2 GB files, so a slightly richer 12 Mbps than TikTok's
+    // 10, still lean. Safe area: there is no immersive overlay rail —
+    // the caption sits below the media in channel/chat view — so
+    // minimal insets like facebook-feed/youtube (bottom 8%, right 4%).
+    // (Limits researched 2026-12-31: dmcrew.io/blog/telegram-file-size-limit,
+    // adminhub.tools/blog/telegram-limits/, teleboost.app/tools/telegram-limits,
+    // all citing the Telegram FAQ / client configuration.)
+    id: 'telegram', label: 'Telegram', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: null,
+    safeArea: { bottom: 0.08, right: 0.04 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 13, 'thirteen platform presets');
+assert.equal(PLATFORM_PRESETS.length, 14, 'fourteen platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -297,6 +297,37 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'Pinterest flags a 16:9 canvas',
+);
+
+// Telegram: the fourteenth preset, exact delivery specs pinned —
+// 1080×1920 9:16, 12 Mbps (no forced recompression like the swipe
+// feeds; 2 GB free / 4 GB Premium file cap per the Telegram FAQ),
+// maxDurationSeconds null (Telegram caps file size only, no video
+// duration limit — first vertical preset without a duration
+// advisory), and minimal safe area (caption sits below the media,
+// no immersive overlay rail): bottom 8%, right 4%.
+const telegram = platformPresetById('telegram')!;
+assert.deepEqual(
+  [telegram.label, telegram.width, telegram.height, telegram.ratio,
+    telegram.resolution, telegram.fps, telegram.bitrateMbps,
+    telegram.maxDurationSeconds, telegram.safeArea],
+  ['Telegram', 1080, 1920, '9:16', '1080p', 30, 12, null,
+    { bottom: 0.08, right: 0.04 }],
+);
+assert.deepEqual(applyPlatformPreset(telegram), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 12,
+});
+// No duration ceiling: even an hour-long video gets no duration
+// advisory on a matching canvas.
+assert.deepEqual(
+  assessPlatformPreset(telegram, { width: 1080, height: 1920, durationSeconds: 3600 }), [],
+  'Telegram at 3600s produces no duration advisory (null ceiling)',
+);
+assert.deepEqual(
+  assessPlatformPreset(telegram, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Telegram flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.

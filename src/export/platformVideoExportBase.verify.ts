@@ -227,6 +227,30 @@ assert.equal(
   'an already-stacked pinterest name heals',
 );
 
+// Telegram suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'telegram'), 'my-short-telegram',
+);
+assert.equal(
+  platformVideoExportBase('my-short-telegram', 'telegram'),
+  'my-short-telegram',
+  're-exporting for Telegram never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-telegram', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the telegram suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'telegram'),
+  'my-short-telegram',
+  'switching to Telegram replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-telegram-telegram', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked telegram name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).
