@@ -30,6 +30,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS['whatsapp-status'],
 // LinkedIn: one 3000-character post box; no published hashtag cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS.linkedin,
   { titleMax: null, descriptionMax: null, captionMax: 3000, hashtagMax: null });
+// Snapchat Spotlight: one 160-character description box (hashtags
+// included); no officially published topic-count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['snapchat-spotlight'],
+  { titleMax: null, descriptionMax: null, captionMax: 160, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -192,6 +196,39 @@ assert.equal(
 assert.deepEqual(
   assessPlatformPublishLimits('linkedin', { hashtags: tags(50) }), [],
   'LinkedIn hashtag count is not advised',
+);
+
+// Snapchat Spotlight description: the whole copied caption (title +
+// description + the user's own tags, no platform tag appended) is
+// measured against the tight 160 ceiling — exactly 160 passes, one
+// more character flags. Topic count itself is not advised: 40 short
+// tags inside the ceiling warn about nothing.
+assert.deepEqual(
+  assessPlatformPublishLimits('snapchat-spotlight', { description: 'd'.repeat(160) }), [],
+  'Snapchat Spotlight caption exactly at the 160 limit passes',
+);
+const [snapCaptionIssue] = assessPlatformPublishLimits('snapchat-spotlight',
+  { description: 'd'.repeat(161) });
+assert.equal(snapCaptionIssue?.code, 'caption_too_long');
+assert.equal(snapCaptionIssue?.field, 'caption');
+assert.equal(snapCaptionIssue?.actual, 161);
+assert.equal(snapCaptionIssue?.limit, 160);
+// Title and description combine into the one description: 60 + 2 + 98.
+assert.deepEqual(
+  assessPlatformPublishLimits('snapchat-spotlight',
+    { title: 't'.repeat(60), description: 'd'.repeat(98) }), [],
+  'Snapchat Spotlight title+description at exactly 160 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('snapchat-spotlight',
+    { title: 't'.repeat(60), description: 'd'.repeat(99) })[0]?.code,
+  'caption_too_long',
+  'Snapchat Spotlight combined caption over 160 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('snapchat-spotlight',
+    { hashtags: Array.from({ length: 40 }, () => '#a').join(' ') }), [],
+  'Snapchat Spotlight topic count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

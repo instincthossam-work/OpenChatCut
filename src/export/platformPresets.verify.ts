@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 8, 'eight platform presets');
+assert.equal(PLATFORM_PRESETS.length, 9, 'nine platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -135,6 +135,38 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'LinkedIn flags a 16:9 canvas',
+);
+
+// Snapchat Spotlight: the ninth preset, exact delivery specs pinned —
+// 1080×1920 9:16, lean 8 Mbps (Snap recompresses), 300s advisory
+// (5-minute upload ceiling; the old 60s cap is gone), bottom
+// profile/description overlay 18%, right action rail 12%.
+const snapchat = platformPresetById('snapchat-spotlight')!;
+assert.deepEqual(
+  [snapchat.label, snapchat.width, snapchat.height, snapchat.ratio,
+    snapchat.resolution, snapchat.fps, snapchat.bitrateMbps,
+    snapchat.maxDurationSeconds, snapchat.safeArea],
+  ['Snapchat Spotlight', 1080, 1920, '9:16', '1080p', 30, 8, 300,
+    { bottom: 0.18, right: 0.12 }],
+);
+assert.deepEqual(applyPlatformPreset(snapchat), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 8,
+});
+// Exactly 300s on a matching canvas passes; 301s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(snapchat, { width: 1080, height: 1920, durationSeconds: 300 }), [],
+  'Snapchat Spotlight at exactly 300s passes',
+);
+const snapchatLong = assessPlatformPreset(
+  snapchat, { width: 1080, height: 1920, durationSeconds: 301 },
+);
+assert.deepEqual(snapchatLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(snapchatLong[0]!.params, { duration: 301, max: 300 });
+assert.deepEqual(
+  assessPlatformPreset(snapchat, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Snapchat Spotlight flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.

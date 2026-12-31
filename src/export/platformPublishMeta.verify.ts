@@ -406,6 +406,38 @@ assert.equal(loadPlatformPublishMeta('li-proj', undefined, liFake).title, 'مش�
 assert.equal(loadPlatformPublishMeta('other-proj', 'linkedin', liFake).title, '',
   'linkedin variant does not leak into another project');
 
+// Snapchat Spotlight (ninth preset) gets its own variant slot; a v3
+// record written before it existed (no snapchat-spotlight key) loads
+// fine and the platform starts from the shared text.
+const snapStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'snap-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const snapFake: PlatformPublishMetaStorage = {
+  getItem: (key) => snapStore.get(key) ?? null,
+  setItem: (key, value) => { snapStore.set(key, value); },
+  removeItem: (key) => { snapStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('snap-proj', 'snapchat-spotlight', snapFake).title,
+  'مشترك قديم', 'old v3 record without snapchat-spotlight slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'سبوتلايت سناب', description: 'وصف قصير' }, 'snap-proj', 'snapchat-spotlight', snapFake,
+);
+assert.equal(loadPlatformPublishMeta('snap-proj', 'snapchat-spotlight', snapFake).title, 'سبوتلايت سناب');
+assert.equal(loadPlatformPublishMeta('snap-proj', 'snapchat-spotlight', snapFake).description,
+  'وصف قصير');
+assert.equal(loadPlatformPublishMeta('snap-proj', 'tiktok', snapFake).title, 'تيك قديم',
+  'snapchat-spotlight variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('snap-proj', undefined, snapFake).title, 'مشترك قديم',
+  'snapchat-spotlight variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'snapchat-spotlight', snapFake).title, '',
+  'snapchat-spotlight variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's
