@@ -16,7 +16,7 @@ const markup = renderToStaticMarkup(
 assert.match(markup, /aria-label="背景填充强度"[^>]*type="range"[^>]*value="75"/);
 assert.match(markup, /aria-label="背景填充强度"/);
 assert.equal((markup.match(/role="radio"/g) ?? []).length, 4, 'four percentage shortcuts stay visible');
-assert.match(markup, />强烈 75%<\/small>/, 'quick shortcuts expose their exact percentages');
+assert.match(markup, /<small>强烈 <span dir="ltr">75%<\/span><\/small>/, 'quick shortcuts expose their exact percentages');
 assert.match(markup, /aria-checked="true"[^>]*class="selected"/);
 assert.match(markup, />全部应用<\/button>/);
 assert.match(markup, /用片段副本填满画布空白/);
