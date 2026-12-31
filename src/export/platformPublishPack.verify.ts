@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -227,6 +227,35 @@ assert.equal(
   buildPublishCaptionText('threads', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'threads caption is the typed text only',
+);
+// Kwai pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested tag ('#Kwai' is not a
+// discovery norm) — only the user's own tag passes through, in
+// pack and caption alike.
+const kwaiPack = platformPublishPack(
+  'my-short', 'kwai', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(kwaiPack.filename, 'my-short-kwai-publish.txt');
+assert.equal(kwaiPack.videoFilename, 'my-short-kwai.mp4');
+assert.equal(kwaiPack.coverFilename, 'my-short-kwai-cover.jpg');
+assert.equal(kwaiPack.subtitlesFilename, 'my-short-kwai.srt');
+assert.equal(kwaiPack.presetId, 'kwai');
+assert.ok(kwaiPack.content.includes('المنصة: Kwai'));
+assert.ok(kwaiPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'kwai', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'kwai pack keeps only the user tag, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('kwai', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'kwai caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('kwai', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'kwai caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

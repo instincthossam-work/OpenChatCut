@@ -353,6 +353,51 @@ assert.deepEqual(byCode(threadsTags, 'hashtags')?.params, { actual: 2, limit: 1 
 assert.equal(threadsTags.readyCount, 7);
 assert.equal(threadsTags.allReady, false);
 
+// Kwai: same eight items, duration advisory 300 — exactly 300s
+// is ok, 301s warns; a caption over the 2200 advisory warns on
+// description; hashtag count never warns (no published cap), so
+// the shared filledMeta's two tags stay ok.
+const kwaiReady = assessPlatformPublishReadiness({
+  selection: 'kwai',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 300 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  kwaiReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'kwai gets all eight items in order',
+);
+assert.equal(kwaiReady.readyCount, 8);
+assert.equal(kwaiReady.totalCount, 8);
+assert.equal(kwaiReady.allReady, true);
+assert.deepEqual(byCode(kwaiReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(kwaiReady, 'duration')?.params, { max: 300 });
+assert.deepEqual(byCode(kwaiReady, 'hashtags')?.params, { count: 2 });
+const kwaiLong = assessPlatformPublishReadiness({
+  selection: 'kwai',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 301 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(kwaiLong, 'duration')?.status, 'warn',
+  'kwai duration over 300 warns');
+assert.deepEqual(byCode(kwaiLong, 'duration')?.params, { duration: 301, max: 300 });
+assert.equal(kwaiLong.readyCount, 7);
+assert.equal(kwaiLong.allReady, false);
+const kwaiCaption = assessPlatformPublishReadiness({
+  selection: 'kwai',
+  meta: { ...filledMeta, description: 'd'.repeat(2201) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(kwaiCaption, 'description')?.status, 'warn',
+  'kwai caption over 2200 warns on the description item');
+assert.equal(byCode(kwaiCaption, 'hashtags')?.status, 'ok',
+  'kwai hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {
