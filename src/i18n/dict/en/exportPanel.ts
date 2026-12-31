@@ -302,4 +302,9 @@ export default {
   '还没填写标签。': 'No hashtags yet.',
   '封面可从当前帧下载（尚未下载）。': 'The cover is ready to download from the current frame (not downloaded yet).',
   '还没有可下载的封面，先加片段。': 'No cover to download yet; add clips first.',
+  '下载字幕文件 SRT': 'Download subtitles file (SRT)',
+  '字幕文件 {filename}，共 {count} 条，可随视频一起上传。': 'Subtitles file {filename} with {count} cues, ready to upload with the video.',
+  '开启字幕后可在此下载 SRT 字幕文件。': 'Turn captions on to download the SRT subtitles file here.',
+  '字幕文件已就绪，可随视频一起上传。': 'The subtitles file is ready to upload with the video.',
+  '还没有字幕，先开启字幕再下载 SRT 文件。': 'No subtitles yet; turn captions on, then download the SRT file.',
 } as Record<string, string>;
