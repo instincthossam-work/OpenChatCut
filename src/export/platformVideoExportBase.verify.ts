@@ -179,6 +179,30 @@ assert.equal(
   'an already-stacked threads name heals',
 );
 
+// Kwai suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'kwai'), 'my-short-kwai',
+);
+assert.equal(
+  platformVideoExportBase('my-short-kwai', 'kwai'),
+  'my-short-kwai',
+  're-exporting for Kwai never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-kwai', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the kwai suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'kwai'),
+  'my-short-kwai',
+  'switching to Kwai replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-kwai-kwai', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked kwai name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

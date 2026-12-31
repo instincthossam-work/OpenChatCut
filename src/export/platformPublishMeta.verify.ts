@@ -502,6 +502,38 @@ assert.equal(loadPlatformPublishMeta('threads-proj', undefined, threadsFake).tit
 assert.equal(loadPlatformPublishMeta('other-proj', 'threads', threadsFake).title, '',
   'threads variant does not leak into another project');
 
+// Kwai (twelfth preset) gets its own variant slot; a v3
+// record written before it existed (no kwai key) loads
+// fine and the platform starts from the shared text.
+const kwaiStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'kwai-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const kwaiFake: PlatformPublishMetaStorage = {
+  getItem: (key) => kwaiStore.get(key) ?? null,
+  setItem: (key, value) => { kwaiStore.set(key, value); },
+  removeItem: (key) => { kwaiStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('kwai-proj', 'kwai', kwaiFake).title,
+  'مشترك قديم', 'old v3 record without kwai slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور كواي', description: 'نص قصير' }, 'kwai-proj', 'kwai', kwaiFake,
+);
+assert.equal(loadPlatformPublishMeta('kwai-proj', 'kwai', kwaiFake).title, 'منشور كواي');
+assert.equal(loadPlatformPublishMeta('kwai-proj', 'kwai', kwaiFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('kwai-proj', 'tiktok', kwaiFake).title, 'تيك قديم',
+  'kwai variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('kwai-proj', undefined, kwaiFake).title, 'مشترك قديم',
+  'kwai variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'kwai', kwaiFake).title, '',
+  'kwai variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

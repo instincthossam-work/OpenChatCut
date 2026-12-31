@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 11, 'eleven platform presets');
+assert.equal(PLATFORM_PRESETS.length, 12, 'twelve platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -231,6 +231,38 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'Threads flags a 16:9 canvas',
+);
+
+// Kwai: the twelfth preset, exact delivery specs pinned —
+// 1080×1920 9:16, lean 10 Mbps (Kwai recompresses), 300s advisory
+// (documented in-app recording cap; no upload ceiling published),
+// bottom caption overlay 20%, right action rail 14% (like TikTok).
+const kwai = platformPresetById('kwai')!;
+assert.deepEqual(
+  [kwai.label, kwai.width, kwai.height, kwai.ratio,
+    kwai.resolution, kwai.fps, kwai.bitrateMbps,
+    kwai.maxDurationSeconds, kwai.safeArea],
+  ['Kwai', 1080, 1920, '9:16', '1080p', 30, 10, 300,
+    { bottom: 0.2, right: 0.14 }],
+);
+assert.deepEqual(applyPlatformPreset(kwai), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 10,
+});
+// Exactly 300s on a matching canvas passes; 301s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(kwai, { width: 1080, height: 1920, durationSeconds: 300 }), [],
+  'Kwai at exactly 300s passes',
+);
+const kwaiLong = assessPlatformPreset(
+  kwai, { width: 1080, height: 1920, durationSeconds: 301 },
+);
+assert.deepEqual(kwaiLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(kwaiLong[0]!.params, { duration: 301, max: 300 });
+assert.deepEqual(
+  assessPlatformPreset(kwai, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Kwai flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.
