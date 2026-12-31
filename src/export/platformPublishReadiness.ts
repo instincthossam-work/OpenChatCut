@@ -31,10 +31,10 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
  * ceiling); generic / custom / unknown selections still get the
  * timeline, text, and cover items. The description item counts the
  * description field as the caption body on caption-only platforms
- * (Instagram / TikTok / Facebook / WhatsApp Status), where that is
- * how the copied caption is composed; the over-limit warning still
- * measures the
- * whole copied caption via assessPlatformPublishLimits.
+ * (Instagram / TikTok / Facebook / WhatsApp Status / LinkedIn), where
+ * that is how the copied caption is composed; the over-limit warning
+ * still measures the whole copied caption via
+ * assessPlatformPublishLimits.
  *
  * The cover item means "ready to download from the current frame",
  * not "already downloaded" — the dialog cannot know whether the

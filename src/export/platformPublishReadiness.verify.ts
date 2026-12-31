@@ -166,6 +166,48 @@ assert.equal(byCode(whatsappCaption, 'description')?.status, 'warn',
 assert.equal(byCode(whatsappCaption, 'hashtags')?.status, 'ok',
   'whatsapp hashtags never warn on count');
 
+// LinkedIn: same eight items, duration ceiling 600 — exactly 600s
+// is ok, 601s warns; an over-3000 caption warns on description.
+const linkedinReady = assessPlatformPublishReadiness({
+  selection: 'linkedin',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 600 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  linkedinReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'linkedin gets all eight items in order',
+);
+assert.equal(linkedinReady.readyCount, 8);
+assert.equal(linkedinReady.totalCount, 8);
+assert.equal(linkedinReady.allReady, true);
+assert.deepEqual(byCode(linkedinReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(linkedinReady, 'duration')?.params, { max: 600 });
+const linkedinLong = assessPlatformPublishReadiness({
+  selection: 'linkedin',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 601 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(linkedinLong, 'duration')?.status, 'warn',
+  'linkedin duration over 600 warns');
+assert.deepEqual(byCode(linkedinLong, 'duration')?.params, { duration: 601, max: 600 });
+assert.equal(linkedinLong.readyCount, 7);
+assert.equal(linkedinLong.allReady, false);
+const linkedinCaption = assessPlatformPublishReadiness({
+  selection: 'linkedin',
+  meta: { ...filledMeta, description: 'd'.repeat(3001) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(linkedinCaption, 'description')?.status, 'warn',
+  'linkedin caption over 3000 warns on the description item');
+assert.equal(byCode(linkedinCaption, 'hashtags')?.status, 'ok',
+  'linkedin hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {

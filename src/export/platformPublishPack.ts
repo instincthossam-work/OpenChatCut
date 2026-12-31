@@ -63,13 +63,15 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   tiktok: 'TikTok',
   'facebook-reels': 'Facebook Reels',
   'whatsapp-status': 'WhatsApp Status',
+  linkedin: 'LinkedIn',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
 
 // Only the platform's own factual tag; surfaces without one get none
-// (Facebook Feed / YouTube, and WhatsApp Status, which has no hashtag
-// system at all — the user's own tags still pass through as typed).
+// (Facebook Feed / YouTube, WhatsApp Status, which has no hashtag
+// system at all, and LinkedIn, where hashtags exist but '#LinkedIn'
+// is not a discovery norm — the user's own tags still pass through).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',
   'instagram-reels': '#Reels',

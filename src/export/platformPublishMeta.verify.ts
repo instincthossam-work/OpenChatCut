@@ -374,6 +374,38 @@ assert.equal(loadPlatformPublishMeta('wa-proj', undefined, waFake).title, 'مش�
 assert.equal(loadPlatformPublishMeta('other-proj', 'whatsapp-status', waFake).title, '',
   'whatsapp variant does not leak into another project');
 
+// LinkedIn (eighth preset) gets its own variant slot; a v3 record
+// written before it existed (no linkedin key) loads fine and the
+// platform starts from the shared text.
+const liStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'li-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const liFake: PlatformPublishMetaStorage = {
+  getItem: (key) => liStore.get(key) ?? null,
+  setItem: (key, value) => { liStore.set(key, value); },
+  removeItem: (key) => { liStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('li-proj', 'linkedin', liFake).title,
+  'مشترك قديم', 'old v3 record without linkedin slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور لينكدإن', description: 'نص المنشور' }, 'li-proj', 'linkedin', liFake,
+);
+assert.equal(loadPlatformPublishMeta('li-proj', 'linkedin', liFake).title, 'منشور لينكدإن');
+assert.equal(loadPlatformPublishMeta('li-proj', 'linkedin', liFake).description,
+  'نص المنشور');
+assert.equal(loadPlatformPublishMeta('li-proj', 'tiktok', liFake).title, 'تيك قديم',
+  'linkedin variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('li-proj', undefined, liFake).title, 'مشترك قديم',
+  'linkedin variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'linkedin', liFake).title, '',
+  'linkedin variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's
