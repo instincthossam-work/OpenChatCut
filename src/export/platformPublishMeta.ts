@@ -1,7 +1,16 @@
 /**
  * Publish metadata behind the publish pack: the title, description, and
- * hashtags the user typed once, persisted so the next export's pack
- * downloads filled instead of placeholders every time.
+ * hashtags the user typed once, persisted per project so the next
+ * export's pack downloads filled instead of placeholders every time,
+ * without one project's text leaking into another project's pack.
+ *
+ * Storage v2 ('cc.publishMeta.v2') is a JSON map of projectId to meta
+ * plus an updatedAt stamp, pruned to the most recently updated
+ * projects. The v1 key held one shared meta for every project; the
+ * first project opened after the upgrade inherits it (migration claim)
+ * and the v1 key is removed on that project's first save, so the old
+ * shared text cannot leak into a second project later. Callers without
+ * a projectId keep the legacy shared v1 behavior.
  *
  * Pure normalize + injectable storage, following platformSelection.ts:
  * unknown / corrupt stored values fall back to empty fields instead of
@@ -10,9 +19,16 @@
  * and hashtags are canonicalized to '#tag #tag' form.
  */
 export const PLATFORM_PUBLISH_META_KEY = 'cc.publishMeta.v1';
+export const PLATFORM_PUBLISH_META_V2_KEY = 'cc.publishMeta.v2';
+
+/** Most projects whose publish meta is kept; older entries prune away. */
+export const PUBLISH_META_MAX_PROJECTS = 50;
 
 export const PUBLISH_TITLE_MAX = 200;
-export const PUBLISH_DESCRIPTION_MAX = 2000;
+// Matches YouTube's 5000-character description ceiling (the advisory in
+// platformPublishLimits.ts); the appended hashtag line can still push a
+// maxed-out description past it, which is what that warning is for.
+export const PUBLISH_DESCRIPTION_MAX = 5000;
 export const PUBLISH_HASHTAGS_MAX = 500;
 
 export interface PlatformPublishMeta {
@@ -30,6 +46,7 @@ export const EMPTY_PLATFORM_PUBLISH_META: PlatformPublishMeta = {
 export interface PlatformPublishMetaStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem?(key: string): void;
 }
 
 function stripControls(value: string, allowNewline: boolean): string {
@@ -87,30 +104,134 @@ export function normalizePlatformPublishMeta(raw: unknown): PlatformPublishMeta 
   };
 }
 
-export function loadPlatformPublishMeta(
+interface StoredPublishMetaEntry extends PlatformPublishMeta {
+  updatedAt: number;
+}
+
+function resolveStorage(
   storage?: PlatformPublishMetaStorage,
-): PlatformPublishMeta {
+): PlatformPublishMetaStorage | undefined {
   try {
-    const stored = (storage ?? globalThis.localStorage)
-      ?.getItem(PLATFORM_PUBLISH_META_KEY);
-    if (!stored) return { ...EMPTY_PLATFORM_PUBLISH_META };
-    return normalizePlatformPublishMeta(JSON.parse(stored));
+    return storage ?? globalThis.localStorage;
   } catch {
-    return { ...EMPTY_PLATFORM_PUBLISH_META };
+    return undefined;
   }
 }
 
+function isRecord(raw: unknown): raw is Record<string, unknown> {
+  return !!raw && typeof raw === 'object' && !Array.isArray(raw);
+}
+
+/** Empty / whitespace project ids mean "no project": legacy shared meta. */
+function projectKey(projectId?: string): string {
+  return typeof projectId === 'string' ? projectId.trim() : '';
+}
+
+/**
+ * The v2 per-project map as a real Map, so hostile project ids like
+ * '__proto__' or 'constructor' are ordinary keys and stored JSON can
+ * never pollute Object.prototype. Corrupt JSON / non-object roots read
+ * as an empty map; corrupt entries are dropped, kept entries are
+ * normalized. Never throws.
+ */
+function readPublishMetaMap(
+  store: PlatformPublishMetaStorage | undefined,
+): Map<string, StoredPublishMetaEntry> {
+  const entries = new Map<string, StoredPublishMetaEntry>();
+  try {
+    const stored = store?.getItem(PLATFORM_PUBLISH_META_V2_KEY);
+    if (!stored) return entries;
+    const parsed: unknown = JSON.parse(stored);
+    if (!isRecord(parsed)) return entries;
+    for (const [id, raw] of Object.entries(parsed)) {
+      if (!isRecord(raw)) continue;
+      const updatedAt = typeof raw.updatedAt === 'number'
+        && Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0;
+      entries.set(id, { ...normalizePlatformPublishMeta(raw), updatedAt });
+    }
+  } catch {
+    // Blocked/corrupt storage reads as "no per-project meta yet".
+  }
+  return entries;
+}
+
+/** Legacy v1 shared meta, or null when no v1 value is stored at all. */
+function readLegacyPublishMeta(
+  store: PlatformPublishMetaStorage | undefined,
+): PlatformPublishMeta | null {
+  try {
+    const stored = store?.getItem(PLATFORM_PUBLISH_META_KEY);
+    if (!stored) return null;
+    return normalizePlatformPublishMeta(JSON.parse(stored));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * With a projectId: that project's own meta, else the legacy shared v1
+ * meta (migration claim — the first project opened after the upgrade
+ * inherits the old text), else empty. Without one: the legacy shared
+ * meta exactly as before. Corrupt storage loads empty, never throws.
+ */
+export function loadPlatformPublishMeta(
+  projectId?: string,
+  storage?: PlatformPublishMetaStorage,
+): PlatformPublishMeta {
+  const store = resolveStorage(storage);
+  const id = projectKey(projectId);
+  if (!id) return readLegacyPublishMeta(store) ?? { ...EMPTY_PLATFORM_PUBLISH_META };
+  const entry = readPublishMetaMap(store).get(id);
+  if (entry) {
+    const { title, description, hashtags } = entry;
+    return { title, description, hashtags };
+  }
+  return readLegacyPublishMeta(store) ?? { ...EMPTY_PLATFORM_PUBLISH_META };
+}
+
 /** Persists the normalized meta and returns it, so callers can show
- * exactly what was stored. Storage failure is silent: the values still
- * apply to this session's download through component state. */
+ * exactly what was stored. With a projectId the meta lands in that
+ * project's v2 entry (other projects preserved, map pruned to the
+ * PUBLISH_META_MAX_PROJECTS most recently updated, legacy v1 removed
+ * after a successful write so it cannot leak into another project).
+ * Without one it writes the legacy shared v1 key. Storage failure is
+ * silent: the values still apply to this session's download through
+ * component state. */
 export function savePlatformPublishMeta(
   meta: Partial<PlatformPublishMeta> | PlatformPublishMeta,
+  projectId?: string,
   storage?: PlatformPublishMetaStorage,
 ): PlatformPublishMeta {
   const next = normalizePlatformPublishMeta(meta);
+  const store = resolveStorage(storage);
+  const id = projectKey(projectId);
   try {
-    (storage ?? globalThis.localStorage)
-      ?.setItem(PLATFORM_PUBLISH_META_KEY, JSON.stringify(next));
+    if (!id) {
+      store?.setItem(PLATFORM_PUBLISH_META_KEY, JSON.stringify(next));
+      return next;
+    }
+    const entries = readPublishMetaMap(store);
+    entries.set(id, { ...next, updatedAt: Date.now() });
+    // Prune to the most recently updated projects; the entry just saved
+    // is always kept, so hostile future stamps cannot evict fresh text.
+    const others = [...entries]
+      .filter(([entryId]) => entryId !== id)
+      .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+      .slice(0, PUBLISH_META_MAX_PROJECTS - 1);
+    const kept = new Map<string, StoredPublishMetaEntry>([
+      [id, entries.get(id) as StoredPublishMetaEntry],
+      ...others,
+    ]);
+    // Null-prototype object: '__proto__' stays an own key in the JSON.
+    const serialized: Record<string, StoredPublishMetaEntry> = Object.create(null);
+    for (const [entryId, entry] of kept) serialized[entryId] = entry;
+    store?.setItem(PLATFORM_PUBLISH_META_V2_KEY, JSON.stringify(serialized));
+    try {
+      store?.removeItem?.(PLATFORM_PUBLISH_META_KEY);
+    } catch {
+      // A stuck v1 key only risks the old text resurfacing in a project
+      // with no entry of its own; the save itself already landed.
+    }
   } catch {
     // Meta still applies for this session when storage is unavailable.
   }

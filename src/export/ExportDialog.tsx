@@ -25,7 +25,7 @@ export function ExportDialog({ state, project, projectId, projectName, exportJob
   return (
     <ExportDialogShell base={model.base} state={state} onClose={onClose}>
       <ExportSidebar tab={model.tab} busy={!!model.workflow.busy} onTabChange={selectTab} />
-      <ExportDialogMain state={state} project={project} model={model} getPlayhead={getPlayhead} />
+      <ExportDialogMain state={state} project={project} projectId={projectId} model={model} getPlayhead={getPlayhead} />
     </ExportDialogShell>
   );
 }
