@@ -43,6 +43,7 @@ import {
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
+import { assessPlatformPublishLimits } from './platformPublishLimits';
 import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
@@ -168,6 +169,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   // first) for the platform's post box; '' while nothing is typed, which
   // disables the button instead of copying a lone platform tag.
   const publishCaption = buildPublishCaptionText(presetId, publishMeta);
+  // Advisory only: warn live when the typed text exceeds what the
+  // selected platform accepts; export/copy/download stay available.
+  const publishLimitIssues = assessPlatformPublishLimits(presetId, publishMeta);
   const copyPublishCaption = async () => {
     if (!publishCaption) return;
     const copied = await copyTextToClipboard(publishCaption);
@@ -269,6 +273,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           disabled={busy}
         />
       </Row>
+      {publishLimitIssues.map((issue) => (
+        <p key={issue.code} className="cc-export-error" role="alert">{t(issue.messageKey, issue.params)}</p>
+      ))}
       <Row label={t('下载发布包')}>
         <div className="cc-export-publish-actions">
           <button
