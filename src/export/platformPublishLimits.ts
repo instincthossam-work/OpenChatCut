@@ -59,6 +59,11 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   relevance). Hashtags are allowed in the description but count
  *   as plain search words, and Pinterest publishes no hashtag-count
  *   cap, so hashtagMax is null.
+ * - Telegram: one media caption box, 1024 characters on a free
+ *   account (4096 with Premium; Telegram client configuration
+ *   defaults, researched 2026-12-31), so 1024 is the safe advisory.
+ *   Hashtags are clickable/searchable in Telegram with no published
+ *   hashtag-count cap, so hashtagMax is null.
  *
  * Field mapping follows how the text is actually pasted: YouTube and
  * Pinterest have separate title and description boxes, so the title
@@ -66,8 +71,8 @@ import { buildPublishCaptionText } from './platformPublishPack';
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
  * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X,
- * Threads, Kwai) get one
- * caption box, so the exact copied caption — title + description +
+ * Threads, Kwai, Telegram) get one caption box, so the exact copied
+ * caption — title + description +
  * hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
  * hashtags are counted in that text (inline tags in the title or
@@ -97,6 +102,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   threads: { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 },
   kwai: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   pinterest: { titleMax: 100, descriptionMax: 800, captionMax: null, hashtagMax: null },
+  telegram: { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

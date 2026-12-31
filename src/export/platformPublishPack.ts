@@ -69,6 +69,7 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   threads: 'Threads',
   kwai: 'Kwai',
   pinterest: 'Pinterest',
+  telegram: 'Telegram',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
@@ -84,8 +85,10 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
 // of specific topic tags is the guidance), and Pinterest, where
 // discovery is search/keyword based and hashtags have been treated
 // as plain search words since 2023 — '#Pinterest' adds nothing a
-// keyword in the title/description does not — the user's own tags
-// still pass through in all cases).
+// keyword in the title/description does not, and Telegram, where
+// channel discovery runs on links/search and '#Telegram' is not a
+// discovery norm — the user's own tags still pass through in all
+// cases).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',
   'instagram-reels': '#Reels',
