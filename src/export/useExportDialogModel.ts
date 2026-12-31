@@ -34,6 +34,7 @@ import {
   type QualityMode,
 } from '../media/qualityPolicy';
 import type { ExportDestination } from './exportDestination';
+import type { BatchExportItem } from './platformBatchExport';
 import { exportMediaExtension } from './exportMediaExtension';
 import { applyPlatformPreset, platformPresetById } from './platformPresets';
 import {
@@ -122,6 +123,10 @@ export interface ExportWorkflowModel {
   viewJob: (jobId: string | null) => void;
   run: () => Promise<void>;
   toggleAutoQa: (enabled: boolean) => void;
+  batchQueue: readonly BatchExportItem[];
+  batchRunning: boolean;
+  runBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
+  cancelBatch: () => void;
 }
 
 export interface ExportDialogModel {
@@ -266,6 +271,7 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
     : `${(video.resolvedBitrate / 1_000_000).toFixed(1)} Mbps`;
   const videoSummary = `${codecLabel} · ${video.dimensions.width}×${video.dimensions.height} · ${video.fps} fps · ${rateLabel}${qualityTag}`;
   const disabled = !!workflow.busy
+    || workflow.batchRunning
     || (tab === 'subtitles' && !subtitles.captions)
     || (tab === 'mg' && mgItems.length === 0);
   return {

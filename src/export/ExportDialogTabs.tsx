@@ -3,6 +3,7 @@ import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
+import { displayExportFailureMessage } from './exportFailure';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
 import {
   MAX_VIDEO_BITRATE_MBPS,
@@ -37,6 +38,12 @@ import {
   loadPlatformSelection,
   savePlatformSelection,
 } from './platformSelection';
+import {
+  batchExportProgress,
+  toggleBatchSelection,
+  type BatchExportItem,
+  type BatchExportItemStatus,
+} from './platformBatchExport';
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
@@ -111,9 +118,22 @@ interface VideoSettingsProps {
   getPlayhead?: () => number;
   /** Caption track behind the publish-flow SRT download. */
   subtitles: ExportSubtitleSettings;
+  /** Batch multi-platform export queue (workflow-owned, runs sequentially). */
+  batchQueue: readonly BatchExportItem[];
+  batchRunning: boolean;
+  onRunBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
+  onCancelBatch: () => void;
 }
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles }: VideoSettingsProps) {
+const BATCH_STATUS_LABELS: Record<BatchExportItemStatus, string> = {
+  pending: '等待渲染',
+  running: '正在渲染',
+  done: '导出完成',
+  failed: '导出失败',
+  cancelled: '已取消',
+};
+
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -147,6 +167,12 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   };
   const preset = platformPresetById(presetId);
   const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
+  // Batch selection starts from the single-export preset (if any) so the
+  // common case is one extra tick, not building the list from scratch.
+  const [batchSelected, setBatchSelected] = useState<string[]>(
+    () => (presetId === 'custom' ? [] : [presetId]),
+  );
+  const batchProgress = batchExportProgress(batchQueue);
   const choosePreset = (id: string) => {
     setPresetId(id);
     // Reload that platform's variant (shared text as the starting point
@@ -308,6 +334,78 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       {presetIssues.map((issue) => (
         <p key={issue.code} className="cc-export-error" role="alert">{t(issue.messageKey, issue.params)}</p>
       ))}
+      <Row label={t('批量导出到多个平台')}>
+        <div className="cc-export-publish-actions">
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={() => void onRunBatch(batchSelected)}
+            disabled={busy || batchRunning || batchSelected.length === 0 || state.items.length === 0}
+          >
+            {t('导出所选全部平台（{count}）', { count: batchSelected.length })}
+          </button>
+          {batchRunning && (
+            <button type="button" className="cc-export-cancel" onClick={onCancelBatch}>
+              {t('取消批量导出')}
+            </button>
+          )}
+        </div>
+      </Row>
+      <p className="cc-export-footnote">
+        {t('可多选平台，将按列表顺序逐个导出，每个平台一个文件；某个平台失败不会影响其余平台。')}
+      </p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 4 }}>
+        {PLATFORM_PRESETS.map((entry) => (
+          <label key={entry.id} className="cc-export-footnote" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <input
+              type="checkbox"
+              checked={batchSelected.includes(entry.id)}
+              disabled={busy || batchRunning}
+              onChange={() => setBatchSelected((current) => toggleBatchSelection(current, entry.id))}
+            />
+            <span>{t(entry.label)} · {entry.ratio}</span>
+          </label>
+        ))}
+      </div>
+      {batchSelected.length === 0 && (
+        <p className="cc-export-footnote">{t('请至少选择一个平台。')}</p>
+      )}
+      {batchQueue.length > 0 && (
+        <>
+          <p className="cc-export-footnote" role="status">
+            {t('批量导出：已完成 {done}/{total} · {percent}%', {
+              done: batchProgress.done + batchProgress.failed + batchProgress.cancelled,
+              total: batchProgress.total,
+              percent: batchProgress.percent,
+            })}
+          </p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
+            {batchQueue.map((item) => (
+              <li key={item.presetId} className="cc-export-footnote">
+                {item.status === 'done' ? '✓ ' : item.status === 'failed' ? '! ' : '· '}
+                {t(item.label)}
+                {' · '}
+                <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>{item.filename}</bdi>
+                {' · '}
+                {t(BATCH_STATUS_LABELS[item.status])}
+                {item.status === 'running' ? ` ${item.percent}%` : ''}
+                {item.status === 'failed' && item.error
+                  ? ` · ${displayExportFailureMessage(item.error, t, '导出失败')}`
+                  : ''}
+              </li>
+            ))}
+          </ul>
+          {batchProgress.finished && (
+            <p className="cc-export-footnote" role="status">
+              {t('批量导出已完成：成功 {done}，失败 {failed}，取消 {cancelled}。', {
+                done: batchProgress.done,
+                failed: batchProgress.failed,
+                cancelled: batchProgress.cancelled,
+              })}
+            </p>
+          )}
+        </>
+      )}
       <Row label={t('下载封面图')}>
         <button
           type="button"
@@ -574,7 +672,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -585,6 +683,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
         base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead} subtitles={subtitles}
+        batchQueue={batchQueue} batchRunning={batchRunning} onRunBatch={onRunBatch} onCancelBatch={onCancelBatch}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>
