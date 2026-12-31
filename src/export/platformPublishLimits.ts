@@ -47,13 +47,19 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   per post — the first valid tag counts and any extras are inert
  *   plain text — so hashtagMax is 1. (The 10,000-character text
  *   attachment is for text-only posts, so it does not apply here.)
+ * - Kwai: one description box. Kwai publishes no caption ceiling,
+ *   so 2200 is a conservative advisory mirroring the documented
+ *   TikTok/Instagram short-form caption box — a warning past the
+ *   peer norm, not a claimed Kwai limit. No published hashtag-count
+ *   cap either (a handful of specific tags is the guidance), so
+ *   hashtagMax is null rather than inventing a threshold.
  *
  * Field mapping follows how the text is actually pasted: YouTube has
  * separate title and description boxes, so the title field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
  * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X,
- * Threads) get one
+ * Threads, Kwai) get one
  * caption box, so the exact copied caption — title + description +
  * hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
@@ -82,6 +88,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   'snapchat-spotlight': { titleMax: null, descriptionMax: null, captionMax: 160, hashtagMax: null },
   'x-video': { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null },
   threads: { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 },
+  kwai: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

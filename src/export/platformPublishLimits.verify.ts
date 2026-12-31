@@ -42,6 +42,11 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS['x-video'],
 // post (extras are inert plain text), so hashtagMax is 1.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS.threads,
   { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 });
+// Kwai: one description box; no published caption ceiling, so the
+// 2200 advisory mirrors the TikTok/Instagram caption box; no
+// published hashtag-count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.kwai,
+  { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -315,6 +320,38 @@ assert.equal(
     { description: 'نص #داخلي', hashtags: '#ai' })[0]?.code,
   'too_many_hashtags',
   'Threads inline tag plus typed tag exceeds the one topic slot',
+);
+
+// Kwai description: the whole copied caption (title + description +
+// the user's own tags, no platform tag appended) is measured
+// against the 2200 advisory — exactly 2200 passes, one more flags.
+// Hashtag count is not advised (no published cap).
+assert.deepEqual(
+  assessPlatformPublishLimits('kwai', { description: 'd'.repeat(2200) }), [],
+  'Kwai caption exactly at the 2200 advisory passes',
+);
+const [kwaiCaptionIssue] = assessPlatformPublishLimits('kwai',
+  { description: 'd'.repeat(2201) });
+assert.equal(kwaiCaptionIssue?.code, 'caption_too_long');
+assert.equal(kwaiCaptionIssue?.field, 'caption');
+assert.equal(kwaiCaptionIssue?.actual, 2201);
+assert.equal(kwaiCaptionIssue?.limit, 2200);
+// Title and description combine into the one box: 200 + 2 + 1998.
+assert.deepEqual(
+  assessPlatformPublishLimits('kwai',
+    { title: 't'.repeat(200), description: 'd'.repeat(1998) }), [],
+  'Kwai title+description at exactly 2200 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('kwai',
+    { title: 't'.repeat(200), description: 'd'.repeat(1999) })[0]?.code,
+  'caption_too_long',
+  'Kwai combined caption over 2200 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('kwai',
+    { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
+  'Kwai hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

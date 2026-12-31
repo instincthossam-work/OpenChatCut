@@ -67,6 +67,7 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   'snapchat-spotlight': 'Snapchat Spotlight',
   'x-video': 'X (Twitter)',
   threads: 'Threads',
+  kwai: 'Kwai',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
@@ -78,7 +79,9 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
 // runs on content topics rather than a platform tag, X, where
 // '#X'/'#Twitter' is not a discovery norm either, and Threads,
 // where a suggested tag would consume the post's single topic-tag
-// slot — the user's own tags still pass through in all cases).
+// slot, and Kwai, where '#Kwai' is not a discovery norm (a handful
+// of specific topic tags is the guidance) — the user's own tags
+// still pass through in all cases).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',
   'instagram-reels': '#Reels',

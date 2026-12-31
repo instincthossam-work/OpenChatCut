@@ -25,6 +25,7 @@ export type PlatformPresetId =
   | 'snapchat-spotlight'
   | 'x-video'
   | 'threads'
+  | 'kwai'
   | 'facebook-feed'
   | 'youtube';
 
@@ -132,6 +133,21 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'threads', label: 'Threads', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
     safeArea: { bottom: 0.16, right: 0.06 },
+  },
+  {
+    // Kwai (Kuaishou's international short-video app) is a full-screen
+    // vertical swipe feed, so 9:16 1080×1920 like TikTok. Kwai
+    // publishes no upload specs: its creator page only documents
+    // in-app recording up to 5 minutes, with no stated album-upload
+    // ceiling, resolution, or file size — so 300s is a conservative
+    // advisory mirroring the documented recording cap, not a hard
+    // upload limit. Kwai recompresses, so a lean 10 Mbps like TikTok.
+    // Safe area: Kwai publishes no safe zone, so this mirrors
+    // TikTok's immersive surface — caption/author overlay at the
+    // bottom, right action rail (like/comment/share).
+    id: 'kwai', label: 'Kwai', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
+    safeArea: { bottom: 0.2, right: 0.14 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',
