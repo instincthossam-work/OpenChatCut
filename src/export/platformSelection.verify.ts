@@ -69,6 +69,14 @@ assert.equal(normalizePlatformSelection('whatsapp-status'), 'whatsapp-status');
   assert.equal(loadPlatformSelection(storage), 'whatsapp-status',
     'stored whatsapp-status loads as itself, not generic');
 }
+// The eighth preset persists like the rest (round-trip loop covers it
+// too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('linkedin'), 'linkedin');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'linkedin' });
+  assert.equal(loadPlatformSelection(storage), 'linkedin',
+    'stored linkedin loads as itself, not generic');
+}
 
 // Saving an unknown selection stores generic, not the unknown value.
 {

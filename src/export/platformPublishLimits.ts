@@ -33,12 +33,15 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   ceiling is not officially documented (commonly reported around
  *   700–1024 characters), so 1024 is a conservative advisory ceiling,
  *   and there is no hashtag-count advisory — typed tags are just text.
+ * - LinkedIn: one post box, 3000 characters (LinkedIn Help). No
+ *   published hashtag-count cap (3–5 is guidance, not a limit), so
+ *   hashtagMax is null rather than inventing a warning threshold.
  *
  * Field mapping follows how the text is actually pasted: YouTube has
  * separate title and description boxes, so the title field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
- * Facebook, WhatsApp Status) get one caption box, so the exact copied
+ * Facebook, WhatsApp Status, LinkedIn) get one caption box, so the exact copied
  * caption — title + description + hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
  * hashtags are counted in that text (inline tags in the title or
@@ -62,6 +65,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   tiktok: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   'facebook-reels': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   'whatsapp-status': { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null },
+  linkedin: { titleMax: null, descriptionMax: null, captionMax: 3000, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

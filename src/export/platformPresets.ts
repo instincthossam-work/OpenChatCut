@@ -21,6 +21,7 @@ export type PlatformPresetId =
   | 'tiktok'
   | 'facebook-reels'
   | 'whatsapp-status'
+  | 'linkedin'
   | 'facebook-feed'
   | 'youtube';
 
@@ -71,6 +72,17 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'whatsapp-status', label: 'WhatsApp Status', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 8, maxDurationSeconds: 60,
     safeArea: { bottom: 0.12, right: 0.04 },
+  },
+  {
+    // LinkedIn accepts vertical 9:16 up to 1080×1920 (organic range
+    // 1:2.4–2.4:1, bitrate up to 30 Mbps). Duration: member posts allow
+    // 15 min but Company/Career Pages cap at 10 min, so 600s is the
+    // conservative advisory that is safe on both — not a short-form
+    // ceiling. Safe area: author/caption overlay at the bottom, only a
+    // light right-side action column (no heavy rail like TikTok/Reels).
+    id: 'linkedin', label: 'LinkedIn', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: 600,
+    safeArea: { bottom: 0.16, right: 0.06 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

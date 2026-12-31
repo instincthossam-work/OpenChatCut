@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 7, 'seven platform presets');
+assert.equal(PLATFORM_PRESETS.length, 8, 'eight platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -103,6 +103,38 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'WhatsApp Status flags a 16:9 canvas',
+);
+
+// LinkedIn: the eighth preset, exact delivery specs pinned —
+// 1080×1920 9:16, 12 Mbps, 600s advisory (Page cap; member posts
+// allow 900s), bottom author/caption overlay 16%, light right
+// action column 6%.
+const linkedin = platformPresetById('linkedin')!;
+assert.deepEqual(
+  [linkedin.label, linkedin.width, linkedin.height, linkedin.ratio,
+    linkedin.resolution, linkedin.fps, linkedin.bitrateMbps,
+    linkedin.maxDurationSeconds, linkedin.safeArea],
+  ['LinkedIn', 1080, 1920, '9:16', '1080p', 30, 12, 600,
+    { bottom: 0.16, right: 0.06 }],
+);
+assert.deepEqual(applyPlatformPreset(linkedin), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 12,
+});
+// Exactly 600s on a matching canvas passes; 601s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(linkedin, { width: 1080, height: 1920, durationSeconds: 600 }), [],
+  'LinkedIn at exactly 600s passes',
+);
+const linkedinLong = assessPlatformPreset(
+  linkedin, { width: 1080, height: 1920, durationSeconds: 601 },
+);
+assert.deepEqual(linkedinLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(linkedinLong[0]!.params, { duration: 601, max: 600 });
+assert.deepEqual(
+  assessPlatformPreset(linkedin, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'LinkedIn flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.

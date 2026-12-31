@@ -27,6 +27,9 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS['facebook-feed'],
 // system so no hashtag-count advisory.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS['whatsapp-status'],
   { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null });
+// LinkedIn: one 3000-character post box; no published hashtag cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.linkedin,
+  { titleMax: null, descriptionMax: null, captionMax: 3000, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -158,6 +161,37 @@ assert.equal(
 assert.deepEqual(
   assessPlatformPublishLimits('whatsapp-status', { hashtags: tags(50) }), [],
   'WhatsApp hashtag count is not advised',
+);
+
+// LinkedIn post text: the whole copied caption (title + description
+// + the user's own tags, no platform tag appended) is measured —
+// exactly 3000 passes, one more character flags. No hashtag-count
+// warning however many tags are typed (no published cap).
+assert.deepEqual(
+  assessPlatformPublishLimits('linkedin', { description: 'd'.repeat(3000) }), [],
+  'LinkedIn caption exactly at the 3000 limit passes',
+);
+const [liCaptionIssue] = assessPlatformPublishLimits('linkedin',
+  { description: 'd'.repeat(3001) });
+assert.equal(liCaptionIssue?.code, 'caption_too_long');
+assert.equal(liCaptionIssue?.field, 'caption');
+assert.equal(liCaptionIssue?.actual, 3001);
+assert.equal(liCaptionIssue?.limit, 3000);
+// Title and description combine into the one post: 200 + 2 + 2798.
+assert.deepEqual(
+  assessPlatformPublishLimits('linkedin',
+    { title: 't'.repeat(200), description: 'd'.repeat(2798) }), [],
+  'LinkedIn title+description at exactly 3000 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('linkedin',
+    { title: 't'.repeat(200), description: 'd'.repeat(2799) })[0]?.code,
+  'caption_too_long',
+  'LinkedIn combined caption over 3000 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('linkedin', { hashtags: tags(50) }), [],
+  'LinkedIn hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

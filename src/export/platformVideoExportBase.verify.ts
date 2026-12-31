@@ -81,6 +81,30 @@ assert.equal(
   'an already-stacked whatsapp-status name heals',
 );
 
+// LinkedIn suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'linkedin'), 'my-short-linkedin',
+);
+assert.equal(
+  platformVideoExportBase('my-short-linkedin', 'linkedin'),
+  'my-short-linkedin',
+  're-exporting for LinkedIn never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-linkedin', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the linkedin suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'linkedin'),
+  'my-short-linkedin',
+  'switching to LinkedIn replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-linkedin-linkedin', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked linkedin name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

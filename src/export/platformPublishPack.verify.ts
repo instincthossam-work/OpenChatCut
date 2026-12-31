@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -113,6 +113,34 @@ assert.equal(
   buildPublishCaptionText('whatsapp-status', { description: 'بس كابشن الحالة' }),
   'بس كابشن الحالة',
   'whatsapp caption is the typed text only',
+);
+// LinkedIn pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested '#LinkedIn' tag — the
+// user's own tags still pass through, in pack and caption alike.
+const linkedinPack = platformPublishPack(
+  'my-short', 'linkedin', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(linkedinPack.filename, 'my-short-linkedin-publish.txt');
+assert.equal(linkedinPack.videoFilename, 'my-short-linkedin.mp4');
+assert.equal(linkedinPack.coverFilename, 'my-short-linkedin-cover.jpg');
+assert.equal(linkedinPack.subtitlesFilename, 'my-short-linkedin.srt');
+assert.equal(linkedinPack.presetId, 'linkedin');
+assert.ok(linkedinPack.content.includes('المنصة: LinkedIn'));
+assert.ok(linkedinPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'linkedin', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'linkedin pack keeps only the user tags, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('linkedin', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'linkedin caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('linkedin', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'linkedin caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {
