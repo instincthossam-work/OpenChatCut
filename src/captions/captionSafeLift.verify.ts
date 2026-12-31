@@ -21,10 +21,11 @@ const EXPECTED_OFFSET_Y: Record<string, number> = {
   linkedin: 0.10, // 0.16 + 0.02 − 0.08
   'snapchat-spotlight': 0.12, // 0.18 + 0.02 − 0.08
   'x-video': 0.16, // 0.22 + 0.02 − 0.08
+  threads: 0.10, // 0.16 + 0.02 − 0.08
   'facebook-feed': 0.02, // 0.08 + 0.02 − 0.08
   youtube: 0.02, // 0.08 + 0.02 − 0.08
 };
-assert.equal(PLATFORM_PRESETS.length, 10);
+assert.equal(PLATFORM_PRESETS.length, 11);
 for (const preset of PLATFORM_PRESETS) {
   const expected = EXPECTED_OFFSET_Y[preset.id];
   assert.ok(expected !== undefined, `no expected lift for ${preset.id}`);
@@ -183,4 +184,4 @@ for (const key of [
   }
 }
 
-console.log('captionSafeLift.verify: 10 platform lifts + already-safe + non-bottom + lane/slot placements passed');
+console.log('captionSafeLift.verify: 11 platform lifts + already-safe + non-bottom + lane/slot placements passed');
