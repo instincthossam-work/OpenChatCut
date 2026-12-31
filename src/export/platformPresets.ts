@@ -23,6 +23,7 @@ export type PlatformPresetId =
   | 'whatsapp-status'
   | 'linkedin'
   | 'snapchat-spotlight'
+  | 'x-video'
   | 'facebook-feed'
   | 'youtube';
 
@@ -98,6 +99,23 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'snapchat-spotlight', label: 'Snapchat Spotlight', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 8, maxDurationSeconds: 300,
     safeArea: { bottom: 0.18, right: 0.12 },
+  },
+  {
+    // X vertical video is full-screen 9:16 in the immersive player
+    // (1080×1920 in X's ad specs; the web help page caps upright
+    // uploads at 1200×1900 as written, but 9:16 is inside its
+    // 1:2.39–2.39:1 ratio range). Duration: 140s (2:20) is the
+    // free-account ceiling (512 MB file cap); Premium allows just
+    // under 4 hours / 16 GB, so 140s is the safe advisory that never
+    // over-promises a free account. X recompresses, so a lean
+    // 10 Mbps (top of X's 6–10 Mbps ad guidance; a full 140s file
+    // stays ~175 MB, well under 512 MB). Safe area: handle + post
+    // text + action row at the bottom and the right action rail
+    // (like/reply/repost/bookmark/share) in the immersive player —
+    // X publishes no safe zone, so this mirrors Instagram Reels.
+    id: 'x-video', label: 'X (Twitter)', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 140,
+    safeArea: { bottom: 0.22, right: 0.14 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

@@ -130,6 +130,31 @@ assert.equal(
   'an already-stacked snapchat-spotlight name heals',
 );
 
+// X (Twitter) suffixes, strips, and replaces like every preset
+// (the two-word id must strip whole, never leave '-video' behind).
+assert.equal(
+  platformVideoExportBase('my-short', 'x-video'), 'my-short-x-video',
+);
+assert.equal(
+  platformVideoExportBase('my-short-x-video', 'x-video'),
+  'my-short-x-video',
+  're-exporting for X (Twitter) never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-x-video', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the x-video suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'x-video'),
+  'my-short-x-video',
+  'switching to X (Twitter) replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-x-video-x-video', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked x-video name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

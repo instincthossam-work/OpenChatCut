@@ -87,6 +87,15 @@ assert.equal(normalizePlatformSelection('snapchat-spotlight'), 'snapchat-spotlig
     'stored snapchat-spotlight loads as itself, not generic');
 }
 
+// The tenth preset persists like the rest (round-trip loop covers it
+// too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('x-video'), 'x-video');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'x-video' });
+  assert.equal(loadPlatformSelection(storage), 'x-video',
+    'stored x-video loads as itself, not generic');
+}
+
 // Saving an unknown selection stores generic, not the unknown value.
 {
   const storage = memoryStorage();

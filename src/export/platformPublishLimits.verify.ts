@@ -34,6 +34,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS.linkedin,
 // included); no officially published topic-count cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS['snapchat-spotlight'],
   { titleMax: null, descriptionMax: null, captionMax: 160, hashtagMax: null });
+// X: one 280-character post box (free account; Premium long posts
+// allow 25,000); no set hashtag-count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['x-video'],
+  { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -229,6 +233,39 @@ assert.deepEqual(
   assessPlatformPublishLimits('snapchat-spotlight',
     { hashtags: Array.from({ length: 40 }, () => '#a').join(' ') }), [],
   'Snapchat Spotlight topic count is not advised',
+);
+
+// X post: the whole copied caption (title + description + the
+// user's own tags, no platform tag appended) is measured against
+// the 280 free-account ceiling — exactly 280 passes, one more
+// character flags. Hashtag count itself is not advised: 80 short
+// tags inside the ceiling warn about nothing.
+assert.deepEqual(
+  assessPlatformPublishLimits('x-video', { description: 'd'.repeat(280) }), [],
+  'X caption exactly at the 280 limit passes',
+);
+const [xCaptionIssue] = assessPlatformPublishLimits('x-video',
+  { description: 'd'.repeat(281) });
+assert.equal(xCaptionIssue?.code, 'caption_too_long');
+assert.equal(xCaptionIssue?.field, 'caption');
+assert.equal(xCaptionIssue?.actual, 281);
+assert.equal(xCaptionIssue?.limit, 280);
+// Title and description combine into the one post: 100 + 2 + 178.
+assert.deepEqual(
+  assessPlatformPublishLimits('x-video',
+    { title: 't'.repeat(100), description: 'd'.repeat(178) }), [],
+  'X title+description at exactly 280 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('x-video',
+    { title: 't'.repeat(100), description: 'd'.repeat(179) })[0]?.code,
+  'caption_too_long',
+  'X combined caption over 280 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('x-video',
+    { hashtags: Array.from({ length: 80 }, () => '#a').join(' ') }), [],
+  'X hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

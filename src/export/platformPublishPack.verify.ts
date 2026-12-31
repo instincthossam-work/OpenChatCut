@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -170,6 +170,34 @@ assert.equal(
   buildPublishCaptionText('snapchat-spotlight', { description: 'بس وصف سبوتلايت' }),
   'بس وصف سبوتلايت',
   'snapchat-spotlight caption is the typed text only',
+);
+// X (Twitter) pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested '#X'/'#Twitter' tag —
+// the user's own tags still pass through, in pack and caption alike.
+const xPack = platformPublishPack(
+  'my-short', 'x-video', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(xPack.filename, 'my-short-x-video-publish.txt');
+assert.equal(xPack.videoFilename, 'my-short-x-video.mp4');
+assert.equal(xPack.coverFilename, 'my-short-x-video-cover.jpg');
+assert.equal(xPack.subtitlesFilename, 'my-short-x-video.srt');
+assert.equal(xPack.presetId, 'x-video');
+assert.ok(xPack.content.includes('المنصة: X (Twitter)'));
+assert.ok(xPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'x-video', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'x-video pack keeps only the user tags, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('x-video', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'x-video caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('x-video', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'x-video caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

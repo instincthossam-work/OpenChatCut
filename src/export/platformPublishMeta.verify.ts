@@ -438,6 +438,38 @@ assert.equal(loadPlatformPublishMeta('snap-proj', undefined, snapFake).title, '�
 assert.equal(loadPlatformPublishMeta('other-proj', 'snapchat-spotlight', snapFake).title, '',
   'snapchat-spotlight variant does not leak into another project');
 
+// X (Twitter, tenth preset) gets its own variant slot; a v3
+// record written before it existed (no x-video key) loads
+// fine and the platform starts from the shared text.
+const xStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'x-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const xFake: PlatformPublishMetaStorage = {
+  getItem: (key) => xStore.get(key) ?? null,
+  setItem: (key, value) => { xStore.set(key, value); },
+  removeItem: (key) => { xStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('x-proj', 'x-video', xFake).title,
+  'مشترك قديم', 'old v3 record without x-video slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور إكس', description: 'نص قصير' }, 'x-proj', 'x-video', xFake,
+);
+assert.equal(loadPlatformPublishMeta('x-proj', 'x-video', xFake).title, 'منشور إكس');
+assert.equal(loadPlatformPublishMeta('x-proj', 'x-video', xFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('x-proj', 'tiktok', xFake).title, 'تيك قديم',
+  'x-video variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('x-proj', undefined, xFake).title, 'مشترك قديم',
+  'x-video variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'x-video', xFake).title, '',
+  'x-video variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's
