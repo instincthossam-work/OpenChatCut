@@ -51,6 +51,8 @@ import {
   type PlatformPublishMeta,
 } from './platformPublishMeta';
 import { downloadBlob } from './exportFiles';
+import { captionPages, captionsToSrt } from '../captions/exportCaptions';
+import { platformSubtitlesPlan } from './platformSubtitles';
 
 /** The local server this page exports through runs on the same machine, so the
  * browser's OS is the one whose draft store the export writes to. */
@@ -105,9 +107,11 @@ interface VideoSettingsProps {
   /** Publish meta is stored per project, keyed by this id. */
   projectId: string;
   getPlayhead?: () => number;
+  /** Caption track behind the publish-flow SRT download. */
+  subtitles: ExportSubtitleSettings;
 }
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -173,7 +177,25 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   // so the pack downloads filled with this platform's own text; state
   // keeps the raw typing (hashtags canonicalize on save/in the pack, so
   // a trailing space while typing the next tag is never eaten).
-  const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta);
+  // Platform subtitles: the selected caption track as an SRT named for
+  // the platform, downloadable next to the video (YouTube/Shorts want
+  // the .srt upload beside it). No captions → no cues, button disabled,
+  // and the pack/readiness below report the gap instead of hiding it.
+  const subtitlesSrt = subtitles.captions
+    ? captionsToSrt(subtitles.captions, state.items, state.fps)
+    : '';
+  const subtitlesCueCount = subtitles.captions
+    ? captionPages(subtitles.captions, state.items, state.fps).length
+    : 0;
+  const subtitlesPlan = platformSubtitlesPlan(base, presetId, subtitlesCueCount);
+  const hasSubtitles = subtitlesPlan.hasSubtitles;
+  const downloadSubtitles = () => {
+    downloadBlob(
+      new Blob(['\uFEFF' + subtitlesSrt], { type: 'text/plain;charset=utf-8' }),
+      subtitlesPlan.filename,
+    );
+  };
+  const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles });
   const downloadPublishPack = () => {
     downloadBlob(
       new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' }),
@@ -196,6 +218,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     meta: publishMeta,
     canvas,
     hasTimelineItems: state.items.length > 0,
+    hasSubtitles,
   });
   const copyPublishCaption = async () => {
     if (!publishCaption) return;
@@ -322,6 +345,14 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           >
             {t('复制发布文本')}
           </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={downloadSubtitles}
+            disabled={busy || !hasSubtitles}
+          >
+            {t('下载字幕文件 SRT')}
+          </button>
         </div>
       </Row>
       {publishCopyState === 'copied' && (
@@ -334,6 +365,13 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
         {t('发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。', {
           filename: publishPack.filename,
         })}
+      </p>
+      <p className="cc-export-footnote">
+        {hasSubtitles
+          ? t('字幕文件 {filename}，共 {count} 条，可随视频一起上传。', {
+            filename: subtitlesPlan.filename, count: subtitlesPlan.cueCount,
+          })
+          : t('开启字幕后可在此下载 SRT 字幕文件。')}
       </p>
       <p className="cc-export-footnote" role="status">
         {t('发布就绪清单（{ready}/{total}）', {
@@ -431,7 +469,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -441,7 +479,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         video={video}
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
-        base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead}
+        base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead} subtitles={subtitles}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>
