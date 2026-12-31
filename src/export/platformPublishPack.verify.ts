@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -141,6 +141,35 @@ assert.equal(
   buildPublishCaptionText('linkedin', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'linkedin caption is the typed text only',
+);
+// Snapchat Spotlight pack: own suffix everywhere (pack/video/cover/
+// SRT), platform named in the sheet, no suggested '#Spotlight' tag —
+// discovery runs on the user's own topics, which pass through in
+// pack and caption alike.
+const snapchatPack = platformPublishPack(
+  'my-short', 'snapchat-spotlight', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(snapchatPack.filename, 'my-short-snapchat-spotlight-publish.txt');
+assert.equal(snapchatPack.videoFilename, 'my-short-snapchat-spotlight.mp4');
+assert.equal(snapchatPack.coverFilename, 'my-short-snapchat-spotlight-cover.jpg');
+assert.equal(snapchatPack.subtitlesFilename, 'my-short-snapchat-spotlight.srt');
+assert.equal(snapchatPack.presetId, 'snapchat-spotlight');
+assert.ok(snapchatPack.content.includes('المنصة: Snapchat Spotlight'));
+assert.ok(snapchatPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'snapchat-spotlight', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'snapchat-spotlight pack keeps only the user tags, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('snapchat-spotlight', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'snapchat-spotlight caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('snapchat-spotlight', { description: 'بس وصف سبوتلايت' }),
+  'بس وصف سبوتلايت',
+  'snapchat-spotlight caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

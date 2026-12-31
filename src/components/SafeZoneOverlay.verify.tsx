@@ -22,10 +22,11 @@ const EXPECTED: Record<string, { bottom: string; right: string; brand: string }>
   'facebook-reels': { bottom: '20%', right: '12%', brand: 'Facebook Reels' },
   'whatsapp-status': { bottom: '12%', right: '4%', brand: 'WhatsApp Status' },
   linkedin: { bottom: '16%', right: '6%', brand: 'LinkedIn' },
+  'snapchat-spotlight': { bottom: '18%', right: '12%', brand: 'Snapchat Spotlight' },
   'facebook-feed': { bottom: '8%', right: '4%', brand: 'Facebook' },
   youtube: { bottom: '8%', right: '4%', brand: 'YouTube' },
 };
-assert.equal(PLATFORM_PRESETS.length, 8);
+assert.equal(PLATFORM_PRESETS.length, 9);
 for (const preset of PLATFORM_PRESETS) {
   const expected = EXPECTED[preset.id];
   assert.ok(expected, `no expected safe-area entry for ${preset.id}`);
@@ -61,4 +62,4 @@ assert.match(panel, /savePlatformSelection\(next\)/);
 assert.doesNotMatch(panel, /cc\.safeZonePlatform\.v1/);
 assert.match(panel, /<SafeZoneOverlay platform=\{safePlatform\} \/>/);
 
-console.log('SafeZoneOverlay.verify: generic frames + 8 platform caption danger zones passed');
+console.log('SafeZoneOverlay.verify: generic frames + 9 platform caption danger zones passed');

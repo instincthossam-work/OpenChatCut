@@ -208,6 +208,49 @@ assert.equal(byCode(linkedinCaption, 'description')?.status, 'warn',
 assert.equal(byCode(linkedinCaption, 'hashtags')?.status, 'ok',
   'linkedin hashtags never warn on count');
 
+// Snapchat Spotlight: same eight items, duration ceiling 300 —
+// exactly 300s is ok, 301s warns; a caption over the tight 160
+// ceiling warns on description, topic count never warns.
+const snapchatReady = assessPlatformPublishReadiness({
+  selection: 'snapchat-spotlight',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 300 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  snapchatReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'snapchat-spotlight gets all eight items in order',
+);
+assert.equal(snapchatReady.readyCount, 8);
+assert.equal(snapchatReady.totalCount, 8);
+assert.equal(snapchatReady.allReady, true);
+assert.deepEqual(byCode(snapchatReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(snapchatReady, 'duration')?.params, { max: 300 });
+const snapchatLong = assessPlatformPublishReadiness({
+  selection: 'snapchat-spotlight',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 301 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(snapchatLong, 'duration')?.status, 'warn',
+  'snapchat-spotlight duration over 300 warns');
+assert.deepEqual(byCode(snapchatLong, 'duration')?.params, { duration: 301, max: 300 });
+assert.equal(snapchatLong.readyCount, 7);
+assert.equal(snapchatLong.allReady, false);
+const snapchatCaption = assessPlatformPublishReadiness({
+  selection: 'snapchat-spotlight',
+  meta: { ...filledMeta, description: 'd'.repeat(161) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(snapchatCaption, 'description')?.status, 'warn',
+  'snapchat-spotlight caption over 160 warns on the description item');
+assert.equal(byCode(snapchatCaption, 'hashtags')?.status, 'ok',
+  'snapchat-spotlight topics never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {

@@ -22,6 +22,7 @@ export type PlatformPresetId =
   | 'facebook-reels'
   | 'whatsapp-status'
   | 'linkedin'
+  | 'snapchat-spotlight'
   | 'facebook-feed'
   | 'youtube';
 
@@ -83,6 +84,20 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'linkedin', label: 'LinkedIn', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: 600,
     safeArea: { bottom: 0.16, right: 0.06 },
+  },
+  {
+    // Snapchat Spotlight is full-screen vertical 9:16 (web uploads are
+    // auto-cropped to it; 540×960 is the documented floor). Duration:
+    // the old 60s cap is gone — Snap's newsroom (Mar 2024) allows
+    // uploads up to 5 minutes to Spotlight and the Public Profile API
+    // documents 5–300s, so 300s is the advisory ceiling (the web
+    // uploader route is stricter at 60s). Snap recompresses hard, so a
+    // leaner 8 Mbps like WhatsApp Status. Safe area: profile +
+    // description overlay at the bottom and the right action rail
+    // (like/favorite/share), in line with Shorts.
+    id: 'snapchat-spotlight', label: 'Snapchat Spotlight', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 8, maxDurationSeconds: 300,
+    safeArea: { bottom: 0.18, right: 0.12 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

@@ -105,6 +105,31 @@ assert.equal(
   'an already-stacked linkedin name heals',
 );
 
+// Snapchat Spotlight suffixes, strips, and replaces like every preset
+// (the two-word id must strip whole, never leave '-spotlight' behind).
+assert.equal(
+  platformVideoExportBase('my-short', 'snapchat-spotlight'), 'my-short-snapchat-spotlight',
+);
+assert.equal(
+  platformVideoExportBase('my-short-snapchat-spotlight', 'snapchat-spotlight'),
+  'my-short-snapchat-spotlight',
+  're-exporting for Snapchat Spotlight never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-snapchat-spotlight', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the snapchat-spotlight suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'snapchat-spotlight'),
+  'my-short-snapchat-spotlight',
+  'switching to Snapchat Spotlight replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-snapchat-spotlight-snapchat-spotlight', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked snapchat-spotlight name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).
