@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PLATFORM_PRESETS } from './platformPresets';
+import {
+  PLATFORM_PUBLISH_LIMITS,
+  assessPlatformPublishLimits,
+} from './platformPublishLimits';
+
+// Every preset has a limits entry; the table is the documented advisory.
+for (const preset of PLATFORM_PRESETS) {
+  assert.ok(PLATFORM_PUBLISH_LIMITS[preset.id], `${preset.id} has publish limits`);
+}
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['youtube-shorts'],
+  { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 });
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.youtube,
+  { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 });
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['instagram-reels'],
+  { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: 30 });
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.tiktok,
+  { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null });
+// Facebook's post-text ceiling is too large for a useful advisory: none.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['facebook-reels'],
+  { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null });
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['facebook-feed'],
+  { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null });
+
+// Generic / custom / unknown selections never warn, however long the text.
+const longMeta = {
+  title: 't'.repeat(200),
+  description: 'd'.repeat(2000),
+  hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' '),
+};
+for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {
+  assert.deepEqual(assessPlatformPublishLimits(selection, longMeta), [],
+    `${String(selection)} selection has no publish-limit warnings`);
+}
+// Facebook presets warn about nothing either, even at the field caps.
+for (const selection of ['facebook-reels', 'facebook-feed']) {
+  assert.deepEqual(assessPlatformPublishLimits(selection, longMeta), [],
+    `${selection} has no publish-limit advisory`);
+}
+// Empty meta warns about nothing on any preset.
+for (const preset of PLATFORM_PRESETS) {
+  assert.deepEqual(assessPlatformPublishLimits(preset.id, {}), [],
+    `${preset.id} empty meta`);
+  assert.deepEqual(assessPlatformPublishLimits(preset.id, null), [],
+    `${preset.id} null meta`);
+}
+
+// YouTube title: exactly 100 passes, 101 flags with actual/limit/params.
+assert.deepEqual(
+  assessPlatformPublishLimits('youtube', { title: 'a'.repeat(100) }), [],
+  'title exactly at the 100 limit passes',
+);
+const [titleIssue] = assessPlatformPublishLimits('youtube-shorts', { title: 'a'.repeat(101) });
+assert.equal(titleIssue?.code, 'title_too_long');
+assert.equal(titleIssue?.field, 'title');
+assert.equal(titleIssue?.actual, 101);
+assert.equal(titleIssue?.limit, 100);
+assert.deepEqual(titleIssue?.params, { actual: 101, limit: 100 });
+assert.ok(titleIssue?.messageKey.includes('{actual}'), 'title message key has placeholders');
+// Emoji count once (code points), so 100 emoji still pass the title limit.
+assert.deepEqual(
+  assessPlatformPublishLimits('youtube', { title: '🎬'.repeat(100) }), [],
+  'emoji count as one character each',
+);
+
+// Caption-only platforms measure the whole copied caption (title +
+// description + platform tag), not any single field: a 189-char title
+// plus a 2000-char description plus '\n\n#TikTok' lands exactly on
+// 2200 and passes; one more title character flags the caption.
+const atCaptionLimit = { title: 't'.repeat(189), description: 'd'.repeat(2000) };
+assert.deepEqual(assessPlatformPublishLimits('tiktok', atCaptionLimit), [],
+  'caption exactly at the 2200 limit passes');
+const [captionIssue] = assessPlatformPublishLimits('tiktok',
+  { title: 't'.repeat(190), description: 'd'.repeat(2000) });
+assert.equal(captionIssue?.code, 'caption_too_long');
+assert.equal(captionIssue?.field, 'caption');
+assert.equal(captionIssue?.actual, 2201);
+assert.equal(captionIssue?.limit, 2200);
+// No per-field title warning on a caption platform, however long the
+// title field alone is, while the combined caption stays under.
+assert.deepEqual(
+  assessPlatformPublishLimits('instagram-reels', { title: 't'.repeat(200) }), [],
+  'caption platforms have no separate title limit',
+);
+// Instagram's combined caption flags the same way as TikTok's.
+const [reelsCaptionIssue] = assessPlatformPublishLimits('instagram-reels', longMeta);
+assert.equal(reelsCaptionIssue?.code, 'caption_too_long');
+assert.equal(reelsCaptionIssue?.limit, 2200);
+
+// Instagram hashtags: the copied caption includes the platform tag, so
+// 29 typed tags + #Reels = 30 passes and 30 typed tags flags at 31.
+const tags = (count: number) =>
+  Array.from({ length: count }, (_, i) => `#t${i}`).join(' ');
+assert.deepEqual(
+  assessPlatformPublishLimits('instagram-reels', { hashtags: tags(29) }), [],
+  '29 typed hashtags + #Reels is exactly the 30 limit',
+);
+const hashtagIssues = assessPlatformPublishLimits('instagram-reels', { hashtags: tags(30) });
+assert.equal(hashtagIssues.length, 1);
+assert.equal(hashtagIssues[0]?.code, 'too_many_hashtags');
+assert.equal(hashtagIssues[0]?.field, 'hashtags');
+assert.equal(hashtagIssues[0]?.actual, 31);
+assert.equal(hashtagIssues[0]?.limit, 30);
+// Inline hashtags in the description count toward the caption total.
+const inlineIssues = assessPlatformPublishLimits('instagram-reels',
+  { description: tags(30), hashtags: '#extra' });
+assert.ok(inlineIssues.some((entry) => entry.code === 'too_many_hashtags'
+  && entry.actual === 32), 'inline description hashtags count (30 + #extra + #Reels)');
+// TikTok has no hashtag-count advisory.
+assert.deepEqual(
+  assessPlatformPublishLimits('tiktok', { hashtags: tags(50) }), [],
+  'TikTok hashtag count is not advised',
+);
+
+// YouTube hashtags: 60 passes, 61 flags (past 60 YouTube ignores all).
+assert.deepEqual(
+  assessPlatformPublishLimits('youtube', { hashtags: tags(60) }), [],
+  '60 YouTube hashtags pass',
+);
+const [youtubeTagIssue] = assessPlatformPublishLimits('youtube', { hashtags: tags(61) });
+assert.equal(youtubeTagIssue?.code, 'too_many_hashtags');
+assert.equal(youtubeTagIssue?.actual, 61);
+assert.equal(youtubeTagIssue?.limit, 60);
+
+// Wiring guard: the export dialog assesses the live meta against the
+// selected preset and renders each issue through t() near the fields,
+// without disabling export/copy/download (advisory only).
+const tabs = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
+for (const token of [
+  "import { assessPlatformPublishLimits } from './platformPublishLimits';",
+  'assessPlatformPublishLimits(presetId, publishMeta)',
+  '{publishLimitIssues.map((issue) => (',
+  '{t(issue.messageKey, issue.params)}',
+]) {
+  assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
+}
+assert.ok(
+  tabs.indexOf("t('发布标签')") < tabs.indexOf('{publishLimitIssues.map((issue) => (')
+    && tabs.indexOf('{publishLimitIssues.map((issue) => (') < tabs.indexOf("t('下载发布包')"),
+  'limit warnings render between the hashtag field and the publish actions',
+);
+
+console.log('platformPublishLimits.verify OK (per-preset limits, caption-combined mapping, hashtag counts incl. platform tag, generic/Facebook silent, at-limit passes)');

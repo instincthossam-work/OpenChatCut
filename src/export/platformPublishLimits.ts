@@ -1,0 +1,160 @@
+import { platformPresetById, type PlatformPresetId } from './platformPresets';
+import {
+  GENERIC_PLATFORM_SELECTION,
+  normalizePlatformSelection,
+} from './platformSelection';
+import {
+  normalizePlatformPublishMeta,
+  type PlatformPublishMeta,
+} from './platformPublishMeta';
+import { buildPublishCaptionText } from './platformPublishPack';
+
+/**
+ * Advisory publish-text limits per platform preset, so over-long text is
+ * flagged in the export dialog instead of being truncated or rejected at
+ * upload time. Advisory only: nothing here blocks export, copy, or the
+ * publish-pack download, and generic/custom selections warn about nothing.
+ *
+ * Limits are the conservative, well-known platform ceilings (platforms
+ * change them without notice, hence "advisory"):
+ * - YouTube / Shorts: title 100 characters, description 5000 characters.
+ *   More than 60 hashtags in title+description makes YouTube ignore all
+ *   of them (only the first 3 are ever shown above the title), so 60 is
+ *   the hashtag advisory. Note the dialog's own description cap (2000,
+ *   platformPublishMeta) keeps the 5000 ceiling unreachable today; the
+ *   check stays so raising that cap cannot silently lose the warning.
+ * - Instagram Reels: caption 2200 characters, at most 30 hashtags.
+ * - TikTok: caption 2200 characters; no separate hashtag-count ceiling.
+ * - Facebook Reels / Feed: the post-text ceiling is so large (tens of
+ *   thousands of characters) that a practical advisory would be noise,
+ *   so every limit is null = no advisory.
+ *
+ * Field mapping follows how the text is actually pasted: YouTube has
+ * separate title and description boxes, so the title field is checked
+ * alone and the description is checked with the hashtag line appended
+ * (where the tags land). Caption-only platforms (Instagram, TikTok,
+ * Facebook) get one caption box, so the exact copied caption —
+ * title + description + hashtags, platform tag included, as
+ * buildPublishCaptionText produces it — is checked as a whole, and its
+ * hashtags are counted in that text (inline tags in the title or
+ * description count too, as they do on the platform). Character counts
+ * are Unicode code points, so an emoji counts once.
+ */
+export interface PlatformPublishLimits {
+  /** Separate title-box ceiling; null when the platform has none. */
+  titleMax: number | null;
+  /** Description-box ceiling (hashtag line included); null = none. */
+  descriptionMax: number | null;
+  /** Whole-caption ceiling for caption-only platforms; null = none. */
+  captionMax: number | null;
+  /** Hashtag-count ceiling; null = no advisory. */
+  hashtagMax: number | null;
+}
+
+export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLimits> = {
+  'youtube-shorts': { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
+  'instagram-reels': { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: 30 },
+  tiktok: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
+  'facebook-reels': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
+  'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
+  youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
+};
+
+export type PlatformPublishLimitCode =
+  | 'title_too_long'
+  | 'description_too_long'
+  | 'caption_too_long'
+  | 'too_many_hashtags';
+
+export interface PlatformPublishLimitIssue {
+  code: PlatformPublishLimitCode;
+  field: 'title' | 'description' | 'caption' | 'hashtags';
+  actual: number;
+  limit: number;
+  /** i18n key for the user-facing message; params fill its placeholders. */
+  messageKey: string;
+  params: Record<string, string | number>;
+}
+
+const characterCount = (text: string): number => [...text].length;
+
+const hashtagCount = (text: string): number =>
+  text.match(/#[^\s#]+/gu)?.length ?? 0;
+
+function issue(
+  code: PlatformPublishLimitCode,
+  field: PlatformPublishLimitIssue['field'],
+  actual: number,
+  limit: number,
+  messageKey: string,
+): PlatformPublishLimitIssue {
+  return { code, field, actual, limit, messageKey, params: { actual, limit } };
+}
+
+/**
+ * Live-check the typed publish meta against the selected preset's
+ * limits. Exactly at a limit passes; only exceeding it warns. Unknown /
+ * generic / custom selections return no issues, like the publish pack.
+ */
+export function assessPlatformPublishLimits(
+  selection: unknown,
+  meta?: Partial<PlatformPublishMeta> | null,
+): PlatformPublishLimitIssue[] {
+  const selected = normalizePlatformSelection(selection);
+  const preset = selected === GENERIC_PLATFORM_SELECTION
+    ? null
+    : platformPresetById(selected);
+  if (!preset) return [];
+  const limits = PLATFORM_PUBLISH_LIMITS[preset.id];
+  const filled = normalizePlatformPublishMeta(meta);
+  const issues: PlatformPublishLimitIssue[] = [];
+
+  if (limits.titleMax !== null) {
+    const actual = characterCount(filled.title);
+    if (actual > limits.titleMax) {
+      issues.push(issue(
+        'title_too_long', 'title', actual, limits.titleMax,
+        '发布标题共 {actual} 个字符，超过该平台上限 {limit} 个字符，上传时可能被截断或拒绝。',
+      ));
+    }
+  }
+  if (limits.descriptionMax !== null) {
+    const description = [filled.description, filled.hashtags]
+      .filter((part) => part.length > 0)
+      .join('\n\n');
+    const actual = characterCount(description);
+    if (actual > limits.descriptionMax) {
+      issues.push(issue(
+        'description_too_long', 'description', actual, limits.descriptionMax,
+        '发布描述共 {actual} 个字符，超过该平台上限 {limit} 个字符，上传时可能被截断或拒绝。',
+      ));
+    }
+  }
+  // The caption as copied (platform tag included) is the text a
+  // caption-only platform receives, so it is what gets measured.
+  const caption = buildPublishCaptionText(preset.id, filled);
+  if (limits.captionMax !== null) {
+    const actual = characterCount(caption);
+    if (actual > limits.captionMax) {
+      issues.push(issue(
+        'caption_too_long', 'caption', actual, limits.captionMax,
+        '发布文本共 {actual} 个字符，超过该平台文案上限 {limit} 个字符，上传时可能被截断或拒绝。',
+      ));
+    }
+  }
+  if (limits.hashtagMax !== null) {
+    // Caption platforms: count in the copied caption. YouTube: count
+    // across the title and the description the tags are pasted into.
+    const counted = limits.captionMax !== null
+      ? caption
+      : [filled.title, filled.description, filled.hashtags].join('\n');
+    const actual = hashtagCount(counted);
+    if (actual > limits.hashtagMax) {
+      issues.push(issue(
+        'too_many_hashtags', 'hashtags', actual, limits.hashtagMax,
+        '标签共 {actual} 个，超过该平台上限 {limit} 个，多余标签可能被忽略或导致发布失败。',
+      ));
+    }
+  }
+  return issues;
+}
