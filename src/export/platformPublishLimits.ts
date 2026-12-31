@@ -53,9 +53,16 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   peer norm, not a claimed Kwai limit. No published hashtag-count
  *   cap either (a handful of specific tags is the guidance), so
  *   hashtagMax is null rather than inventing a threshold.
+ * - Pinterest: separate title and description boxes like YouTube —
+ *   title 100 characters, description 800 characters (Pinterest's
+ *   Pin specs; the description is not shown in feeds but feeds
+ *   relevance). Hashtags are allowed in the description but count
+ *   as plain search words, and Pinterest publishes no hashtag-count
+ *   cap, so hashtagMax is null.
  *
- * Field mapping follows how the text is actually pasted: YouTube has
- * separate title and description boxes, so the title field is checked
+ * Field mapping follows how the text is actually pasted: YouTube and
+ * Pinterest have separate title and description boxes, so the title
+ * field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
  * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X,
@@ -89,6 +96,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   'x-video': { titleMax: null, descriptionMax: null, captionMax: 280, hashtagMax: null },
   threads: { titleMax: null, descriptionMax: null, captionMax: 500, hashtagMax: 1 },
   kwai: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
+  pinterest: { titleMax: 100, descriptionMax: 800, captionMax: null, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

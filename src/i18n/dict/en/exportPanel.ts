@@ -282,6 +282,7 @@ export default {
   'X (Twitter)': 'X (Twitter)',
   'Threads': 'Threads',
   'Kwai': 'Kwai',
+  'Pinterest': 'Pinterest',
   'Facebook 信息流': 'Facebook Feed',
   'YouTube 横屏': 'YouTube (16:9)',
   '目标 {width}×{height}（{ratio}）· {fps} fps · {mbps} Mbps': 'Target {width}×{height} ({ratio}) · {fps} fps · {mbps} Mbps',

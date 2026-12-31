@@ -7,8 +7,9 @@ import type { CaptionAnchor, CaptionsData } from './types';
  * Geometry, matching renderStyles.containerStyle: a bottom-anchored caption
  * block sits with its base at 8% of frame height, and a positive
  * offsetYRatio moves it UP (containerStyle negates it into translateY).
- * The platform presets' safeArea.bottom is 12–22% for vertical surfaces
- * (WhatsApp Status's reply bar is the shallowest), so
+ * The platform presets' safeArea.bottom is 12–41% for vertical surfaces
+ * (WhatsApp Status's reply bar is the shallowest; Pinterest's
+ * published 790px bottom safe-zone margin is the deepest), so
  * the default caption base (8%) is inside the covered band. Lifting means
  * raising offsetYRatio until the base clears safeArea.bottom plus a small
  * margin: offsetYRatio = safeBottom + margin − base.

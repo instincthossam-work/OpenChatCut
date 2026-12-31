@@ -68,6 +68,7 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
   'x-video': 'X (Twitter)',
   threads: 'Threads',
   kwai: 'Kwai',
+  pinterest: 'Pinterest',
   'facebook-feed': 'Facebook Feed',
   youtube: 'YouTube',
 };
@@ -79,8 +80,11 @@ const PLATFORM_LABELS: Record<PlatformPresetId, string> = {
 // runs on content topics rather than a platform tag, X, where
 // '#X'/'#Twitter' is not a discovery norm either, and Threads,
 // where a suggested tag would consume the post's single topic-tag
-// slot, and Kwai, where '#Kwai' is not a discovery norm (a handful
-// of specific topic tags is the guidance) — the user's own tags
+// slot, Kwai, where '#Kwai' is not a discovery norm (a handful
+// of specific topic tags is the guidance), and Pinterest, where
+// discovery is search/keyword based and hashtags have been treated
+// as plain search words since 2023 — '#Pinterest' adds nothing a
+// keyword in the title/description does not — the user's own tags
 // still pass through in all cases).
 const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'youtube-shorts': '#Shorts',

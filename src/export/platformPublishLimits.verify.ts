@@ -47,6 +47,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS.threads,
 // published hashtag-count cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS.kwai,
   { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null });
+// Pinterest: separate title (100) and description (800) boxes per
+// Pinterest's Pin specs; no published hashtag-count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.pinterest,
+  { titleMax: 100, descriptionMax: 800, captionMax: null, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -352,6 +356,56 @@ assert.deepEqual(
   assessPlatformPublishLimits('kwai',
     { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
   'Kwai hashtag count is not advised',
+);
+
+// Pinterest: title and description are separate boxes, each checked
+// alone (the hashtag line lands in the description). Exactly at a
+// limit passes; one character over flags. Hashtag count is not
+// advised (no published cap; tags count as plain search words).
+assert.deepEqual(
+  assessPlatformPublishLimits('pinterest', { title: 't'.repeat(100) }), [],
+  'Pinterest title exactly at 100 passes',
+);
+const [pinterestTitleIssue] = assessPlatformPublishLimits('pinterest',
+  { title: 't'.repeat(101) });
+assert.equal(pinterestTitleIssue?.code, 'title_too_long');
+assert.equal(pinterestTitleIssue?.field, 'title');
+assert.equal(pinterestTitleIssue?.actual, 101);
+assert.equal(pinterestTitleIssue?.limit, 100);
+assert.deepEqual(
+  assessPlatformPublishLimits('pinterest', { description: 'd'.repeat(800) }), [],
+  'Pinterest description exactly at 800 passes',
+);
+const [pinterestDescriptionIssue] = assessPlatformPublishLimits('pinterest',
+  { description: 'd'.repeat(801) });
+assert.equal(pinterestDescriptionIssue?.code, 'description_too_long');
+assert.equal(pinterestDescriptionIssue?.field, 'description');
+assert.equal(pinterestDescriptionIssue?.actual, 801);
+assert.equal(pinterestDescriptionIssue?.limit, 800);
+// The appended hashtag line counts toward the description box:
+// 795 + 2 (blank line) + 3 ('#ai') = exactly 800 passes, 796 flags.
+assert.deepEqual(
+  assessPlatformPublishLimits('pinterest',
+    { description: 'd'.repeat(795), hashtags: '#ai' }), [],
+  'Pinterest description + hashtag line at exactly 800 passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('pinterest',
+    { description: 'd'.repeat(796), hashtags: '#ai' })[0]?.code,
+  'description_too_long',
+  'Pinterest description + hashtag line over 800 flags',
+);
+// Title length never leaks into the description check, and a long
+// description never flags the title: the boxes are independent.
+assert.deepEqual(
+  assessPlatformPublishLimits('pinterest',
+    { title: 't'.repeat(100), description: 'd'.repeat(800) }), [],
+  'Pinterest title and description both at their limits pass together',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('pinterest',
+    { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
+  'Pinterest hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

@@ -26,6 +26,7 @@ export type PlatformPresetId =
   | 'x-video'
   | 'threads'
   | 'kwai'
+  | 'pinterest'
   | 'facebook-feed'
   | 'youtube';
 
@@ -148,6 +149,21 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'kwai', label: 'Kwai', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
     safeArea: { bottom: 0.2, right: 0.14 },
+  },
+  {
+    // Pinterest video Pins: Pinterest's own Pin specs recommend
+    // 9:16 / 1080×1920 for full-bleed video (1:2, 2:3, 3:4, 4:5,
+    // 1:1 also accepted) and cap organic video Pins at 4s–5 minutes,
+    // so 300s here is Pinterest's stated maximum, surfaced as an
+    // advisory like every preset. Pinterest publishes no bitrate or
+    // video file-size ceiling; it recompresses, so a lean 10 Mbps
+    // like TikTok/Kwai. Safe area is Pinterest's published text safe
+    // zone for 1080×1920, rounded: bottom 790px of 1920 ≈ 41%,
+    // right 195px of 1080 ≈ 18% — far deeper at the bottom than the
+    // swipe-feed surfaces, so captions lift higher here on purpose.
+    id: 'pinterest', label: 'Pinterest', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 300,
+    safeArea: { bottom: 0.41, right: 0.18 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',
