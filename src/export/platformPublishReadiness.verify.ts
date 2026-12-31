@@ -124,6 +124,48 @@ assert.equal(byCode(longDuration, 'duration')?.status, 'warn', 'duration over ce
 assert.deepEqual(byCode(longDuration, 'duration')?.params, { duration: 200, max: 180 });
 assert.equal(byCode(longDuration, 'shape')?.status, 'ok');
 
+// WhatsApp Status: same eight items, duration ceiling 60 — exactly
+// 60s is ok, 61s warns; an over-1024 caption warns on description.
+const whatsappReady = assessPlatformPublishReadiness({
+  selection: 'whatsapp-status',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  whatsappReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'whatsapp-status gets all eight items in order',
+);
+assert.equal(whatsappReady.readyCount, 8);
+assert.equal(whatsappReady.totalCount, 8);
+assert.equal(whatsappReady.allReady, true);
+assert.deepEqual(byCode(whatsappReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(whatsappReady, 'duration')?.params, { max: 60 });
+const whatsappLong = assessPlatformPublishReadiness({
+  selection: 'whatsapp-status',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 61 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(whatsappLong, 'duration')?.status, 'warn',
+  'whatsapp duration over 60 warns');
+assert.deepEqual(byCode(whatsappLong, 'duration')?.params, { duration: 61, max: 60 });
+assert.equal(whatsappLong.readyCount, 7);
+assert.equal(whatsappLong.allReady, false);
+const whatsappCaption = assessPlatformPublishReadiness({
+  selection: 'whatsapp-status',
+  meta: { ...filledMeta, description: 'd'.repeat(1025) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(whatsappCaption, 'description')?.status, 'warn',
+  'whatsapp caption over 1024 warns on the description item');
+assert.equal(byCode(whatsappCaption, 'hashtags')?.status, 'ok',
+  'whatsapp hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {

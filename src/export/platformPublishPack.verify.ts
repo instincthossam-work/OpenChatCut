@@ -82,10 +82,38 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
+// WhatsApp Status pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no platform hashtag tag added — the
+// user's own tags still pass through, in pack and caption alike.
+const whatsappPack = platformPublishPack(
+  'my-short', 'whatsapp-status', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(whatsappPack.filename, 'my-short-whatsapp-status-publish.txt');
+assert.equal(whatsappPack.videoFilename, 'my-short-whatsapp-status.mp4');
+assert.equal(whatsappPack.coverFilename, 'my-short-whatsapp-status-cover.jpg');
+assert.equal(whatsappPack.subtitlesFilename, 'my-short-whatsapp-status.srt');
+assert.equal(whatsappPack.presetId, 'whatsapp-status');
+assert.ok(whatsappPack.content.includes('المنصة: WhatsApp Status'));
+assert.ok(whatsappPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'whatsapp-status', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'whatsapp pack keeps only the user tags, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('whatsapp-status', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'whatsapp caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('whatsapp-status', { description: 'بس كابشن الحالة' }),
+  'بس كابشن الحالة',
+  'whatsapp caption is the typed text only',
+);
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {
   const { content } = platformPublishPack('my-short', preset.id, 'h264', canvas);

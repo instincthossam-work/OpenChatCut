@@ -73,6 +73,38 @@ assert.deepEqual(
 const youtube = platformPresetById('youtube')!;
 assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, durationSeconds: 3600 }), []);
 
+// WhatsApp Status: the seventh preset, exact delivery specs pinned —
+// 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
+// ceiling, reply-bar-only safe area (bottom 12%, right 4%).
+assert.equal(PLATFORM_PRESETS.length, 7, 'seven platform presets');
+const whatsapp = platformPresetById('whatsapp-status')!;
+assert.deepEqual(
+  [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
+    whatsapp.resolution, whatsapp.fps, whatsapp.bitrateMbps,
+    whatsapp.maxDurationSeconds, whatsapp.safeArea],
+  ['WhatsApp Status', 1080, 1920, '9:16', '1080p', 30, 8, 60,
+    { bottom: 0.12, right: 0.04 }],
+);
+assert.deepEqual(applyPlatformPreset(whatsapp), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 8,
+});
+// Exactly 60s on a matching canvas passes; 61s is advisory-only.
+assert.deepEqual(
+  assessPlatformPreset(whatsapp, { width: 1080, height: 1920, durationSeconds: 60 }), [],
+  'WhatsApp Status at exactly 60s passes',
+);
+const whatsappLong = assessPlatformPreset(
+  whatsapp, { width: 1080, height: 1920, durationSeconds: 61 },
+);
+assert.deepEqual(whatsappLong.map((issue) => issue.code), ['duration_over_recommended']);
+assert.deepEqual(whatsappLong[0]!.params, { duration: 61, max: 60 });
+assert.deepEqual(
+  assessPlatformPreset(whatsapp, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'WhatsApp Status flags a 16:9 canvas',
+);
+
 // Degenerate canvas input never throws and never invents issues.
 assert.deepEqual(assessPlatformPreset(shorts, { width: 0, height: 0 }), []);
 assert.deepEqual(assessPlatformPreset(shorts, { width: Number.NaN, height: 1920 }), []);
