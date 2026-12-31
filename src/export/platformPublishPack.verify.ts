@@ -82,7 +82,7 @@ for (const [id, tag] of [
   assert.ok(platformPublishPack('my-short', id, 'h264', canvas).content.includes(`${tag} [`),
     `${id} suggests ${tag}`);
 }
-for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai', 'pinterest'] as const) {
+for (const id of ['facebook-feed', 'youtube', 'whatsapp-status', 'linkedin', 'snapchat-spotlight', 'x-video', 'threads', 'kwai', 'pinterest', 'telegram'] as const) {
   assert.ok(!platformPublishPack('my-short', id, 'h264', canvas).content.includes('#'),
     `${id} suggests no hashtag`);
 }
@@ -285,6 +285,35 @@ assert.equal(
   buildPublishCaptionText('pinterest', { description: 'بس نص المنشور' }),
   'بس نص المنشور',
   'pinterest caption is the typed text only',
+);
+// Telegram pack: own suffix everywhere (pack/video/cover/SRT),
+// platform named in the sheet, no suggested tag (channel discovery
+// runs on links/search; '#Telegram' is not a discovery norm) —
+// only the user's own tag passes through, in pack and caption alike.
+const telegramPack = platformPublishPack(
+  'my-short', 'telegram', 'h264', canvas, undefined, { hasSubtitles: true },
+);
+assert.equal(telegramPack.filename, 'my-short-telegram-publish.txt');
+assert.equal(telegramPack.videoFilename, 'my-short-telegram.mp4');
+assert.equal(telegramPack.coverFilename, 'my-short-telegram-cover.jpg');
+assert.equal(telegramPack.subtitlesFilename, 'my-short-telegram.srt');
+assert.equal(telegramPack.presetId, 'telegram');
+assert.ok(telegramPack.content.includes('المنصة: Telegram'));
+assert.ok(telegramPack.content.includes('1080×1920 (9:16)'));
+assert.ok(
+  platformPublishPack('my-short', 'telegram', 'h264', canvas,
+    { title: 'عنوان', hashtags: 'ai' }).content.includes('الهاشتاجات:\n#ai\n'),
+  'telegram pack keeps only the user tag, no platform tag prepended',
+);
+assert.equal(
+  buildPublishCaptionText('telegram', { title: 'عنوان', hashtags: 'ai' }),
+  'عنوان\n\n#ai',
+  'telegram caption adds no platform tag',
+);
+assert.equal(
+  buildPublishCaptionText('telegram', { description: 'بس نص المنشور' }),
+  'بس نص المنشور',
+  'telegram caption is the typed text only',
 );
 // No invented marketing claims, prices, or guarantees anywhere in the pack.
 for (const preset of PLATFORM_PRESETS) {

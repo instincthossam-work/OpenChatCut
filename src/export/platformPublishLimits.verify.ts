@@ -51,6 +51,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS.kwai,
 // Pinterest's Pin specs; no published hashtag-count cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS.pinterest,
   { titleMax: 100, descriptionMax: 800, captionMax: null, hashtagMax: null });
+// Telegram: one media caption box, 1024 on a free account (4096
+// Premium); hashtags clickable/searchable, no published count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.telegram,
+  { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -406,6 +410,51 @@ assert.deepEqual(
   assessPlatformPublishLimits('pinterest',
     { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
   'Pinterest hashtag count is not advised',
+);
+
+// Telegram caption: the whole copied caption (title + description +
+// the user's own tags, no platform tag appended) is measured
+// against the free-account 1024 ceiling — exactly 1024 passes, one
+// more flags. Hashtag count is not advised (no published cap).
+assert.deepEqual(
+  assessPlatformPublishLimits('telegram', { description: 'd'.repeat(1024) }), [],
+  'Telegram caption exactly at the 1024 free ceiling passes',
+);
+const [telegramCaptionIssue] = assessPlatformPublishLimits('telegram',
+  { description: 'd'.repeat(1025) });
+assert.equal(telegramCaptionIssue?.code, 'caption_too_long');
+assert.equal(telegramCaptionIssue?.field, 'caption');
+assert.equal(telegramCaptionIssue?.actual, 1025);
+assert.equal(telegramCaptionIssue?.limit, 1024);
+// The appended hashtag line counts toward the caption box:
+// 1019 + 2 (blank line) + 3 ('#ai') = exactly 1024 passes, 1020 flags.
+assert.deepEqual(
+  assessPlatformPublishLimits('telegram',
+    { description: 'd'.repeat(1019), hashtags: '#ai' }), [],
+  'Telegram caption + hashtag line at exactly 1024 passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('telegram',
+    { description: 'd'.repeat(1020), hashtags: '#ai' })[0]?.code,
+  'caption_too_long',
+  'Telegram caption + hashtag line over 1024 flags',
+);
+// Title and description combine into the one box: 200 + 2 + 822.
+assert.deepEqual(
+  assessPlatformPublishLimits('telegram',
+    { title: 't'.repeat(200), description: 'd'.repeat(822) }), [],
+  'Telegram title+description at exactly 1024 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('telegram',
+    { title: 't'.repeat(200), description: 'd'.repeat(823) })[0]?.code,
+  'caption_too_long',
+  'Telegram combined caption over 1024 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('telegram',
+    { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
+  'Telegram hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the
