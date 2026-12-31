@@ -470,6 +470,38 @@ assert.equal(loadPlatformPublishMeta('x-proj', undefined, xFake).title, 'مشت�
 assert.equal(loadPlatformPublishMeta('other-proj', 'x-video', xFake).title, '',
   'x-video variant does not leak into another project');
 
+// Threads (eleventh preset) gets its own variant slot; a v3
+// record written before it existed (no threads key) loads
+// fine and the platform starts from the shared text.
+const threadsStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'threads-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const threadsFake: PlatformPublishMetaStorage = {
+  getItem: (key) => threadsStore.get(key) ?? null,
+  setItem: (key, value) => { threadsStore.set(key, value); },
+  removeItem: (key) => { threadsStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('threads-proj', 'threads', threadsFake).title,
+  'مشترك قديم', 'old v3 record without threads slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'منشور ثريدز', description: 'نص قصير' }, 'threads-proj', 'threads', threadsFake,
+);
+assert.equal(loadPlatformPublishMeta('threads-proj', 'threads', threadsFake).title, 'منشور ثريدز');
+assert.equal(loadPlatformPublishMeta('threads-proj', 'threads', threadsFake).description,
+  'نص قصير');
+assert.equal(loadPlatformPublishMeta('threads-proj', 'tiktok', threadsFake).title, 'تيك قديم',
+  'threads variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('threads-proj', undefined, threadsFake).title, 'مشترك قديم',
+  'threads variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'threads', threadsFake).title, '',
+  'threads variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

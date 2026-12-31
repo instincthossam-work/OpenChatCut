@@ -295,6 +295,64 @@ assert.equal(byCode(xCaption, 'description')?.status, 'warn',
 assert.equal(byCode(xCaption, 'hashtags')?.status, 'ok',
   'x-video hashtags never warn on count');
 
+// Threads: same eight items, duration ceiling 300 — exactly 300s
+// is ok, 301s warns; a caption over the 500 ceiling warns on
+// description, and a second topic tag warns on hashtags (exactly
+// one topic tag per post), so the all-ready meta carries one tag.
+const threadsMeta = { ...filledMeta, hashtags: '#AI' };
+const threadsReady = assessPlatformPublishReadiness({
+  selection: 'threads',
+  meta: threadsMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 300 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  threadsReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'threads gets all eight items in order',
+);
+assert.equal(threadsReady.readyCount, 8);
+assert.equal(threadsReady.totalCount, 8);
+assert.equal(threadsReady.allReady, true);
+assert.deepEqual(byCode(threadsReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(threadsReady, 'duration')?.params, { max: 300 });
+assert.deepEqual(byCode(threadsReady, 'hashtags')?.params, { count: 1 });
+const threadsLong = assessPlatformPublishReadiness({
+  selection: 'threads',
+  meta: threadsMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 301 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(threadsLong, 'duration')?.status, 'warn',
+  'threads duration over 300 warns');
+assert.deepEqual(byCode(threadsLong, 'duration')?.params, { duration: 301, max: 300 });
+assert.equal(threadsLong.readyCount, 7);
+assert.equal(threadsLong.allReady, false);
+const threadsCaption = assessPlatformPublishReadiness({
+  selection: 'threads',
+  meta: { ...threadsMeta, description: 'd'.repeat(501) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(threadsCaption, 'description')?.status, 'warn',
+  'threads caption over 500 warns on the description item');
+assert.equal(byCode(threadsCaption, 'hashtags')?.status, 'ok',
+  'threads single topic tag stays ok');
+const threadsTags = assessPlatformPublishReadiness({
+  selection: 'threads',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(threadsTags, 'hashtags')?.status, 'warn',
+  'threads second topic tag warns on the hashtags item');
+assert.deepEqual(byCode(threadsTags, 'hashtags')?.params, { actual: 2, limit: 1 });
+assert.equal(threadsTags.readyCount, 7);
+assert.equal(threadsTags.allReady, false);
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {
