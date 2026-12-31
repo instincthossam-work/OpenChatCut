@@ -20,6 +20,10 @@ import {
   createPlatformBatchSession,
   type PlatformBatchSession,
 } from '../export/platformBatchSession';
+import {
+  loadPlatformBatchSummary,
+  savePlatformBatchSummary,
+} from '../export/platformBatchSummary';
 import { onOpenSettingsRequest } from '../app/settingsRequest';
 import { subscribeAgentExportJobs } from '../export/agentExportTracking';
 import { resumePersistedServerExports } from '../export/serverExportOperation';
@@ -219,7 +223,13 @@ export function useEditorWorkspaceExportActions(
     input.commands,
     input.docRef,
   );
-  const batchSession = useMemo(() => createPlatformBatchSession(), []);
+  const batchSession = useMemo(
+    () => createPlatformBatchSession({
+      initialQueue: loadPlatformBatchSummary(input.projectId),
+      onQueueChange: (q) => savePlatformBatchSummary(q, input.projectId),
+    }),
+    [input.projectId],
+  );
   const [exportOpen, setExportOpen] = useState(false);
   const onExport = useCallback(() => setExportOpen(true), []);
   useEditorActions({
