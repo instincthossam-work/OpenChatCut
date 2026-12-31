@@ -266,6 +266,7 @@ export default {
   '请至少选择一个平台。': 'Select at least one platform.',
   '批量导出：已完成 {done}/{total} · {percent}%': 'Batch export: {done}/{total} finished · {percent}%',
   '批量导出已完成：成功 {done}，失败 {failed}，取消 {cancelled}。': 'Batch export finished: {done} succeeded, {failed} failed, {cancelled} cancelled.',
+  '重试失败/已取消的平台（{count}）': 'Retry failed/cancelled platforms ({count})',
   '当前保存位置是单个文件，批量导出需要选择文件夹或浏览器下载目录。': 'The current save location is a single file; batch export needs a folder or the browser downloads folder.',
   '已有导出正在进行，请等它完成后再批量导出。': 'An export is already running; wait for it to finish before batch exporting.',
   '批量导出正在进行，请等它完成后再导出。': 'A batch export is already running; wait for it to finish before exporting.',
