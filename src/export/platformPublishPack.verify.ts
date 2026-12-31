@@ -104,7 +104,7 @@ assert.ok(platformPublishPack('my-short', 'tiktok', 'h264',
 // busy or on an empty timeline.
 const tabs = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
 for (const token of [
-  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta)',
+  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles })',
   "new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' })",
   'downloadBlob(',
   "t('下载发布包')",
@@ -197,4 +197,33 @@ assert.ok(
   'copy button sits after the publish-pack download',
 );
 
-console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders, copy caption)`);
+// Subtitles: with hasSubtitles the pack names the platform SRT right
+// after the cover line and exposes subtitlesFilename; without it (or
+// false / hostile options) there is no line, the field is null, and
+// the content is byte-identical to the no-options pack.
+const withSubs = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas, undefined, { hasSubtitles: true });
+assert.equal(withSubs.subtitlesFilename, 'my-short-youtube-shorts.srt');
+assert.ok(withSubs.content.includes('ملف الترجمة: my-short-youtube-shorts.srt'),
+  'subtitles line names the platform SRT');
+assert.ok(
+  withSubs.content.indexOf('ملف الغلاف:') < withSubs.content.indexOf('ملف الترجمة:')
+    && withSubs.content.indexOf('ملف الترجمة:') < withSubs.content.indexOf('الأبعاد المستهدفة:'),
+  'subtitles line sits right after the cover line',
+);
+assert.equal(
+  platformPublishPack('my-short', 'generic', 'h264', canvas, undefined, { hasSubtitles: true }).subtitlesFilename,
+  'my-short.srt',
+  'generic subtitles name has no platform suffix',
+);
+const noSubs = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas);
+assert.equal(noSubs.subtitlesFilename, null, 'no options → subtitlesFilename null');
+assert.ok(!noSubs.content.includes('ملف الترجمة'), 'no options → no subtitles line');
+for (const options of [{ hasSubtitles: false }, {}, undefined,
+  { hasSubtitles: 'yes' } as unknown as { hasSubtitles: boolean }]) {
+  const pack = platformPublishPack('my-short', 'youtube-shorts', 'h264', canvas, undefined, options);
+  assert.equal(pack.subtitlesFilename, null, 'absent/false/hostile hasSubtitles → null');
+  assert.equal(pack.content, noSubs.content,
+    'absent/false/hostile hasSubtitles → content identical to before');
+}
+
+console.log(`platformPublishPack.verify OK (${PLATFORM_PRESETS.length} presets pack name/content, generic canvas, BOM, placeholders, copy caption, subtitles line)`);

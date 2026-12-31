@@ -1,5 +1,6 @@
 import { exportMediaExtension, type ExportMediaCodec } from './exportMediaExtension';
 import { platformCoverPlan } from './platformCover';
+import { platformSubtitlesFilename } from './platformSubtitles';
 import { platformPresetById, type PlatformPresetId } from './platformPresets';
 import {
   GENERIC_PLATFORM_SELECTION,
@@ -21,7 +22,10 @@ import {
  * platformVideoExportBase, so it never stacks suffixes and always sits
  * next to the video/cover it belongs to. Content is an Arabic template:
  * fields the user already filled in (platformPublishMeta) land in the
- * pack as-is, empty fields keep clearly-marked placeholders; the only
+ * pack as-is, empty fields keep clearly-marked placeholders. When the
+ * dialog reports subtitles (options.hasSubtitles), a 'ملف الترجمة:' line
+ * names the platform SRT next to the cover line; without it the pack is
+ * byte-identical to before. The only
  * suggested hashtag is the platform's own factual tag (e.g. #Shorts) —
  * no invented marketing claims, prices, or guarantees.
  */
@@ -31,6 +35,8 @@ export interface PlatformPublishPack {
   content: string;
   videoFilename: string;
   coverFilename: string;
+  /** Platform SRT file name, or null when no subtitles were reported. */
+  subtitlesFilename: string | null;
   presetId: PlatformPresetId | null;
 }
 
@@ -113,6 +119,7 @@ export function platformPublishPack(
   codec: ExportMediaCodec | string,
   canvas: PlatformPublishPackCanvas,
   meta?: Partial<PlatformPublishMeta> | null,
+  options?: { hasSubtitles?: boolean },
 ): PlatformPublishPack {
   const selected = normalizePlatformSelection(selection);
   const preset = selected === GENERIC_PLATFORM_SELECTION
@@ -133,12 +140,16 @@ export function platformPublishPack(
   const hashtagLine = userTags.length === 0
     ? (hashtag ? `${hashtag} [أضف هاشتاجاتك هنا]` : '[أضف هاشتاجاتك هنا]')
     : mergedPublishHashtagLine(hashtag, userTags);
+  const subtitlesFilename = options?.hasSubtitles === true
+    ? platformSubtitlesFilename(base, selection)
+    : null;
   const lines = [
     'حزمة النشر',
     '',
     `المنصة: ${preset ? PLATFORM_LABELS[preset.id] : 'عام (بدون منصة محددة)'}`,
     `ملف الفيديو: ${videoFilename}`,
     `ملف الغلاف: ${cover.filename}`,
+    ...(subtitlesFilename ? [`ملف الترجمة: ${subtitlesFilename}`] : []),
     preset
       ? `الأبعاد المستهدفة: ${preset.width}×${preset.height} (${preset.ratio})`
       : `أبعاد الكانفس: ${cover.width}×${cover.height}`,
@@ -159,6 +170,7 @@ export function platformPublishPack(
     content: `\uFEFF${lines.join('\n')}`,
     videoFilename,
     coverFilename: cover.filename,
+    subtitlesFilename,
     presetId: preset?.id ?? null,
   };
 }

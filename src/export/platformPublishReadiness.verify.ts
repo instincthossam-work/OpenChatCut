@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { assessPlatformPublishReadiness } from './platformPublishReadiness';
+import enExportPanel from '../i18n/dict/en/exportPanel';
+import arExportPanel from '../i18n/dict/ar/exportPanel';
+
+const filledMeta = {
+  title: 'عنوان جاهز',
+  description: 'وصف جاهز للنشر',
+  hashtags: '#AI #فيديو',
+};
+const byCode = (
+  result: ReturnType<typeof assessPlatformPublishReadiness>,
+  code: string,
+) => result.items.find((item) => item.code === code);
+
+// All-ready: matching 9:16 canvas, short duration, filled text.
+const allReady = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.deepEqual(
+  allReady.items.map((item) => item.code),
+  ['timeline', 'shape', 'duration', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+  'preset with a duration ceiling gets all eight items in order, subtitles after cover',
+);
+assert.ok(allReady.items.every((item) => item.status === 'ok'), 'all items ok');
+assert.equal(allReady.readyCount, 8);
+assert.equal(allReady.totalCount, 8);
+assert.equal(allReady.allReady, true);
+assert.deepEqual(byCode(allReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(allReady, 'duration')?.params, { max: 180 });
+assert.deepEqual(byCode(allReady, 'hashtags')?.params, { count: 2 });
+
+// Empty meta: text items missing, the rest still ok; math holds.
+const emptyMeta = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: {},
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+for (const code of ['title', 'description', 'hashtags']) {
+  assert.equal(byCode(emptyMeta, code)?.status, 'missing', `${code} missing on empty meta`);
+}
+assert.equal(emptyMeta.readyCount, 4);
+assert.equal(emptyMeta.totalCount, 8);
+assert.equal(byCode(emptyMeta, 'subtitles')?.status, 'missing',
+  'undefined hasSubtitles counts as missing');
+assert.equal(emptyMeta.allReady, false);
+// Whitespace-only title/description and tag-less hashtags are missing too.
+const blankMeta = assessPlatformPublishReadiness({
+  selection: 'tiktok',
+  meta: { title: '   ', description: ' \n ', hashtags: '   ' },
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+for (const code of ['title', 'description', 'hashtags']) {
+  assert.equal(byCode(blankMeta, code)?.status, 'missing', `${code} missing on blank meta`);
+}
+
+// Over-limit text warns (passing the limit issue through), never missing.
+const longTitle = assessPlatformPublishReadiness({
+  selection: 'youtube',
+  meta: { ...filledMeta, title: 'a'.repeat(101) },
+  canvas: { width: 1920, height: 1080, durationSeconds: 3600 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(longTitle, 'title')?.status, 'warn');
+assert.deepEqual(byCode(longTitle, 'title')?.params, { actual: 101, limit: 100 });
+assert.equal(byCode(longTitle, 'duration'), undefined,
+  'preset without a duration ceiling gets no duration item');
+assert.equal(longTitle.totalCount, 7);
+assert.equal(longTitle.readyCount, 5);
+
+const longCaption = assessPlatformPublishReadiness({
+  selection: 'tiktok',
+  meta: { ...filledMeta, description: 'd'.repeat(2200) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(longCaption, 'description')?.status, 'warn',
+  'caption_too_long warns on the description item');
+
+const manyTags = assessPlatformPublishReadiness({
+  selection: 'instagram-reels',
+  meta: {
+    ...filledMeta,
+    hashtags: Array.from({ length: 30 }, (_, i) => `#t${i}`).join(' '),
+  },
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(manyTags, 'hashtags')?.status, 'warn',
+  'too_many_hashtags warns on the hashtags item');
+assert.deepEqual(byCode(manyTags, 'hashtags')?.params, { actual: 31, limit: 30 });
+
+// Shape: aspect mismatch and below-target canvas both warn via the
+// preset assessment; duration over the ceiling warns separately.
+const wrongShape = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: filledMeta,
+  canvas: { width: 1920, height: 1080, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(wrongShape, 'shape')?.status, 'warn', 'aspect mismatch warns');
+assert.equal(byCode(wrongShape, 'duration')?.status, 'ok');
+const smallCanvas = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: filledMeta,
+  canvas: { width: 540, height: 960, durationSeconds: 60 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(smallCanvas, 'shape')?.status, 'warn', 'canvas below target warns');
+const longDuration = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 200 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(longDuration, 'duration')?.status, 'warn', 'duration over ceiling warns');
+assert.deepEqual(byCode(longDuration, 'duration')?.params, { duration: 200, max: 180 });
+assert.equal(byCode(longDuration, 'shape')?.status, 'ok');
+
+// Generic / custom / unknown: no shape or duration items, but the
+// timeline, text, and cover items still apply and can be all-ready.
+for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {
+  const generic = assessPlatformPublishReadiness({
+    selection,
+    meta: filledMeta,
+    canvas: { width: 1920, height: 1080, durationSeconds: 9999 },
+    hasTimelineItems: true,
+    hasSubtitles: true,
+  });
+  assert.deepEqual(
+    generic.items.map((item) => item.code),
+    ['timeline', 'title', 'description', 'hashtags', 'cover', 'subtitles'],
+    `${String(selection)} selection has no shape/duration items`,
+  );
+  assert.equal(generic.totalCount, 6, `${String(selection)} generic total is six`);
+  assert.equal(generic.allReady, true, `${String(selection)} can be all-ready`);
+}
+// Without subtitles even a generic all-filled checklist is not all-ready:
+// captions absent is a real publish gap (advisory only, never blocks).
+const noSubtitles = assessPlatformPublishReadiness({
+  selection: 'generic',
+  meta: filledMeta,
+  canvas: { width: 1920, height: 1080, durationSeconds: 9999 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(noSubtitles, 'subtitles')?.status, 'missing');
+assert.equal(noSubtitles.readyCount, 5);
+assert.equal(noSubtitles.totalCount, 6);
+assert.equal(noSubtitles.allReady, false, 'allReady requires subtitles');
+
+// Empty timeline: timeline and cover missing, text/shape unaffected.
+const emptyTimeline = assessPlatformPublishReadiness({
+  selection: 'youtube-shorts',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: false,
+});
+assert.equal(byCode(emptyTimeline, 'timeline')?.status, 'missing');
+assert.equal(byCode(emptyTimeline, 'cover')?.status, 'missing');
+assert.equal(emptyTimeline.readyCount, 5);
+assert.equal(emptyTimeline.totalCount, 8);
+assert.equal(emptyTimeline.allReady, false);
+
+// Hostile inputs degrade instead of throwing.
+for (const hostile of [
+  null,
+  undefined,
+  {},
+  { selection: 42, meta: null, canvas: null, hasTimelineItems: 'yes', hasSubtitles: 'yes' },
+  {
+    selection: 'youtube-shorts',
+    meta: { title: 42, description: null, hashtags: ['#x'] },
+    canvas: { width: Number.NaN, height: Number.NaN, durationSeconds: Number.NaN },
+    hasTimelineItems: undefined,
+  },
+]) {
+  const result = assessPlatformPublishReadiness(
+    hostile as unknown as Parameters<typeof assessPlatformPublishReadiness>[0],
+  );
+  assert.ok(result.totalCount >= 6, 'hostile input still yields a checklist');
+  assert.equal(byCode(result, 'subtitles')?.status, 'missing',
+    'hostile input reports subtitles missing');
+  assert.equal(
+    result.readyCount,
+    result.items.filter((item) => item.status === 'ok').length,
+    'readyCount math holds for hostile input',
+  );
+  assert.equal(result.allReady, result.readyCount === result.totalCount);
+}
+
+// Every message key this module (or the issues it passes through) can
+// produce, plus the dialog's summary keys, exists in EN and AR.
+const summaryKeys = [
+  '发布就绪清单（{ready}/{total}）',
+  '全部就绪，可以导出了。',
+  '还有项目未就绪（仅提醒，不阻止导出）。',
+];
+const producedKeys = new Set<string>(summaryKeys);
+for (const result of [
+  allReady, emptyMeta, blankMeta, longTitle, longCaption, manyTags,
+  wrongShape, smallCanvas, longDuration, emptyTimeline,
+]) {
+  for (const item of result.items) producedKeys.add(item.messageKey);
+}
+for (const key of producedKeys) {
+  assert.ok(key in enExportPanel, `EN exportPanel has readiness key: ${key}`);
+  assert.ok(key in arExportPanel, `AR exportPanel has readiness key: ${key}`);
+}
+
+// Wiring guard: the export dialog derives readiness each render from
+// the live preset/meta/canvas/timeline and renders the summary plus a
+// compact marked list below the publish-pack footnote, without
+// disabling anything (advisory only).
+const tabs = readFileSync(new URL('./ExportDialogTabs.tsx', import.meta.url), 'utf8');
+for (const token of [
+  "import { assessPlatformPublishReadiness } from './platformPublishReadiness';",
+  'const publishReadiness = assessPlatformPublishReadiness({',
+  'selection: presetId,',
+  'meta: publishMeta,',
+  'hasTimelineItems: state.items.length > 0,',
+  'hasSubtitles,\n  });',
+  "t('发布就绪清单（{ready}/{total}）'",
+  'ready: publishReadiness.readyCount, total: publishReadiness.totalCount,',
+  'publishReadiness.allReady',
+  '{publishReadiness.items.map((item) => (',
+  "{item.status === 'ok' ? '✓ ' : '! '}",
+  '{t(item.messageKey, item.params)}',
+]) {
+  assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
+}
+assert.ok(
+  tabs.indexOf("t('发布包是文本文件") < tabs.indexOf("t('发布就绪清单（{ready}/{total}）'")
+    && tabs.indexOf("t('发布就绪清单（{ready}/{total}）'") < tabs.indexOf("t('画质策略')"),
+  'readiness checklist renders below the publish-pack footnote',
+);
+assert.ok(!tabs.includes('!publishReadiness.allReady'),
+  'readiness never disables export/copy/download (advisory only)');
+
+console.log('platformPublishReadiness.verify OK (all-ready incl. subtitles, missing text/subtitles, over-limit/shape/duration warns, generic without shape/duration, empty timeline, hostile inputs, EN/AR keys, dialog wiring)');
