@@ -57,6 +57,30 @@ assert.equal(
   'my-short-facebook-feed',
 );
 
+// WhatsApp Status suffixes, strips, and replaces like every preset.
+assert.equal(
+  platformVideoExportBase('my-short', 'whatsapp-status'), 'my-short-whatsapp-status',
+);
+assert.equal(
+  platformVideoExportBase('my-short-whatsapp-status', 'whatsapp-status'),
+  'my-short-whatsapp-status',
+  're-exporting for WhatsApp Status never stacks',
+);
+assert.equal(
+  platformVideoExportBase('my-short-whatsapp-status', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the whatsapp-status suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'whatsapp-status'),
+  'my-short-whatsapp-status',
+  'switching to WhatsApp Status replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-whatsapp-status-whatsapp-status', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked whatsapp-status name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

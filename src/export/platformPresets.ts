@@ -20,6 +20,7 @@ export type PlatformPresetId =
   | 'instagram-reels'
   | 'tiktok'
   | 'facebook-reels'
+  | 'whatsapp-status'
   | 'facebook-feed'
   | 'youtube';
 
@@ -61,6 +62,15 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'facebook-reels', label: 'Facebook Reels', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: 180,
     safeArea: { bottom: 0.2, right: 0.12 },
+  },
+  {
+    // WhatsApp recompresses Status uploads hard, so a leaner 8 Mbps keeps
+    // the file small without feeding the recompression more than it keeps;
+    // the safe area is just the reply bar at the bottom (no right button
+    // rail). Both are recommendations, like every preset here.
+    id: 'whatsapp-status', label: 'WhatsApp Status', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 8, maxDurationSeconds: 60,
+    safeArea: { bottom: 0.12, right: 0.04 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

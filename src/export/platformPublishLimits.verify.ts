@@ -23,6 +23,10 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS['facebook-reels'],
   { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null });
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS['facebook-feed'],
   { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null });
+// WhatsApp Status: one caption, conservative 1024 advisory, no hashtag
+// system so no hashtag-count advisory.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS['whatsapp-status'],
+  { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -123,6 +127,38 @@ const [youtubeTagIssue] = assessPlatformPublishLimits('youtube', { hashtags: tag
 assert.equal(youtubeTagIssue?.code, 'too_many_hashtags');
 assert.equal(youtubeTagIssue?.actual, 61);
 assert.equal(youtubeTagIssue?.limit, 60);
+
+// WhatsApp Status caption: the whole copied caption (title +
+// description + the user's own tags, no platform tag appended) is
+// measured — exactly 1024 passes, one more character flags. No
+// separate title/description warning, and no hashtag-count warning
+// however many tags are typed (there is no hashtag system to break).
+assert.deepEqual(
+  assessPlatformPublishLimits('whatsapp-status', { description: 'd'.repeat(1024) }), [],
+  'WhatsApp caption exactly at the 1024 advisory passes',
+);
+const [waCaptionIssue] = assessPlatformPublishLimits('whatsapp-status',
+  { description: 'd'.repeat(1025) });
+assert.equal(waCaptionIssue?.code, 'caption_too_long');
+assert.equal(waCaptionIssue?.field, 'caption');
+assert.equal(waCaptionIssue?.actual, 1025);
+assert.equal(waCaptionIssue?.limit, 1024);
+// Title and description combine into the one caption: 200 + 2 + 823.
+assert.deepEqual(
+  assessPlatformPublishLimits('whatsapp-status',
+    { title: 't'.repeat(200), description: 'd'.repeat(822) }), [],
+  'WhatsApp title+description at exactly 1024 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('whatsapp-status',
+    { title: 't'.repeat(200), description: 'd'.repeat(823) })[0]?.code,
+  'caption_too_long',
+  'WhatsApp combined caption over 1024 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('whatsapp-status', { hashtags: tags(50) }), [],
+  'WhatsApp hashtag count is not advised',
+);
 
 // Wiring guard: the export dialog assesses the live meta against the
 // selected preset and renders each issue through t() near the fields,

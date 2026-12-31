@@ -342,6 +342,38 @@ savePlatformPublishMeta({ title: 'مشروع تاني' }, 'other-proj', 'tiktok'
 assert.equal(loadPlatformPublishMeta('proj', 'youtube', platFake).title, 'يوتيوب',
   'other project save preserves this project');
 
+// WhatsApp Status (seventh preset) gets its own variant slot; a v3
+// record written before it existed (no whatsapp-status key) loads
+// fine and the platform starts from the shared text.
+const waStore = new Map<string, string>([
+  [PLATFORM_PUBLISH_META_V3_KEY, JSON.stringify({
+    'wa-proj': {
+      shared: { title: 'مشترك قديم', description: 'وصف مشترك', hashtags: '#ai', pinnedComment: '' },
+      platforms: { tiktok: { title: 'تيك قديم', description: '', hashtags: '', pinnedComment: '' } },
+      updatedAt: 3,
+    },
+  })],
+]);
+const waFake: PlatformPublishMetaStorage = {
+  getItem: (key) => waStore.get(key) ?? null,
+  setItem: (key, value) => { waStore.set(key, value); },
+  removeItem: (key) => { waStore.delete(key); },
+};
+assert.equal(loadPlatformPublishMeta('wa-proj', 'whatsapp-status', waFake).title,
+  'مشترك قديم', 'old v3 record without whatsapp slot starts from shared');
+savePlatformPublishMeta(
+  { title: 'حالة واتساب', description: 'كابشن الحالة' }, 'wa-proj', 'whatsapp-status', waFake,
+);
+assert.equal(loadPlatformPublishMeta('wa-proj', 'whatsapp-status', waFake).title, 'حالة واتساب');
+assert.equal(loadPlatformPublishMeta('wa-proj', 'whatsapp-status', waFake).description,
+  'كابشن الحالة');
+assert.equal(loadPlatformPublishMeta('wa-proj', 'tiktok', waFake).title, 'تيك قديم',
+  'whatsapp variant save left the tiktok variant untouched');
+assert.equal(loadPlatformPublishMeta('wa-proj', undefined, waFake).title, 'مشترك قديم',
+  'whatsapp variant save left shared untouched');
+assert.equal(loadPlatformPublishMeta('other-proj', 'whatsapp-status', waFake).title, '',
+  'whatsapp variant does not leak into another project');
+
 // Migration: v2 with 3 projects, first save is a platform variant of
 // project A — ALL v2 entries land in v3 as shared slots, v2 is
 // removed, and B/C text is intact. A's variant does not clobber A's

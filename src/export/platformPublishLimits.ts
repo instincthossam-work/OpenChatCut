@@ -29,13 +29,17 @@ import { buildPublishCaptionText } from './platformPublishPack';
  * - Facebook Reels / Feed: the post-text ceiling is so large (tens of
  *   thousands of characters) that a practical advisory would be noise,
  *   so every limit is null = no advisory.
+ * - WhatsApp Status: one caption box, no hashtag system. The caption
+ *   ceiling is not officially documented (commonly reported around
+ *   700–1024 characters), so 1024 is a conservative advisory ceiling,
+ *   and there is no hashtag-count advisory — typed tags are just text.
  *
  * Field mapping follows how the text is actually pasted: YouTube has
  * separate title and description boxes, so the title field is checked
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
- * Facebook) get one caption box, so the exact copied caption —
- * title + description + hashtags, platform tag included, as
+ * Facebook, WhatsApp Status) get one caption box, so the exact copied
+ * caption — title + description + hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
  * hashtags are counted in that text (inline tags in the title or
  * description count too, as they do on the platform). Character counts
@@ -57,6 +61,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   'instagram-reels': { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: 30 },
   tiktok: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   'facebook-reels': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
+  'whatsapp-status': { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

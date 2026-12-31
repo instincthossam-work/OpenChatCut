@@ -61,6 +61,14 @@ for (const raw of [undefined, null, '', 42, {}, ['tiktok']]) {
   assert.equal(normalizePlatformSelection(raw), 'generic', `normalize ${String(raw)} -> generic`);
 }
 assert.equal(normalizePlatformSelection('youtube'), 'youtube');
+// The seventh preset persists like the rest (the round-trip loop above
+// covers it too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('whatsapp-status'), 'whatsapp-status');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'whatsapp-status' });
+  assert.equal(loadPlatformSelection(storage), 'whatsapp-status',
+    'stored whatsapp-status loads as itself, not generic');
+}
 
 // Saving an unknown selection stores generic, not the unknown value.
 {
