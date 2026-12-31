@@ -16,6 +16,10 @@ import {
   createExportJobStore,
   type ExportJobStore,
 } from '../export/backgroundExportStore';
+import {
+  createPlatformBatchSession,
+  type PlatformBatchSession,
+} from '../export/platformBatchSession';
 import { onOpenSettingsRequest } from '../app/settingsRequest';
 import { subscribeAgentExportJobs } from '../export/agentExportTracking';
 import { resumePersistedServerExports } from '../export/serverExportOperation';
@@ -135,6 +139,8 @@ export function useEditorWorkspacePanels({
 
 export interface EditorWorkspaceExportActions {
   exportJobs: ExportJobStore;
+  /** Batch queue session; outlives the export dialog like exportJobs. */
+  batchSession: PlatformBatchSession;
   activeExportJobs: number;
   exportOpen: boolean;
   setExportOpen: Dispatch<SetStateAction<boolean>>;
@@ -213,6 +219,7 @@ export function useEditorWorkspaceExportActions(
     input.commands,
     input.docRef,
   );
+  const batchSession = useMemo(() => createPlatformBatchSession(), []);
   const [exportOpen, setExportOpen] = useState(false);
   const onExport = useCallback(() => setExportOpen(true), []);
   useEditorActions({
@@ -241,5 +248,5 @@ export function useEditorWorkspaceExportActions(
     const replacement = relinkedAsset(current, next);
     if (replacement.kind !== 'audio') refreshVisualAnalysis(replacement);
   }, [input.commands, input.docRef]);
-  return { exportJobs, activeExportJobs, exportOpen, setExportOpen, onExport, relinkMediaAsset };
+  return { exportJobs, batchSession, activeExportJobs, exportOpen, setExportOpen, onExport, relinkMediaAsset };
 }
