@@ -64,6 +64,12 @@ import { buildPublishCaptionText } from './platformPublishPack';
  *   defaults, researched 2026-12-31), so 1024 is the safe advisory.
  *   Hashtags are clickable/searchable in Telegram with no published
  *   hashtag-count cap, so hashtagMax is null.
+ * - Likee: one description box. Likee publishes no caption ceiling
+ *   (researched 2026-12-31; a third-party counter repeats the
+ *   Instagram-style 2200/30 figures unverified), so 2200 is a
+ *   conservative advisory mirroring the documented TikTok/Instagram
+ *   short-form caption box, like Kwai — not a claimed Likee limit.
+ *   No published hashtag-count cap either, so hashtagMax is null.
  *
  * Field mapping follows how the text is actually pasted: YouTube and
  * Pinterest have separate title and description boxes, so the title
@@ -71,7 +77,7 @@ import { buildPublishCaptionText } from './platformPublishPack';
  * alone and the description is checked with the hashtag line appended
  * (where the tags land). Caption-only platforms (Instagram, TikTok,
  * Facebook, WhatsApp Status, LinkedIn, Snapchat Spotlight, X,
- * Threads, Kwai, Telegram) get one caption box, so the exact copied
+ * Threads, Kwai, Telegram, Likee) get one caption box, so the exact copied
  * caption — title + description +
  * hashtags, platform tag included, as
  * buildPublishCaptionText produces it — is checked as a whole, and its
@@ -103,6 +109,7 @@ export const PLATFORM_PUBLISH_LIMITS: Record<PlatformPresetId, PlatformPublishLi
   kwai: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   pinterest: { titleMax: 100, descriptionMax: 800, captionMax: null, hashtagMax: null },
   telegram: { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null },
+  likee: { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null },
   'facebook-feed': { titleMax: null, descriptionMax: null, captionMax: null, hashtagMax: null },
   youtube: { titleMax: 100, descriptionMax: 5000, captionMax: null, hashtagMax: 60 },
 };

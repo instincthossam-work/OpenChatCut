@@ -28,6 +28,7 @@ export type PlatformPresetId =
   | 'kwai'
   | 'pinterest'
   | 'telegram'
+  | 'likee'
   | 'facebook-feed'
   | 'youtube';
 
@@ -183,6 +184,22 @@ export const PLATFORM_PRESETS: readonly PlatformPreset[] = [
     id: 'telegram', label: 'Telegram', width: 1080, height: 1920, ratio: '9:16',
     resolution: '1080p', fps: 30, bitrateMbps: 12, maxDurationSeconds: null,
     safeArea: { bottom: 0.08, right: 0.04 },
+  },
+  {
+    // Likee (BIGO's short-video app, active in Egypt/MENA) is a
+    // full-screen vertical swipe feed, so 9:16 1080×1920 like
+    // TikTok/Kwai. Likee publishes no official upload specs (no
+    // help-centre duration/resolution/caption limits found,
+    // researched 2026-12-31): third-party spec summaries report a
+    // 60s typical maximum (older guides say 40s in-app clips), so
+    // 60s is a conservative advisory, not a claimed hard upload
+    // limit. Likee recompresses, so a lean 10 Mbps like TikTok.
+    // Safe area: Likee publishes no safe zone, so this mirrors
+    // TikTok's immersive surface — caption/author overlay at the
+    // bottom, right action rail (like/comment/share/gifts).
+    id: 'likee', label: 'Likee', width: 1080, height: 1920, ratio: '9:16',
+    resolution: '1080p', fps: 30, bitrateMbps: 10, maxDurationSeconds: 60,
+    safeArea: { bottom: 0.2, right: 0.14 },
   },
   {
     id: 'facebook-feed', label: 'Facebook 信息流', width: 1080, height: 1350, ratio: '4:5',

@@ -55,6 +55,11 @@ assert.deepEqual(PLATFORM_PUBLISH_LIMITS.pinterest,
 // Premium); hashtags clickable/searchable, no published count cap.
 assert.deepEqual(PLATFORM_PUBLISH_LIMITS.telegram,
   { titleMax: null, descriptionMax: null, captionMax: 1024, hashtagMax: null });
+// Likee: one description box; no published caption ceiling, so the
+// 2200 advisory mirrors the TikTok/Instagram caption box (like
+// Kwai); no published hashtag-count cap.
+assert.deepEqual(PLATFORM_PUBLISH_LIMITS.likee,
+  { titleMax: null, descriptionMax: null, captionMax: 2200, hashtagMax: null });
 
 // Generic / custom / unknown selections never warn, however long the text.
 const longMeta = {
@@ -455,6 +460,45 @@ assert.deepEqual(
   assessPlatformPublishLimits('telegram',
     { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
   'Telegram hashtag count is not advised',
+);
+
+assert.deepEqual(
+  assessPlatformPublishLimits('likee', { description: 'd'.repeat(2200) }), [],
+  'Likee caption at exactly 2200 passes',
+);
+const [likeeCaptionIssue] = assessPlatformPublishLimits('likee',
+  { description: 'd'.repeat(2201) });
+assert.equal(likeeCaptionIssue?.code, 'caption_too_long');
+assert.equal(likeeCaptionIssue?.field, 'caption');
+assert.equal(likeeCaptionIssue?.actual, 2201);
+assert.equal(likeeCaptionIssue?.limit, 2200);
+assert.deepEqual(
+  assessPlatformPublishLimits('likee',
+    { description: 'd'.repeat(2195), hashtags: '#ai' }), [],
+  'Likee caption + hashtag line at exactly 2200 passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('likee',
+    { description: 'd'.repeat(2196), hashtags: '#ai' })[0]?.code,
+  'caption_too_long',
+  'Likee caption + hashtag line over 2200 flags',
+);
+// Title and description combine into the one box: 200 + 2 + 1998.
+assert.deepEqual(
+  assessPlatformPublishLimits('likee',
+    { title: 't'.repeat(200), description: 'd'.repeat(1998) }), [],
+  'Likee title+description at exactly 2200 combined passes',
+);
+assert.equal(
+  assessPlatformPublishLimits('likee',
+    { title: 't'.repeat(200), description: 'd'.repeat(1999) })[0]?.code,
+  'caption_too_long',
+  'Likee combined caption over 2200 flags',
+);
+assert.deepEqual(
+  assessPlatformPublishLimits('likee',
+    { hashtags: Array.from({ length: 40 }, (_, i) => `#tag${i}`).join(' ') }), [],
+  'Likee hashtag count is not advised',
 );
 
 // Wiring guard: the export dialog assesses the live meta against the

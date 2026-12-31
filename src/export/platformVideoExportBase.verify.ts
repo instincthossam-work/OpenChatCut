@@ -251,6 +251,29 @@ assert.equal(
   'an already-stacked telegram name heals',
 );
 
+assert.equal(
+  platformVideoExportBase('my-short', 'likee'), 'my-short-likee',
+);
+assert.equal(
+  platformVideoExportBase('my-short-likee', 'likee'),
+  'my-short-likee',
+  're-exporting for Likee does not stack the suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-likee', 'tiktok'), 'my-short-tiktok',
+  'switching away strips the likee suffix whole',
+);
+assert.equal(
+  platformVideoExportBase('my-short-tiktok', 'likee'),
+  'my-short-likee',
+  'switching to Likee replaces the old suffix',
+);
+assert.equal(
+  platformVideoExportBase('my-short-likee-likee', 'youtube'),
+  'my-short-youtube',
+  'an already-stacked likee name heals',
+);
+
 // Only known preset ids strip: arbitrary suffixes are part of the project
 // name and survive, and matching is exact/case-sensitive (preset ids are
 // lowercase, so a capitalised look-alike is a name, not our suffix).

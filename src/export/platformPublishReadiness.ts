@@ -32,7 +32,8 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
  * timeline, text, and cover items. The description item counts the
  * description field as the caption body on caption-only platforms
  * (Instagram / TikTok / Facebook / WhatsApp Status / LinkedIn /
- * Snapchat Spotlight / X / Threads / Kwai / Telegram), where that
+ * Snapchat Spotlight / X / Threads / Kwai / Telegram / Likee),
+ * where that
  * is how the copied caption is composed (Pinterest, like YouTube,
  * has separate title and description boxes, so it is not in that
  * list); the over-limit warning

@@ -489,6 +489,43 @@ assert.equal(byCode(telegramCaption, 'description')?.status, 'warn',
 assert.equal(byCode(telegramCaption, 'hashtags')?.status, 'ok',
   'telegram hashtags never warn on count');
 
+// Likee: 60s advisory ceiling; all-ready 8/8 at exactly 60s, 61s
+// warns on duration, caption over the 2200 advisory warns on
+// description, hashtag count never warns (no published cap).
+const likeeReady = assessPlatformPublishReadiness({
+  selection: 'likee',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 60 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(likeeReady.readyCount, 8);
+assert.equal(likeeReady.totalCount, 8);
+assert.equal(likeeReady.allReady, true);
+assert.deepEqual(byCode(likeeReady, 'duration')?.params, { max: 60 });
+assert.deepEqual(byCode(likeeReady, 'shape')?.params, { ratio: '9:16' });
+assert.deepEqual(byCode(likeeReady, 'hashtags')?.params, { count: 2 });
+const likeeLong = assessPlatformPublishReadiness({
+  selection: 'likee',
+  meta: filledMeta,
+  canvas: { width: 1080, height: 1920, durationSeconds: 61 },
+  hasTimelineItems: true,
+  hasSubtitles: true,
+});
+assert.equal(byCode(likeeLong, 'duration')?.status, 'warn',
+  'likee at 61s warns on duration');
+assert.equal(likeeLong.readyCount, 7);
+const likeeCaption = assessPlatformPublishReadiness({
+  selection: 'likee',
+  meta: { ...filledMeta, description: 'd'.repeat(2201) },
+  canvas: { width: 1080, height: 1920, durationSeconds: 30 },
+  hasTimelineItems: true,
+});
+assert.equal(byCode(likeeCaption, 'description')?.status, 'warn',
+  'likee caption over 2200 warns on the description item');
+assert.equal(byCode(likeeCaption, 'hashtags')?.status, 'ok',
+  'likee hashtags never warn on count');
+
 // Generic / custom / unknown: no shape or duration items, but the
 // timeline, text, and cover items still apply and can be all-ready.
 for (const selection of ['generic', 'custom', 'not-a-platform', '', undefined, null, 42]) {

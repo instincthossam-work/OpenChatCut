@@ -132,6 +132,15 @@ assert.equal(normalizePlatformSelection('telegram'), 'telegram');
     'stored telegram loads as itself, not generic');
 }
 
+// The fifteenth preset persists like the rest (round-trip loop covers it
+// too; pinned here so a dropped id fails by name).
+assert.equal(normalizePlatformSelection('likee'), 'likee');
+{
+  const storage = memoryStorage({ [PLATFORM_SELECTION_KEY]: 'likee' });
+  assert.equal(loadPlatformSelection(storage), 'likee',
+    'stored likee loads as itself, not generic');
+}
+
 // Saving an unknown selection stores generic, not the unknown value.
 {
   const storage = memoryStorage();

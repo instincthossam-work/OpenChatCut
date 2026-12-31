@@ -76,7 +76,7 @@ assert.deepEqual(assessPlatformPreset(youtube, { width: 1920, height: 1080, dura
 // WhatsApp Status: the seventh preset, exact delivery specs pinned —
 // 1080×1920 9:16, lean 8 Mbps (WhatsApp recompresses), 60s advisory
 // ceiling, reply-bar-only safe area (bottom 12%, right 4%).
-assert.equal(PLATFORM_PRESETS.length, 14, 'fourteen platform presets');
+assert.equal(PLATFORM_PRESETS.length, 15, 'fifteen platform presets');
 const whatsapp = platformPresetById('whatsapp-status')!;
 assert.deepEqual(
   [whatsapp.label, whatsapp.width, whatsapp.height, whatsapp.ratio,
@@ -328,6 +328,34 @@ assert.deepEqual(
     .map((issue) => issue.code),
   ['aspect_mismatch'],
   'Telegram flags a 16:9 canvas',
+);
+
+const likee = platformPresetById('likee')!;
+assert.deepEqual(
+  [likee.label, likee.width, likee.height, likee.ratio,
+    likee.resolution, likee.fps, likee.bitrateMbps,
+    likee.maxDurationSeconds, likee.safeArea],
+  ['Likee', 1080, 1920, '9:16', '1080p', 30, 10, 60,
+    { bottom: 0.2, right: 0.14 }],
+);
+assert.deepEqual(applyPlatformPreset(likee), {
+  codec: 'h264', resolution: '1080p', fps: 30, bitrateMode: 'custom', customBitrateMbps: 10,
+});
+assert.deepEqual(
+  assessPlatformPreset(likee, { width: 1080, height: 1920, durationSeconds: 60 }), [],
+  'Likee at exactly 60s is ok',
+);
+assert.deepEqual(
+  assessPlatformPreset(likee, { width: 1080, height: 1920, durationSeconds: 61 })
+    .map((issue) => [issue.code, issue.params]),
+  [['duration_over_recommended', { duration: 61, max: 60 }]],
+  'Likee at 61s flags the advisory ceiling',
+);
+assert.deepEqual(
+  assessPlatformPreset(likee, { width: 1920, height: 1080, durationSeconds: 30 })
+    .map((issue) => issue.code),
+  ['aspect_mismatch'],
+  'Likee flags a 16:9 canvas',
 );
 
 // Degenerate canvas input never throws and never invents issues.
