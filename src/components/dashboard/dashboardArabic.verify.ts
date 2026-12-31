@@ -37,7 +37,7 @@ assert.match(source, /query: isolateAuto\(model\.query\.trim\(\)\)/, 'the empty-
 
 // A project name is user text: the delete notice and the open tooltip keep its own
 // direction instead of letting the Arabic sentence decide for it.
-assert.match(source, /t\('已永久删除「\{name\}」', \{ name: isolateAuto\(project\.name\) \}\)/, 'the delete notice lets the project name follow its text');
-assert.match(source, /title=\{t\('打开 \{name\}', \{ name: isolateAuto\(project\.name\) \}\)\}/, 'the open tooltip lets the project name follow its text');
+assert.match(source, /t\('已永久删除「\{name\}」', \{ name: isolateAuto\(displayProjectName\(project\.name, t\)\) \}\)/, 'the delete notice lets the project name follow its text');
+assert.match(source, /title=\{t\('打开 \{name\}', \{ name: isolateAuto\(displayProjectName\(project\.name, t\)\) \}\)\}/, 'the open tooltip lets the project name follow its text');
 
 console.log('dashboardArabic.verify: relative time is counted, the search field and query follow their text');
