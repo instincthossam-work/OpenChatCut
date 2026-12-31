@@ -154,8 +154,6 @@ export default {
   '确定': 'OK',
   '取消': 'Cancel',
   '保存当前版本': 'Save Current Version',
-  '自动保存': 'Autosave',
-  '未命名版本': 'Unnamed version',
   '未命名风格': 'Unnamed style',
   '未命名风格 ({n})': 'Unnamed style ({n})',
   '[Copy] {name}': '[Copy] {name}',

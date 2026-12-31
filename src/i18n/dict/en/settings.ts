@@ -714,7 +714,6 @@ export default {
   '约 351MB': '≈351MB',
   '约 1.2GB': '≈1.2GB',
   '约 1.5GB': '≈1.5GB',
-  '中文 / English / Italiano / Русский / Português / العربية': 'Chinese / English / Italiano / Русский / Português / العربية',
 
   // ── Settings/accounts error display (settingsError.ts; key = server/client error template) ──
   '设置操作失败，请重试': 'Settings operation failed, please retry',
