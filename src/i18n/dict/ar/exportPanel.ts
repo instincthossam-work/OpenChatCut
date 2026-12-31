@@ -273,7 +273,7 @@ export default {
   'Facebook Reels': 'Facebook Reels',
   'Facebook 信息流': 'Facebook Feed',
   'YouTube 横屏': 'YouTube (16:9)',
-  '目标 {width}×{height}（{ratio}）· {fps} fps · {mbps} Mbps': 'الهدف {width}×{height} ({ratio}) · {fps} fps · {mbps} Mbps',
+  '目标 {width}×{height}（{ratio}）· {fps} fps · {mbps} Mbps': 'الهدف {width}×{height} ({ratio}) · ⁦{fps} fps⁩ · ⁦{mbps} Mbps⁩',
   '字幕安全区：避开底部 {bottom}% 与右侧 {right}% 的平台按钮区。': 'منطقة أمان الترجمة: أبعد الترجمة عن أسفل {bottom}% ويمين {right}% حيث أزرار المنصة.',
   '当前画布为 {canvas}，与该平台的 {ratio} 不一致；导出会保持画布比例，请先把时间线比例改成 {ratio}。': 'الكانفس الحالي {canvas} ولا يطابق {ratio} لهذه المنصة؛ التصدير يحافظ على نسبة الكانفس، فغيّر نسبة الخط الزمني إلى {ratio} أولًا.',
   '画布小于 {width}×{height}，导出会放大到该尺寸，清晰度不会因此提升。': 'الكانفس أصغر من {width}×{height}؛ سيكبّر التصدير إلى هذا المقاس دون زيادة في الحدة.',
