@@ -251,7 +251,7 @@ function IndexStatus(props: ReadyViewProps) {
   </div>;
 }
 
-function SearchResults({ state, names, t }: ViewProps & { names: Map<string, string> }) {
+function SearchResults({ state, names }: ViewProps & { names: Map<string, string> }) {
   if (state.matches.length === 0) return null;
   return <div className="cc-semantic-results">
     <strong>{tCount('语义结果 {n} 个', state.matches.length)}</strong>

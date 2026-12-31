@@ -6,7 +6,7 @@ import { usePersistedState } from '../hooks/usePersistedState';
 import { useFocusReturn } from '../hooks/useFocusReturn';
 import { useMediaPoolRelink } from './useMediaPoolRelink';
 import { folderPath } from './mediaPoolFormat';
-import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { isolateAuto } from '../i18n/bidi';
 import { MediaPoolToolbar, type MediaToolbarMenu } from './MediaPoolToolbar';
 import type { SemanticMatch } from './semantic-search/types';
 import { filterMediaAssets, type MediaSortKey, type MediaTypeFilter } from './mediaPoolFilter';

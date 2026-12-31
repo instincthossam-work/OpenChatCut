@@ -1,6 +1,6 @@
 import type { ProjectDoc, Timeline } from '../editor/types';
 import { tCount } from '../i18n/count';
-import { getLocale, t } from '../i18n/locale';
+import { getLocale } from '../i18n/locale';
 import { listSeparator } from '../i18n/listJoin';
 import { createExportFailure, ExportFailureError } from './exportFailure';
 import { collectExportMediaPlan, immutableExportSnapshot } from './exportMediaPlan';

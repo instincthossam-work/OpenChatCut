@@ -1,4 +1,4 @@
-import { localeTag, getLocale } from '../i18n/locale';
+import { getLocale } from '../i18n/locale';
 import type { MediaAsset } from '../editor/types';
 import { collationLocale, matchesSearch } from '../i18n/searchText';
 import type { SemanticMatch } from './semantic-search/types';
