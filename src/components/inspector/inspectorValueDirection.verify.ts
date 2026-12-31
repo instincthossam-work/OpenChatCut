@@ -21,10 +21,10 @@ assert.match(slip, /<span className="cc-insp-val" dir="ltr">\{displayedRate\.toF
 
 const media = read('InspectorMediaControls.tsx');
 assert.match(media, /<span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>\{mixed\?\.\('lineHeight'\)/, 'a line height keeps its × on the right');
-assert.match(media, /<span className="cc-insp-muted" dir="ltr">@ \{\(localFrame \/ fps\)\.toFixed\(2\)\}s<\/span>/, 'a keyframe time keeps its @ on the left');
-assert.match(media, /<span dir="ltr" style=\{\{ fontVariantNumeric: 'tabular-nums'/, 'a keyframe timecode reads left to right');
+assert.match(media, /<span className="cc-insp-muted">@ \{formatLocaleDuration\(localFrame \/ fps, 2\)\}<\/span>/, 'a keyframe time keeps its @ on the left');
+assert.match(media, /<span style=\{\{ fontVariantNumeric: 'tabular-nums', display: 'inline-flex'/, 'a keyframe timecode carries its own localized unit');
 assert.match(media, /<span dir="ltr" style=\{\{ opacity: 0\.8 \}\}>\{k\.magnification\.toFixed\(2\)\}×/, 'a magnification and its focal point keep their order');
-assert.match(media, /\{t\('时长'\)\} <span dir="ltr" style=\{\{ opacity: 0\.7 \}\}>/, 'a duration value keeps its order beside its Arabic label');
+assert.match(media, /\{t\('时长'\)\} <span style=\{\{ opacity: 0\.7 \}\}>\{formatLocaleDuration\(shown\.durationInFrames \/ fps, 1\)\}/, 'a duration value keeps its order beside its Arabic label');
 
 // The auto-grade result line appends a bit depth with its range and three filter
 // percentages. "10-bit" has a hyphen between a digit and a letter, and the three
@@ -65,7 +65,7 @@ assert.match(generator, /state\.step \? ` · \$\{isolateLtr\(state\.step\)\}`/, 
 // compression figure are values.
 const transcript = readFileSync(new URL('../../transcript/TranscriptPanel.tsx', import.meta.url), 'utf8');
 assert.match(transcript, /<span className="cc-tx-track-alias" dir="auto">\{t\.alias\}<\/span>/, 'a track alias follows its text');
-assert.match(transcript, /<span className="cc-tx-clipdur" dir="ltr">\{\(c\.durationInFrames \/ fps\)\.toFixed\(1\)\}s<\/span>/, 'a clip duration keeps its s on the right');
+assert.match(transcript, /<span className="cc-tx-clipdur">\{formatLocaleDuration\(c\.durationInFrames \/ fps\)\}<\/span>/, 'a clip duration keeps its s on the right');
 assert.match(transcript, /<span dir="ltr" style=\{\{ fontSize: 12, width: 42, textAlign: 'end' \}\}>\{compressSec\.toFixed\(2\)\}s<\/span>/, 'the compression figure keeps its s on the right');
 
 console.log('inspectorValueDirection.verify: inspector values keep their order in Arabic');
