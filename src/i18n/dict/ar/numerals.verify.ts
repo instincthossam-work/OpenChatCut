@@ -46,6 +46,22 @@ for (const match of catalog.matchAll(/labelAr:\s*'((?:[^'\\]|\\.)*)'/g)) {
 
 assert.deepEqual(offenders, [], `Arabic labels must use Latin digits with a spaced unit:\n${offenders.join('\n')}`);
 
+// A key written twice in one file is not a translation at all: the later copy
+// silently wins and nobody notices which text the UI will show. Three of these
+// turned up in CI across two files, so they are checked here from now on.
+const dupes: string[] = [];
+for (const name of readdirSync(dictDir)) {
+  if (!name.endsWith('.ts') || /\.verify\.ts$/.test(name) || name === 'index.ts') continue;
+  const source = readFileSync(new URL(name, dictDir), 'utf8');
+  const seen = new Set<string>();
+  for (const match of source.matchAll(ENTRY)) {
+    const key = match[1] ?? '';
+    if (seen.has(key)) dupes.push(`src/i18n/dict/ar/${name}: duplicate key ${JSON.stringify(key)}`);
+    seen.add(key);
+  }
+}
+assert.deepEqual(dupes, [], `An Arabic dictionary key may appear only once per file:\n${dupes.join('\n')}`);
+
 // A duration carries the same promise in another shape: the Arabic interface
 // writes «4.0ث», so a Latin `s` glued to a number or a placeholder is an English
 // leak that only shows in a rendered panel. The plural forms were already
