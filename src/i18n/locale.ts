@@ -106,7 +106,10 @@ export function formatLocaleNumber(value: number): string {
 
 /** A short duration in the UI language: «4.0s» in English, «4.0ث» in Arabic. */
 export function formatLocaleDuration(seconds: number, digits = 1): string {
-  return `${seconds.toFixed(digits)}${current === 'ar' ? 'ث' : 's'}`;
+  // Arabic takes a space before its unit: glued, the number and the unit read as
+  // one cramped token ("4.0ث"); spaced, the reader sees the number and then the
+  // unit in the order Arabic reads them.
+  return `${seconds.toFixed(digits)}${current === 'ar' ? ' ث' : 's'}`;
 }
 
 /** Subscribe to locale switches; returns the unsubscribe function. */

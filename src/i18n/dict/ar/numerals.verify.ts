@@ -82,7 +82,10 @@ assert.deepEqual(leaks, [], `Arabic durations carry «ث», not a Latin s:\n${le
 // dictionary entirely, so the unit has to come from the locale formatter.
 const localeSource = readFileSync(new URL('../../locale.ts', import.meta.url), 'utf8');
 assert.match(localeSource, /export function formatLocaleDuration\(/, 'a locale duration formatter exists');
-assert.match(localeSource, /current === 'ar' \? 'ث' : 's'/, 'the formatter writes «ث» for Arabic and «s» otherwise');
+assert.match(localeSource, /current === 'ar' \? ' ث' : 's'/, 'the formatter writes «ث» for Arabic and «s» otherwise');
+// Arabic takes a space before the unit: glued, the unit is an RTL run beside an
+// LTR number and the paragraph paints it first ("ث4.0" instead of "4.0 ث").
+assert.match(localeSource, /\$\{seconds\.toFixed\(digits\)\}\$\{current === 'ar' \? ' ث'/, 'the Arabic unit is spaced off the number');
 const transcript = readFileSync(new URL('../../../transcript/TranscriptPanel.tsx', import.meta.url), 'utf8');
 assert.match(transcript, /formatLocaleDuration\(c\.durationInFrames \/ fps\)/, 'the transcript prints durations in the UI language');
 assert.doesNotMatch(transcript, /\.toFixed\(1\)\}s</, 'no panel hardcodes a Latin seconds suffix');
