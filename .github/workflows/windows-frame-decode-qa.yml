@@ -1,0 +1,116 @@
+# Isolated candidate evidence. No publishing or deployment.
+name: Windows frame decode fallback QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/windows-frame-decode-qa.yml'
+      - 'scripts/windows-frame-decode-demo-qa.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-frame-decode-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  windows-smoke:
+    name: Windows actual browser filming acceptance
+    if: github.head_ref == 'dot/windows-frame-decode-fallback-20261227' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 5
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verify exact candidate and narrow diff paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $head = (git rev-parse HEAD).Trim()
+          if ($head -ne '${{ github.event.pull_request.head.sha }}') { throw 'Unexpected checkout SHA' }
+          git merge-base --is-ancestor 3fa8bbc890b8cfc224a106ee559174920356777f HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Wrong candidate ancestry' }
+          $changed = @(git diff --name-only 3fa8bbc890b8cfc224a106ee559174920356777f HEAD | Sort-Object)
+          if (($changed -join ',') -ne '.github/workflows/windows-frame-decode-qa.yml,scripts/windows-frame-decode-demo-qa.mjs,server/plugins/extract-frames.ts,server/plugins/extract-frames.verify.ts') {
+            throw "Unexpected diff paths: $changed"
+          }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --loglevel=error --ignore-scripts
+      - name: Ensure runner FFmpeg and ffprobe
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue) -or -not (Get-Command ffprobe.exe -ErrorAction SilentlyContinue)) {
+            if (-not (Get-Command choco.exe -ErrorAction SilentlyContinue)) { throw 'The Windows runner lacks FFmpeg/ffprobe and Chocolatey' }
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Runner FFmpeg install failed with exit $LASTEXITCODE" }
+            $bin = Join-Path $env:ChocolateyInstall 'bin'
+            $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+      - name: Deterministic and real CPU-only frame decoder controls
+        shell: pwsh
+        run: node --import tsx server/plugins/extract-frames.verify.ts --windows-control
+      - name: Run the exact same browser script on Windows
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $chrome = @(
+            (Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe')
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $chrome) { $chrome = (Get-Command chrome.exe -ErrorAction SilentlyContinue).Source }
+          if (-not $chrome) { throw 'Runner Chrome binary unavailable' }
+          $ffmpeg = (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue).Source
+          $ffprobe = (Get-Command ffprobe.exe -ErrorAction SilentlyContinue).Source
+          if (-not $ffmpeg -or -not $ffprobe) { throw 'Runner FFmpeg or ffprobe missing from PATH' }
+          Write-Host "Chrome: $chrome $((Get-Item $chrome).VersionInfo.FileVersion)"
+          & $ffmpeg -version | Select-Object -First 1
+          & $ffprobe -version | Select-Object -First 1
+          $homeDir = Join-Path $env:RUNNER_TEMP ('openchatcut-demo-' + [guid]::NewGuid())
+          $artifact = Join-Path $env:RUNNER_TEMP 'filming-demo-windows-artifacts'
+          $appData = Join-Path $homeDir 'AppData\Roaming'
+          $localData = Join-Path $homeDir 'AppData\Local'
+          New-Item -ItemType Directory -Force -Path $homeDir,$artifact,$appData,$localData | Out-Null
+          $launch = [System.Diagnostics.ProcessStartInfo]::new()
+          $launch.FileName = (Get-Command node.exe).Source
+          $launch.ArgumentList.Add('scripts/windows-frame-decode-demo-qa.mjs')
+          $launch.UseShellExecute = $false
+          $launch.WorkingDirectory = (Get-Location).Path
+          $launch.Environment.Clear()
+          foreach ($key in @('PATH','SystemRoot','SystemDrive','windir','ComSpec','PATHEXT','TEMP','TMP','OS','NUMBER_OF_PROCESSORS','PROCESSOR_ARCHITECTURE','ProgramFiles','ProgramFiles(x86)','ProgramData','RUNNER_TRACKING_ID')) {
+            $value = [Environment]::GetEnvironmentVariable($key)
+            if ($value) { $launch.Environment[$key] = $value }
+          }
+          $launch.Environment['HOME'] = $homeDir
+          $launch.Environment['USERPROFILE'] = $homeDir
+          $launch.Environment['APPDATA'] = $appData
+          $launch.Environment['LOCALAPPDATA'] = $localData
+          $launch.Environment['CC_BROWSER_EXECUTABLE'] = $chrome
+          $launch.Environment['DEMO_CHROME'] = $chrome
+          $launch.Environment['OPENCHATCUT_FFMPEG'] = $ffmpeg
+          $launch.Environment['OPENCHATCUT_FFPROBE'] = $ffprobe
+          $launch.Environment['DEMO_ARTIFACT_DIR'] = $artifact
+          $launch.Environment['VITE_CONFIG_NATIVE_IGNORE_WARNING'] = 'true'
+          $launch.Environment['BROWSER'] = 'none'
+          $process = [System.Diagnostics.Process]::Start($launch)
+          if (-not $process.WaitForExit(540000)) {
+            $process.Kill($true)
+            throw 'Windows browser acceptance timed out after 9 minutes'
+          }
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Upload Windows actual video and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: filming-acceptance-windows-fixed-candidate
+          path: ${{ runner.temp }}/filming-demo-windows-artifacts
+          if-no-files-found: warn
+          retention-days: 7

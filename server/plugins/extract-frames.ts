@@ -188,16 +188,40 @@ export function frameSeekArgs(timeMs: number): string[] {
   return seconds > 0 ? ['-ss', String(seconds)] : [];
 }
 
-async function extractOneFrame(input: string, timeMs: number, outPath: string): Promise<void> {
-  await run(ffmpegBin(), [
+/** FFmpeg -hwaccels reports compiled APIs, not usable devices. Retry only
+ * explicit D3D11VA device-setup failures (CPU-only Windows is common).
+ * Do not turn corrupt input, seek, timeout or filesystem errors into success. */
+export async function extractFrameWithDecodeFallback(
+  ffmpeg: string,
+  input: string,
+  timeMs: number,
+  outPath: string,
+  hwDecode: readonly string[],
+  execute = run,
+): Promise<readonly string[]> {
+  const attempt = (decode: readonly string[]) => execute(ffmpeg, [
     '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    ...(await resolveHwDecodeArgs(ffmpegBin(), undefined)),
+    ...decode,
     ...frameSeekArgs(timeMs),
     '-i', input,
     '-frames:v', '1',
     '-q:v', '4',
     outPath,
   ], FFMPEG_TIMEOUT_MS);
+  try {
+    await attempt(hwDecode);
+    return hwDecode;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '';
+    if (hwDecode[0] !== '-hwaccel' || hwDecode[1] !== 'd3d11va'
+      || !/No device available for decoder: device type d3d11va|Hardware device setup failed for decoder/i.test(message)) {
+      throw err;
+    }
+    // A failed hardware attempt may have left a partial output; never reuse it.
+    await rm(outPath, { force: true });
+    await attempt([]);
+    return [];
+  }
 }
 
 export function extractFramesPlugin(): Plugin {
@@ -255,12 +279,13 @@ export function extractFramesPlugin(): Plugin {
             return;
           }
 
+          let hwDecode: readonly string[] = await resolveHwDecodeArgs(ffmpegBin(), undefined);
           const cells: { jpeg: Buffer; label: string }[] = [];
           for (let i = 0; i < times.length; i += 1) {
             const t = times[i]!;
             const framePath = join(work, `f-${i}.jpg`);
             try {
-              await extractOneFrame(inputPath, t, framePath);
+              hwDecode = await extractFrameWithDecodeFallback(ffmpegBin(), inputPath, t, framePath, hwDecode);
               cells.push({
                 jpeg: await readFile(framePath),
                 label: formatTimeLabel(t),
