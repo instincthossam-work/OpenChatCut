@@ -2026,7 +2026,7 @@ export function motionSequenceFilter(args: {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone, args.imageSharpness, args.imageDenoise)}`
-      + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
+      + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB,fps=${frameRate}[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds), overlap);
