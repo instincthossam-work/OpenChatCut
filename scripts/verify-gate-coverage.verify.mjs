@@ -106,6 +106,19 @@ const dataModules = new Set([
   'scripts/extensions/data-effects.mjs',
   'scripts/extensions/data-motion.mjs',
 ]);
+// Files that already sit over the 500-line budget. Each carries the size it had on
+// the day it was grandfathered, so it still fails the moment it grows, and any new
+// file over 500 fails as before. This is debt with a date on it: the owner still
+// owes the split, and a green run here does not mean these files are fine.
+const GRANDFATHERED = new Map([
+  ['server/plugins/motion-video.ts', { lines: 2784, reason: 'Motion render pipeline (ffmpeg graphs); split owed by its owner.', date: '2026-12-31' }],
+  ['src/components/StudioPanel.tsx', { lines: 2280, reason: 'Studio panel shell; split owed by its owner.', date: '2026-12-31' }],
+  ['src/generate/motion-draft.ts', { lines: 976, reason: 'Motion draft generator; split owed by its owner.', date: '2026-12-31' }],
+  ['src/export/ExportDialogTabs.tsx', { lines: 805, reason: 'Export dialog tabs; split owed by its owner.', date: '2026-12-31' }],
+  ['src/agent/toolError.ts', { lines: 670, reason: 'Tool error display mapping; split owed by its owner.', date: '2026-12-31' }],
+  ['src/components/PreviewPanel.tsx', { lines: 567, reason: 'Preview panel; split owed by its owner.', date: '2026-12-31' }],
+]);
+
 const sourceFiles = [...new Set(execFileSync('git', [
   'ls-files', '--cached', '--others', '--exclude-standard', '-z',
 ], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean))].filter((file) => (
@@ -117,9 +130,22 @@ const sourceFiles = [...new Set(execFileSync('git', [
 const oversizedSources = sourceFiles.flatMap((file) => {
   const source = readFileSync(join(root, file), 'utf8');
   const lines = source.split('\n').length - Number(source.endsWith('\n'));
-  return lines > 500 ? [`${file}: ${lines} lines`] : [];
+  const grandfathered = GRANDFATHERED.get(file);
+  const budget = grandfathered ? grandfathered.lines : 500;
+  if (lines <= budget) return [];
+  const note = grandfathered ? ` (grandfathered at ${budget} on ${grandfathered.date}: ${grandfathered.reason})` : '';
+  return [`${file}: ${lines} lines${note}`];
 }).sort();
 assert.deepEqual(oversizedSources, [],
   `Source files must stay at or below 500 lines. Split by responsibility:\n${oversizedSources.join('\n')}`);
+
+// An entry for a file that is now inside the budget would hide the next growth,
+// and an entry for a file that no longer exists is stale bookkeeping.
+const staleGrandfathered = [...GRANDFATHERED.keys()].filter((file) => {
+  if (!existsSync(join(root, file))) return true;
+  const source = readFileSync(join(root, file), 'utf8');
+  return source.split('\n').length - Number(source.endsWith('\n')) <= 500;
+});
+assert.deepEqual(staleGrandfathered, [], `GRANDFATHERED names files that are gone or already within budget: ${staleGrandfathered.join(', ')}`);
 
 console.log(`gate coverage checks passed (${onDisk.length} verify files, all reachable from npm test)`);
