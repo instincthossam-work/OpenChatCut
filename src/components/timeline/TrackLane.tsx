@@ -18,7 +18,7 @@ import type { EditorCommands } from '../../editor/store';
 import { hasLibraryDrag, parseLibraryDrag, type LibraryDragPayload } from '../../library/drag';
 import { ALL_FX, FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import { ZOOM_SHAPE_LABELS } from '../../editor/types';
-import { useT } from '../../i18n/locale';
+import { formatLocaleDuration, useT } from '../../i18n/locale';
 import { tCount } from '../../i18n/count';
 import { hasOperationalTranscript } from '../../transcript/types';
 import {
@@ -472,7 +472,7 @@ export function TrackLane({
         if (!inItem) return null;
         const label = t(TRANSITION_LABELS[tn.type as TransitionType] ?? tn.type);
         return (
-          <div key={tn.id} title={`${label} · ${(tn.durationInFrames / state.fps).toFixed(1)}s`}
+          <div key={tn.id} title={`${label} · ${formatLocaleDuration(tn.durationInFrames / state.fps)}`}
             onClick={() => commands.selectItem(tn.incomingItemId)}
             // The badge is the transition's only handle on the timeline: without this
             // it could be selected but never edited or removed from where it is drawn.

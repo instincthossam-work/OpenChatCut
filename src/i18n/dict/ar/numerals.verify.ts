@@ -97,6 +97,14 @@ assert.doesNotMatch(inspectorMedia, /\.toFixed\([12]\)\}s/, 'the inspector print
 
 // The sound library is the second renderer of the same value: a sound's length
 // is «1.3ث» in Arabic, and a minute or more stays a neutral timecode.
+// The sequences panel and the nested-sequence tooltip print a duration too, and
+// both carried a Latin seconds suffix until it was caught from a screenshot.
+const sequencesPanel = readFileSync(new URL('../../../library/LibraryPanel.tsx', import.meta.url), 'utf8');
+assert.match(sequencesPanel, /formatLocaleDuration\(option\.durationInFrames \/ fps\)/, 'a sequence length carries the UI unit');
+assert.doesNotMatch(sequencesPanel, /toFixed\(1\)\}s/, 'no sequence length hardcodes a Latin seconds suffix');
+const trackLane = readFileSync(new URL('../../../components/timeline/TrackLane.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(trackLane, /toFixed\(1\)\}s`/, 'the nested-sequence tooltip carries the UI unit');
+
 const soundLibrary = readFileSync(new URL('../../../audio/soundLibrary.ts', import.meta.url), 'utf8');
 assert.match(soundLibrary, /formatLocaleDuration\(seconds, 1\)/, 'sound durations carry the UI unit');
 assert.doesNotMatch(soundLibrary, /toFixed\(1\)\}s/, 'no sound length hardcodes a Latin seconds suffix');

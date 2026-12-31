@@ -2,7 +2,7 @@ import { useMemo, useState, type RefObject } from 'react';
 import type { SequenceLibraryOption } from './sequenceOptions';
 import type { PlayerRef } from '@remotion/player';
 import { theme } from '../theme';
-import { documentDirection, getLocale, useT } from '../i18n/locale';
+import { documentDirection, formatLocaleDuration, getLocale, useT } from '../i18n/locale';
 import { labelSeparator } from '../i18n/listJoin';
 import type { Tpl } from '../types';
 import type { MediaAsset, MediaAssetRelinkPatch, MediaFolder, TimelineItem, TimelineState, TrackId, TransitionType, ZoomShape } from '../editor/types';
@@ -227,7 +227,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
                 className="cc-sequence-row"
               >
                 <span className="cc-sequence-name">{localizeDefaultSequenceName(option.name, t)}</span>
-                <span className="cc-sequence-duration">{(option.durationInFrames / fps).toFixed(1)}s</span>
+                <span className="cc-sequence-duration">{formatLocaleDuration(option.durationInFrames / fps)}</span>
               </button>
             ))}
           </div>
