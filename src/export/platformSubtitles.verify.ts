@@ -103,7 +103,7 @@ for (const token of [
   "t('字幕文件 {filename}，共 {count} 条，可随视频一起上传。'",
   'filename: subtitlesPlan.filename, count: subtitlesPlan.cueCount,',
   "t('开启字幕后可在此下载 SRT 字幕文件。')",
-  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles })',
+  'platformPublishPack(base, presetId, video.codec, canvas, publishMeta, { hasSubtitles, chaptersText: youtubeChaptersText })',
   'hasSubtitles,\n  });',
 ]) {
   assert.ok(tabs.includes(token), `ExportDialogTabs wires ${token}`);
