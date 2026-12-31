@@ -87,6 +87,11 @@ const transcript = readFileSync(new URL('../../../transcript/TranscriptPanel.tsx
 assert.match(transcript, /formatLocaleDuration\(c\.durationInFrames \/ fps\)/, 'the transcript prints durations in the UI language');
 assert.doesNotMatch(transcript, /\.toFixed\(1\)\}s</, 'no panel hardcodes a Latin seconds suffix');
 
+// The inspector prints frame positions and durations the same way, and it had
+// four hardcoded Latin seconds suffixes. It is checked with the same rule.
+const inspectorMedia = readFileSync(new URL('../../../components/inspector/InspectorMediaControls.tsx', import.meta.url), 'utf8');
+assert.doesNotMatch(inspectorMedia, /\.toFixed\([12]\)\}s/, 'the inspector prints durations in the UI language');
+
 // The sound library is the second renderer of the same value: a sound's length
 // is «1.3ث» in Arabic, and a minute or more stays a neutral timecode.
 const soundLibrary = readFileSync(new URL('../../../audio/soundLibrary.ts', import.meta.url), 'utf8');
