@@ -10,7 +10,7 @@ import {
   type ModelCapabilities,
   type ModelCapabilityOverride,
 } from '../../../shared/model-capabilities';
-import { useT, formatLocaleNumber, t } from '../../i18n/locale';
+import { useT } from '../../i18n/locale';
 import { formatUiNumber } from '../../i18n/numberFormat';
 import { theme } from '../../theme';
 import { nextResetConfirm } from '../../ui/resetConfirm';

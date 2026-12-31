@@ -10,7 +10,7 @@ import type { CaptionsData, CaptionTemplate } from './types';
 import { deleteCaptionPreset, listCaptionPresets, nextDeleteCaptionPresetConfirm, saveCaptionPreset, type CaptionPreset } from './presetStore';
 import { captionsOnTrack, type TimelineState, type TrackId } from '../editor/types';
 import type { EditorCommands } from '../editor/store';
-import { documentDirection, useT, formatLocaleDate } from '../i18n/locale';
+import { documentDirection, useT } from '../i18n/locale';
 import { formatUiDate } from '../i18n/numberFormat';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { captionsForTrack } from './captionTrack';

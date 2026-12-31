@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useT, formatLocaleDateTime } from '../../i18n/locale';
+import { useT } from '../../i18n/locale';
 import { formatUiDate, formatUiNumber } from '../../i18n/numberFormat';
 import {
   loadAgentRuntimeSidecar,

@@ -6,7 +6,7 @@ import { useT } from '../i18n/locale';
 import { theme } from '../theme';
 import { AssetExportButton } from './AssetExportButton';
 import { folderPath } from './mediaPoolFormat';
-import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { isolateAuto } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import { AssetMenuDestinations } from './AssetMenuDestinations';
 import { RemoveBackgroundMenuButton } from './RemoveBackgroundMenuButton';
