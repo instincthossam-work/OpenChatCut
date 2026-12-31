@@ -26,6 +26,14 @@ import {
 } from './serverExportOperation';
 import { createVideoExporter } from './videoExportOperation';
 import { useExportDestination } from './useExportDestination';
+import { requestedVideoBitrateBps } from './bitrate';
+import { applyPlatformPreset, platformPresetById } from './platformPresets';
+import {
+  buildBatchExportQueue,
+  runBatchExportQueue,
+  type BatchExportItem,
+  type BatchExportItemOutcome,
+} from './platformBatchExport';
 import type {
   BrowserAbortRef,
   ExportEngineInfo,
@@ -163,6 +171,10 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
   const browserAbortRef = useRef<AbortController | null>(null);
   const [autoQaEnabled, setAutoQaEnabled] = useState(() => loadExportAutoQaPreference().enabled);
   const destinationState = useExportDestination(suggestedExportFilename(options));
+  const [batchQueue, setBatchQueue] = useState<BatchExportItem[]>([]);
+  const [batchRunning, setBatchRunning] = useState(false);
+  const batchCancelRef = useRef(false);
+  const batchJobIdRef = useRef<string | null>(null);
   const jobSnapshot = useSyncExternalStore(exportJobs.subscribe, exportJobs.getSnapshot, exportJobs.getSnapshot);
   const viewedJob = viewedJobId ? jobSnapshot.jobs.find((job) => job.id === viewedJobId) : undefined;
   const state = viewedJob ?? EMPTY_WORKFLOW;
@@ -195,6 +207,19 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
       return;
     }
     setSetupError(null);
+    let capturedOptions: UseExportWorkflowOptions;
+    try {
+      capturedOptions = await captureOptions();
+    } catch (error) {
+      setSetupError(exportDestinationErrorMessage(error, t));
+      return;
+    }
+    const jobId = startExportJob(capturedOptions, filename, targetPath, destinationState.destination);
+    setViewedJobId(jobId);
+  };
+  // Snapshot + materialize once; a batch derives every item's variant from
+  // this one capture so all platforms export the identical timeline.
+  const captureOptions = async (): Promise<UseExportWorkflowOptions> => {
     let capturedOptions = snapshotWorkflowOptions(options);
     const mediaPlanSnapshot = capturedOptions.project
       ? {
@@ -204,41 +229,133 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
       : capturedOptions.state;
     // The shared materialization preflight returns only a fully renderable
     // selected-timeline closure; any failed reachable blob rejects before a job.
-    try {
-      capturedOptions = await materializeBlobMedia(capturedOptions, { mediaPlanSnapshot });
-    } catch (error) {
-      setSetupError(exportDestinationErrorMessage(error, t));
+    capturedOptions = await materializeBlobMedia(capturedOptions, { mediaPlanSnapshot });
+    return capturedOptions;
+  };
+  const startExportJob = (
+    capturedOptions: UseExportWorkflowOptions,
+    filename: string,
+    targetPath: string,
+    capturedDestination: ExportDestination,
+  ): string => exportJobs.start({
+    label: filename,
+    targetPath,
+    async execute({ signal, setters }) {
+      const operations = createWorkflowOperations(
+        capturedOptions,
+        autoQaEnabled,
+        browserAbortRef,
+        capturedDestination,
+        setters,
+        targetPath,
+        t,
+      );
+      const execute = createExportRunner({
+        busy: null,
+        operations,
+        options: capturedOptions,
+        prepareDestination: () => ensureExportDestinationWritable(capturedDestination),
+        progress: null,
+        signal,
+        targetPath,
+        t,
+        ...setters,
+      });
+      await execute();
+    },
+  });
+  // A batch item is a normal background export job; the queue advances only
+  // when that job reaches a terminal phase, so items truly run sequentially
+  // through the same single-export path (server/browser routing, QA,
+  // destination write) instead of a parallel fake pipeline.
+  const waitForJob = (jobId: string, reportPercent: (percent: number) => void): Promise<BackgroundExportJob> => (
+    new Promise((resolve) => {
+      const check = () => {
+        const job = exportJobs.getSnapshot().jobs.find((entry) => entry.id === jobId);
+        if (!job) return;
+        reportPercent(job.progress.percent);
+        if (['completed', 'failed', 'cancelled'].includes(job.progress.phase)) {
+          unsubscribe();
+          resolve(job);
+        }
+      };
+      const unsubscribe = exportJobs.subscribe(check);
+      check();
+    })
+  );
+  const runBatch = async (selectedPresetIds: readonly string[]) => {
+    if (batchRunning || state.busy) return;
+    const queue = buildBatchExportQueue(
+      options.base, selectedPresetIds, exportMediaExtension('video', 'h264'),
+    );
+    if (queue.length === 0) return;
+    // A single-file destination would write every item to the same file
+    // (and the job store dedupes active jobs by target path), so batch
+    // needs a folder or the browser downloads destination.
+    const destination = destinationState.destination;
+    if (destination.type === 'browser-file' || destination.type === 'desktop-file') {
+      setSetupError(t('当前保存位置是单个文件，批量导出需要选择文件夹或浏览器下载目录。'));
       return;
     }
-    const capturedDestination = destinationState.destination;
-    const jobId = exportJobs.start({
-      label: filename,
-      targetPath,
-      async execute({ signal, setters }) {
-        const operations = createWorkflowOperations(
-          capturedOptions,
-          autoQaEnabled,
-          browserAbortRef,
-          capturedDestination,
-          setters,
-          targetPath,
-          t,
-        );
-        const execute = createExportRunner({
-          busy: null,
-          operations,
-          options: capturedOptions,
-          prepareDestination: () => ensureExportDestinationWritable(capturedDestination),
-          progress: null,
-          signal,
-          targetPath,
-          t,
-          ...setters,
-        });
-        await execute();
-      },
-    });
-    setViewedJobId(jobId);
+    if (exportJobs.getSnapshot().jobs.some(
+      (job) => !['completed', 'failed', 'cancelled'].includes(job.progress.phase),
+    )) {
+      setSetupError(t('已有导出正在进行，请等它完成后再批量导出。'));
+      return;
+    }
+    if (recoveredServerRenderId(viewedJobId)) {
+      setSetupError(t('此导出正在由另一个窗口恢复，请稍后重试'));
+      return;
+    }
+    setSetupError(null);
+    batchCancelRef.current = false;
+    setBatchRunning(true);
+    try {
+      const capturedOptions = await captureOptions();
+      setBatchQueue(queue);
+      await runBatchExportQueue(queue, async (item, reportPercent): Promise<BatchExportItemOutcome> => {
+        const preset = platformPresetById(item.presetId);
+        if (!preset) return { status: 'failed', error: null };
+        const settings = applyPlatformPreset(preset);
+        const variant: UseExportWorkflowOptions = {
+          ...capturedOptions,
+          base: item.fileBase,
+          tab: 'video',
+          codec: settings.codec,
+          resolution: settings.resolution,
+          fps: settings.fps,
+          requestedVideoBitrate: requestedVideoBitrateBps({
+            mode: settings.bitrateMode,
+            width: preset.width,
+            height: preset.height,
+            fps: settings.fps,
+            customMbps: settings.customBitrateMbps,
+          }),
+        };
+        const targetPath = exportDestinationTargetPath(destination, item.filename);
+        const jobId = startExportJob(variant, item.filename, targetPath, destination);
+        batchJobIdRef.current = jobId;
+        setViewedJobId(jobId);
+        const job = await waitForJob(jobId, reportPercent);
+        batchJobIdRef.current = null;
+        if (job.progress.phase === 'completed') return { status: 'done' };
+        if (job.progress.phase === 'cancelled') return { status: 'cancelled' };
+        return { status: 'failed', error: job.error };
+      }, {
+        shouldCancel: () => batchCancelRef.current,
+        onUpdate: setBatchQueue,
+      });
+    } catch (error) {
+      setSetupError(exportDestinationErrorMessage(error, t));
+    } finally {
+      batchJobIdRef.current = null;
+      setBatchRunning(false);
+    }
+  };
+  const cancelBatch = () => {
+    batchCancelRef.current = true;
+    if (batchJobIdRef.current) exportJobs.cancel(batchJobIdRef.current);
+    browserAbortRef.current?.abort();
   };
   const chooseDestination = async () => {
     setSetupError(null);
@@ -272,7 +389,14 @@ export function useExportWorkflow(options: UseExportWorkflowOptions, exportJobs:
     destination: destinationState.destination,
     engineInfo: state.engineInfo,
     engineReason: state.engineReason,
+    batchQueue,
+    batchRunning,
+    runBatch,
+    cancelBatch,
     cancelExport: () => {
+      // Cancelling the viewed job mid-batch must not let the queue quietly
+      // start the next platform: stop the batch as a whole.
+      if (batchRunning) batchCancelRef.current = true;
       if (viewedJobId) exportJobs.cancel(viewedJobId);
       browserAbortRef.current?.abort();
     },
