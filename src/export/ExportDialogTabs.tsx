@@ -45,6 +45,10 @@ import {
   type BatchExportItem,
   type BatchExportItemStatus,
 } from './platformBatchExport';
+import {
+  loadPlatformBatchSelection,
+  savePlatformBatchSelection,
+} from './platformBatchSelection';
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
@@ -170,11 +174,20 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   };
   const preset = platformPresetById(presetId);
   const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
-  // Batch selection starts from the single-export preset (if any) so the
-  // common case is one extra tick, not building the list from scratch.
+  // Batch selection persists per project across dialog opens: a saved
+  // selection (even a deliberately empty one) wins; only when nothing
+  // was ever saved for this project does it start from the single-export
+  // preset (if any), so the common case is one extra tick, not building
+  // the list from scratch.
   const [batchSelected, setBatchSelected] = useState<string[]>(
-    () => (presetId === 'custom' ? [] : [presetId]),
+    () => loadPlatformBatchSelection(projectId)
+      ?? (presetId === 'custom' ? [] : [presetId]),
   );
+  const toggleBatch = (id: string) => {
+    const next = toggleBatchSelection(batchSelected, id);
+    setBatchSelected(next);
+    savePlatformBatchSelection(next, projectId);
+  };
   const batchProgress = batchExportProgress(batchQueue);
   // Platforms that failed or were cancelled in the last batch, offered
   // for a retry run of just those instead of the whole selection.
@@ -420,7 +433,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
               type="checkbox"
               checked={batchSelected.includes(entry.id)}
               disabled={busy || batchRunning}
-              onChange={() => setBatchSelected((current) => toggleBatchSelection(current, entry.id))}
+              onChange={() => toggleBatch(entry.id)}
             />
             <span>{t(entry.label)} · {entry.ratio}</span>
           </label>
