@@ -53,6 +53,7 @@ import { buildPublishCaptionText, platformPublishPack } from './platformPublishP
 import { buildBatchPublishPack } from './platformBatchPublishPack';
 import { assessPlatformPublishLimits } from './platformPublishLimits';
 import { assessPlatformPublishReadiness } from './platformPublishReadiness';
+import { assessPlatformBatchReadiness } from './platformBatchReadiness';
 import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
@@ -296,6 +297,24 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     hasTimelineItems: state.items.length > 0,
     hasSubtitles,
   });
+  // Same checklist for every platform ticked for batch export, so a
+  // duration ceiling / aspect mismatch / missing or over-limit text on
+  // a platform not shown above surfaces before the batch renders, not
+  // after. Each platform is assessed with its own saved meta; the
+  // visible platform uses the live publishMeta state, like the batch
+  // publish pack. Derived each render, so it tracks selection, meta
+  // edits, and canvas/duration changes live. Advisory only: it never
+  // disables the batch export button.
+  const batchReadiness = assessPlatformBatchReadiness({
+    selected: batchSelected,
+    canvas,
+    hasTimelineItems: state.items.length > 0,
+    hasSubtitles,
+    metaByPreset: Object.fromEntries(batchSelected.map((id) => [
+      id,
+      id === metaPlatform ? publishMeta : loadPlatformPublishMeta(projectId, id),
+    ])),
+  });
   const copyYoutubeChapters = async () => {
     if (!youtubeChaptersText) return;
     const copied = await copyTextToClipboard(youtubeChaptersText);
@@ -406,6 +425,31 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           </label>
         ))}
       </div>
+      {batchReadiness.platforms.length > 0 && (
+        <>
+          <p className="cc-export-footnote" role="status">
+            {t('批量就绪：{ready}/{total} 个平台全部就绪（仅提醒，不阻止批量导出）。', {
+              ready: batchReadiness.totals.fullyReady,
+              total: batchReadiness.totals.platforms,
+            })}
+          </p>
+          <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 2 }}>
+            {batchReadiness.platforms.map((entry) => (
+              <li key={entry.presetId} className="cc-export-footnote">
+                {entry.ready ? '✓ ' : '! '}
+                {t(entry.label)}
+                {` · ${entry.readyCount}/${entry.totalCount}`}
+                {entry.failing.length > 0 && (
+                  <>
+                    {' · '}
+                    {entry.failing.map((item) => t(item.labelKey)).join(', ')}
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {batchSelected.length === 0 && (
         <p className="cc-export-footnote">{t('请至少选择一个平台。')}</p>
       )}
