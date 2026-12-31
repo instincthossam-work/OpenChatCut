@@ -59,6 +59,54 @@ const PLATFORM_HASHTAGS: Partial<Record<PlatformPresetId, string>> = {
   'facebook-reels': '#Reels',
 };
 
+/**
+ * The one hashtag merge both outputs share: the platform's factual tag
+ * first, unless the user already typed it (any case), then the user's
+ * canonical tags. The pack adds a placeholder when this comes back
+ * tag-less for the user; the copied caption uses it as-is.
+ */
+function mergedPublishHashtagLine(
+  hashtag: string | undefined,
+  userTags: string[],
+): string {
+  return [
+    ...(hashtag && !userTags.some((tag) => tag.toLowerCase() === hashtag.toLowerCase())
+      ? [hashtag]
+      : []),
+    ...userTags,
+  ].join(' ');
+}
+
+/**
+ * Ready-to-paste caption for the platform's own post box: title, blank
+ * line, description, blank line, hashtag line (platform tag first, via
+ * the same merge as the pack). Empty fields drop out cleanly — no
+ * leading/trailing or doubled blank lines, and no placeholders: what
+ * copies is only what the user typed (plus the platform tag). All
+ * fields empty returns '' so the dialog can disable the copy button.
+ */
+export function buildPublishCaptionText(
+  selection: unknown,
+  meta?: Partial<PlatformPublishMeta> | null,
+): string {
+  const selected = normalizePlatformSelection(selection);
+  const preset = selected === GENERIC_PLATFORM_SELECTION
+    ? null
+    : platformPresetById(selected);
+  const filled = normalizePlatformPublishMeta(meta);
+  const userTags = filled.hashtags ? filled.hashtags.split(' ') : [];
+  const hashtagLine = mergedPublishHashtagLine(
+    preset ? PLATFORM_HASHTAGS[preset.id] : undefined,
+    userTags,
+  );
+  // A lone platform tag with nothing typed is not a caption.
+  const hasTypedField = Boolean(filled.title || filled.description || userTags.length);
+  if (!hasTypedField) return '';
+  return [filled.title, filled.description, hashtagLine]
+    .filter((part) => part.length > 0)
+    .join('\n\n');
+}
+
 export function platformPublishPack(
   base: string,
   selection: unknown,
@@ -84,12 +132,7 @@ export function platformPublishPack(
   const userTags = filled.hashtags ? filled.hashtags.split(' ') : [];
   const hashtagLine = userTags.length === 0
     ? (hashtag ? `${hashtag} [أضف هاشتاجاتك هنا]` : '[أضف هاشتاجاتك هنا]')
-    : [
-      ...(hashtag && !userTags.some((tag) => tag.toLowerCase() === hashtag.toLowerCase())
-        ? [hashtag]
-        : []),
-      ...userTags,
-    ].join(' ');
+    : mergedPublishHashtagLine(hashtag, userTags);
   const lines = [
     'حزمة النشر',
     '',

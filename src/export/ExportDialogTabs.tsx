@@ -42,7 +42,7 @@ import {
 } from './platformSelection';
 import { platformCoverPlan } from './platformCover';
 import { downloadPlatformCover } from './platformCoverDownload';
-import { platformPublishPack } from './platformPublishPack';
+import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
 import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
@@ -62,6 +62,36 @@ const clampBitrate = (value: number): number => Math.max(
   MIN_VIDEO_BITRATE_MBPS,
   Math.min(MAX_VIDEO_BITRATE_MBPS, value),
 );
+
+/** Copy text, honestly: async clipboard first, then the legacy
+ * execCommand path for non-secure contexts (plain http / file:// on
+ * Windows, where navigator.clipboard is absent). True only when a path
+ * actually copied. */
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fall through to the legacy path below.
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const copied = document.execCommand('copy');
+    area.remove();
+    return copied;
+  } catch {
+    return false;
+  }
+}
 
 interface VideoSettingsProps {
   video: ExportVideoSettings;
@@ -120,10 +150,12 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
   const [publishMeta, setPublishMeta] = useState<PlatformPublishMeta>(
     () => loadPlatformPublishMeta(),
   );
+  const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
   const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
     const next = { ...publishMeta, ...patch };
     setPublishMeta(next);
     savePlatformPublishMeta(next);
+    setPublishCopyState('');
   };
   const publishPack = platformPublishPack(base, presetId, video.codec, canvas, publishMeta);
   const downloadPublishPack = () => {
@@ -131,6 +163,16 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       new Blob([publishPack.content], { type: 'text/plain;charset=utf-8' }),
       publishPack.filename,
     );
+  };
+  // Ready-to-paste caption (title/description/hashtags, platform tag
+  // first) for the platform's post box; '' while nothing is typed, which
+  // disables the button instead of copying a lone platform tag.
+  const publishCaption = buildPublishCaptionText(presetId, publishMeta);
+  const copyPublishCaption = async () => {
+    if (!publishCaption) return;
+    const copied = await copyTextToClipboard(publishCaption);
+    setPublishCopyState(copied ? 'copied' : 'failed');
+    if (copied) setTimeout(() => setPublishCopyState(''), 2000);
   };
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState('');
@@ -228,15 +270,31 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
         />
       </Row>
       <Row label={t('下载发布包')}>
-        <button
-          type="button"
-          className="cc-export-cancel"
-          onClick={downloadPublishPack}
-          disabled={busy || state.items.length === 0}
-        >
-          {t('下载发布包')}
-        </button>
+        <div className="cc-export-publish-actions">
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={downloadPublishPack}
+            disabled={busy || state.items.length === 0}
+          >
+            {t('下载发布包')}
+          </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={() => void copyPublishCaption()}
+            disabled={busy || publishCaption.length === 0}
+          >
+            {t('复制发布文本')}
+          </button>
+        </div>
       </Row>
+      {publishCopyState === 'copied' && (
+        <p className="cc-export-footnote" role="status">{t('发布文本已复制')}</p>
+      )}
+      {publishCopyState === 'failed' && (
+        <p className="cc-export-error" role="alert">{t('复制发布文本失败，请手动复制')}</p>
+      )}
       <p className="cc-export-footnote">
         {t('发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。', {
           filename: publishPack.filename,

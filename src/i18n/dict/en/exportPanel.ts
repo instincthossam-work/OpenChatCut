@@ -295,4 +295,7 @@ export default {
   '输入发布描述（可选）': 'Type the publish description (optional)',
   '输入标签，如 #AI #视频（可选）': 'Type hashtags, e.g. #AI #Video (optional)',
   '发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。': 'The publish pack is a text file with the title/description/hashtags above (placeholders when left empty) plus the video and cover file names, saved as {filename}.',
+  '复制发布文本': 'Copy publish text',
+  '发布文本已复制': 'Publish text copied',
+  '复制发布文本失败，请手动复制': 'Could not copy the publish text. Copy it manually.',
 } as Record<string, string>;
