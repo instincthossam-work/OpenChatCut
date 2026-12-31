@@ -45,6 +45,7 @@ import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
+  PUBLISH_PINNED_COMMENT_MAX,
   PUBLISH_TITLE_MAX,
   loadPlatformPublishMeta,
   savePlatformPublishMeta,
@@ -135,12 +136,14 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     () => loadPlatformPublishMeta(projectId, metaPlatform),
   );
   const [publishCopyState, setPublishCopyState] = useState<'' | 'copied' | 'failed'>('');
+  const [pinnedCopyState, setPinnedCopyState] = useState<'' | 'copied' | 'failed'>('');
   const [chaptersCopyState, setChaptersCopyState] = useState<'' | 'copied' | 'failed'>('');
   const updatePublishMeta = (patch: Partial<PlatformPublishMeta>) => {
     const next = { ...publishMeta, ...patch };
     setPublishMeta(next);
     savePlatformPublishMeta(next, projectId, metaPlatform);
     setPublishCopyState('');
+    setPinnedCopyState('');
   };
   const preset = platformPresetById(presetId);
   const presetIssues = preset ? assessPlatformPreset(preset, canvas) : [];
@@ -151,6 +154,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     setMetaPlatform(id);
     setPublishMeta(loadPlatformPublishMeta(projectId, id));
     setPublishCopyState('');
+    setPinnedCopyState('');
     setChaptersCopyState('');
     const next = platformPresetById(id);
     savePlatformSelection(next ? next.id : GENERIC_PLATFORM_SELECTION);
@@ -240,6 +244,15 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     const copied = await copyTextToClipboard(youtubeChaptersText);
     setChaptersCopyState(copied ? 'copied' : 'failed');
     if (copied) setTimeout(() => setChaptersCopyState(''), 2000);
+  };
+  // Pinned comment: copied on its own (never part of the caption) so it
+  // can be pasted as the first comment and pinned right after posting.
+  const copyPinnedComment = async () => {
+    const text = publishMeta.pinnedComment.trim();
+    if (!text) return;
+    const copied = await copyTextToClipboard(text);
+    setPinnedCopyState(copied ? 'copied' : 'failed');
+    if (copied) setTimeout(() => setPinnedCopyState(''), 2000);
   };
   const copyPublishCaption = async () => {
     if (!publishCaption) return;
@@ -345,6 +358,20 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           disabled={busy}
         />
       </Row>
+      <Row label={t('置顶评论')}>
+        <textarea
+          className="cc-export-select cc-export-meta-input"
+          value={publishMeta.pinnedComment}
+          rows={2}
+          maxLength={PUBLISH_PINNED_COMMENT_MAX}
+          placeholder={t('输入置顶评论（可选）')}
+          onChange={(event) => updatePublishMeta({ pinnedComment: event.target.value })}
+          disabled={busy}
+        />
+      </Row>
+      <p className="cc-export-footnote">
+        {t('置顶评论会进入发布包，发布后粘贴为第一条评论并置顶。')}
+      </p>
       {publishLimitIssues.map((issue) => (
         <p key={issue.code} className="cc-export-error" role="alert">{t(issue.messageKey, issue.params)}</p>
       ))}
@@ -369,6 +396,14 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           <button
             type="button"
             className="cc-export-cancel"
+            onClick={() => void copyPinnedComment()}
+            disabled={busy || publishMeta.pinnedComment.trim().length === 0}
+          >
+            {t('复制置顶评论')}
+          </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
             onClick={downloadSubtitles}
             disabled={busy || !hasSubtitles}
           >
@@ -381,6 +416,12 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       )}
       {publishCopyState === 'failed' && (
         <p className="cc-export-error" role="alert">{t('复制发布文本失败，请手动复制')}</p>
+      )}
+      {pinnedCopyState === 'copied' && (
+        <p className="cc-export-footnote" role="status">{t('置顶评论已复制')}</p>
+      )}
+      {pinnedCopyState === 'failed' && (
+        <p className="cc-export-error" role="alert">{t('复制置顶评论失败，请手动复制')}</p>
       )}
       <p className="cc-export-footnote">
         {t('发布包是文本文件，含标题/描述/标签占位与视频、封面文件名，文件 {filename}。', {
