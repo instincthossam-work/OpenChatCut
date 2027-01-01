@@ -150,7 +150,11 @@ export function resolveRuntimeProfile(
     // backs; the checkout-relative default only applies to the hidden root.
     dataDir ? join(dataDir, 'media', 'uploads') : join(cwd, 'public', 'media', 'uploads'),
     generationOverride ?? join(rootDir, 'generation-operations-v1.json'),
-    resolve(cwd, '.env.local'),
+    // Server deployments point this at the persistent volume so settings
+    // saved in the UI survive redeploys; local use keeps .env.local.
+    env.OPENCHATCUT_KEYSTORE_PATH?.trim()
+      ? resolve(env.OPENCHATCUT_KEYSTORE_PATH.trim())
+      : resolve(cwd, '.env.local'),
   );
   return Object.freeze({
     mode: 'default',
