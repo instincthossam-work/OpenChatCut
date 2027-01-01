@@ -19,6 +19,8 @@ import { runtimeProfile } from '../server/runtime-profile.ts';
 import { distStaticMiddleware, uploadsMiddleware } from './static-files.ts';
 import { registerProductAssetRoot } from '../server/product-assets.ts';
 import { logMediaBinarySelfCheck } from '../server/media-binaries.ts';
+import { accessGateEnabled, accessGateMiddleware, healthzMiddleware } from '../server/access-gate.ts';
+import { isLoopbackAddress } from '../server/loopback-address.ts';
 
 export interface EmbeddedServer {
   server: Server;
@@ -80,10 +82,34 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
   void logMediaBinarySelfCheck();
   await seedFromEnvLocal();
 
+  // Server deployment (Docker/Coolify): OPENCHATCUT_HOST=0.0.0.0 +
+  // OPENCHATCUT_PORT=<port>. Refuse a non-loopback bind without the access
+  // password — this app holds provider keys and execution tools, so an
+  // unauthenticated public bind must be impossible by accident.
+  const bindHost = process.env.OPENCHATCUT_HOST?.trim() || '127.0.0.1';
+  const bindPortRaw = process.env.OPENCHATCUT_PORT?.trim();
+  const bindPort = bindPortRaw ? Number(bindPortRaw) : undefined;
+  if (bindPort !== undefined && (!Number.isInteger(bindPort) || bindPort < 1 || bindPort > 65535)) {
+    throw new Error(`OPENCHATCUT_PORT must be a valid port (got: ${bindPortRaw})`);
+  }
+  const loopbackBind = bindHost === 'localhost' || isLoopbackAddress(bindHost);
+  if (!loopbackBind && !accessGateEnabled()) {
+    throw new Error(
+      'Refusing to bind a non-loopback host without OPENCHATCUT_ACCESS_PASSWORD. '
+      + 'Set a long random password (and OPENCHATCUT_EDITOR_URL to the public origin), '
+      + 'or keep the default loopback bind behind a private network.',
+    );
+  }
+
   const app = createMiniConnect((err) => {
     console.error('[embedded-server]', err instanceof Error ? err.message : err);
   });
   const server = createServer((req, res) => app.handle(req, res));
+
+  // Health probe first (unauthenticated, no data), then the password gate
+  // before anything that can read keys, projects, or execute tools.
+  app.use(healthzMiddleware);
+  app.use(accessGateMiddleware);
 
   // Authorize the renderer request before the proxy can inject the provider key.
   mountAssemblyAiProxy(app);
@@ -115,9 +141,10 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
   // becomes the remembered one. See listenWithAffinity for why the fallback has
   // to be stable: a random port per launch silently broke registered agents.
   const profile = runtimeProfile();
-  const port = await listenWithAffinity(
-    server,
-    profile.mode === 'isolated-dev' ? { profileId: profile.id } : {},
-  );
-  return { server, port, origin: `http://127.0.0.1:${port}` };
+  const port = await listenWithAffinity(server, {
+    ...(profile.mode === 'isolated-dev' ? { profileId: profile.id } : {}),
+    host: bindHost,
+    ...(bindPort !== undefined ? { exactPort: bindPort } : {}),
+  });
+  return { server, port, origin: `http://${loopbackBind ? '127.0.0.1' : bindHost}:${port}` };
 }
