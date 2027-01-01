@@ -9,6 +9,7 @@ import {
   completeBatchItem,
   failBatchItem,
   normalizeBatchSelection,
+  quickBatchSelection,
   retryableBatchPresetIds,
   runBatchExportQueue,
   startBatchItem,
@@ -32,6 +33,26 @@ assert.deepEqual(
   'toggle keeps preset order',
 );
 assert.deepEqual(toggleBatchSelection(['tiktok'], 'bogus'), ['tiktok'], 'toggle unknown is a no-op');
+
+// Quick selections: all 15 in preset order, vertical is exactly the 9:16
+// set (no 4:5 feed, no 16:9), none/unknown empty, fresh array each call.
+assert.deepEqual(
+  quickBatchSelection('all'),
+  PLATFORM_PRESETS.map((preset) => preset.id),
+  'quick all = every platform in preset order',
+);
+assert.equal(quickBatchSelection('all').length, 15, 'quick all covers 15 platforms');
+assert.deepEqual(
+  quickBatchSelection('vertical'),
+  PLATFORM_PRESETS.filter((preset) => preset.ratio === '9:16').map((preset) => preset.id),
+  'quick vertical = exactly the 9:16 platforms',
+);
+assert.ok(!quickBatchSelection('vertical').includes('facebook-feed'), 'vertical excludes 4:5 feed');
+assert.ok(!quickBatchSelection('vertical').includes('youtube'), 'vertical excludes 16:9');
+assert.deepEqual(quickBatchSelection('none'), [], 'quick none is empty');
+assert.deepEqual(quickBatchSelection('bogus'), [], 'quick unknown mode reads as none');
+assert.deepEqual(quickBatchSelection(null), [], 'quick null mode reads as none');
+assert.notEqual(quickBatchSelection('all'), quickBatchSelection('all'), 'quick returns a fresh array');
 
 // Queue building: per-platform file names, no suffix stacking even when the
 // base already carries a (different or stacked) platform suffix.
