@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  batchEstimateSizeLabels,
   estimatePlatformBatchSize,
   formatEstimatedBytes,
 } from './platformBatchEstimate';
@@ -95,4 +96,52 @@ assert.equal(formatEstimatedBytes(999_999_999), '1.0 GB', 'promotes instead of 1
 assert.equal(formatEstimatedBytes(2_000_000_000), '2.0 GB');
 assert.equal(formatEstimatedBytes(all.totalBytes), '1.3 GB');
 
-console.log('platformBatchEstimate.verify OK (empty/unknown zero/dedupe+order/exact byte math/total=sum/duration sanitization/all 15 unique + 168 Mbps total/format boundaries)');
+// Per-platform size labels for the checkbox list: only ticked
+// platforms, "~size" text, and none at all without a real duration
+// (a "~0 B" label would read as a promise, not "no estimate yet").
+const labelEstimate = estimatePlatformBatchSize({
+  selected: ['tiktok', 'youtube-shorts'],
+  durationSeconds: 60,
+});
+const labels = batchEstimateSizeLabels(labelEstimate);
+assert.equal(labels.size, 2);
+assert.equal(labels.get('tiktok'), '~75.0 MB', 'tiktok 10 Mbps x 60 s');
+// youtube-shorts is 16 Mbps: 16e6 / 8 * 60 = 120,000,000 bytes.
+assert.equal(labels.get('youtube-shorts'), '~120.0 MB');
+assert.equal(labels.has('facebook-feed'), false, 'unticked platform gets no label');
+assert.equal(
+  batchEstimateSizeLabels(estimatePlatformBatchSize({ selected: ['tiktok'], durationSeconds: 0 })).size,
+  0,
+  'zero duration -> no labels',
+);
+assert.equal(
+  batchEstimateSizeLabels(estimatePlatformBatchSize({ selected: [], durationSeconds: 60 })).size,
+  0,
+  'empty selection -> no labels',
+);
+// Hostile estimate shapes degrade to an empty map, never throw.
+for (const hostile of [null, undefined, 42, 'x', {}, { durationSeconds: 60 },
+  { durationSeconds: 60, platforms: 'nope' },
+  { durationSeconds: Number.NaN, platforms: labelEstimate.platforms }]) {
+  assert.equal(
+    batchEstimateSizeLabels(hostile as never).size,
+    0,
+    `hostile estimate ${JSON.stringify(hostile)} -> no labels`,
+  );
+}
+// Malformed platform rows are skipped; well-formed neighbours survive.
+const mixed = batchEstimateSizeLabels({
+  durationSeconds: 60,
+  totalBytes: 75_000_000,
+  platforms: [
+    null,
+    { presetId: 42, estimatedBytes: 10 },
+    { presetId: 'tiktok', estimatedBytes: Number.NaN },
+    { presetId: 'kwai', estimatedBytes: -5 },
+    { presetId: 'likee', estimatedBytes: 0 },
+    ...labelEstimate.platforms,
+  ] as never,
+});
+assert.deepEqual([...mixed.keys()].sort(), ['tiktok', 'youtube-shorts']);
+
+console.log('platformBatchEstimate.verify OK (empty/unknown zero/dedupe+order/exact byte math/total=sum/duration sanitization/all 15 unique + 168 Mbps total/format boundaries/per-platform size labels)');

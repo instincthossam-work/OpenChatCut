@@ -61,6 +61,7 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
 import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import { assessPlatformBatchReadiness } from './platformBatchReadiness';
 import {
+  batchEstimateSizeLabels,
   estimatePlatformBatchSize,
   formatEstimatedBytes,
 } from './platformBatchEstimate';
@@ -369,6 +370,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     selected: batchSelected,
     durationSeconds: canvas.durationSeconds,
   });
+  // Per-platform "~size" labels beside each ticked checkbox, so the
+  // weight of one platform's file is visible before ticking more.
+  const batchSizeLabels = batchEstimateSizeLabels(batchEstimate);
   const copyYoutubeChapters = async () => {
     if (!youtubeChaptersText) return;
     const copied = await copyTextToClipboard(youtubeChaptersText);
@@ -521,7 +525,17 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
               disabled={busy || batchRunning}
               onChange={() => toggleBatch(entry.id)}
             />
-            <span>{t(entry.label)} · {entry.ratio}</span>
+            <span>
+              {t(entry.label)} · {entry.ratio}
+              {batchSizeLabels.has(entry.id) && (
+                <>
+                  {' · '}
+                  <bdi dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+                    {batchSizeLabels.get(entry.id)}
+                  </bdi>
+                </>
+              )}
+            </span>
           </label>
         ))}
       </div>

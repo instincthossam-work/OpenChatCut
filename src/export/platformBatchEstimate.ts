@@ -111,3 +111,30 @@ export function formatEstimatedBytes(bytes: unknown): string {
   const text = unitIndex === 0 ? String(Math.round(amount)) : amount.toFixed(1);
   return `${text} ${BYTE_UNITS[unitIndex]}`;
 }
+
+/**
+ * Per-platform size labels ("~75.0 MB") keyed by preset id, for the
+ * batch checkbox list: ticking a platform shows what that one file
+ * will roughly weigh, not only the batch total under the list. Only
+ * platforms in the estimate get a label, and only when the estimate
+ * is for a real duration — a zero-duration timeline would label every
+ * ticked platform "~0 B", which reads as a promise instead of "no
+ * estimate yet", so it yields no labels at all. Hostile estimate
+ * shapes degrade to an empty map instead of throwing.
+ */
+export function batchEstimateSizeLabels(
+  estimate: PlatformBatchEstimate,
+): ReadonlyMap<PlatformPresetId, string> {
+  const labels = new Map<PlatformPresetId, string>();
+  const source = (estimate ?? {}) as Partial<PlatformBatchEstimate>;
+  if (sanitizeDurationSeconds(source.durationSeconds) === 0) return labels;
+  if (!Array.isArray(source.platforms)) return labels;
+  for (const entry of source.platforms) {
+    if (!entry || typeof entry.presetId !== 'string') continue;
+    if (typeof entry.estimatedBytes !== 'number'
+      || !Number.isFinite(entry.estimatedBytes)
+      || entry.estimatedBytes <= 0) continue;
+    labels.set(entry.presetId, `~${formatEstimatedBytes(entry.estimatedBytes)}`);
+  }
+  return labels;
+}
