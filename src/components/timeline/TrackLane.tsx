@@ -19,6 +19,7 @@ import { hasLibraryDrag, parseLibraryDrag, type LibraryDragPayload } from '../..
 import { ALL_FX, FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import { ZOOM_SHAPE_LABELS } from '../../editor/types';
 import { formatLocaleDuration, useT } from '../../i18n/locale';
+import { isolateFileName } from '../../i18n/bidi';
 import { tCount } from '../../i18n/count';
 import { hasOperationalTranscript } from '../../transcript/types';
 import {
@@ -284,9 +285,12 @@ export function TrackLane({
         const isLibOver = libDropTarget === it.id;
         const itemIndex = itemIndexById.get(it.id) ?? 0;
         const overlapSpans = topClipOverlapSpans(start, dur, items.slice(0, itemIndex));
-        let clipTitle = it.name;
+        // A clip name is stored data: its Latin extension must not flip to "mp4."
+        // when the name itself is Arabic.
+        const isolatedName = isolateFileName(it.name);
+        let clipTitle = isolatedName;
         if (editMode === 'slip' && !canSlip) clipTitle = t('此类型没有可滑移的源区间');
-        else if (audioMuted) clipTitle = `${it.name} · ${t('轨道已静音')}`;
+        else if (audioMuted) clipTitle = `${isolatedName} · ${t('轨道已静音')}`;
         return (
           <div
             key={it.id}
@@ -460,7 +464,7 @@ export function TrackLane({
             {/* A clip's name can be one the editor generated in the source
                 language («纯色» for a solid card); t() translates those and
                 passes a name the user typed through unchanged. */}
-            <span className={`cc-clip-label${it.kind === 'audio' ? ' audio' : ''}`}>{t(it.name)}</span>
+            <span className={`cc-clip-label${it.kind === 'audio' ? ' audio' : ''}`}>{isolateFileName(t(it.name))}</span>
             {showHandles && <div onPointerDown={(e) => startDrag(e, it.id, 'trim-right', it.startFrame, it.durationInFrames, it.track, it.srcInFrame ?? 0)}
               style={{ position: 'absolute', right: 0, top: 0, width: 8, height: '100%', cursor: 'ew-resize', background: editMode === 'trim' || editMode === 'rate-stretch' ? themeAlpha.accent(0.5) : selected ? themeAlpha.shadow(0.25) : 'transparent' }} />}
           </div>
