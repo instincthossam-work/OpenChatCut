@@ -20,22 +20,13 @@ import { getKey, type KeyName } from './keystore.ts';
 import { localized } from './ui-locale.ts';
 import { outboundHttpAgent } from './outbound-proxy.ts';
 import { isIsolatedDevProfile } from './runtime-profile.ts';
+import { effectiveUploadMaxBytes } from './upload-limits.ts';
 
-const MAX_SAFE_BYTES = Number.MAX_SAFE_INTEGER;
-/** Finite default: large enough for long-form source masters while bounding disk/R2 abuse. */
-export const DEFAULT_UPLOAD_MAX_BYTES = 20 * 1024 ** 3;
-
-/** A positive UPLOAD_MAX_BYTES overrides the finite 20 GiB application default. */
-export function configuredUploadMaxBytes(): number | null {
-  const raw = process.env.UPLOAD_MAX_BYTES?.trim();
-  if (!raw) return null;
-  const value = Math.floor(Number(raw));
-  return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_SAFE_BYTES) : null;
-}
-
-export function effectiveUploadMaxBytes(): number {
-  return configuredUploadMaxBytes() ?? DEFAULT_UPLOAD_MAX_BYTES;
-}
+export {
+  configuredUploadMaxBytes,
+  DEFAULT_UPLOAD_MAX_BYTES,
+  effectiveUploadMaxBytes,
+} from './upload-limits.ts';
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(bytes % (1024 ** 3) === 0 ? 0 : 1)}GB`;

@@ -43,6 +43,7 @@ const goodEnv: Record<string, string> = {
   OPENCHATCUT_KEYSTORE_PATH: join(dataDir, 'settings.env'),
   OPENCHATCUT_RENDER_CONCURRENCY: '2',
   OPENCHATCUT_MAX_ACTIVE_EXPORTS: '1',
+  UPLOAD_MAX_BYTES: '2147483648',
   OPENCHATCUT_MCP_TOKEN: FAKE_TOKEN,
 };
 
@@ -93,7 +94,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 20, 'twenty preflight checks');
+  assert.equal(good.summary.total, 21, 'twenty-one preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -220,22 +221,61 @@ try {
     'ffmpeg without libass warns (burned Arabic captions would fail)');
   assert.equal(statusOf(good, 'ffmpeg-libass'), 'ok');
 
-  // --- resource guardrails -----------------------------------------------------------------
-  for (const bad of ['0', '-2', 'two', '1.5']) {
+  // --- resource guardrails: effective values mirror the runtime resolvers --------
+  // Invalid/clamped values never crash the server, so they warn with the
+  // effective value instead of erroring; a percent is valid input.
+  for (const bad of ['-2', 'two', '1.5']) {
     const result = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: bad }) });
-    assert.equal(statusOf(result, 'render-concurrency'), 'error', `concurrency ${bad} is an error`);
+    assert.equal(statusOf(result, 'render-concurrency'), 'warn', `concurrency ${bad} warns (auto fallback)`);
+    assert.ok(!messageOf(result, 'render-concurrency').includes(bad),
+      'raw invalid concurrency never echoed');
     const exportsResult = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: bad }) });
-    assert.equal(statusOf(exportsResult, 'max-active-exports'), 'error', `max exports ${bad} is an error`);
+    assert.equal(statusOf(exportsResult, 'max-active-exports'), 'warn', `max exports ${bad} warns (default 1)`);
   }
+  const zeroConcurrency = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: '0' }) });
+  assert.equal(statusOf(zeroConcurrency, 'render-concurrency'), 'warn', 'concurrency 0 clamps to 1');
+  const percentConcurrency = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: '1%' }) });
+  assert.equal(statusOf(percentConcurrency, 'render-concurrency'), 'ok', 'percent concurrency is valid');
+  assert.ok(messageOf(percentConcurrency, 'render-concurrency').includes('1%'),
+    'percent shown with effective tabs');
+  const highPercent = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: '150%' }) });
+  assert.equal(statusOf(highPercent, 'render-concurrency'), 'warn', 'percent > 100 clamps');
   const highConcurrency = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: '8' }) });
   assert.equal(statusOf(highConcurrency, 'render-concurrency'), 'warn', 'concurrency > 4 warns on a small VPS');
   const highExports = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: '3' }) });
   assert.equal(statusOf(highExports, 'max-active-exports'), 'warn', 'max exports > 2 warns on a small VPS');
+  const clampedExports = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: '99' }) });
+  assert.equal(statusOf(clampedExports, 'max-active-exports'), 'warn', 'max exports 99 clamps');
+  assert.ok(messageOf(clampedExports, 'max-active-exports').includes('4'),
+    'clamped max exports effective 4 shown');
+  const zeroExports = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: '0' }) });
+  assert.equal(statusOf(zeroExports, 'max-active-exports'), 'warn', 'max exports 0 clamps to 1');
   const unsetLimits = await collect({
     env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: undefined, OPENCHATCUT_MAX_ACTIVE_EXPORTS: undefined }),
   });
   assert.equal(statusOf(unsetLimits, 'render-concurrency'), 'info', 'unset concurrency is info (auto)');
   assert.equal(statusOf(unsetLimits, 'max-active-exports'), 'info', 'unset max exports is info (default 1)');
+
+  // --- per-file upload cap ---------------------------------------------------------
+  assert.equal(statusOf(good, 'upload-max-bytes'), 'ok', 'valid upload cap under free disk is ok');
+  for (const bad of ['abc', '0', '-5']) {
+    const result = await collect({ env: envWith({ UPLOAD_MAX_BYTES: bad }) });
+    assert.equal(statusOf(result, 'upload-max-bytes'), 'warn', `upload cap ${bad} warns (20 GiB fallback)`);
+    assert.ok(messageOf(result, 'upload-max-bytes').includes('20.0 GB'),
+      'fallback upload cap shown');
+  }
+  const hugeUpload = await collect({ env: envWith({ UPLOAD_MAX_BYTES: String(50 * 1024 ** 3) }) });
+  assert.equal(statusOf(hugeUpload, 'upload-max-bytes'), 'warn',
+    'upload cap above free disk warns (fake disk is 10 GiB)');
+  const unsetUpload = await collect({ env: envWith({ UPLOAD_MAX_BYTES: undefined }) });
+  assert.equal(statusOf(unsetUpload, 'upload-max-bytes'), 'warn',
+    'unset 20 GiB default above 10 GiB free disk warns');
+  const roomyDisk = await collect({
+    env: envWith({ UPLOAD_MAX_BYTES: undefined }),
+    statfsFn: async () => ({ bavail: 100 * 1024 * 1024, bsize: 1024 }), // 100 GiB
+  });
+  assert.equal(statusOf(roomyDisk, 'upload-max-bytes'), 'info',
+    'unset upload cap is info when the disk can hold it');
 
   // --- CPU guardrails: derivative concurrency + ffmpeg threads --------------------
   // goodEnv leaves both unset: info with the effective defaults, no warning.

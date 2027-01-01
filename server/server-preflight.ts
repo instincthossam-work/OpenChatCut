@@ -45,7 +45,19 @@ import {
   MIN_DERIVATIVE_CONCURRENCY,
   resolveDerivativeConcurrencyEnv,
 } from './derivative-queue.ts';
+import {
+  MAX_ACTIVE_EXPORTS_ENV,
+  MAX_MAX_ACTIVE_EXPORTS,
+  resolveMaxActiveExportsEnv,
+} from './export-limits.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
+import {
+  DEFAULT_UPLOAD_MAX_BYTES,
+  resolveUploadMaxBytesEnv,
+  UPLOAD_MAX_BYTES_ENV,
+} from './upload-limits.ts';
+// @ts-expect-error — plain .mjs render pipeline has no .d.ts (same as export-rendering.ts)
+import { resolveRenderConcurrencyEnv } from '../remotion/performance.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
@@ -159,24 +171,6 @@ function ffmpegHasLibass(bin: string, timeoutMs = 5_000): Promise<boolean> {
   });
 }
 
-function positiveIntCheck(
-  id: string,
-  envName: string,
-  raw: string | undefined,
-  warnAbove: number,
-  unsetMessage: string,
-): PreflightCheck {
-  const value = raw?.trim();
-  if (!value) return check(id, 'info', unsetMessage);
-  if (!/^\d+$/.test(value) || Number(value) < 1) {
-    return check(id, 'error', `${envName} لازم يكون رقم صحيح موجب (القيمة الحالية: ${truncate(value, 40)})`);
-  }
-  if (Number(value) > warnAbove) {
-    return check(id, 'warn', `${envName}=${value} عالي على VPS صغير (المُوصى به ≤ ${warnAbove}) — ممكن يضغط الذاكرة والمعالج`);
-  }
-  return check(id, 'ok', `${envName}=${value}`);
-}
-
 export async function collectServerPreflight(
   options: ServerPreflightOptions = {},
 ): Promise<ServerPreflightResult> {
@@ -287,6 +281,7 @@ export async function collectServerPreflight(
   }
 
   // --- disk space -------------------------------------------------------------
+  let diskFreeBytes: number | null = null;
   if (!diskTarget) {
     checks.push(check('disk-space', 'info', 'مساحة القرص: اتخطّت عشان مجلد البيانات نفسه مش سليم'));
   } else {
@@ -294,6 +289,7 @@ export async function collectServerPreflight(
       const stats = await (options.statfsFn ?? statfs)(diskTarget);
       const free = Number(stats.bavail) * Number(stats.bsize);
       if (!Number.isFinite(free) || free < 0) throw new Error('invalid statfs result');
+      diskFreeBytes = free;
       if (free < DISK_ERROR_BYTES) {
         checks.push(check('disk-space', 'error',
           `المساحة الفاضية على قرص البيانات ${formatBytes(free)} بس — أقل من 500 MB، المشاريع والتصدير هيقفوا. فضّي مساحة أو كبّر القرص`));
@@ -369,16 +365,76 @@ export async function collectServerPreflight(
   }
 
   // --- resource guardrails ---------------------------------------------------------
-  checks.push(positiveIntCheck(
-    'render-concurrency', 'OPENCHATCUT_RENDER_CONCURRENCY',
-    env.OPENCHATCUT_RENDER_CONCURRENCY, 4,
-    'OPENCHATCUT_RENDER_CONCURRENCY مش متظبط — التزامن هيتحدد تلقائيًا حسب الجهاز (على VPS صغير ظبطه 2)',
-  ));
-  checks.push(positiveIntCheck(
-    'max-active-exports', 'OPENCHATCUT_MAX_ACTIVE_EXPORTS',
-    env.OPENCHATCUT_MAX_ACTIVE_EXPORTS, 2,
-    'OPENCHATCUT_MAX_ACTIVE_EXPORTS مش متظبط — الافتراضي تصدير تقيل واحد في المرة',
-  ));
+  // Effective values come from the runtime resolvers themselves: render
+  // concurrency also accepts a percent ("70%") and clamps to the core
+  // count, max-active-exports clamps into 1..4, and invalid values fall
+  // back instead of crashing — so none of these is ever an error here,
+  // and a valid percent must not fail server:check.
+  const renderConcurrency = resolveRenderConcurrencyEnv({
+    override: env.OPENCHATCUT_RENDER_CONCURRENCY,
+  }) as {
+    state: 'unset' | 'valid' | 'invalid' | 'clamped';
+    effective: number;
+    cores: number;
+    requested?: number;
+    percent?: boolean;
+  };
+  if (renderConcurrency.state === 'invalid') {
+    checks.push(check('render-concurrency', 'warn',
+      `OPENCHATCUT_RENDER_CONCURRENCY قيمته فاسدة (لازم رقم صحيح أو نسبة زي 70%) — هتتجاهل ويتحدد التزامن تلقائيًا: تزامن الرندر الفعلي ${renderConcurrency.effective} تبويب في المرة (من ${renderConcurrency.cores} كور متاح)`));
+  } else if (renderConcurrency.state === 'clamped') {
+    checks.push(check('render-concurrency', 'warn',
+      `OPENCHATCUT_RENDER_CONCURRENCY=${renderConcurrency.requested}${renderConcurrency.percent ? '%' : ''} بره الحد — هيتقيّد: تزامن الرندر الفعلي ${renderConcurrency.effective} تبويب في المرة (من ${renderConcurrency.cores} كور متاح)`));
+  } else if (renderConcurrency.state === 'valid'
+    && (renderConcurrency.effective > 4
+      || (!renderConcurrency.percent && (renderConcurrency.requested ?? 0) > 4))) {
+    checks.push(check('render-concurrency', 'warn',
+      `OPENCHATCUT_RENDER_CONCURRENCY=${renderConcurrency.requested}${renderConcurrency.percent ? '%' : ''} عالي على VPS صغير (المُوصى به ≤ 4) — تزامن الرندر الفعلي ${renderConcurrency.effective} تبويب في المرة، ممكن يضغط الذاكرة والمعالج`));
+  } else if (renderConcurrency.state === 'valid') {
+    checks.push(check('render-concurrency', 'ok',
+      `تزامن الرندر الفعلي OPENCHATCUT_RENDER_CONCURRENCY=${renderConcurrency.requested}${renderConcurrency.percent ? '%' : ''} ← ${renderConcurrency.effective} تبويب في المرة (من ${renderConcurrency.cores} كور متاح)`));
+  } else {
+    checks.push(check('render-concurrency', 'info',
+      `OPENCHATCUT_RENDER_CONCURRENCY مش متظبط — التزامن هيتحدد تلقائيًا حسب الجهاز: حاليًا ${renderConcurrency.effective} تبويب في المرة (من ${renderConcurrency.cores} كور متاح؛ على VPS صغير ظبطه 2)`));
+  }
+
+  const maxExports = resolveMaxActiveExportsEnv(env[MAX_ACTIVE_EXPORTS_ENV]);
+  if (maxExports.state === 'invalid') {
+    checks.push(check('max-active-exports', 'warn',
+      `${MAX_ACTIVE_EXPORTS_ENV} قيمته فاسدة (لازم رقم صحيح بين 1 و${MAX_MAX_ACTIVE_EXPORTS}) — هتتجاهل ويتستخدم الافتراضي: تصدير تقيل فعلي ${maxExports.effective} في المرة`));
+  } else if (maxExports.state === 'clamped') {
+    checks.push(check('max-active-exports', 'warn',
+      `${MAX_ACTIVE_EXPORTS_ENV}=${maxExports.requested} بره الحد 1..${MAX_MAX_ACTIVE_EXPORTS} — هيتقيّد عند ${maxExports.effective}: تصدير تقيل فعلي ${maxExports.effective} في المرة`));
+  } else if (maxExports.state === 'valid' && maxExports.effective > 2) {
+    checks.push(check('max-active-exports', 'warn',
+      `${MAX_ACTIVE_EXPORTS_ENV}=${maxExports.effective} عالي على VPS صغير (المُوصى به ≤ 2) — تصدير تقيل فعلي ${maxExports.effective} في المرة، ممكن يضغط الذاكرة والمعالج`));
+  } else if (maxExports.state === 'valid') {
+    checks.push(check('max-active-exports', 'ok',
+      `تصدير تقيل فعلي ${MAX_ACTIVE_EXPORTS_ENV}=${maxExports.effective} في المرة (الحد 1..${MAX_MAX_ACTIVE_EXPORTS})`));
+  } else {
+    checks.push(check('max-active-exports', 'info',
+      `${MAX_ACTIVE_EXPORTS_ENV} مش متظبط — الافتراضي تصدير تقيل واحد في المرة (الحد 1..${MAX_MAX_ACTIVE_EXPORTS})`));
+  }
+
+  // --- per-file upload cap -----------------------------------------------------
+  // A typo silently falls back to the 20 GiB default, and even a valid
+  // cap above the free disk lets one upload fill the volume — both are
+  // worth a warning before first deploy, never an error (server runs).
+  const uploadCap = resolveUploadMaxBytesEnv(env[UPLOAD_MAX_BYTES_ENV]);
+  const uploadCapText = formatBytes(uploadCap.effective);
+  if (uploadCap.state === 'invalid') {
+    checks.push(check('upload-max-bytes', 'warn',
+      `${UPLOAD_MAX_BYTES_ENV} قيمته فاسدة (لازم رقم بايت موجب) — هتتجاهل ويرجع الافتراضي: حد رفع الملف الواحد الفعلي ${uploadCapText}`));
+  } else if (diskFreeBytes !== null && uploadCap.effective > diskFreeBytes) {
+    checks.push(check('upload-max-bytes', 'warn',
+      `حد رفع الملف الواحد الفعلي ${uploadCapText}${uploadCap.state === 'unset' ? ` (الافتراضي، ${UPLOAD_MAX_BYTES_ENV} مش متظبط)` : ''} أكبر من المساحة الفاضية على قرص البيانات (${formatBytes(diskFreeBytes)}) — رفع واحد ممكن يملأ القرص؛ نزّل ${UPLOAD_MAX_BYTES_ENV} أو كبّر القرص`));
+  } else if (uploadCap.state === 'valid') {
+    checks.push(check('upload-max-bytes', 'ok',
+      `حد رفع الملف الواحد الفعلي ${UPLOAD_MAX_BYTES_ENV}=${uploadCap.effective} بايت (${uploadCapText})`));
+  } else {
+    checks.push(check('upload-max-bytes', 'info',
+      `${UPLOAD_MAX_BYTES_ENV} مش متظبط — حد رفع الملف الواحد الافتراضي ${formatBytes(DEFAULT_UPLOAD_MAX_BYTES)} (على قرص صغير نزّله)`));
+  }
 
   // CPU guardrails: invalid values never crash or unbound the server —
   // the resolvers fall back/clamp (they are the source of truth for the
