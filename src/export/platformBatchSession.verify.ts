@@ -10,7 +10,7 @@ import { createPlatformBatchSession } from './platformBatchSession';
 const session = createPlatformBatchSession();
 
 // Fresh session: empty queue, not running, no cancel pending.
-assert.deepEqual(session.getSnapshot(), { queue: [], running: false });
+assert.deepEqual(session.getSnapshot(), { queue: [], running: false, savedAt: null });
 assert.equal(session.isCancelRequested(), false);
 assert.equal(session.requestCancel(), null, 'no current job before start');
 
@@ -76,7 +76,7 @@ unsubscribeReopened();
 // Sessions are independent instances (no module singleton): a second
 // workspace session starts empty even while the first holds a summary.
 const second = createPlatformBatchSession();
-assert.deepEqual(second.getSnapshot(), { queue: [], running: false });
+assert.deepEqual(second.getSnapshot(), { queue: [], running: false, savedAt: null });
 
 // clearSummary dismisses a finished summary, but never a running batch
 // and never an already-empty queue.
@@ -93,10 +93,55 @@ assert.equal(clearNotifications, notificationsWhileRunning,
 second.finish();
 const notificationsBeforeClear = clearNotifications;
 assert.equal(second.clearSummary(), true, 'clear after finish accepted');
-assert.deepEqual(second.getSnapshot(), { queue: [], running: false },
-  'clear empties the queue and stays not running');
+assert.deepEqual(second.getSnapshot(), { queue: [], running: false, savedAt: null },
+  'clear empties the queue, stays not running, and drops the saved time');
 assert.ok(clearNotifications > notificationsBeforeClear, 'clear notified subscribers');
 assert.equal(second.clearSummary(), false, 'second clear on empty queue refused');
 unsubscribeClear();
 
-console.log('platformBatchSession.verify OK (double-start refused/update publishes/reopen keeps queue/cancel returns job/finish keeps summary/restart clears cancel/clear summary)');
+// savedAt: seeded from the restored summary, re-stamped when the queue
+// is persisted (status-signature change), untouched by percent-only
+// ticks and by finish, dropped on clear. A new batch replaces the old
+// summary's time at start, so a finished new batch never shows the
+// previous batch's time.
+{
+  const restoredAt = 1_700_000_000_000;
+  const seeded = createPlatformBatchSession({
+    initialQueue: buildBatchExportQueue('v', ['tiktok']).map(
+      (entry) => ({ ...entry, status: 'done' as const, percent: 100 }),
+    ),
+    initialSavedAt: restoredAt,
+  });
+  assert.equal(seeded.getSnapshot().savedAt, restoredAt,
+    'restored summary keeps its saved time');
+  // Percent-only publish: same signature, no persistence, same stamp.
+  seeded.update(seeded.getSnapshot().queue.map((entry) => ({ ...entry, percent: 42 })));
+  assert.equal(seeded.getSnapshot().savedAt, restoredAt,
+    'percent-only update does not move savedAt');
+  // Starting a new batch re-stamps to now, replacing the old time.
+  const beforeStart = Date.now();
+  assert.equal(seeded.tryStart(buildBatchExportQueue('v', ['youtube'])), true);
+  const startedAt = seeded.getSnapshot().savedAt;
+  assert.ok(startedAt !== null && startedAt >= beforeStart && startedAt <= Date.now(),
+    'tryStart stamps savedAt with the start/persist time');
+  // A status transition re-stamps; finish with an unchanged queue does not.
+  seeded.update(seeded.getSnapshot().queue.map(
+    (entry) => ({ ...entry, status: 'done' as const, percent: 100 }),
+  ));
+  const finishedAt = seeded.getSnapshot().savedAt;
+  assert.ok(finishedAt !== null && finishedAt >= (startedAt as number),
+    'final status transition stamps the finish time');
+  seeded.finish();
+  assert.equal(seeded.getSnapshot().savedAt, finishedAt,
+    'finish keeps the last persisted time');
+  assert.equal(seeded.clearSummary(), true);
+  assert.equal(seeded.getSnapshot().savedAt, null, 'clear drops the saved time');
+  // No initial queue: a stray initialSavedAt is ignored.
+  assert.equal(
+    createPlatformBatchSession({ initialSavedAt: restoredAt }).getSnapshot().savedAt,
+    null,
+    'initialSavedAt without a queue reads as unknown',
+  );
+}
+
+console.log('platformBatchSession.verify OK (double-start refused/update publishes/reopen keeps queue/cancel returns job/finish keeps summary/restart clears cancel/clear summary/savedAt seed+restamp)');
