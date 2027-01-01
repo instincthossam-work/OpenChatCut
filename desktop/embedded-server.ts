@@ -28,6 +28,7 @@ import {
   type GracefulCloseResult,
   type ShutdownState,
 } from '../server/graceful-shutdown.ts';
+import { applyHttpTimeouts } from '../server/http-timeouts.ts';
 
 export interface EmbeddedServer {
   server: Server;
@@ -125,6 +126,11 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
     console.error('[embedded-server]', err instanceof Error ? err.message : err);
   });
   const server = createServer((req, res) => app.handle(req, res));
+  // Explicit HTTP timeouts instead of Node defaults (60s headers /
+  // 300s request / 5s keep-alive): shorter slowloris window, no request
+  // ceiling cutting large uploads or agent SSE, keep-alive longer than
+  // the proxy's idle timeout. See server/http-timeouts.ts.
+  applyHttpTimeouts(server);
 
   // Health probe first (unauthenticated, no data), then the password gate
   // before anything that can read keys, projects, or execute tools. During
