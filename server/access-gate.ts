@@ -38,14 +38,14 @@
 // Security headers are set on every response that passes through this
 // middleware (and on /healthz, which is mounted before it): nosniff,
 // Referrer-Policy, X-Frame-Options SAMEORIGIN (the editor is never framed
-// cross-origin; same-origin framing keeps working), and HSTS only when the
-// request demonstrably arrived over HTTPS (direct TLS socket, a Host that
+// cross-origin; same-origin framing keeps working), the
+// Content-Security-Policy below, and HSTS only when the request
+// demonstrably arrived over HTTPS (direct TLS socket, a Host that
 // matches an https OPENCHATCUT_EDITOR_URL, or — in trust-proxy mode —
-// X-Forwarded-Proto: https). Never HSTS on plain-http local use. No CSP:
-// the Vite app's inline styles/scripts and blob/media workers would need a
-// carefully proven policy; a guessed one breaks the editor, so it is
-// deliberately left for a dedicated pass. COOP/Permissions-Policy are
-// likewise skipped (OAuth popups / camera+mic features).
+// X-Forwarded-Proto: https). Never HSTS on plain-http local use.
+// COOP/Permissions-Policy are skipped (OAuth popups / camera+mic
+// features); COOP/COEP for WASM threading live in the Vite dev/preview
+// plugin (server/plugins/cross-origin-isolation.ts), not here.
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
@@ -203,6 +203,68 @@ function requestArrivedOverHttps(
   return false;
 }
 
+/**
+ * Content-Security-Policy for the production server (the Vite dev server
+ * is not covered — HMR needs its own policy). Every allowance is tied to
+ * a real code path; do not widen without one:
+ *
+ * - script-src 'unsafe-eval': src/template-host.ts compiles user/AI
+ *   motion-graphic templates with `new Function` (statically validated
+ *   and scope-shadowed, but still eval). Without it every code-backed
+ *   template breaks. Tradeoff, stated plainly: this weakens CSP's XSS
+ *   mitigation — an injected inline script still cannot run (no
+ *   'unsafe-inline' in script-src), but any script that does run may
+ *   eval. Removing it requires moving templates to a sandboxed iframe /
+ *   QuickJS realm (see template-host.ts header).
+ * - script-src 'wasm-unsafe-eval': onnxruntime-web / transformers.js
+ *   (local ASR, CLAP, semantic search, Beat This workers) compile WASM.
+ * - style-src 'unsafe-inline': React style attributes everywhere, plus
+ *   @remotion/google-fonts injects a stylesheet link to
+ *   fonts.googleapis.com (Arabic/UI families load at runtime); the font
+ *   files themselves come from fonts.gstatic.com (font-src). Bundled
+ *   Geist/Cairo/Noto faces are same-origin.
+ * - img-src/media-src https: stock previews (Pexels/Pixabay/Unsplash/
+ *   Freesound CDNs), template bgImage/Video https URLs, and images in
+ *   assistant chat markdown load directly from their https origin.
+ *   data:/blob: cover canvas thumbnails, object-URL media and exports.
+ * - connect-src stays same-origin (+ data:/blob: for fetch(objectURL)
+ *   and fetch(data:...) in media analysis, and api.github.com for the
+ *   upstream release check in src/ui/upstreamUpdate.ts — the one direct
+ *   external call the browser makes; found by live CSP violation, not
+ *   guessed): provider APIs are called by the server, never the
+ *   browser, and models load via the same-origin /api/hf-proxy. A direct
+ *   browser fetch() of a remote https media URL would be blocked —
+ *   media analysis fetches same-origin asset paths.
+ * - worker-src blob:: module workers are same-origin chunks, but
+ *   onnxruntime's threaded WASM may spawn pthread workers from blob:.
+ * - frame-src 'self' blob:: no external iframes exist; blob: keeps any
+ *   same-document preview frame working.
+ * - frame-ancestors 'self' mirrors X-Frame-Options SAMEORIGIN;
+ *   object-src 'none', base-uri/form-action 'self' (forms only submit
+ *   same-origin / preventDefault).
+ *
+ * Header precedence: this middleware setHeader()s first, so a downstream
+ * handler that writeHead()s its own Content-Security-Policy wins — the
+ * media-dir `sandbox` CSP for SVG documents and the mobile-upload
+ * page's own CSP (separate listener, never passes through here) are
+ * unaffected.
+ */
+export const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob: https:",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "connect-src 'self' data: blob: https://api.github.com",
+  "worker-src 'self' blob:",
+  "frame-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 export function securityHeadersFor(
   req: IncomingMessage,
   env: NodeJS.ProcessEnv = process.env,
@@ -211,6 +273,7 @@ export function securityHeadersFor(
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'same-origin',
     'X-Frame-Options': 'SAMEORIGIN',
+    'Content-Security-Policy': CONTENT_SECURITY_POLICY,
   };
   if (requestArrivedOverHttps(req, env, trustProxyEnabled(env))) {
     // No includeSubDomains: other subdomains of the owner's domain are

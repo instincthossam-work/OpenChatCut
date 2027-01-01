@@ -8,6 +8,7 @@ import {
   accessGateEnabled,
   accessGateMiddleware,
   authClientIp,
+  CONTENT_SECURITY_POLICY,
   createAccessGate,
   healthzMiddleware,
   parseAuthThrottleConfig,
@@ -366,6 +367,58 @@ console.log('access gate: OK');
       securityHeadersFor(spoofedProto, { OPENCHATCUT_TRUST_PROXY: '1' } as NodeJS.ProcessEnv)
         ['Strict-Transport-Security'],
       'max-age=31536000', 'X-Forwarded-Proto honoured in trust mode');
+  }
+
+  // Content-Security-Policy: essentials present, dangerous widenings absent,
+  // and the header rides challenged / passed / local-mode responses alike.
+  {
+    const directives = new Map(CONTENT_SECURITY_POLICY.split('; ')
+      .map((part) => {
+        const [name, ...values] = part.split(' ');
+        return [name, values] as const;
+      }));
+    assert.deepEqual(directives.get('default-src'), ["'self'"]);
+    // 'unsafe-eval' is the documented template-host tradeoff; inline
+    // scripts must still never run, and WASM compilation must keep working.
+    assert.ok(directives.get('script-src')?.includes("'unsafe-eval'"),
+      'template-host new Function needs unsafe-eval');
+    assert.ok(directives.get('script-src')?.includes("'wasm-unsafe-eval'"),
+      'onnxruntime WASM needs wasm-unsafe-eval');
+    assert.ok(!directives.get('script-src')?.includes("'unsafe-inline'"),
+      'no inline scripts');
+    assert.ok(!CONTENT_SECURITY_POLICY.includes('*'), 'no wildcard sources');
+    assert.deepEqual(directives.get('connect-src'),
+      ["'self'", 'data:', 'blob:', 'https://api.github.com'],
+      'only external connect is the upstream release check; no provider APIs');
+    assert.ok(directives.get('img-src')?.includes('https:'),
+      'stock/template/chat https images');
+    assert.ok(directives.get('media-src')?.includes('https:'),
+      'stock/template https media');
+    assert.ok(directives.get('style-src')?.includes('https://fonts.googleapis.com'),
+      'runtime Google Fonts stylesheet');
+    assert.ok(directives.get('font-src')?.includes('https://fonts.gstatic.com'),
+      'runtime Google Fonts files');
+    assert.ok(directives.get('worker-src')?.includes('blob:'),
+      'onnxruntime pthread workers may spawn from blob:');
+    assert.deepEqual(directives.get('object-src'), ["'none'"]);
+    assert.deepEqual(directives.get('base-uri'), ["'self'"]);
+    assert.deepEqual(directives.get('form-action'), ["'self'"]);
+    assert.deepEqual(directives.get('frame-ancestors'), ["'self'"],
+      'frame-ancestors mirrors X-Frame-Options SAMEORIGIN');
+    assert.ok(!CONTENT_SECURITY_POLICY.includes('upgrade-insecure-requests'),
+      'no upgrade-insecure-requests: plain-http local/LAN use must keep working');
+
+    const h = harness(gateEnv());
+    assert.equal(h.run(req('/')).headers['Content-Security-Policy'],
+      CONTENT_SECURITY_POLICY, '401 challenge carries CSP');
+    assert.equal(h.run(req('/', right)).headers['Content-Security-Policy'],
+      CONTENT_SECURITY_POLICY, 'authorized pass-through carries CSP');
+    const local = harness({} as NodeJS.ProcessEnv);
+    assert.equal(local.run(req('/')).headers['Content-Security-Policy'],
+      CONTENT_SECURITY_POLICY, 'local mode still carries CSP');
+    assert.equal(
+      securityHeadersFor(req('/'), {} as NodeJS.ProcessEnv)['Content-Security-Policy'],
+      CONTENT_SECURITY_POLICY, 'securityHeadersFor includes CSP (healthz path)');
   }
 
   console.log('access gate throttling + security headers: OK');
