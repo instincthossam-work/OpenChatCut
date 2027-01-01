@@ -4,7 +4,7 @@ import { Icon } from './icons';
 import { TopBarIconButton } from './TopBarIconButton';
 import { listExportHistory, clearExportHistory, nextClearExportHistoryConfirm, type ExportRecord } from '../persist/exportHistoryStore';
 import { t, useT } from '../i18n/locale';
-import { isolateLtr } from '../i18n/bidi';
+import { isolateFileName, isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 
 // Export history. Self-contained: renders its own topbar trigger
@@ -30,7 +30,9 @@ function fmtSize(bytes?: number): string {
   return isolateLtr(`${bytes} B`);
 }
 
-const FORMAT_LABEL: Record<string, string> = { video: '视频', audio: '音频' };
+// Every format the store can hold needs a label here: an unmapped one falls
+// through to the raw enum, which paints English inside the Arabic UI.
+const FORMAT_LABEL: Record<string, string> = { video: '视频', audio: '音频', subtitles: '字幕', xml: 'XML' };
 
 function meta(r: ExportRecord, t: (key: string) => string): string {
   const size = fmtSize(r.sizeBytes);
@@ -93,7 +95,7 @@ export function ExportHistory() {
                   <div key={r.id} style={row}>
                     <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name="clock" size={14} /></span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
+                      <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isolateFileName(r.name)}</div>
                       <div style={{ fontSize: 11, color: theme.textDim }}>{meta(r, t)} · {relTime(r.createdAt)}</div>
                     </div>
                     {r.destinationId && window.openChatCutDesktop?.revealExport && (

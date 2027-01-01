@@ -36,3 +36,34 @@ export function isolateAuto(text: string): string {
 export function isolateRatios(label: string): string {
   return label.replace(RATIO, (ratio) => isolateLtr(ratio));
 }
+
+/** A name whose first letter belongs to a right-to-left script. */
+const RTL_FIRST = /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
+/**
+ * The trailing "extension" of a file name: the last dot plus up to eight
+ * characters. Anything longer is part of the name, not an extension.
+ */
+const EXTENSION = /^(.*)(\.[A-Za-z0-9]{1,8})$/;
+
+/**
+ * A file name, whose stem may be Arabic and whose extension is Latin.
+ *
+ * isolateAuto alone is not enough here: a trailing ".mp4" has no strong
+ * character of its own, so the dot between the Arabic stem and the Latin
+ * letters takes the paragraph direction and the name paints as "mp4.مثال"
+ * with the dot on the wrong side of the extension. The stem keeps its own
+ * direction and the extension is pinned left-to-right as one token, so an
+ * Arabic name still reads right-to-left and its extension still reads ".mp4".
+ */
+export function isolateFileName(name: string): string {
+  if (!name) return name;
+  if (name.includes(FSI) || name.includes(LRI)) return name;
+  const parts = EXTENSION.exec(name);
+  if (!parts) return isolateAuto(name);
+  const stem = parts[1] ?? '';
+  // A Latin stem is already one left-to-right run: splitting it would push the
+  // extension to the wrong end and paint "audio-track.m4a" as ".m4a audio-track".
+  if (!RTL_FIRST.test(stem)) return isolateAuto(name);
+  return `${isolateAuto(stem)}${isolateLtr(parts[2] ?? '')}`;
+}

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isolateAuto, isolateLtr, isolateRatios } from './bidi';
+import { isolateAuto, isolateFileName, isolateLtr, isolateRatios } from './bidi';
 
 const LRI = '\u2066';
 const FSI = '\u2068';
@@ -31,5 +31,23 @@ assert.equal(isolateAuto('clips/2026'), `${FSI}clips/2026${PDI}`);
 assert.equal(isolateAuto(''), '');
 // The two isolations are different marks, so a caller cannot mix them by accident.
 assert.notEqual(isolateAuto('16:9'), isolateLtr('16:9'));
+
+// A file name: the stem keeps its own direction, the extension is one LTR
+// token. Without this the dot resolves against the Arabic stem and the name
+// paints as "mp4." with the extension reversed.
+assert.equal(isolateFileName('مشروع مثال.mp4'), `${FSI}مشروع مثال${PDI}${LRI}.mp4${PDI}`);
+// A Latin stem stays one left-to-right run: splitting it would move the
+// extension to the wrong end of the name.
+assert.equal(isolateFileName('captions.srt'), `${FSI}captions.srt${PDI}`);
+assert.equal(isolateFileName('audio-track.m4a'), `${FSI}audio-track.m4a${PDI}`);
+// Only the last dot can split, and only an Arabic stem is split at all.
+assert.equal(isolateFileName('أ.mp4'), `${FSI}أ${PDI}${LRI}.mp4${PDI}`);
+// No extension, or a dot that cannot start one: plain first-strong isolate.
+assert.equal(isolateFileName('مشروع'), `${FSI}مشروع${PDI}`);
+assert.equal(isolateFileName('مشروع مثال.تصدير-طويل'), `${FSI}مشروع مثال.تصدير-طويل${PDI}`);
+// Idempotent: an already isolated name is returned as-is.
+const isolatedName = isolateFileName('مشروع.mp4');
+assert.equal(isolateFileName(isolatedName), isolatedName);
+assert.equal(isolateFileName(''), '');
 
 console.log('bidi.verify: ok');

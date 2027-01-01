@@ -10,6 +10,8 @@ export default {
   '音频': 'صوت',
   'MG动画': 'رسوم متحركة (Motion Graphics)',
   '字幕': 'الترجمة المرئية',
+  // A format name, not copy: XML reads the same in both languages.
+  'XML': 'XML',
   '成片': 'الفيديو النهائي',
   '音轨': 'المزيج الصوتي',
   '动态图层': 'طبقات الحركة',

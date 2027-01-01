@@ -12,6 +12,7 @@ export default {
   '音频': 'Audio',
   'MG动画': 'Motion Graphics',
   '字幕': 'Captions', // Same key and same value as captions.ts (merge and remove order dependencies)
+  'XML': 'XML',
   '成片': 'Final video',
   '音轨': 'Audio mix',
   '动态图层': 'Motion layers',
