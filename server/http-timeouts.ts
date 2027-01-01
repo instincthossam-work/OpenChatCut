@@ -78,20 +78,57 @@ export interface HttpTimeouts {
   connectionsCheckingIntervalMs: number;
 }
 
-function parseTimeoutMs(
+export type HttpTimeoutEnvState = 'unset' | 'valid' | 'invalid' | 'clamped' | 'adjusted';
+
+export interface HttpTimeoutEnvResolution {
+  readonly envName: string;
+  readonly state: HttpTimeoutEnvState;
+  /** Value the server will actually use, after fallback/clamp/adjustment. */
+  readonly effectiveMs: number;
+  readonly defaultMs: number;
+  readonly maxMs: number;
+  /** Floored numeric request when the raw value was a finite number >= 0. */
+  readonly requestedMs?: number;
+  /** Effective value before the headers<=request adjustment, when adjusted. */
+  readonly adjustedFromMs?: number;
+  /** True when an invalid raw value fell back to the default (kept through adjustment). */
+  readonly fellBack?: boolean;
+}
+
+export interface HttpTimeoutsEnvResolution {
+  readonly timeouts: HttpTimeouts;
+  readonly headers: HttpTimeoutEnvResolution;
+  readonly keepAlive: HttpTimeoutEnvResolution;
+  readonly request: HttpTimeoutEnvResolution;
+}
+
+function resolveTimeoutMs(
+  envName: string,
   raw: string | undefined,
   fallback: number,
   max: number,
   allowZero: boolean,
-): number {
+): HttpTimeoutEnvResolution {
+  const base = { envName, defaultMs: fallback, maxMs: max };
   const trimmed = raw?.trim();
-  if (!trimmed) return fallback;
+  if (!trimmed) return { ...base, state: 'unset', effectiveMs: fallback };
   const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) return fallback;
+  if (!Number.isFinite(value) || value < 0) {
+    return { ...base, state: 'invalid', effectiveMs: fallback, fellBack: true };
+  }
   const floored = Math.floor(value);
-  if (floored === 0) return allowZero ? 0 : fallback;
-  if (floored < MIN_HTTP_TIMEOUT_MS) return fallback;
-  return Math.min(floored, max);
+  if (floored === 0) {
+    return allowZero
+      ? { ...base, state: 'valid', effectiveMs: 0, requestedMs: 0 }
+      : { ...base, state: 'invalid', effectiveMs: fallback, requestedMs: 0, fellBack: true };
+  }
+  if (floored < MIN_HTTP_TIMEOUT_MS) {
+    return { ...base, state: 'invalid', effectiveMs: fallback, requestedMs: floored, fellBack: true };
+  }
+  if (floored > max) {
+    return { ...base, state: 'clamped', effectiveMs: max, requestedMs: floored };
+  }
+  return { ...base, state: 'valid', effectiveMs: floored, requestedMs: floored };
 }
 
 /**
@@ -105,33 +142,53 @@ function parseTimeoutMs(
  * headers timeout down to it — Node expects headers to complete within
  * the request window.
  */
-export function parseHttpTimeouts(env: NodeJS.ProcessEnv = process.env): HttpTimeouts {
-  const requestTimeoutMs = parseTimeoutMs(
+export function resolveHttpTimeoutsEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): HttpTimeoutsEnvResolution {
+  const request = resolveTimeoutMs(
+    HTTP_REQUEST_TIMEOUT_ENV,
     env[HTTP_REQUEST_TIMEOUT_ENV],
     DEFAULT_HTTP_REQUEST_TIMEOUT_MS,
     MAX_HTTP_REQUEST_TIMEOUT_MS,
     true,
   );
-  let headersTimeoutMs = parseTimeoutMs(
+  let headers = resolveTimeoutMs(
+    HTTP_HEADERS_TIMEOUT_ENV,
     env[HTTP_HEADERS_TIMEOUT_ENV],
     DEFAULT_HTTP_HEADERS_TIMEOUT_MS,
     MAX_HTTP_HEADERS_TIMEOUT_MS,
     false,
   );
-  if (requestTimeoutMs > 0 && headersTimeoutMs > requestTimeoutMs) {
-    headersTimeoutMs = requestTimeoutMs;
+  if (request.effectiveMs > 0 && headers.effectiveMs > request.effectiveMs) {
+    headers = {
+      ...headers,
+      state: 'adjusted',
+      adjustedFromMs: headers.effectiveMs,
+      effectiveMs: request.effectiveMs,
+    };
   }
+  const keepAlive = resolveTimeoutMs(
+    HTTP_KEEP_ALIVE_TIMEOUT_ENV,
+    env[HTTP_KEEP_ALIVE_TIMEOUT_ENV],
+    DEFAULT_HTTP_KEEP_ALIVE_TIMEOUT_MS,
+    MAX_HTTP_KEEP_ALIVE_TIMEOUT_MS,
+    false,
+  );
   return {
-    headersTimeoutMs,
-    keepAliveTimeoutMs: parseTimeoutMs(
-      env[HTTP_KEEP_ALIVE_TIMEOUT_ENV],
-      DEFAULT_HTTP_KEEP_ALIVE_TIMEOUT_MS,
-      MAX_HTTP_KEEP_ALIVE_TIMEOUT_MS,
-      false,
-    ),
-    requestTimeoutMs,
-    connectionsCheckingIntervalMs: HTTP_CONNECTIONS_CHECKING_INTERVAL_MS,
+    timeouts: {
+      headersTimeoutMs: headers.effectiveMs,
+      keepAliveTimeoutMs: keepAlive.effectiveMs,
+      requestTimeoutMs: request.effectiveMs,
+      connectionsCheckingIntervalMs: HTTP_CONNECTIONS_CHECKING_INTERVAL_MS,
+    },
+    headers,
+    keepAlive,
+    request,
   };
+}
+
+export function parseHttpTimeouts(env: NodeJS.ProcessEnv = process.env): HttpTimeouts {
+  return resolveHttpTimeoutsEnv(env).timeouts;
 }
 
 /**

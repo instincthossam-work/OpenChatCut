@@ -63,6 +63,12 @@ function statusOf(result: ServerPreflightResult, id: string): PreflightStatus {
   return found.status;
 }
 
+function messageOf(result: ServerPreflightResult, id: string): string {
+  const found = result.checks.find((entry) => entry.id === id);
+  assert.ok(found, `check ${id} exists`);
+  return found.message;
+}
+
 function envWith(patch: Record<string, string | undefined>): Record<string, string> {
   const env = { ...goodEnv };
   for (const [key, value] of Object.entries(patch)) {
@@ -86,7 +92,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 16, 'sixteen preflight checks');
+  assert.equal(good.summary.total, 18, 'eighteen preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -269,6 +275,85 @@ try {
   });
   assert.equal(statusOf(trustNoHttps, 'auth-throttle'), 'warn',
     'trust proxy without https editor URL warns');
+
+
+  // --- HTTP timeouts + connection limit ----------------------------------------------
+  assert.equal(statusOf(good, 'http-timeouts'), 'info', 'unset HTTP timeouts are info (defaults)');
+  assert.ok(messageOf(good, 'http-timeouts').includes('10000'), 'default headers timeout shown');
+  assert.ok(messageOf(good, 'http-timeouts').includes('100000'), 'default keep-alive timeout shown');
+  assert.ok(messageOf(good, 'http-timeouts').includes('من غير سقف'), 'default request timeout is uncapped');
+  assert.equal(statusOf(good, 'http-max-connections'), 'info', 'unset connection limit is info');
+  assert.ok(messageOf(good, 'http-max-connections').includes('256'), 'default main cap shown');
+  assert.ok(messageOf(good, 'http-max-connections').includes('32'), 'default mobile cap shown');
+
+  const httpOk = await collect({
+    env: envWith({
+      OPENCHATCUT_HTTP_HEADERS_TIMEOUT_MS: '15000',
+      OPENCHATCUT_HTTP_KEEP_ALIVE_TIMEOUT_MS: '60000',
+      OPENCHATCUT_HTTP_REQUEST_TIMEOUT_MS: '300000',
+      OPENCHATCUT_HTTP_MAX_CONNECTIONS: '128',
+    }),
+  });
+  assert.equal(statusOf(httpOk, 'http-timeouts'), 'ok', 'valid HTTP timeouts are ok');
+  assert.ok(messageOf(httpOk, 'http-timeouts').includes('15000'), 'effective headers timeout shown');
+  assert.ok(messageOf(httpOk, 'http-timeouts').includes('300000'), 'effective request timeout shown');
+  assert.equal(statusOf(httpOk, 'http-max-connections'), 'ok', 'valid connection limit is ok');
+  assert.ok(messageOf(httpOk, 'http-max-connections').includes('128'), 'effective cap shown for both servers');
+  assert.equal(httpOk.summary.warn, 0, 'valid HTTP knobs add no warning');
+
+  const requestZero = await collect({ env: envWith({ OPENCHATCUT_HTTP_REQUEST_TIMEOUT_MS: '0' }) });
+  assert.equal(statusOf(requestZero, 'http-timeouts'), 'ok', 'request timeout 0 (uncapped) is valid');
+
+  for (const bad of ['abc', '-5', '0', '500', 'Infinity']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_HTTP_HEADERS_TIMEOUT_MS: bad }) });
+    assert.equal(statusOf(result, 'http-timeouts'), 'warn',
+      `invalid headers timeout ${bad} warns (falls back, never unguards)`);
+    assert.ok(messageOf(result, 'http-timeouts').includes('10000'),
+      `fallback headers timeout shown for ${bad}`);
+  }
+  const badKeepAlive = await collect({ env: envWith({ OPENCHATCUT_HTTP_KEEP_ALIVE_TIMEOUT_MS: 'soon' }) });
+  assert.equal(statusOf(badKeepAlive, 'http-timeouts'), 'warn', 'invalid keep-alive timeout warns');
+  assert.ok(messageOf(badKeepAlive, 'http-timeouts').includes('100000'), 'fallback keep-alive shown');
+  const badRequest = await collect({ env: envWith({ OPENCHATCUT_HTTP_REQUEST_TIMEOUT_MS: '-1' }) });
+  assert.equal(statusOf(badRequest, 'http-timeouts'), 'warn', 'negative request timeout warns');
+
+  const clampedTimeout = await collect({ env: envWith({ OPENCHATCUT_HTTP_HEADERS_TIMEOUT_MS: '999999' }) });
+  assert.equal(statusOf(clampedTimeout, 'http-timeouts'), 'warn', 'headers timeout above cap warns (clamped)');
+  assert.ok(messageOf(clampedTimeout, 'http-timeouts').includes('120000'), 'clamped headers value shown');
+
+  const adjusted = await collect({
+    env: envWith({
+      OPENCHATCUT_HTTP_HEADERS_TIMEOUT_MS: '30000',
+      OPENCHATCUT_HTTP_REQUEST_TIMEOUT_MS: '20000',
+    }),
+  });
+  assert.equal(statusOf(adjusted, 'http-timeouts'), 'warn',
+    'request timeout shorter than headers timeout warns (headers adjusted down)');
+  assert.ok(messageOf(adjusted, 'http-timeouts').includes('20000'), 'adjusted effective value shown');
+
+  const invalidPlusAdjusted = await collect({
+    env: envWith({
+      OPENCHATCUT_HTTP_HEADERS_TIMEOUT_MS: 'abc',
+      OPENCHATCUT_HTTP_REQUEST_TIMEOUT_MS: '5000',
+    }),
+  });
+  assert.equal(statusOf(invalidPlusAdjusted, 'http-timeouts'), 'warn',
+    'invalid headers + short request still warns');
+  assert.ok(messageOf(invalidPlusAdjusted, 'http-timeouts').includes('فاسدة'),
+    'invalid headers not hidden by the adjustment');
+
+  for (const bad of ['abc', '0', '-3', '4']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_HTTP_MAX_CONNECTIONS: bad }) });
+    assert.equal(statusOf(result, 'http-max-connections'), 'warn',
+      `invalid connection limit ${bad} warns (falls back, cap cannot be disabled)`);
+    assert.ok(messageOf(result, 'http-max-connections').includes('256'),
+      `fallback main cap shown for ${bad}`);
+  }
+  const clampedConnections = await collect({ env: envWith({ OPENCHATCUT_HTTP_MAX_CONNECTIONS: '100000' }) });
+  assert.equal(statusOf(clampedConnections, 'http-max-connections'), 'warn',
+    'connection limit above ceiling warns (clamped)');
+  assert.ok(messageOf(clampedConnections, 'http-max-connections').includes('4096'),
+    'clamped connection cap shown');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

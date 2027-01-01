@@ -68,18 +68,46 @@ function sanitizeFallback(fallback: number): number {
  * `fallback` is the per-server default (256 production, 32 mobile
  * upload); the env value, when valid, overrides it for both servers.
  */
+export type HttpMaxConnectionsEnvState = 'unset' | 'valid' | 'invalid' | 'clamped';
+
+export interface HttpMaxConnectionsEnvResolution {
+  readonly envName: string;
+  readonly state: HttpMaxConnectionsEnvState;
+  /** Cap the server will actually use, after fallback/clamp. */
+  readonly effective: number;
+  /** Per-server default used when unset/invalid. */
+  readonly defaultValue: number;
+  /** Floored numeric request when the raw value was a finite number >= 0. */
+  readonly requested?: number;
+}
+
+export function resolveHttpMaxConnectionsEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  fallback: number = DEFAULT_HTTP_MAX_CONNECTIONS,
+): HttpMaxConnectionsEnvResolution {
+  const safeFallback = sanitizeFallback(fallback);
+  const base = { envName: HTTP_MAX_CONNECTIONS_ENV, defaultValue: safeFallback };
+  const trimmed = env[HTTP_MAX_CONNECTIONS_ENV]?.trim();
+  if (!trimmed) return { ...base, state: 'unset', effective: safeFallback };
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) {
+    return { ...base, state: 'invalid', effective: safeFallback };
+  }
+  const floored = Math.floor(value);
+  if (floored < MIN_HTTP_MAX_CONNECTIONS) {
+    return { ...base, state: 'invalid', effective: safeFallback, requested: floored };
+  }
+  if (floored > MAX_HTTP_MAX_CONNECTIONS) {
+    return { ...base, state: 'clamped', effective: MAX_HTTP_MAX_CONNECTIONS, requested: floored };
+  }
+  return { ...base, state: 'valid', effective: floored, requested: floored };
+}
+
 export function parseHttpMaxConnections(
   env: NodeJS.ProcessEnv = process.env,
   fallback: number = DEFAULT_HTTP_MAX_CONNECTIONS,
 ): number {
-  const safeFallback = sanitizeFallback(fallback);
-  const trimmed = env[HTTP_MAX_CONNECTIONS_ENV]?.trim();
-  if (!trimmed) return safeFallback;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) return safeFallback;
-  const floored = Math.floor(value);
-  if (floored < MIN_HTTP_MAX_CONNECTIONS) return safeFallback;
-  return Math.min(floored, MAX_HTTP_MAX_CONNECTIONS);
+  return resolveHttpMaxConnectionsEnv(env, fallback).effective;
 }
 
 /**

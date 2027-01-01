@@ -26,6 +26,19 @@ import {
   MAX_SHUTDOWN_TIMEOUT_MS,
   SHUTDOWN_TIMEOUT_ENV,
 } from './graceful-shutdown.ts';
+import {
+  DEFAULT_HTTP_MAX_CONNECTIONS,
+  DEFAULT_MOBILE_HTTP_MAX_CONNECTIONS,
+  HTTP_MAX_CONNECTIONS_ENV,
+  MAX_HTTP_MAX_CONNECTIONS,
+  MIN_HTTP_MAX_CONNECTIONS,
+  resolveHttpMaxConnectionsEnv,
+} from './http-connection-limit.ts';
+import {
+  MIN_HTTP_TIMEOUT_MS,
+  resolveHttpTimeoutsEnv,
+  type HttpTimeoutEnvResolution,
+} from './http-timeouts.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
@@ -407,6 +420,70 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('auth-throttle', 'info',
       `حماية تخمين كلمة السر بالافتراضي: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية (تتظبط بـ${AUTH_MAX_FAILURES_ENV} و${AUTH_WINDOW_MS_ENV} و${AUTH_LOCKOUT_MS_ENV})`));
+  }
+
+  // --- HTTP timeouts --------------------------------------------------------------
+  // Invalid/clamped values never crash or unguard the server: the parser
+  // falls back/clamps (resolveHttpTimeoutsEnv is the source of truth for
+  // the effective values). Warn so a typo is visible here instead of
+  // silently running different timeouts than intended.
+  const timeoutResolution = resolveHttpTimeoutsEnv(env as NodeJS.ProcessEnv);
+  const timeoutEntries = [
+    timeoutResolution.headers, timeoutResolution.keepAlive, timeoutResolution.request,
+  ];
+  const describeTimeout = (entry: HttpTimeoutEnvResolution, label: string): string =>
+    `${label} ${entry.effectiveMs === 0 ? '0 (من غير سقف)' : `${entry.effectiveMs} مللي ثانية`}`;
+  const effectiveTimeouts = [
+    describeTimeout(timeoutResolution.headers, 'الهيدرز'),
+    describeTimeout(timeoutResolution.keepAlive, 'keep-alive'),
+    describeTimeout(timeoutResolution.request, 'الطلب'),
+  ].join('، ');
+  const timeoutProblems = timeoutEntries.flatMap((entry) => {
+    const problems: string[] = [];
+    if (entry.state === 'invalid' || entry.fellBack) {
+      problems.push(`${entry.envName} قيمته فاسدة (لازم رقم مللي ثانية ≥ ${MIN_HTTP_TIMEOUT_MS}${entry.envName.endsWith('REQUEST_TIMEOUT_MS') ? ' أو 0 لتعطيل السقف' : ''}) — هتتجاهل ويتستخدم الافتراضي ${entry.defaultMs === 0 ? '0 (من غير سقف)' : entry.defaultMs}`);
+    }
+    if (entry.state === 'clamped' || (entry.requestedMs !== undefined && entry.requestedMs > entry.maxMs)) {
+      problems.push(`${entry.envName}=${entry.requestedMs} أكبر من الحد الأقصى — هيتقيّد عند ${entry.maxMs}`);
+    }
+    if (entry.state === 'adjusted') {
+      problems.push(`مهلة الهيدرز الفعلية ${entry.adjustedFromMs} أطول من مهلة الطلب — هتتظبط نزولًا لـ${entry.effectiveMs} عشان الهيدرز تكتمل جوه نافذة الطلب`);
+    }
+    return problems;
+  });
+  if (timeoutProblems.length > 0) {
+    checks.push(check('http-timeouts', 'warn',
+      `${timeoutProblems.join('؛ ')}. المهلات الفعلية: ${effectiveTimeouts}`));
+  } else if (timeoutEntries.some((entry) => entry.state !== 'unset')) {
+    checks.push(check('http-timeouts', 'ok', `مهلات HTTP الفعلية: ${effectiveTimeouts}`));
+  } else {
+    checks.push(check('http-timeouts', 'info',
+      `مهلات HTTP بالافتراضي: ${effectiveTimeouts} (تتظبط بـ${timeoutEntries.map((entry) => entry.envName).join(' و')})`));
+  }
+
+  // --- HTTP connection limit ---------------------------------------------------------
+  // Same fallback contract as the timeouts. One env value overrides both
+  // servers; unset/invalid keeps the per-server defaults (256 / 32).
+  const mainConnections = resolveHttpMaxConnectionsEnv(
+    env as NodeJS.ProcessEnv, DEFAULT_HTTP_MAX_CONNECTIONS,
+  );
+  const mobileConnections = resolveHttpMaxConnectionsEnv(
+    env as NodeJS.ProcessEnv, DEFAULT_MOBILE_HTTP_MAX_CONNECTIONS,
+  );
+  const effectiveConnections =
+    `السيرفر الأساسي ${mainConnections.effective} اتصال متزامن بالكتير، وسيرفر رفع الموبايل ${mobileConnections.effective}`;
+  if (mainConnections.state === 'invalid') {
+    checks.push(check('http-max-connections', 'warn',
+      `${HTTP_MAX_CONNECTIONS_ENV} قيمته فاسدة (لازم رقم ≥ ${MIN_HTTP_MAX_CONNECTIONS} — السقف ما يتعطلش من البيئة) — هتتجاهل ويرجع الافتراضي: ${effectiveConnections}`));
+  } else if (mainConnections.state === 'clamped') {
+    checks.push(check('http-max-connections', 'warn',
+      `${HTTP_MAX_CONNECTIONS_ENV}=${mainConnections.requested} أكبر من الحد الأقصى — هيتقيّد عند ${MAX_HTTP_MAX_CONNECTIONS}: ${effectiveConnections}`));
+  } else if (mainConnections.state === 'valid') {
+    checks.push(check('http-max-connections', 'ok',
+      `سقف الاتصالات المتزامنة الفعلي: ${effectiveConnections}`));
+  } else {
+    checks.push(check('http-max-connections', 'info',
+      `سقف الاتصالات المتزامنة بالافتراضي: ${effectiveConnections} (يتظبط بـ${HTTP_MAX_CONNECTIONS_ENV} ويسري على السيرفرين)`));
   }
 
   // --- MCP token (presence only, never the value) ----------------------------------
