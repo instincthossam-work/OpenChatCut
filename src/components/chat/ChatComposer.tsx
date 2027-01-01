@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { theme } from '../../theme';
 import { localizedCatalogText, useT } from '../../i18n/locale';
+import { isolateFileName } from '../../i18n/bidi';
 import { Icon, type IconName } from '../icons';
 import { MenuDrillHeader } from '../timeline/MenuDrillHeader';
 import { findSkill, setCustomSkills, allCreativeSkills } from '../../agent/skills/skills-catalog';
@@ -182,7 +183,7 @@ export function ChatComposer(props: ChatComposerProps) {
       onMouseEnter={(e) => { e.currentTarget.style.background = theme.panel; }}
       onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}>
       <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name={REF_ICON[r.kind]} size={15} /></span>
-      <span dir="auto" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</span>
+      <span dir="auto" style={{ fontSize: 12.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{isolateFileName(r.name)}</span>
     </button>
   );
 
@@ -199,7 +200,7 @@ export function ChatComposer(props: ChatComposerProps) {
     const tracks = [...new Set(timelineItems.map(trackOf))].filter(Boolean);
     const go = (drill: RefDrill) => () => { setRefDrill(drill); setRefIndex(0); };
     if (refDrill === 'assets') {
-      return assets.map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: r.name, action: () => insert(r) }));
+      return assets.map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: isolateFileName(r.name), action: () => insert(r) }));
     }
     if (refDrill === 'timeline') {
       return tracks.map((alias) => ({
@@ -209,12 +210,12 @@ export function ChatComposer(props: ChatComposerProps) {
       }));
     }
     if (refDrill === 'templates') {
-      return refList('template').map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: r.name, action: () => insert(r) }));
+      return refList('template').map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: isolateFileName(r.name), action: () => insert(r) }));
     }
     if (refDrill.startsWith('track:')) {
       const alias = refDrill.slice('track:'.length);
       return timelineItems.filter((r) => trackOf(r) === alias)
-        .map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: r.name, action: () => insert(r) }));
+        .map((r) => ({ key: r.id, icon: REF_ICON[r.kind], label: isolateFileName(r.name), action: () => insert(r) }));
     }
     return [
       { key: 'assets', icon: 'filePlay', label: t('引用媒体池素材'), sub: `${assets.length}`, action: go('assets') },
