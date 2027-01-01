@@ -17,13 +17,20 @@ import { platformPresetById } from './platformPresets';
  * summary and retry button included.
  *
  * Storage ('cc.batchSummary.v1', mirroring platformBatchSelection.ts) is
- * a JSON map of projectId to { items, updatedAt }, pruned to the most
- * recently updated projects so one project's summary never leaks into
- * another project's dialog. Each stored item keeps only what cannot be
- * re-derived: { presetId, fileBase, filename, status, error }. The
- * label is re-derived from the preset on load and percent is derived
+ * a JSON map of projectId to { items, updatedAt, savedAt }, pruned to
+ * the most recently updated projects so one project's summary never
+ * leaks into another project's dialog. Each stored item keeps only what
+ * cannot be re-derived: { presetId, fileBase, filename, status, error }.
+ * The label is re-derived from the preset on load and percent is derived
  * from the status (done -> 100, anything else -> 0), so neither is
- * stored.
+ * stored. `updatedAt` is the prune stamp; `savedAt` is the user-facing
+ * last-save time (epoch ms) the dialog shows next to the finished
+ * summary, so a restored summary says when that batch ran. Entries
+ * saved before `savedAt` existed have no such field and load with
+ * savedAt null (unknown) rather than guessing from the prune stamp,
+ * and a corrupt savedAt (non-number, non-finite, non-positive, or past
+ * the representable Date range) also reads as unknown instead of
+ * failing the load.
  *
  * Restore semantics: save stores statuses as-is, but load converts
  * 'pending' and 'running' items to 'cancelled'. A queue restored with
@@ -91,6 +98,16 @@ interface StoredBatchSummaryItem {
 interface StoredBatchSummaryEntry {
   items: StoredBatchSummaryItem[];
   updatedAt: number;
+  /** Epoch ms of the last save; null when unknown (pre-savedAt entries
+   * or a corrupt stored value). */
+  savedAt: number | null;
+}
+
+/** A restored summary: the queue plus when it was last saved (null =
+ * unknown, e.g. saved before savedAt existed). */
+export interface PlatformBatchSummary {
+  queue: BatchExportItem[];
+  savedAt: number | null;
 }
 
 function resolveStorage(
@@ -116,6 +133,25 @@ function stampOf(raw: Record<string, unknown>): number {
   return typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
     ? raw.updatedAt
     : 0;
+}
+
+/** Largest epoch ms a Date can represent; beyond it formatting breaks. */
+const MAX_SAVED_AT = 8_640_000_000_000_000;
+
+/**
+ * The entry's last-save time, or null when unknown: entries saved
+ * before savedAt existed have no field, and a corrupt value
+ * (non-number, NaN/Infinity, zero/negative, past the Date range) must
+ * read as unknown, never fail the load or render as a bogus date.
+ */
+function savedAtOf(raw: Record<string, unknown>): number | null {
+  const { savedAt } = raw;
+  return typeof savedAt === 'number'
+    && Number.isFinite(savedAt)
+    && savedAt > 0
+    && savedAt <= MAX_SAVED_AT
+    ? savedAt
+    : null;
 }
 
 /**
@@ -187,7 +223,7 @@ function readBatchSummaryMap(
       if (!isRecord(raw) || !Array.isArray(raw.items)) continue;
       const items = normalizeSummaryItems(raw.items);
       if (items.length === 0) continue;
-      entries.set(id, { items, updatedAt: stampOf(raw) });
+      entries.set(id, { items, updatedAt: stampOf(raw), savedAt: savedAtOf(raw) });
     }
   } catch {
     // Blocked/corrupt storage reads as "no saved summary yet".
@@ -210,30 +246,37 @@ function writeBatchSummaryMap(
  * session: label re-derived from each preset, percent derived from the
  * status, and 'pending'/'running' items converted to 'cancelled' (the
  * page/project closed mid-batch, so they were interrupted and are
- * retryable — never presented as done). Nothing saved, corrupt
- * storage, or no project id all load as []. Never throws.
+ * retryable — never presented as done). `savedAt` is when the summary
+ * was last saved (epoch ms), or null when unknown (saved before
+ * savedAt existed, or a corrupt stored value). Nothing saved, corrupt
+ * storage, or no project id all load as an empty queue with savedAt
+ * null. Never throws.
  */
 export function loadPlatformBatchSummary(
   projectId?: string,
   storage?: PlatformBatchSummaryStorage,
-): BatchExportItem[] {
+): PlatformBatchSummary {
   const id = projectKey(projectId);
-  if (!id) return [];
+  if (!id) return { queue: [], savedAt: null };
   const entry = readBatchSummaryMap(resolveStorage(storage)).get(id);
-  if (!entry) return [];
-  return entry.items.map((item) => toBatchExportItem(
-    item.status === 'pending' || item.status === 'running'
-      ? { ...item, status: 'cancelled' as const }
-      : item,
-  ));
+  if (!entry) return { queue: [], savedAt: null };
+  return {
+    queue: entry.items.map((item) => toBatchExportItem(
+      item.status === 'pending' || item.status === 'running'
+        ? { ...item, status: 'cancelled' as const }
+        : item,
+    )),
+    savedAt: entry.savedAt,
+  };
 }
 
 /**
  * Persists the normalized queue for this project and returns it in
  * as-stored form — original statuses kept, including pending/running,
  * so the round-trip through load is where the interrupted -> cancelled
- * conversion happens (see header). An empty (or all-invalid) queue
- * removes the project's entry instead of storing an empty summary.
+ * conversion happens (see header). Every save stamps savedAt with the
+ * save time; an empty (or all-invalid) queue removes the project's
+ * entry — savedAt included — instead of storing an empty summary.
  * Every other project is preserved; the map is pruned to the
  * BATCH_SUMMARY_MAX_PROJECTS most recently updated, with the entry just
  * saved always kept. Storage failure is silent: the queue still
@@ -256,7 +299,8 @@ export function savePlatformBatchSummary(
       writeBatchSummaryMap(store, entries);
       return normalized;
     }
-    entries.set(id, { items, updatedAt: Date.now() });
+    const now = Date.now();
+    entries.set(id, { items, updatedAt: now, savedAt: now });
     // Prune to the most recently updated projects; the entry just saved
     // is always kept, so hostile future stamps cannot evict it.
     const others = [...entries]

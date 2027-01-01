@@ -20,11 +20,24 @@ import type { BatchExportItem } from './platformBatchExport';
  * (each item's presetId:status:error), never on percent-only ticks, so
  * persistence is not spammed by progress updates; the initial queue
  * does not trigger it either (it was just loaded from storage).
+ *
+ * The snapshot also carries savedAt: when the current queue was last
+ * persisted (epoch ms), seeded from the restored summary's savedAt and
+ * re-stamped here at the same moment onQueueChange fires, so the
+ * dialog can say when the finished batch ran. A signature change to a
+ * non-empty queue stamps now — a new batch therefore replaces the old
+ * summary's time as soon as it starts (the finished-summary line is
+ * hidden while it runs anyway) and the final status transition leaves
+ * the finish time; clearing to an empty queue drops it to null, as
+ * does an unknown restored time.
  */
 
 export interface PlatformBatchSessionOptions {
   /** Restored last-batch summary; shown as a finished queue, not running. */
   initialQueue?: readonly BatchExportItem[];
+  /** When the restored summary was last saved (epoch ms); null/omitted
+   * when unknown. Ignored when there is no initial queue. */
+  initialSavedAt?: number | null;
   /** Persist the queue; called only on status-signature changes. */
   onQueueChange?: (queue: readonly BatchExportItem[]) => void;
 }
@@ -38,6 +51,9 @@ function queueStatusSignature(queue: readonly BatchExportItem[]): string {
 export interface PlatformBatchSessionSnapshot {
   queue: readonly BatchExportItem[];
   running: boolean;
+  /** When the queue was last persisted (epoch ms); null when unknown
+   * or when there is no summary. */
+  savedAt: number | null;
 }
 
 export interface PlatformBatchSession {
@@ -77,9 +93,11 @@ export interface PlatformBatchSession {
 export function createPlatformBatchSession(
   options: PlatformBatchSessionOptions = {},
 ): PlatformBatchSession {
+  const initialQueue = options.initialQueue ?? [];
   let snapshot: PlatformBatchSessionSnapshot = Object.freeze({
-    queue: Object.freeze([...(options.initialQueue ?? [])]),
+    queue: Object.freeze([...initialQueue]),
     running: false,
+    savedAt: initialQueue.length > 0 ? options.initialSavedAt ?? null : null,
   });
   let cancelRequested = false;
   let currentJobId: string | null = null;
@@ -87,9 +105,15 @@ export function createPlatformBatchSession(
   const listeners = new Set<() => void>();
 
   const publish = (queue: readonly BatchExportItem[], running: boolean) => {
-    snapshot = Object.freeze({ queue: Object.freeze([...queue]), running });
+    const signature = queueStatusSignature(queue);
+    // A signature change is exactly when the queue is persisted, so it
+    // is also when savedAt moves: now for a real queue, null once the
+    // summary is cleared. Percent-only publishes keep the old stamp.
+    const savedAt = signature !== lastSignature
+      ? (queue.length > 0 ? Date.now() : null)
+      : snapshot.savedAt;
+    snapshot = Object.freeze({ queue: Object.freeze([...queue]), running, savedAt });
     for (const listener of listeners) listener();
-    const signature = queueStatusSignature(snapshot.queue);
     if (signature !== lastSignature) {
       lastSignature = signature;
       try {

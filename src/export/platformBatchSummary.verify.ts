@@ -19,7 +19,10 @@ import { platformPresetById } from './platformPresets';
 // The last batch's queue summary persists per project so closing the
 // page/project no longer loses the finished summary or the
 // retry-failed list. Pending/running items restore as cancelled (the
-// page closed mid-batch: interrupted, retryable, never done).
+// page closed mid-batch: interrupted, retryable, never done). Load
+// also returns savedAt (when the summary was last saved); entries
+// saved before savedAt existed, and corrupt savedAt values, load with
+// savedAt null (unknown) while the queue still restores.
 
 // The key follows the cc.<feature>.v1 pattern (cc.batchSelection.v1);
 // pinning it guards against silent drift.
@@ -48,12 +51,12 @@ function item(overrides: Partial<BatchExportItem> & Pick<BatchExportItem, 'prese
 
 // Nothing saved -> [] (no summary to restore). No/whitespace project
 // id -> [] too, never a shared bucket.
-assert.deepEqual(loadPlatformBatchSummary('proj-a', memoryStorage()), [],
-  'no saved summary -> []');
-assert.deepEqual(loadPlatformBatchSummary(undefined, memoryStorage()), [],
-  'no project id -> []');
-assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
-  'whitespace project id -> []');
+assert.deepEqual(loadPlatformBatchSummary('proj-a', memoryStorage()),
+  { queue: [], savedAt: null }, 'no saved summary -> empty, time unknown');
+assert.deepEqual(loadPlatformBatchSummary(undefined, memoryStorage()),
+  { queue: [], savedAt: null }, 'no project id -> empty, time unknown');
+assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()),
+  { queue: [], savedAt: null }, 'whitespace project id -> empty, time unknown');
 
 // Round-trip: done/failed/cancelled preserved with label re-derived
 // from the preset, percent derived from status, error kept on failed.
@@ -81,7 +84,11 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
     error: null,
   }, 'stored item keeps only presetId/fileBase/filename/status/error');
   assert.equal(typeof parsed['proj-a'].updatedAt, 'number', 'entry carries a stamp');
-  const loaded = loadPlatformBatchSummary('proj-a', storage);
+  assert.equal(typeof parsed['proj-a'].savedAt, 'number', 'entry carries savedAt');
+  const loadedSummary = loadPlatformBatchSummary('proj-a', storage);
+  const loaded = loadedSummary.queue;
+  assert.equal(loadedSummary.savedAt, parsed['proj-a'].savedAt,
+    'savedAt round-trips through load');
   assert.deepEqual(loaded, saved, 'terminal queue round-trips unchanged');
   assert.equal(loaded[1].error, 'encoder exploded', 'failed error preserved');
   assert.equal(batchExportProgress(loaded).finished, true,
@@ -107,7 +114,7 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
   const parsed = JSON.parse(storage.data.get(PLATFORM_BATCH_SUMMARY_KEY) as string);
   assert.deepEqual(parsed['proj-a'].items.map((entry: { status: string }) => entry.status),
     ['done', 'running', 'pending'], 'pending/running stored as-is');
-  const loaded = loadPlatformBatchSummary('proj-a', storage);
+  const loaded = loadPlatformBatchSummary('proj-a', storage).queue;
   assert.deepEqual(loaded.map((entry) => entry.status), ['done', 'cancelled', 'cancelled'],
     'pending/running restore as cancelled, done stays done');
   assert.deepEqual(loaded.map((entry) => entry.percent), [100, 0, 0],
@@ -153,7 +160,7 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
   assert.equal(saved[2].error, null, 'error stripped for cancelled');
   assert.equal(saved[2].fileBase.length, 300, 'fileBase truncated to 300 chars');
   assert.equal(saved[2].filename.length, 300, 'filename truncated to 300 chars');
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage), saved,
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue, saved,
     'normalized queue round-trips');
 }
 // The same cleaning applies to untrusted stored JSON on load,
@@ -169,7 +176,7 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
       updatedAt: 1,
     },
   });
-  const loaded = loadPlatformBatchSummary('proj-a', memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw }));
+  const loaded = loadPlatformBatchSummary('proj-a', memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw })).queue;
   assert.equal(loaded.length, 1, 'stored garbage cleaned on load');
   assert.equal(loaded[0].status, 'failed', 'first stored duplicate wins');
   assert.equal(loaded[0].error, null, 'non-string failed error reads as null');
@@ -184,14 +191,14 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
   const storage = memoryStorage();
   savePlatformBatchSummary([item({ presetId: 'tiktok' })], 'proj-a', storage);
   savePlatformBatchSummary([item({ presetId: 'youtube', status: 'failed', error: 'nope' })], 'proj-b', storage);
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue.map((entry) => entry.presetId),
     ['tiktok'], 'proj-a keeps its summary after proj-b saves');
-  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).queue.map((entry) => entry.presetId),
     ['youtube'], 'proj-b has its own summary');
-  assert.deepEqual(loadPlatformBatchSummary('proj-c', storage), [],
+  assert.deepEqual(loadPlatformBatchSummary('proj-c', storage).queue, [],
     'untouched project has no summary');
   savePlatformBatchSummary([item({ presetId: 'threads' })], 'proj-a', storage);
-  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).queue.map((entry) => entry.presetId),
     ['youtube'], 're-saving proj-a does not disturb proj-b');
 }
 
@@ -203,11 +210,11 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
   savePlatformBatchSummary([item({ presetId: 'youtube' })], 'proj-b', storage);
   assert.deepEqual(savePlatformBatchSummary([], 'proj-a', storage), [],
     'saving empty returns empty');
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage), [],
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue, [],
     'empty-queue save removes the entry');
   const parsed = JSON.parse(storage.data.get(PLATFORM_BATCH_SUMMARY_KEY) as string);
   assert.equal('proj-a' in parsed, false, 'entry gone from the stored map');
-  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).queue.map((entry) => entry.presetId),
     ['youtube'], 'other project survives the removal');
 }
 
@@ -216,9 +223,9 @@ assert.deepEqual(loadPlatformBatchSummary('   ', memoryStorage()), [],
   const storage = memoryStorage();
   savePlatformBatchSummary([item({ presetId: 'tiktok' })], '__proto__', storage);
   savePlatformBatchSummary([item({ presetId: 'youtube' })], 'constructor', storage);
-  assert.deepEqual(loadPlatformBatchSummary('__proto__', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('__proto__', storage).queue.map((entry) => entry.presetId),
     ['tiktok'], "'__proto__' project id round-trips");
-  assert.deepEqual(loadPlatformBatchSummary('constructor', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('constructor', storage).queue.map((entry) => entry.presetId),
     ['youtube'], "'constructor' project id round-trips");
   assert.equal(({} as Record<string, unknown>).items, undefined,
     'Object.prototype not polluted');
@@ -238,8 +245,8 @@ for (const [label, raw] of [
 ] as const) {
   assert.deepEqual(
     loadPlatformBatchSummary('proj-a', memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw })),
-    [],
-    `${label} -> []`,
+    { queue: [], savedAt: null },
+    `${label} -> empty, time unknown`,
   );
 }
 // A corrupt entry does not take good projects down with it, and the
@@ -253,12 +260,12 @@ for (const [label, raw] of [
     'proj-b': 'garbage',
   });
   const storage = memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw });
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue.map((entry) => entry.presetId),
     ['tiktok'], 'good entry survives a corrupt neighbour');
   savePlatformBatchSummary([item({ presetId: 'youtube' })], 'proj-c', storage);
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue.map((entry) => entry.presetId),
     ['tiktok'], 'save preserves good entries');
-  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage), [],
+  assert.deepEqual(loadPlatformBatchSummary('proj-b', storage).queue, [],
     'corrupt entry dropped on save');
 }
 
@@ -283,11 +290,11 @@ for (const [label, raw] of [
   const parsed = JSON.parse(storage.data.get(PLATFORM_BATCH_SUMMARY_KEY) as string);
   assert.equal(Object.keys(parsed).length, BATCH_SUMMARY_MAX_PROJECTS,
     'map pruned to the project cap');
-  assert.deepEqual(loadPlatformBatchSummary('proj-new', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('proj-new', storage).queue.map((entry) => entry.presetId),
     ['threads'], 'just-saved entry kept despite future stamps');
-  assert.deepEqual(loadPlatformBatchSummary('future', storage).map((entry) => entry.presetId),
+  assert.deepEqual(loadPlatformBatchSummary('future', storage).queue.map((entry) => entry.presetId),
     ['youtube'], 'newest other entry kept');
-  assert.deepEqual(loadPlatformBatchSummary('old-0', storage), [],
+  assert.deepEqual(loadPlatformBatchSummary('old-0', storage).queue, [],
     'oldest entry pruned away');
 }
 
@@ -308,8 +315,8 @@ const throwing: PlatformBatchSummaryStorage = {
   getItem: () => { throw new Error('denied'); },
   setItem: () => { throw new Error('denied'); },
 };
-assert.deepEqual(loadPlatformBatchSummary('proj-a', throwing), [],
-  'throwing getItem -> []');
+assert.deepEqual(loadPlatformBatchSummary('proj-a', throwing),
+  { queue: [], savedAt: null }, 'throwing getItem -> empty, time unknown');
 assert.deepEqual(
   savePlatformBatchSummary([item({ presetId: 'tiktok' })], 'proj-a', throwing)
     .map((entry) => entry.presetId),
@@ -318,6 +325,64 @@ assert.deepEqual(
 );
 assert.deepEqual(savePlatformBatchSummary([], 'proj-a', throwing), [],
   'throwing storage empty-queue save does not throw');
+
+// savedAt: stamped at every save (the dialog shows when the finished
+// batch ran), unknown for entries saved before the field existed, and
+// corrupt values read as unknown without losing the queue.
+{
+  const storage = memoryStorage();
+  const before = Date.now();
+  savePlatformBatchSummary([item({ presetId: 'tiktok' })], 'proj-a', storage);
+  const after = Date.now();
+  const { savedAt } = loadPlatformBatchSummary('proj-a', storage);
+  assert.ok(savedAt !== null && savedAt >= before && savedAt <= after,
+    'save stamps savedAt with the save time');
+  // A later save moves the stamp forward, never backward.
+  savePlatformBatchSummary([item({ presetId: 'youtube' })], 'proj-a', storage);
+  const restamped = loadPlatformBatchSummary('proj-a', storage).savedAt;
+  assert.ok(restamped !== null && restamped >= (savedAt as number),
+    're-save re-stamps savedAt');
+  // Clearing (empty save) removes the time with the entry.
+  savePlatformBatchSummary([], 'proj-a', storage);
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage),
+    { queue: [], savedAt: null }, 'empty save clears the saved time too');
+}
+{
+  // Legacy entry shape ({items, updatedAt}, no savedAt): queue still
+  // restores, time unknown — never guessed from the prune stamp.
+  const raw = JSON.stringify({
+    'proj-a': {
+      items: [{ presetId: 'tiktok', fileBase: 'v-tiktok', filename: 'v-tiktok.mp4', status: 'done', error: null }],
+      updatedAt: 1_700_000_000_000,
+    },
+  });
+  const loaded = loadPlatformBatchSummary('proj-a', memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw }));
+  assert.deepEqual(loaded.queue.map((entry) => entry.presetId), ['tiktok'],
+    'legacy entry without savedAt still loads its queue');
+  assert.equal(loaded.savedAt, null, 'legacy entry savedAt is unknown');
+}
+for (const [label, badSavedAt] of [
+  ['negative', -5],
+  ['zero', 0],
+  ['string', '1700000000000'],
+  ['null', null],
+  ['boolean', true],
+  ['past Date range', 1e20],
+] as const) {
+  // NaN/Infinity cannot appear in stored JSON (they serialize to
+  // null); the loader's finite check covers them regardless.
+  const raw = JSON.stringify({
+    'proj-a': {
+      items: [{ presetId: 'tiktok', fileBase: 'v-tiktok', filename: 'v-tiktok.mp4', status: 'done', error: null }],
+      updatedAt: 1,
+      savedAt: badSavedAt,
+    },
+  });
+  const loaded = loadPlatformBatchSummary('proj-a', memoryStorage({ [PLATFORM_BATCH_SUMMARY_KEY]: raw }));
+  assert.deepEqual(loaded.queue.map((entry) => entry.presetId), ['tiktok'],
+    `${label} savedAt does not lose the queue`);
+  assert.equal(loaded.savedAt, null, `${label} savedAt reads as unknown`);
+}
 
 // Session wiring: a restored queue seeds the session as a finished
 // summary without firing onQueueChange; percent-only updates do not
@@ -328,16 +393,20 @@ assert.deepEqual(savePlatformBatchSummary([], 'proj-a', throwing), [],
     item({ presetId: 'tiktok', status: 'done' }),
     item({ presetId: 'youtube-shorts', status: 'running', percent: 40 }),
   ], 'proj-a', storage);
-  const restored = loadPlatformBatchSummary('proj-a', storage);
+  const restoredSummary = loadPlatformBatchSummary('proj-a', storage);
+  const restored = restoredSummary.queue;
   const persisted: string[][] = [];
   const session = createPlatformBatchSession({
     initialQueue: restored,
+    initialSavedAt: restoredSummary.savedAt,
     onQueueChange: (queue) => {
       persisted.push(queue.map((entry) => `${entry.presetId}:${entry.status}`));
       savePlatformBatchSummary(queue, 'proj-a', storage);
     },
   });
   assert.equal(session.getSnapshot().running, false, 'restored session is not running');
+  assert.equal(session.getSnapshot().savedAt, restoredSummary.savedAt,
+    'restored session carries the saved time');
   assert.deepEqual(session.getSnapshot().queue.map((entry) => entry.status),
     ['done', 'cancelled'], 'restored queue is the initial snapshot');
   assert.equal(persisted.length, 0, 'initial queue does not trigger onQueueChange');
@@ -368,7 +437,7 @@ assert.deepEqual(savePlatformBatchSummary([], 'proj-a', throwing), [],
   assert.equal(persisted.length, 2, 'refused start does not call onQueueChange');
   session.finish();
   assert.equal(persisted.length, 2, 'finish with unchanged queue does not re-persist');
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).map((entry) => entry.status),
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).queue.map((entry) => entry.status),
     ['cancelled'], 'persisted pending queue restores as cancelled after close');
 
   // Clearing the finished summary persists an empty queue, which removes
@@ -376,8 +445,9 @@ assert.deepEqual(savePlatformBatchSummary([], 'proj-a', throwing), [],
   assert.equal(session.clearSummary(), true, 'clear after finish accepted');
   assert.equal(persisted.length, 3, 'clear calls onQueueChange');
   assert.deepEqual(persisted[2], [], 'clear persists an empty queue');
-  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage), [],
-    'cleared summary is gone from storage');
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage),
+    { queue: [], savedAt: null },
+    'cleared summary and its saved time are gone from storage');
   assert.equal(session.clearSummary(), false, 'second clear refused');
   assert.equal(persisted.length, 3, 'refused clear does not call onQueueChange');
 }
@@ -392,11 +462,13 @@ assert.ok(workspace.includes('loadPlatformBatchSummary(input.projectId)'),
   'workspace seeds the session from the saved summary for this project');
 assert.ok(workspace.includes('savePlatformBatchSummary(q, input.projectId)'),
   'workspace persists queue changes keyed by project');
-assert.ok(workspace.includes('initialQueue: loadPlatformBatchSummary(input.projectId)'),
+assert.ok(workspace.includes('initialQueue: restored.queue'),
   'restored summary is the session initial queue');
+assert.ok(workspace.includes('initialSavedAt: restored.savedAt'),
+  'restored saved time seeds the session');
 assert.match(workspace, /\[input\.projectId\]/,
   'session is keyed by project id');
 assert.doesNotMatch(workspace, /cc\.batchSummary\.v1/,
   'workspace does not hard-code the storage key');
 
-console.log(`platformBatchSummary.verify OK (round-trip, pending/running->cancelled retryable, normalize drops, isolation, hostile id, corrupt, empty-save removes, prune ${BATCH_SUMMARY_MAX_PROJECTS}, throwing storage, session wiring, clear removes stored summary)`);
+console.log(`platformBatchSummary.verify OK (round-trip incl. savedAt, pending/running->cancelled retryable, normalize drops, isolation, hostile id, corrupt, empty-save removes, prune ${BATCH_SUMMARY_MAX_PROJECTS}, throwing storage, session wiring, clear removes stored summary+time, savedAt legacy/corrupt)`);

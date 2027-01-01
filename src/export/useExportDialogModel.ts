@@ -128,6 +128,7 @@ export interface ExportWorkflowModel {
   toggleAutoQa: (enabled: boolean) => void;
   batchQueue: readonly BatchExportItem[];
   batchRunning: boolean;
+  batchSavedAt: number | null;
   runBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
   cancelBatch: () => void;
   clearBatchSummary: () => void;
