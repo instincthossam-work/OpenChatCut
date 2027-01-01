@@ -43,8 +43,10 @@ import {
 } from './platformSelection';
 import {
   batchExportProgress,
+  quickBatchSelection,
   retryableBatchPresetIds,
   toggleBatchSelection,
+  type BatchQuickSelection,
   type BatchExportItem,
   type BatchExportItemStatus,
 } from './platformBatchExport';
@@ -207,6 +209,16 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     setBatchSelected(next);
     savePlatformBatchSelection(next, projectId);
   };
+  // One-click selections (all / none / vertical 9:16 only) go through
+  // the same state + per-project persistence as individual ticks.
+  const applyQuickBatchSelection = (mode: BatchQuickSelection) => {
+    const next = quickBatchSelection(mode);
+    setBatchSelected(next);
+    savePlatformBatchSelection(next, projectId);
+  };
+  const verticalBatchIds = quickBatchSelection('vertical');
+  const batchIsVerticalOnly = batchSelected.length === verticalBatchIds.length
+    && verticalBatchIds.every((id) => batchSelected.includes(id));
   const batchProgress = batchExportProgress(batchQueue);
   // Platforms that failed or were cancelled in the last batch, offered
   // for a retry run of just those instead of the whole selection.
@@ -519,6 +531,32 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       <p className="cc-export-footnote">
         {t('批量下载封面与字幕时，浏览器可能会询问是否允许多个文件下载。')}
       </p>
+      <div className="cc-export-publish-actions">
+        <button
+          type="button"
+          className="cc-export-cancel"
+          onClick={() => applyQuickBatchSelection('all')}
+          disabled={busy || batchRunning || batchSelected.length === PLATFORM_PRESETS.length}
+        >
+          {t('全选')}
+        </button>
+        <button
+          type="button"
+          className="cc-export-cancel"
+          onClick={() => applyQuickBatchSelection('vertical')}
+          disabled={busy || batchRunning || batchIsVerticalOnly}
+        >
+          {t('仅 9:16 竖屏平台')}
+        </button>
+        <button
+          type="button"
+          className="cc-export-cancel"
+          onClick={() => applyQuickBatchSelection('none')}
+          disabled={busy || batchRunning || batchSelected.length === 0}
+        >
+          {t('取消全选')}
+        </button>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 4 }}>
         {PLATFORM_PRESETS.map((entry) => (
           <label key={entry.id} className="cc-export-footnote" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

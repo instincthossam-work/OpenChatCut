@@ -271,6 +271,7 @@ export default {
   'Public or product media source is missing or unreadable: {source}': 'Public or product media source is missing or unreadable: {source}',
   '发布平台预设': 'Publishing platform preset',
   '批量导出到多个平台': 'Batch export to multiple platforms',
+  '仅 9:16 竖屏平台': 'Vertical 9:16 platforms only',
   '导出所选全部平台（{count}）': 'Export all selected platforms ({count})',
   '下载所选平台发布包（{count}）': 'Download publish packs for selected platforms ({count})',
   '下载所选平台封面图（{count}）': 'Download covers for selected platforms ({count})',

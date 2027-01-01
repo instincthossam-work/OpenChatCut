@@ -69,6 +69,25 @@ export function normalizeBatchSelection(selected: readonly unknown[]): PlatformP
   return PLATFORM_PRESETS.filter((preset) => wanted.has(preset.id)).map((preset) => preset.id);
 }
 
+export type BatchQuickSelection = 'all' | 'none' | 'vertical';
+
+/**
+ * One-click batch selections so ticking 15 platforms is not 15 clicks:
+ * every platform, none, or just the vertical 9:16 ones (the short-form
+ * set most exports target; the 4:5 feed and 16:9 presets stay out).
+ * Always preset-list order; an unknown mode reads as 'none' rather than
+ * throwing, matching the hostile-input handling above.
+ */
+export function quickBatchSelection(mode: unknown): PlatformPresetId[] {
+  if (mode === 'all') return PLATFORM_PRESETS.map((preset) => preset.id);
+  if (mode === 'vertical') {
+    return PLATFORM_PRESETS
+      .filter((preset) => preset.ratio === '9:16')
+      .map((preset) => preset.id);
+  }
+  return [];
+}
+
 /**
  * Build the queue for a selection. `base` may already carry a platform
  * suffix (the dialog's current single-export base): platformVideoExportBase
