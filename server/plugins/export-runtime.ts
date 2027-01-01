@@ -23,9 +23,9 @@ import {
   type UpdateGenerationJob,
 } from './generation-jobs.ts';
 import { TaskLimiter, type ReleaseTaskPermit } from '../task-limiter.ts';
+import { resolveMaxActiveExports } from '../export-limits.ts';
 
-const DEFAULT_MAX_ACTIVE_EXPORTS = 1;
-const MAX_ACTIVE_EXPORTS = 4;
+export { resolveMaxActiveExports } from '../export-limits.ts';
 const FFMPEG_TIMEOUT_MS = 60 * 60_000;
 export const EXPORT_JOB_RETENTION_MS = 60 * 60_000;
 const EXPORT_CANCEL_TIMEOUT_MS = 15_000;
@@ -156,11 +156,6 @@ export async function cleanupStaleExportFiles(
     }
   }
   return removed;
-}
-
-export function resolveMaxActiveExports(value = process.env.OPENCHATCUT_MAX_ACTIVE_EXPORTS): number {
-  if (typeof value !== 'string' || !/^\d+$/.test(value.trim())) return DEFAULT_MAX_ACTIVE_EXPORTS;
-  return Math.max(1, Math.min(MAX_ACTIVE_EXPORTS, Number(value.trim())));
 }
 
 const exportLimiter = new TaskLimiter(resolveMaxActiveExports());
