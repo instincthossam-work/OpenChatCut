@@ -17,17 +17,71 @@ import { buildExtensionOutputs, PACKS_DIR } from './extension-outputs.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const FIX = 'run node scripts/extensions/build-extension-packs.mjs';
 
+/**
+ * The first place two parsed values disagree, as a path a reader can act on.
+ * "content differs from the sources" alone sent this check's failures to a
+ * whole-file diff, which is useless for a 4000-line pack.
+ */
+function firstDifference(actual, expected, path = '') {
+  if (Array.isArray(actual) && Array.isArray(expected)) {
+    const length = Math.max(actual.length, expected.length);
+    for (let i = 0; i < length; i += 1) {
+      if (i >= actual.length) return `${path}[${i}]: missing from the committed file`;
+      if (i >= expected.length) return `${path}[${i}]: only in the committed file`;
+      const found = firstDifference(actual[i], expected[i], `${path}[${i}]`);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
+    const keys = [...new Set([...Object.keys(actual), ...Object.keys(expected)])].sort();
+    for (const key of keys) {
+      const where = path ? `${path}.${key}` : key;
+      if (!(key in actual)) return `${where}: only in the committed file`;
+      if (!(key in expected)) return `${where}: missing from the committed file`;
+      const found = firstDifference(actual[key], expected[key], where);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (actual === expected) return null;
+  const show = (value) => {
+    const text = JSON.stringify(value);
+    return text === undefined ? String(value) : text.length > 80 ? `${text.slice(0, 80)}…` : text;
+  };
+  return `${path}: generated ${show(actual)} vs committed ${show(expected)}`;
+}
+
+/** Where two strings first part ways, with a little context around it. */
+function firstByteDifference(actual, expected) {
+  let i = 0;
+  while (i < actual.length && i < expected.length && actual[i] === expected[i]) i += 1;
+  const at = (text) => JSON.stringify(text.slice(Math.max(0, i - 20), i + 20));
+  return `first difference at offset ${i}: generated ${at(actual)} vs committed ${at(expected)}`;
+}
+
 /** null when the committed copy matches the generated content, else why not. */
 function drift(file, committed) {
   if (committed === null) return 'missing';
   if (file.path.endsWith('.json')) {
+    let parsed;
+    let rebuilt;
     try {
-      assert.deepStrictEqual(JSON.parse(committed), JSON.parse(file.content));
-    } catch (error) {
-      return error instanceof SyntaxError ? 'not valid JSON' : 'content differs from the sources';
+      parsed = JSON.parse(committed);
+    } catch {
+      return 'not valid JSON';
+    }
+    rebuilt = JSON.parse(file.content);
+    try {
+      assert.deepStrictEqual(parsed, rebuilt);
+    } catch {
+      const where = firstDifference(rebuilt, parsed);
+      return `content differs from the sources${where ? ` — ${where}` : ''}`;
     }
   }
-  return committed === file.content ? null : 'bytes differ (formatting / line endings)';
+  return committed === file.content
+    ? null
+    : `bytes differ (formatting / line endings) — ${firstByteDifference(file.content, committed)}`;
 }
 
 const read = (rel) => (existsSync(join(root, rel)) ? readFileSync(join(root, rel), 'utf8') : null);
@@ -58,8 +112,12 @@ assert.deepEqual(orphans, [], `Pack files not produced by the generator (remove 
 const sample = built.files.find((f) => f.path.endsWith('motion-pack.json'));
 const changed = JSON.parse(sample.content);
 changed.items[0].code += '\n';
-assert.equal(drift(sample, JSON.stringify(changed, null, 2) + '\n'), 'content differs from the sources');
-assert.equal(drift(sample, sample.content.replace(/\n/g, '\r\n')), 'bytes differ (formatting / line endings)');
+// The reason strings now carry the first differing field and byte offset, so
+// these match on the reason and assert that the detail is there.
+const semantic = drift(sample, JSON.stringify(changed, null, 2) + '\n');
+assert.match(semantic, /^content differs from the sources — items\[0\]\.code: /, 'a semantic change names the field');
+const byteOnly = drift(sample, sample.content.replace(/\n/g, '\r\n'));
+assert.match(byteOnly, /^bytes differ \(formatting \/ line endings\) — first difference at offset \d+: /, 'a byte change names the offset');
 assert.equal(drift(sample, null), 'missing');
 assert.equal(drift(sample, sample.content), null);
 
