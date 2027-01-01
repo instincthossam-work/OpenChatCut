@@ -53,7 +53,11 @@ import {
   savePlatformBatchSelection,
 } from './platformBatchSelection';
 import { platformCoverPlan } from './platformCover';
-import { downloadPlatformCover } from './platformCoverDownload';
+import {
+  downloadPlatformCover,
+  downloadPlatformCoversBatch,
+} from './platformCoverDownload';
+import { platformBatchAssetsPlan } from './platformBatchAssets';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
 import { buildBatchPublishPack } from './platformBatchPublishPack';
 import { assessPlatformPublishLimits } from './platformPublishLimits';
@@ -257,6 +261,24 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       subtitlesPlan.filename,
     );
   };
+  // Batch subtitles: the same SRT text, one file per ticked platform
+  // under that platform's filename, downloaded sequentially with a
+  // small pause between files. Browsers may ask permission for
+  // multiple downloads the first time (noted under the buttons).
+  const downloadBatchSubtitles = async () => {
+    const { subtitles: plans } = platformBatchAssetsPlan({
+      base, selected: batchSelected, canvas, cueCount: subtitlesCueCount,
+    });
+    for (const [index, entry] of plans.entries()) {
+      if (index > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+      downloadBlob(
+        new Blob(['\uFEFF' + subtitlesSrt], { type: 'text/plain;charset=utf-8' }),
+        entry.plan.filename,
+      );
+    }
+  };
   // YouTube chapters from the timeline scenes (visual clips in order):
   // first chapter forced to 00:00, and only valid chapters (>=3, each
   // >=10s) are copyable or enter the publish pack; otherwise the
@@ -377,6 +399,33 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       setCoverBusy(false);
     }
   };
+  // Batch covers: the still renders once and each ticked platform gets
+  // its own sized/named JPEG, sequentially. Platforms that fail are
+  // named in the existing cover error line instead of vanishing;
+  // browsers may ask permission for multiple downloads (noted under
+  // the buttons).
+  const downloadBatchCovers = async () => {
+    setCoverBusy(true);
+    setCoverError('');
+    try {
+      const result = await downloadPlatformCoversBatch({
+        state, project, base, selected: batchSelected, frame: getPlayhead?.() ?? 0,
+      });
+      if (result.failed.length > 0) {
+        setCoverError(t('部分平台封面生成失败：{platforms}', {
+          platforms: result.failed
+            .map((entry) => t(platformPresetById(entry.presetId)?.label ?? entry.presetId))
+            .join(', '),
+        }));
+      }
+    } catch (reason) {
+      setCoverError(displaySurfaceError(
+        reason instanceof Error ? reason.message : String(reason), t, '封面生成失败',
+      ));
+    } finally {
+      setCoverBusy(false);
+    }
+  };
   return (
     <>
       <Row label={t('发布平台预设')}>
@@ -426,6 +475,22 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
           >
             {t('下载所选平台发布包（{count}）', { count: batchSelected.length })}
           </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={() => void downloadBatchCovers()}
+            disabled={busy || coverBusy || batchSelected.length === 0 || state.items.length === 0}
+          >
+            {t('下载所选平台封面图（{count}）', { count: batchSelected.length })}
+          </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={() => void downloadBatchSubtitles()}
+            disabled={!hasSubtitles || batchSelected.length === 0}
+          >
+            {t('下载所选平台字幕 SRT（{count}）', { count: batchSelected.length })}
+          </button>
           {batchRunning && (
             <button type="button" className="cc-export-cancel" onClick={onCancelBatch}>
               {t('取消批量导出')}
@@ -435,6 +500,9 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       </Row>
       <p className="cc-export-footnote">
         {t('可多选平台，将按列表顺序逐个导出，每个平台一个文件；某个平台失败不会影响其余平台。')}
+      </p>
+      <p className="cc-export-footnote">
+        {t('批量下载封面与字幕时，浏览器可能会询问是否允许多个文件下载。')}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 4 }}>
         {PLATFORM_PRESETS.map((entry) => (
