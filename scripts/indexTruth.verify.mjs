@@ -67,12 +67,21 @@ assert.deepEqual(
   [],
   `tracked files are missing from the working tree — restore them or record the removal:\n  ${missing.join('\n  ')}`,
 );
+// Only the invisible case is this guard's business. A file that differs and
+// that git already lists as modified is a normal uncommitted edit: git is right
+// there, and reporting it would make the check cry wolf on every working tree.
+const listedByGit = new Set(
+  execFileSync('git', ['diff-files', '--name-only', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean),
+);
+const invisible = differing.filter((path) => !listedByGit.has(path));
 assert.deepEqual(
-  differing,
+  invisible,
   [],
-  'these files hold different bytes than the index records, and git status can still call the tree clean '
-    + '(a same-length edit that kept the file\'s stat data). Touch the file so git re-reads it, then commit '
-    + `its content or restore it:\n  ${differing.join('\n  ')}`,
+  'these files hold different bytes than the index records while git reports them unchanged '
+    + '(a same-length edit that kept the file\'s stat data, so no diff shows it). Touch the file so git '
+    + `re-reads it, then commit its content or restore it:\n  ${invisible.join('\n  ')}`,
 );
 
 console.log(`indexTruth.verify: ${entries.length} tracked files match the index`);
