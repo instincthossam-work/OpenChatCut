@@ -6,6 +6,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { startEmbeddedServer } from '../desktop/embedded-server.ts';
+import { parseShutdownTimeoutMs } from '../server/graceful-shutdown.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = resolve(repoRoot, 'dist');
@@ -18,8 +19,6 @@ if (!existsSync(resolve(distDir, 'index.html'))) {
 // The embedded server reads .env.local (and server plugins resolve local state)
 // relative to the working directory, so pin it to the repo root like `npm run dev`.
 process.chdir(repoRoot);
-
-const SHUTDOWN_TIMEOUT_MS = 3000;
 
 async function main() {
   const embedded = await startEmbeddedServer(distDir);
@@ -34,15 +33,43 @@ async function main() {
     spawn(startCmd, startArgs, { detached: true, stdio: 'ignore' }).unref();
   }
 
+  // Graceful shutdown: the first SIGTERM/SIGINT (Coolify redeploy, Ctrl-C)
+  // starts a drain — healthz flips to 503, new connections stop, idle ones
+  // close, and in-flight requests (exports, uploads) get up to the timeout
+  // to finish before the rest are force-closed. A second signal during the
+  // drain means "stop waiting" and exits immediately with 130
+  // (128 + SIGINT, the conventional interrupted-by-user code).
   let shuttingDown = false;
-  const shutdown = () => {
-    if (shuttingDown) return;
+  const shutdown = (signal: NodeJS.Signals) => {
+    if (shuttingDown) {
+      process.stdout.write(
+        `[OpenChatCut] Second ${signal} during shutdown drain — exiting immediately.\n`,
+      );
+      process.exit(130);
+    }
     shuttingDown = true;
-    process.stdout.write('[OpenChatCut] Shutting down production server...\n');
-    // Keep-alive / streaming connections would otherwise hold close() open.
-    setTimeout(() => process.exit(0), SHUTDOWN_TIMEOUT_MS).unref();
-    embedded.server.close(() => process.exit(0));
-    embedded.server.closeAllConnections?.();
+    const timeoutMs = parseShutdownTimeoutMs();
+    process.stdout.write(
+      `[OpenChatCut] ${signal} received — draining in-flight requests `
+      + `for up to ${(timeoutMs / 1000).toFixed(timeoutMs % 1000 === 0 ? 0 : 1)}s `
+      + '(healthz now 503; send the signal again to force exit)...\n',
+    );
+    embedded.closeGracefully(timeoutMs)
+      .then(({ forced }) => {
+        if (forced) {
+          process.stdout.write(
+            '[OpenChatCut] WARNING: shutdown timeout expired — remaining '
+            + 'connections were force-closed and in-flight requests cut.\n',
+          );
+        } else {
+          process.stdout.write('[OpenChatCut] Shutdown complete, all requests drained.\n');
+        }
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error('[OpenChatCut] Error during shutdown drain:', err);
+        process.exit(1);
+      });
   };
 
   process.on('SIGINT', shutdown);
