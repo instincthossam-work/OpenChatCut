@@ -276,6 +276,7 @@ export default {
   '下载所选平台发布包（{count}）': 'Download publish packs for selected platforms ({count})',
   '下载所选平台封面图（{count}）': 'Download covers for selected platforms ({count})',
   '下载所选平台字幕 SRT（{count}）': 'Download SRT subtitles for selected platforms ({count})',
+  '下载所选平台交付清单（{count}）': 'Download delivery checklist for selected platforms ({count})',
   '批量下载封面与字幕时，浏览器可能会询问是否允许多个文件下载。': 'When downloading covers and subtitles in batch, the browser may ask permission for multiple downloads.',
   '部分平台封面生成失败：{platforms}': 'Cover generation failed for some platforms: {platforms}',
   '批量就绪：{ready}/{total} 个平台全部就绪（仅提醒，不阻止批量导出）。': 'Batch readiness: {ready}/{total} platforms fully ready (advisory only; batch export is not blocked).',

@@ -62,6 +62,7 @@ import {
 import { platformBatchAssetsPlan } from './platformBatchAssets';
 import { buildPublishCaptionText, platformPublishPack } from './platformPublishPack';
 import { buildBatchPublishPack } from './platformBatchPublishPack';
+import { buildBatchManifest } from './platformBatchManifest';
 import { assessPlatformPublishLimits } from './platformPublishLimits';
 import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import { assessPlatformBatchReadiness } from './platformBatchReadiness';
@@ -339,7 +340,25 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
     if (!batchPack) return;
     downloadBlob(
       new Blob([batchPack.content], { type: 'text/plain;charset=utf-8' }),
-      batchPack.filename,
+batchPack.filename,
+    );
+  };
+  // Batch delivery manifest: one checklist naming every file the batch
+  // produces (video/cover/SRT per platform + publish pack) with sizes,
+  // so uploading everywhere is ticking boxes. Text download, harmless
+  // while a batch renders; only an empty selection disables it.
+  const downloadBatchManifest = () => {
+    const manifest = buildBatchManifest({
+      base,
+      selected: batchSelected,
+      canvas,
+      cueCount: subtitlesCueCount,
+      durationSeconds: canvas.durationSeconds,
+    });
+    if (!manifest) return;
+    downloadBlob(
+      new Blob([manifest.content], { type: 'text/plain;charset=utf-8' }),
+      manifest.filename,
     );
   };
   // Ready-to-paste caption (title/description/hashtags, platform tag
@@ -517,6 +536,14 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
             disabled={!hasSubtitles || batchSelected.length === 0}
           >
             {t('下载所选平台字幕 SRT（{count}）', { count: batchSelected.length })}
+          </button>
+          <button
+            type="button"
+            className="cc-export-cancel"
+            onClick={downloadBatchManifest}
+            disabled={batchSelected.length === 0}
+          >
+            {t('下载所选平台交付清单（{count}）', { count: batchSelected.length })}
           </button>
           {batchRunning && (
             <button type="button" className="cc-export-cancel" onClick={onCancelBatch}>
