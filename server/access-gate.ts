@@ -39,7 +39,8 @@
 // middleware (and on /healthz, which is mounted before it): nosniff,
 // Referrer-Policy, X-Frame-Options SAMEORIGIN (the editor is never framed
 // cross-origin; same-origin framing keeps working), the
-// Content-Security-Policy below, COOP same-origin + COEP credentialless
+// Content-Security-Policy below, the audited Permissions-Policy,
+// COOP same-origin + COEP credentialless
 // (cross-origin isolation, so onnxruntime-web's threaded WASM gets
 // SharedArrayBuffer — local ASR and the other WASM workers run
 // multi-threaded on the production server, not single-threaded), and
@@ -57,8 +58,11 @@
 // responses already carried both headers; setting them here too covers
 // the responses that never reach the plugin (401/429 challenges and
 // /healthz) and keeps isolation independent of plugin ordering.
-// Permissions-Policy is still skipped: the editor uses camera/mic
-// features, and a wrong allowlist would break recording.
+// Permissions-Policy (PERMISSIONS_POLICY below) is allowlist-by-audit:
+// microphone/clipboard-write/fullscreen/autoplay stay available to this
+// origin only, everything else the editor never touches is denied
+// outright — including camera (there is no webcam capture; the voice
+// recorder is audio-only, src/audio/recorder.ts).
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
@@ -278,6 +282,76 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+/**
+ * Permissions-Policy for the production server. Every entry is tied to
+ * the audited feature usage of src/ (re-audit before widening):
+ *
+ * Allowed for this origin only (`(self)` — no cross-origin frame exists
+ * to delegate to, and frame-ancestors 'self' already forbids being
+ * framed elsewhere):
+ * - microphone: the voice recorder (src/audio/recorder.ts,
+ *   getUserMedia({ audio: true })). Still behind the browser's own
+ *   per-site permission prompt; this only keeps the feature available.
+ * - clipboard-write: copy buttons everywhere (navigator.clipboard
+ *   .writeText). clipboard-read is denied below — paste arrives via
+ *   onPaste/clipboardData, which this policy does not gate, and no code
+ *   calls clipboard.readText (captionCueContextMenu.verify.ts pins it).
+ * - fullscreen: the preview player (useTimelineShortcuts.ts).
+ * - autoplay: preview playback is user-initiated, but the player calls
+ *   play() programmatically; keep it available to this origin.
+ *
+ * Denied (`()`): camera and display-capture (no webcam/screen capture
+ * exists — recorder.ts states both are out of scope), geolocation,
+ * payment, usb/serial/hid/midi/gamepad (no device APIs),
+ * encrypted-media (no DRM playback), picture-in-picture (the preview
+ * deliberately suppresses the native PiP menu, PreviewPanel.tsx),
+ * screen-wake-lock, the motion sensors,
+ * idle-detection, local-fonts (queryLocalFonts unused — fonts load via
+ * FontFace/Google Fonts), publickey-credentials-get and
+ * identity-credentials-get (no passkey/federated sign-in in the UI),
+ * xr-spatial-tracking, window-management, storage-access,
+ * speaker-selection, browsing-topics and
+ * interest-cohort (ad-measurement surfaces an editor never needs).
+ * Denying a feature the app never calls costs nothing and removes it
+ * from any injected script's reach. bluetooth / web-share /
+ * ambient-light-sensor / attribution-reporting are deliberately absent:
+ * the bundled Chromium does not recognize those names and logs a
+ * console warning per response (verified live); all four already
+ * require a permission prompt or user gesture by default.
+ */
+export const PERMISSIONS_POLICY = [
+  'microphone=(self)',
+  'clipboard-write=(self)',
+  'fullscreen=(self)',
+  'autoplay=(self)',
+  'camera=()',
+  'display-capture=()',
+  'geolocation=()',
+  'clipboard-read=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'hid=()',
+  'midi=()',
+  'gamepad=()',
+  'encrypted-media=()',
+  'picture-in-picture=()',
+  'screen-wake-lock=()',
+  'accelerometer=()',
+  'gyroscope=()',
+  'magnetometer=()',
+  'idle-detection=()',
+  'local-fonts=()',
+  'publickey-credentials-get=()',
+  'identity-credentials-get=()',
+  'xr-spatial-tracking=()',
+  'window-management=()',
+  'storage-access=()',
+  'speaker-selection=()',
+  'browsing-topics=()',
+  'interest-cohort=()',
+].join(', ');
+
 export function securityHeadersFor(
   req: IncomingMessage,
   env: NodeJS.ProcessEnv = process.env,
@@ -295,6 +369,7 @@ export function securityHeadersFor(
     // page is a separate listener that never passes through here.
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Embedder-Policy': 'credentialless',
+    'Permissions-Policy': PERMISSIONS_POLICY,
   };
   if (requestArrivedOverHttps(req, env, trustProxyEnabled(env))) {
     // No includeSubDomains: other subdomains of the owner's domain are
