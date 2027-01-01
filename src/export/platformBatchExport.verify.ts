@@ -4,6 +4,7 @@ import { PLATFORM_PRESETS } from './platformPresets';
 import {
   batchExportProgress,
   buildBatchExportQueue,
+  buildBatchRetryQueue,
   cancelRemainingBatchItems,
   completeBatchItem,
   failBatchItem,
@@ -137,6 +138,122 @@ assert.deepEqual(toggleBatchSelection(['tiktok'], 'bogus'), ['tiktok'], 'toggle 
   );
 }
 
+// Retry queue building: the previous queue is preserved whole and in
+// order — done items exactly as they were (old names even when the base
+// changed), only selected failed/cancelled reset to pending under fresh
+// names from the current base, unselected failures untouched.
+{
+  // Deliberately not preset order, to prove previous order is kept.
+  const previous = [
+    { ...buildBatchExportQueue('old-video', ['youtube'])[0], status: 'done' as const, percent: 100 },
+    { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'failed' as const, error: 'boom' },
+    { ...buildBatchExportQueue('old-video', ['youtube-shorts'])[0], status: 'cancelled' as const },
+    { ...buildBatchExportQueue('old-video', ['instagram-reels'])[0], status: 'failed' as const, error: 'disk full' },
+  ];
+  // Base already carries a platform suffix and extension carries a dot:
+  // reset names must heal both, exactly like buildBatchExportQueue.
+  const retry = buildBatchRetryQueue(
+    previous, 'new-video-tiktok', ['tiktok', 'youtube-shorts', 'bogus', 'linkedin'], '.mp4',
+  );
+  assert.deepEqual(
+    retry.map((item) => item.presetId),
+    ['youtube', 'tiktok', 'youtube-shorts', 'instagram-reels'],
+    'retry queue keeps every previous item in previous order',
+  );
+  assert.deepEqual(retry[0], previous[0], 'done item preserved exactly');
+  assert.equal(retry[0].filename, 'old-video-youtube.mp4', 'done keeps its old filename');
+  assert.equal(retry[0].percent, 100, 'done stays at 100%');
+  assert.deepEqual(
+    retry.slice(1, 3).map((item) => [item.status, item.percent, item.error, item.fileBase, item.filename]),
+    [
+      ['pending', 0, null, 'new-video-tiktok', 'new-video-tiktok.mp4'],
+      ['pending', 0, null, 'new-video-youtube-shorts', 'new-video-youtube-shorts.mp4'],
+    ],
+    'selected failed/cancelled reset to pending with fresh names from the new base',
+  );
+  assert.deepEqual(retry[3], previous[3], 'unselected failed item stays exactly as it was');
+  // Progress counts the preserved items too: 1 done + 1 failed of 4.
+  assert.deepEqual(
+    (({ total, pending, done, failed, percent, finished }) => (
+      { total, pending, done, failed, percent, finished }
+    ))(batchExportProgress(retry)),
+    { total: 4, pending: 2, done: 1, failed: 1, percent: 50, finished: false },
+    'progress counts preserved done/failed alongside the reset pending items',
+  );
+
+  // Pending/running in the previous queue were interrupted: they become
+  // cancelled and are never reset, even when selected. (A failed item
+  // is selected too so the queue is non-empty and observable.)
+  const interrupted = buildBatchRetryQueue(
+    [
+      { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'pending' as const },
+      { ...buildBatchExportQueue('old-video', ['youtube'])[0], status: 'running' as const, percent: 40 },
+      { ...buildBatchExportQueue('old-video', ['youtube-shorts'])[0], status: 'failed' as const, error: 'boom' },
+    ],
+    'new-video',
+    ['tiktok', 'youtube', 'youtube-shorts'],
+  );
+  assert.deepEqual(
+    interrupted.map((item) => [item.presetId, item.status, item.filename]),
+    [
+      ['tiktok', 'cancelled', 'old-video-tiktok.mp4'],
+      ['youtube', 'cancelled', 'old-video-youtube.mp4'],
+      ['youtube-shorts', 'pending', 'new-video-youtube-shorts.mp4'],
+    ],
+    'pending/running become cancelled, never reset; failed resets',
+  );
+
+  // Duplicate presetIds in the previous queue: first occurrence wins.
+  const duplicated = buildBatchRetryQueue(
+    [
+      { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'failed' as const, error: 'first' },
+      { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'done' as const, percent: 100 },
+      { ...buildBatchExportQueue('old-video', ['youtube'])[0], status: 'done' as const, percent: 100 },
+    ],
+    'new-video',
+    ['tiktok'],
+  );
+  assert.deepEqual(
+    duplicated.map((item) => [item.presetId, item.status]),
+    [['tiktok', 'pending'], ['youtube', 'done']],
+    'duplicate presetId keeps the first occurrence only',
+  );
+
+  // Nothing actually retryable selected -> [] (no empty session, no
+  // savedAt re-stamp): empty/unknown/non-string selection, a valid
+  // preset that is not in the previous queue, done-only, and
+  // pending/running-only selections all yield nothing.
+  assert.deepEqual(buildBatchRetryQueue(previous, 'new-video', []), [], 'empty selection -> []');
+  assert.deepEqual(
+    buildBatchRetryQueue(previous, 'new-video', ['bogus', 42, null]),
+    [],
+    'unknown/non-string selection -> []',
+  );
+  assert.deepEqual(
+    buildBatchRetryQueue(previous, 'new-video', ['linkedin']),
+    [],
+    'selected preset not in previous queue -> []',
+  );
+  assert.deepEqual(
+    buildBatchRetryQueue(previous, 'new-video', ['youtube']),
+    [],
+    'done-only selection -> [] (success is never re-run)',
+  );
+  assert.deepEqual(
+    buildBatchRetryQueue(
+      [
+        { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'pending' as const },
+        { ...buildBatchExportQueue('old-video', ['youtube'])[0], status: 'running' as const, percent: 40 },
+      ],
+      'new-video',
+      ['tiktok', 'youtube'],
+    ),
+    [],
+    'pending/running-only selection -> []',
+  );
+  assert.deepEqual(buildBatchRetryQueue([], 'new-video', ['tiktok']), [], 'empty previous -> []');
+}
+
 async function main(): Promise<void> {
   // Sequential runner: items run one at a time, in order, percent reports
   // land on the running item, and every transition is published.
@@ -239,6 +356,46 @@ async function main(): Promise<void> {
     assert.equal(ran, 0);
   }
 
+  // Retry-preserve end to end: running a retry queue executes only the
+  // reset pending items — the preserved done item is never re-exported,
+  // the unselected failure is left alone, and progress/final summary
+  // still count every platform of the original batch.
+  {
+    const previous = [
+      { ...buildBatchExportQueue('old-video', ['youtube'])[0], status: 'done' as const, percent: 100 },
+      { ...buildBatchExportQueue('old-video', ['tiktok'])[0], status: 'failed' as const, error: 'boom' },
+      { ...buildBatchExportQueue('old-video', ['youtube-shorts'])[0], status: 'cancelled' as const },
+      { ...buildBatchExportQueue('old-video', ['instagram-reels'])[0], status: 'failed' as const, error: 'disk full' },
+    ];
+    const ran: string[] = [];
+    const final = await runBatchExportQueue(
+      buildBatchRetryQueue(previous, 'new-video', ['tiktok', 'youtube-shorts']),
+      async (item) => {
+        ran.push(item.presetId);
+        return { status: 'done' };
+      },
+    );
+    assert.deepEqual(ran, ['tiktok', 'youtube-shorts'],
+      'retry runs only the reset items, preserved done is not re-exported');
+    assert.deepEqual(final[0], previous[0], 'done item survives the retry run exactly');
+    assert.deepEqual(
+      final.map((item) => [item.presetId, item.status, item.filename]),
+      [
+        ['youtube', 'done', 'old-video-youtube.mp4'],
+        ['tiktok', 'done', 'new-video-tiktok.mp4'],
+        ['youtube-shorts', 'done', 'new-video-youtube-shorts.mp4'],
+        ['instagram-reels', 'failed', 'old-video-instagram-reels.mp4'],
+      ],
+      'final summary is the whole batch: old success, retried successes, untouched failure',
+    );
+    const progress = batchExportProgress(final);
+    assert.deepEqual(
+      [progress.total, progress.done, progress.failed, progress.percent, progress.finished],
+      [4, 3, 1, 100, true],
+      'progress counts all preserved items, not just the retried subset',
+    );
+  }
+
   // Wiring guard: the dialog really drives this queue through the existing
   // single-export job path, and the batch UI is present in the video tab.
   const workflow = readFileSync(new URL('./useExportWorkflow.ts', import.meta.url), 'utf8');
@@ -251,6 +408,12 @@ async function main(): Promise<void> {
   assert.ok(tabs.includes('onRunBatch'), 'video tab has export-all-selected action');
   assert.ok(tabs.includes('onCancelBatch'), 'video tab has batch cancel');
   assert.ok(tabs.includes('retryableBatchPresetIds'), 'video tab offers retry of failed/cancelled');
+  assert.ok(workflow.includes('buildBatchRetryQueue'),
+    'workflow builds a preserving retry queue instead of a subset queue');
+  assert.ok(tabs.includes('onRunBatch(retryIds, { retry: true })'),
+    'retry button asks for the preserving retry path');
+  assert.ok(tabs.includes('onRunBatch(batchSelected)'),
+    'plain batch export still builds a fresh queue (no retry flag)');
   // The batch session lives in the workspace, not the dialog hook: closing
   // the dialog must not lose the queue, and reopening must not allow a
   // second batch alongside the running one.
@@ -262,7 +425,7 @@ async function main(): Promise<void> {
   assert.ok(workspaceUi.includes('createPlatformBatchSession'),
     'session created next to exportJobs in the workspace');
 
-  console.log('platformBatchExport.verify OK (dedupe/order/naming/progress/retry/failure-isolation/cancel/empty)');
+  console.log('platformBatchExport.verify OK (dedupe/order/naming/progress/retry/retry-preserve/failure-isolation/cancel/empty)');
 }
 
 await main();

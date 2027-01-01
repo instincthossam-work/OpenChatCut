@@ -134,7 +134,10 @@ interface VideoSettingsProps {
   /** When the finished batch summary was last saved (epoch ms); null
    * when unknown, and then no time line is shown. */
   batchSavedAt: number | null;
-  onRunBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
+  onRunBatch: (
+    selectedPresetIds: readonly string[],
+    options?: { retry?: boolean },
+  ) => Promise<void>;
   onCancelBatch: () => void;
   onClearBatchSummary: () => void;
 }
@@ -518,7 +521,7 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
                   <button
                     type="button"
                     className="cc-export-cancel"
-                    onClick={() => void onRunBatch(retryIds)}
+                    onClick={() => void onRunBatch(retryIds, { retry: true })}
                     disabled={busy || batchRunning || state.items.length === 0}
                   >
                     {t('重试失败/已取消的平台（{count}）', { count: retryIds.length })}
