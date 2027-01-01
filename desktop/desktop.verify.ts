@@ -9,7 +9,13 @@ import { join } from 'node:path';
 import type { App, BrowserWindow } from 'electron';
 import { parseEnvText } from './env-file.ts';
 import { createMiniConnect, matchRoute, rewriteUrl } from './mini-connect.ts';
-import { staticMime } from './static-files.ts';
+import {
+  cacheControlForDistFile,
+  HASHED_ASSET_CACHE_CONTROL,
+  HTML_CACHE_CONTROL,
+  STATIC_FILE_CACHE_CONTROL,
+  staticMime,
+} from './static-files.ts';
 import {
   applyWindowsGpuCrashFallback,
   installWindowsGpuCrashRecovery,
@@ -107,6 +113,27 @@ async function tick(): Promise<void> { await new Promise((r) => setTimeout(r, 0)
   assert.equal(staticMime('lut.cube'), 'text/plain; charset=utf-8');
   assert.equal(staticMime('clip.mp4'), 'video/mp4', '媒体走 media-dir 表');
   console.log('staticMime: OK');
+}
+
+// ── dist cache policy ────────────────────────────────────────────────────
+{
+  // Vite-hashed assets are pinned for a year; the shell revalidates on
+  // every load so a redeploy lands immediately; stable names get 1h.
+  assert.equal(HASHED_ASSET_CACHE_CONTROL, 'public, max-age=31536000, immutable');
+  assert.equal(HTML_CACHE_CONTROL, 'no-cache');
+  assert.equal(STATIC_FILE_CACHE_CONTROL, 'public, max-age=3600');
+  assert.equal(cacheControlForDistFile('assets/index-pmL6tN__.js'), HASHED_ASSET_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('assets/Editor-0bZ4wRtV.css'), HASHED_ASSET_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('assets/worker-a1B2c3D4.wasm'), HASHED_ASSET_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('index.html'), HTML_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('favicon.svg'), STATIC_FILE_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('openchatcut-icon.png'), STATIC_FILE_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('fonts/Cairo-Regular.woff2'), STATIC_FILE_CACHE_CONTROL);
+  // A hashed-looking name outside assets/ is never pinned for a year,
+  // and an unhashed file inside assets/ is not either.
+  assert.equal(cacheControlForDistFile('templates/intro-abcdefgh.json'), STATIC_FILE_CACHE_CONTROL);
+  assert.equal(cacheControlForDistFile('assets/plain.js'), STATIC_FILE_CACHE_CONTROL);
+  console.log('dist cache policy: OK');
 }
 
 // Editor windows must keep their MCP bridge heartbeat alive while in the
