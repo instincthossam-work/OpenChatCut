@@ -72,6 +72,26 @@ try {
     writeHead(code: number) { healthStatus = code; }, end() {},
   } as unknown as ServerResponse, () => { throw new Error('healthz must not fall through'); });
   assert.equal(healthStatus, 200);
+
+  // Graceful shutdown: healthz flips to 503 so the proxy stops routing
+  // new work here while in-flight requests drain. Without the callback
+  // (or with it false) the original 200 behaviour is unchanged.
+  const runHealthz = (isShuttingDown?: () => boolean) => {
+    let status = 0; let body = '';
+    healthzMiddleware(req('/healthz'), {
+      writeHead(code: number) { status = code; },
+      end(chunk?: string) { body = chunk ?? ''; },
+    } as unknown as ServerResponse,
+    () => { throw new Error('healthz must not fall through'); }, isShuttingDown);
+    return { status, body: JSON.parse(body) as Record<string, unknown> };
+  };
+  assert.deepEqual(runHealthz(), { status: 200, body: { ok: true, service: 'openchatcut' } },
+    'no shutdown callback: 200 as before');
+  assert.equal(runHealthz(() => false).status, 200, 'not shutting down: 200');
+  assert.deepEqual(runHealthz(() => true), {
+    status: 503,
+    body: { ok: false, service: 'openchatcut', shuttingDown: true },
+  }, 'shutting down: 503 with shuttingDown flag');
 } finally {
   if (saved === undefined) delete process.env.OPENCHATCUT_ACCESS_PASSWORD;
   else process.env.OPENCHATCUT_ACCESS_PASSWORD = saved;

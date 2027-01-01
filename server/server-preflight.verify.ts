@@ -86,6 +86,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
+  assert.equal(good.summary.total, 15, 'fifteen preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -228,6 +229,25 @@ try {
   });
   assert.equal(statusOf(unsetLimits, 'render-concurrency'), 'info', 'unset concurrency is info (auto)');
   assert.equal(statusOf(unsetLimits, 'max-active-exports'), 'info', 'unset max exports is info (default 1)');
+
+  // --- graceful shutdown timeout -----------------------------------------------------
+  assert.equal(statusOf(good, 'shutdown-timeout'), 'info', 'unset shutdown timeout is info (25s default)');
+  assert.equal(statusOf(local, 'shutdown-timeout'), 'info');
+  const shutdownOk = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '25000' }) });
+  assert.equal(statusOf(shutdownOk, 'shutdown-timeout'), 'ok', '25s drain timeout is ok');
+  assert.equal(shutdownOk.summary.warn, 0, 'valid shutdown timeout adds no warning');
+  const shutdownZero = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '0' }) });
+  assert.equal(statusOf(shutdownZero, 'shutdown-timeout'), 'ok', '0 (force immediately) is a valid choice');
+  for (const bad of ['abc', '-5', 'NaN', 'Infinity']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: bad }) });
+    assert.equal(statusOf(result, 'shutdown-timeout'), 'warn',
+      `invalid shutdown timeout ${bad} warns (falls back to default, never crashes)`);
+  }
+  const shutdownLong = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '60000' }) });
+  assert.equal(statusOf(shutdownLong, 'shutdown-timeout'), 'warn',
+    'drain timeout above the 30s container grace period warns');
+  const shutdownHuge = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '999999' }) });
+  assert.equal(statusOf(shutdownHuge, 'shutdown-timeout'), 'warn', 'huge drain timeout warns (and clamps)');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

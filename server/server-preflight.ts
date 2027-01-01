@@ -14,6 +14,11 @@ import { access, stat, statfs } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { accessGateEnabled } from './access-gate.ts';
+import {
+  DEFAULT_SHUTDOWN_TIMEOUT_MS,
+  MAX_SHUTDOWN_TIMEOUT_MS,
+  SHUTDOWN_TIMEOUT_ENV,
+} from './graceful-shutdown.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
@@ -347,6 +352,29 @@ export async function collectServerPreflight(
     env.OPENCHATCUT_MAX_ACTIVE_EXPORTS, 2,
     'OPENCHATCUT_MAX_ACTIVE_EXPORTS مش متظبط — الافتراضي تصدير تقيل واحد في المرة',
   ));
+
+  // --- graceful shutdown drain timeout ----------------------------------------------
+  // Must stay below the container stop grace period (stop_grace_period: 30s
+  // in docker-compose.yml); above it the runtime SIGKILLs mid-drain and
+  // in-flight requests are cut anyway. The value is not a secret, but an
+  // invalid raw value is not echoed either — it just falls back to default.
+  const shutdownRaw = env[SHUTDOWN_TIMEOUT_ENV]?.trim();
+  if (!shutdownRaw) {
+    checks.push(check('shutdown-timeout', 'info',
+      `${SHUTDOWN_TIMEOUT_ENV} مش متظبط — مهلة الإغلاق التدريجي الافتراضية ${DEFAULT_SHUTDOWN_TIMEOUT_MS / 1000} ثانية (لازم تفضل أقل من مهلة إيقاف الحاوية stop_grace_period)`));
+  } else {
+    const shutdownValue = Number(shutdownRaw);
+    if (!Number.isFinite(shutdownValue) || shutdownValue < 0) {
+      checks.push(check('shutdown-timeout', 'warn',
+        `${SHUTDOWN_TIMEOUT_ENV} قيمته فاسدة (لازم رقم مللي ثانية ≥ 0) — السيرفر هيتجاهلها ويستخدم الافتراضي ${DEFAULT_SHUTDOWN_TIMEOUT_MS / 1000} ثانية`));
+    } else if (shutdownValue > 30_000) {
+      checks.push(check('shutdown-timeout', 'warn',
+        `${SHUTDOWN_TIMEOUT_ENV}=${Math.floor(shutdownValue)} أكبر من 30000 — الحاوية ممكن تتقتل (SIGKILL) قبل ما الإغلاق التدريجي يخلص لو stop_grace_period مش مرفوعة معاها${shutdownValue > MAX_SHUTDOWN_TIMEOUT_MS ? `؛ وكمان القيمة هتتقيّد عند ${MAX_SHUTDOWN_TIMEOUT_MS}` : ''}`));
+    } else {
+      checks.push(check('shutdown-timeout', 'ok',
+        `مهلة الإغلاق التدريجي ${SHUTDOWN_TIMEOUT_ENV}=${Math.floor(shutdownValue)} مللي ثانية`));
+    }
+  }
 
   // --- MCP token (presence only, never the value) ----------------------------------
   checks.push(env.OPENCHATCUT_MCP_TOKEN?.trim()

@@ -79,15 +79,27 @@ export function accessGateMiddleware(
   res.end(JSON.stringify({ error: 'authentication required' }));
 }
 
-/** Liveness probe for Docker/Coolify: no auth, no data, no side effects. */
+/**
+ * Liveness probe for Docker/Coolify: no auth, no data, no side effects.
+ * While a graceful shutdown drain is running (`isShuttingDown` returns
+ * true) it answers 503 instead, so the proxy/health checker stops routing
+ * new work to this instance while in-flight requests finish. Omitting the
+ * callback keeps the original always-200 behaviour.
+ */
 export function healthzMiddleware(
   req: IncomingMessage,
   res: ServerResponse,
   next: () => void,
+  isShuttingDown?: () => boolean,
 ): void {
   const pathname = (req.url ?? '/').split('?')[0];
   if (pathname !== '/healthz' || (req.method !== 'GET' && req.method !== 'HEAD')) {
     next();
+    return;
+  }
+  if (isShuttingDown?.()) {
+    res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: false, service: 'openchatcut', shuttingDown: true }));
     return;
   }
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
