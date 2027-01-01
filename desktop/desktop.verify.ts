@@ -2,17 +2,24 @@
 // 契约)、静态 MIME。跑法:npx tsx desktop/desktop.check.ts(已入 npm test 链)。
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createServer, request as httpRequest } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import type { App, BrowserWindow } from 'electron';
 import { parseEnvText } from './env-file.ts';
 import { createMiniConnect, matchRoute, rewriteUrl } from './mini-connect.ts';
 import {
   cacheControlForDistFile,
+  COMPRESSIBLE_MIN_BYTES,
+  CompressedVariantCache,
+  distStaticMiddleware,
   HASHED_ASSET_CACHE_CONTROL,
   HTML_CACHE_CONTROL,
+  isCompressibleDistFile,
+  negotiateContentEncoding,
   STATIC_FILE_CACHE_CONTROL,
   staticMime,
 } from './static-files.ts';
@@ -134,6 +141,188 @@ async function tick(): Promise<void> { await new Promise((r) => setTimeout(r, 0)
   assert.equal(cacheControlForDistFile('templates/intro-abcdefgh.json'), STATIC_FILE_CACHE_CONTROL);
   assert.equal(cacheControlForDistFile('assets/plain.js'), STATIC_FILE_CACHE_CONTROL);
   console.log('dist cache policy: OK');
+}
+
+// ── dist compression: negotiation + extension predicate ───────────────────
+{
+  // Absent/empty/unknown-only headers and full refusal all mean identity
+  // (never 406); highest q wins and br breaks ties against gzip.
+  assert.equal(negotiateContentEncoding(undefined), 'identity');
+  assert.equal(negotiateContentEncoding(''), 'identity');
+  assert.equal(negotiateContentEncoding('deflate'), 'identity');
+  assert.equal(negotiateContentEncoding('br'), 'br');
+  assert.equal(negotiateContentEncoding('gzip'), 'gzip');
+  assert.equal(negotiateContentEncoding('gzip, deflate, br'), 'br', 'tie goes to br');
+  assert.equal(negotiateContentEncoding('br;q=0.5, gzip;q=0.9'), 'gzip', 'higher q wins');
+  assert.equal(negotiateContentEncoding('br;q=0.9, gzip;q=0.5'), 'br');
+  assert.equal(negotiateContentEncoding('gzip ; q=0.5 , br ; q=0.5'), 'br', 'spaces tolerated, tie to br');
+  assert.equal(negotiateContentEncoding('BR'), 'br', 'case-insensitive');
+  assert.equal(negotiateContentEncoding('br;q=0, gzip'), 'gzip', 'q=0 refuses br');
+  assert.equal(negotiateContentEncoding('br;q=0, gzip;q=0'), 'identity', 'all refused → identity, no 406');
+  assert.equal(negotiateContentEncoding('*'), 'br', 'wildcard covers both, tie to br');
+  assert.equal(negotiateContentEncoding('*;q=0'), 'identity');
+  assert.equal(negotiateContentEncoding('gzip;q=0.8, *;q=0.9'), 'br', 'wildcard q applies to unlisted br');
+  assert.equal(negotiateContentEncoding('br;q=0, *;q=0.5'), 'gzip', 'explicit refusal beats wildcard');
+  assert.equal(negotiateContentEncoding('identity'), 'identity');
+  assert.equal(negotiateContentEncoding('identity;q=1, br;q=0.5'), 'identity', 'explicit identity with higher q wins');
+  assert.equal(negotiateContentEncoding(['gzip', 'br']), 'br', 'array header joined');
+
+  for (const name of ['index.html', 'app.js', 'worker.mjs', 'style.css', 'app.js.map',
+    'lut.cube', 'site.webmanifest', 'engine.wasm', 'font.ttf', 'font.otf', 'APP.JS']) {
+    assert.equal(isCompressibleDistFile(name), true, `${name} compressible`);
+  }
+  // woff/woff2 are already compressed; svg/json/png go through
+  // serveDiskFile and are out of scope even though they are text-ish.
+  for (const name of ['font.woff', 'font.woff2', 'favicon.ico', 'icon.png',
+    'favicon.svg', 'data.json', 'clip.mp4', 'no-extension', 'archive.tar.gz']) {
+    assert.equal(isCompressibleDistFile(name), false, `${name} not compressible`);
+  }
+  assert.equal(COMPRESSIBLE_MIN_BYTES, 1024);
+  console.log('dist compression negotiation: OK');
+}
+
+// ── dist compression: variant cache LRU + dedupe ─────────────────────────
+{
+  const cache = new CompressedVariantCache(100);
+  let computes = 0;
+  const compute = (bytes: number) => async () => {
+    computes += 1;
+    return Buffer.alloc(bytes, 1);
+  };
+  // Concurrent first requests for one key share a single computation.
+  const [a, b] = await Promise.all([
+    cache.getOrCompute('a', compute(60)),
+    cache.getOrCompute('a', compute(60)),
+  ]);
+  assert.equal(computes, 1, 'in-flight dedupe');
+  assert.equal(a, b);
+  await cache.getOrCompute('b', compute(60)); // 120 > 100 → evicts LRU 'a'
+  assert.equal(cache.bytes, 60);
+  assert.equal(cache.size, 1);
+  await cache.getOrCompute('a', compute(10)); // recomputed after eviction
+  assert.equal(computes, 3);
+  // Touching 'b' makes 'a' the LRU entry; the next insert evicts 'a'.
+  await cache.getOrCompute('b', compute(60));
+  assert.equal(computes, 3, 'cache hit does not recompute');
+  await cache.getOrCompute('c', compute(50)); // 60+10+50 > 100 → evict 'a', then 'b' if still over
+  assert.equal(cache.bytes, 50, 'LRU eviction by total bytes');
+  // A variant larger than the whole cache is served but not pinned.
+  const big = await cache.getOrCompute('big', compute(500));
+  assert.equal(big?.length, 500);
+  assert.equal(cache.bytes, 50, 'oversized variant not stored');
+  // Negative entries (did not shrink) are cached at zero bytes.
+  let nullComputes = 0;
+  const nullCompute = async () => { nullComputes += 1; return null; };
+  assert.equal(await cache.getOrCompute('flat', nullCompute), null);
+  assert.equal(await cache.getOrCompute('flat', nullCompute), null);
+  assert.equal(nullComputes, 1, 'negative result cached');
+  console.log('dist compression cache: OK');
+}
+
+// ── dist compression: integration over a tmp dist/ ───────────────────────
+{
+  const dist = await mkdtemp(join(tmpdir(), 'openchatcut-dist-compression-'));
+  const jsBody = Buffer.from(`export const answer = 42;\n${'// padding line\n'.repeat(400)}`);
+  const htmlBody = Buffer.from(`<!doctype html><title>OpenChatCut</title>${'<p>مرحبا</p>'.repeat(300)}`);
+  await mkdir(join(dist, 'assets'));
+  await writeFile(join(dist, 'assets', 'app-abcdefgh.js'), jsBody);
+  await writeFile(join(dist, 'assets', 'small.js'), 'export {};');
+  await writeFile(join(dist, 'index.html'), htmlBody);
+  await writeFile(join(dist, 'font.woff2'), Buffer.alloc(4096, 7));
+  await writeFile(join(dist, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+
+  const middleware = distStaticMiddleware(dist);
+  const server = createServer((req, res) => {
+    void middleware(req, res, () => { res.writeHead(404); res.end(); });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const port = address.port;
+
+  type RawResponse = { status: number; headers: Record<string, string | string[] | undefined>; body: Buffer };
+  const raw = (method: string, path: string, headers: Record<string, string> = {}): Promise<RawResponse> =>
+    new Promise((resolve, reject) => {
+      const req = httpRequest({ host: '127.0.0.1', port, path, method, headers }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }));
+      });
+      req.on('error', reject);
+      req.end();
+    });
+
+  try {
+    const br = await raw('GET', '/assets/app-abcdefgh.js', { 'accept-encoding': 'gzip, deflate, br' });
+    assert.equal(br.status, 200);
+    assert.equal(br.headers['content-encoding'], 'br');
+    assert.ok(String(br.headers.vary).toLowerCase().includes('accept-encoding'), 'Vary on compressed');
+    assert.match(String(br.headers.etag), /-br"$/, 'br variant ETag suffix');
+    assert.equal(br.headers['cache-control'], HASHED_ASSET_CACHE_CONTROL, 'cache policy unchanged');
+    assert.equal(Number(br.headers['content-length']), br.body.length);
+    assert.ok(br.body.length < jsBody.length, 'compressed smaller than original');
+    assert.deepEqual(brotliDecompressSync(br.body), jsBody, 'br body decompresses to original');
+
+    const gz = await raw('GET', '/assets/app-abcdefgh.js', { 'accept-encoding': 'gzip' });
+    assert.equal(gz.headers['content-encoding'], 'gzip');
+    assert.match(String(gz.headers.etag), /-gzip"$/, 'gzip variant ETag suffix');
+    assert.deepEqual(gunzipSync(gz.body), jsBody, 'gzip body decompresses to original');
+
+    const identity = await raw('GET', '/assets/app-abcdefgh.js');
+    assert.equal(identity.headers['content-encoding'], undefined, 'no Accept-Encoding → identity');
+    assert.ok(String(identity.headers.vary).toLowerCase().includes('accept-encoding'), 'Vary on identity too');
+    assert.doesNotMatch(String(identity.headers.etag), /-(br|gzip)"$/, 'identity ETag has no suffix');
+    assert.deepEqual(identity.body, jsBody);
+
+    // 304 only against the negotiated variant.
+    const notModified = await raw('GET', '/assets/app-abcdefgh.js',
+      { 'accept-encoding': 'br', 'if-none-match': String(br.headers.etag) });
+    assert.equal(notModified.status, 304);
+    assert.equal(notModified.headers.etag, br.headers.etag);
+    assert.ok(String(notModified.headers.vary).toLowerCase().includes('accept-encoding'), 'Vary on 304');
+    const wrongVariant = await raw('GET', '/assets/app-abcdefgh.js',
+      { 'accept-encoding': 'gzip', 'if-none-match': String(br.headers.etag) });
+    assert.equal(wrongVariant.status, 200, 'br ETag must not 304 a gzip request');
+    assert.equal(wrongVariant.headers['content-encoding'], 'gzip');
+    const identityTag = await raw('GET', '/assets/app-abcdefgh.js',
+      { 'accept-encoding': 'br', 'if-none-match': String(identity.headers.etag) });
+    assert.equal(identityTag.status, 200, 'identity ETag must not 304 a br request');
+
+    // HEAD mirrors GET headers (compressed length) with no body.
+    const head = await raw('HEAD', '/assets/app-abcdefgh.js', { 'accept-encoding': 'br' });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers['content-encoding'], 'br');
+    assert.equal(head.headers['content-length'], br.headers['content-length']);
+    assert.equal(head.body.length, 0);
+
+    // Range is never compressed; the direct path keeps ignoring it
+    // (whole identity file), as before this change.
+    const range = await raw('GET', '/assets/app-abcdefgh.js',
+      { 'accept-encoding': 'br', range: 'bytes=0-99' });
+    assert.equal(range.headers['content-encoding'], undefined, 'Range → identity');
+    assert.deepEqual(range.body, jsBody);
+
+    const small = await raw('GET', '/assets/small.js', { 'accept-encoding': 'br' });
+    assert.equal(small.headers['content-encoding'], undefined, 'under 1KiB → identity');
+
+    const woff2 = await raw('GET', '/font.woff2', { 'accept-encoding': 'br' });
+    assert.equal(woff2.headers['content-encoding'], undefined, 'woff2 already compressed → identity');
+    assert.equal(woff2.headers.vary, undefined, 'no Vary on non-compressible files');
+
+    // svg is delegated to serveDiskFile: identity, sandbox CSP intact.
+    const svg = await raw('GET', '/favicon.svg', { 'accept-encoding': 'br' });
+    assert.equal(svg.headers['content-encoding'], undefined, 'svg out of scope → identity');
+    assert.equal(svg.headers['content-security-policy'], 'sandbox');
+
+    const html = await raw('GET', '/', { 'accept-encoding': 'gzip' });
+    assert.equal(html.headers['content-encoding'], 'gzip');
+    assert.equal(html.headers['cache-control'], HTML_CACHE_CONTROL, 'shell still no-cache');
+    assert.deepEqual(gunzipSync(html.body), htmlBody);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(dist, { recursive: true, force: true });
+  }
+  console.log('dist compression integration: OK');
 }
 
 // Editor windows must keep their MCP bridge heartbeat alive while in the
