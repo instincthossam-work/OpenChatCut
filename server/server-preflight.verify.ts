@@ -14,6 +14,7 @@ import {
   type ServerPreflightResult,
 } from './server-preflight.ts';
 import type { MediaBinaryCheck } from './media-binaries.ts';
+import { resolveFfmpegThreadsEnv } from './media-process.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'openchatcut-preflight-verify-'));
 const homeDir = join(root, 'home');
@@ -92,7 +93,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 18, 'eighteen preflight checks');
+  assert.equal(good.summary.total, 20, 'twenty preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -235,6 +236,70 @@ try {
   });
   assert.equal(statusOf(unsetLimits, 'render-concurrency'), 'info', 'unset concurrency is info (auto)');
   assert.equal(statusOf(unsetLimits, 'max-active-exports'), 'info', 'unset max exports is info (default 1)');
+
+  // --- CPU guardrails: derivative concurrency + ffmpeg threads --------------------
+  // goodEnv leaves both unset: info with the effective defaults, no warning.
+  assert.equal(statusOf(good, 'derivative-concurrency'), 'info', 'unset derivative concurrency is info');
+  assert.ok(messageOf(good, 'derivative-concurrency').includes('2'),
+    'default derivative concurrency 2 shown');
+  assert.equal(statusOf(good, 'ffmpeg-threads'), 'info', 'unset ffmpeg threads is info');
+  const ffmpegDefault = resolveFfmpegThreadsEnv(undefined, {});
+  assert.ok(messageOf(good, 'ffmpeg-threads').includes(String(ffmpegDefault.effective)),
+    'default ffmpeg thread count shown');
+  assert.ok(messageOf(good, 'ffmpeg-threads').includes(String(ffmpegDefault.cores)),
+    'core count shown');
+
+  const cpuOk = await collect({
+    env: envWith({ OPENCHATCUT_DERIVATIVE_CONCURRENCY: '3', OPENCHATCUT_FFMPEG_THREADS: '1' }),
+  });
+  assert.equal(statusOf(cpuOk, 'derivative-concurrency'), 'ok', 'valid derivative concurrency is ok');
+  assert.ok(messageOf(cpuOk, 'derivative-concurrency').includes('=3'), 'effective concurrency shown');
+  assert.equal(statusOf(cpuOk, 'ffmpeg-threads'), 'ok', 'valid ffmpeg threads is ok');
+  assert.ok(messageOf(cpuOk, 'ffmpeg-threads').includes('=1'), 'effective thread count shown');
+  assert.equal(cpuOk.summary.warn, 0, 'valid CPU knobs add no warning');
+
+  const derivativeFraction = await collect({
+    env: envWith({ OPENCHATCUT_DERIVATIVE_CONCURRENCY: '2.9' }),
+  });
+  assert.equal(statusOf(derivativeFraction, 'derivative-concurrency'), 'ok',
+    '"2.9" keeps parseInt semantics (runs at 2)');
+  assert.ok(messageOf(derivativeFraction, 'derivative-concurrency').includes('=2'));
+
+  const derivativeInvalid = await collect({
+    env: envWith({ OPENCHATCUT_DERIVATIVE_CONCURRENCY: 'abc' }),
+  });
+  assert.equal(statusOf(derivativeInvalid, 'derivative-concurrency'), 'warn',
+    'invalid derivative concurrency warns (falls back, never crashes)');
+  assert.ok(messageOf(derivativeInvalid, 'derivative-concurrency').includes('2'),
+    'fallback concurrency shown');
+  assert.ok(!messageOf(derivativeInvalid, 'derivative-concurrency').includes('abc'),
+    'raw invalid value never echoed');
+
+  for (const [raw, effective] of [['99', '4'], ['0', '1'], ['-5', '1']] as const) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_DERIVATIVE_CONCURRENCY: raw }) });
+    assert.equal(statusOf(result, 'derivative-concurrency'), 'warn',
+      `derivative concurrency ${raw} warns (clamped)`);
+    assert.ok(messageOf(result, 'derivative-concurrency').includes(effective),
+      `clamped concurrency ${effective} shown for ${raw}`);
+  }
+
+  const ffmpegInvalid = await collect({ env: envWith({ OPENCHATCUT_FFMPEG_THREADS: 'abc' }) });
+  assert.equal(statusOf(ffmpegInvalid, 'ffmpeg-threads'), 'warn',
+    'invalid ffmpeg threads warns (falls back, never crashes)');
+  assert.ok(messageOf(ffmpegInvalid, 'ffmpeg-threads').includes(String(ffmpegDefault.effective)),
+    'fallback thread count shown');
+  assert.ok(!messageOf(ffmpegInvalid, 'ffmpeg-threads').includes('abc'),
+    'raw invalid value never echoed');
+  for (const bad of ['0', '-3', '0.5']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_FFMPEG_THREADS: bad }) });
+    assert.equal(statusOf(result, 'ffmpeg-threads'), 'warn', `ffmpeg threads ${bad} warns`);
+  }
+
+  const ffmpegClamped = await collect({ env: envWith({ OPENCHATCUT_FFMPEG_THREADS: '999999' }) });
+  assert.equal(statusOf(ffmpegClamped, 'ffmpeg-threads'), 'warn',
+    'ffmpeg threads above the core count warns (clamped)');
+  assert.ok(messageOf(ffmpegClamped, 'ffmpeg-threads').includes(String(ffmpegDefault.cores)),
+    'clamped thread count (core count) shown');
 
   // --- graceful shutdown timeout -----------------------------------------------------
   assert.equal(statusOf(good, 'shutdown-timeout'), 'info', 'unset shutdown timeout is info (25s default)');

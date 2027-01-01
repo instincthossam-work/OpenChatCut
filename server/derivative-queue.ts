@@ -1,4 +1,7 @@
-const DEFAULT_DERIVATIVE_CONCURRENCY = 2;
+export const DERIVATIVE_CONCURRENCY_ENV = 'OPENCHATCUT_DERIVATIVE_CONCURRENCY';
+
+export const DEFAULT_DERIVATIVE_CONCURRENCY = 2;
+export const MIN_DERIVATIVE_CONCURRENCY = 1;
 export const MAX_DERIVATIVE_CONCURRENCY = 4;
 
 export type DerivativeWork<T> = (signal: AbortSignal) => Promise<T>;
@@ -21,10 +24,58 @@ interface Job<T> {
   reject: (error: unknown) => void;
 }
 
-function configuredConcurrency(value = process.env.OPENCHATCUT_DERIVATIVE_CONCURRENCY): number {
-  const parsed = Number.parseInt(value ?? '', 10);
-  if (!Number.isFinite(parsed)) return DEFAULT_DERIVATIVE_CONCURRENCY;
-  return Math.max(1, Math.min(MAX_DERIVATIVE_CONCURRENCY, parsed));
+export type DerivativeConcurrencyEnvState = 'unset' | 'valid' | 'invalid' | 'clamped';
+
+export interface DerivativeConcurrencyEnvResolution {
+  readonly envName: string;
+  readonly state: DerivativeConcurrencyEnvState;
+  /** Concurrency the queue will actually use, after fallback/clamp. */
+  readonly effective: number;
+  readonly defaultValue: number;
+  readonly minValue: number;
+  readonly maxValue: number;
+  /** parseInt result when the raw value parsed to a finite number. */
+  readonly requested?: number;
+}
+
+/**
+ * Resolve the derivative-job concurrency from the environment — the single
+ * source of truth for both the queue and the server preflight
+ * (server/server-preflight.ts), following the resolveHttpTimeoutsEnv
+ * pattern (server/http-timeouts.ts). Runtime behaviour is unchanged from
+ * the original inline parse: parseInt semantics ("2.9" -> 2, "3abc" -> 3),
+ * unset/empty/non-numeric falls back to the default, and numeric values
+ * clamp into 1..4 (so "0"/"-5" run at 1 and "99" runs at 4) — the state
+ * just makes that fallback/clamp visible instead of silent.
+ */
+export function resolveDerivativeConcurrencyEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): DerivativeConcurrencyEnvResolution {
+  const base = {
+    envName: DERIVATIVE_CONCURRENCY_ENV,
+    defaultValue: DEFAULT_DERIVATIVE_CONCURRENCY,
+    minValue: MIN_DERIVATIVE_CONCURRENCY,
+    maxValue: MAX_DERIVATIVE_CONCURRENCY,
+  };
+  const raw = env[DERIVATIVE_CONCURRENCY_ENV];
+  if (!raw?.trim()) return { ...base, state: 'unset', effective: DEFAULT_DERIVATIVE_CONCURRENCY };
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed)) {
+    return { ...base, state: 'invalid', effective: DEFAULT_DERIVATIVE_CONCURRENCY };
+  }
+  const effective = Math.max(
+    MIN_DERIVATIVE_CONCURRENCY, Math.min(MAX_DERIVATIVE_CONCURRENCY, parsed),
+  );
+  return {
+    ...base,
+    state: effective === parsed ? 'valid' : 'clamped',
+    effective,
+    requested: parsed,
+  };
+}
+
+function configuredConcurrency(value = process.env[DERIVATIVE_CONCURRENCY_ENV]): number {
+  return resolveDerivativeConcurrencyEnv({ [DERIVATIVE_CONCURRENCY_ENV]: value }).effective;
 }
 
 function cancellationError(): Error {

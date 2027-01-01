@@ -39,7 +39,14 @@ import {
   resolveHttpTimeoutsEnv,
   type HttpTimeoutEnvResolution,
 } from './http-timeouts.ts';
+import {
+  DERIVATIVE_CONCURRENCY_ENV,
+  MAX_DERIVATIVE_CONCURRENCY,
+  MIN_DERIVATIVE_CONCURRENCY,
+  resolveDerivativeConcurrencyEnv,
+} from './derivative-queue.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
+import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -372,6 +379,41 @@ export async function collectServerPreflight(
     env.OPENCHATCUT_MAX_ACTIVE_EXPORTS, 2,
     'OPENCHATCUT_MAX_ACTIVE_EXPORTS مش متظبط — الافتراضي تصدير تقيل واحد في المرة',
   ));
+
+  // CPU guardrails: invalid values never crash or unbound the server —
+  // the resolvers fall back/clamp (they are the source of truth for the
+  // effective values). Warn so a typo is visible here instead of silently
+  // running different CPU limits than intended. The raw invalid value is
+  // never echoed.
+  const derivative = resolveDerivativeConcurrencyEnv(env as NodeJS.ProcessEnv);
+  if (derivative.state === 'invalid') {
+    checks.push(check('derivative-concurrency', 'warn',
+      `${DERIVATIVE_CONCURRENCY_ENV} قيمته فاسدة (لازم رقم صحيح بين ${MIN_DERIVATIVE_CONCURRENCY} و${MAX_DERIVATIVE_CONCURRENCY}) — هتتجاهل ويتستخدم الافتراضي ${derivative.defaultValue}: تزامن مهام المعاينة الفعلي ${derivative.effective} شغلانة في المرة`));
+  } else if (derivative.state === 'clamped') {
+    checks.push(check('derivative-concurrency', 'warn',
+      `${DERIVATIVE_CONCURRENCY_ENV}=${derivative.requested} بره الحد ${MIN_DERIVATIVE_CONCURRENCY}..${MAX_DERIVATIVE_CONCURRENCY} — هيتقيّد عند ${derivative.effective}: تزامن مهام المعاينة الفعلي ${derivative.effective} شغلانة في المرة`));
+  } else if (derivative.state === 'valid') {
+    checks.push(check('derivative-concurrency', 'ok',
+      `تزامن مهام المعاينة الفعلي ${DERIVATIVE_CONCURRENCY_ENV}=${derivative.effective} شغلانة في المرة (الحد ${MIN_DERIVATIVE_CONCURRENCY}..${MAX_DERIVATIVE_CONCURRENCY})`));
+  } else {
+    checks.push(check('derivative-concurrency', 'info',
+      `${DERIVATIVE_CONCURRENCY_ENV} مش متظبط — تزامن مهام المعاينة (بروكسي/فيلم‌ستريب/موجة صوت) الافتراضي ${derivative.effective} شغلانة في المرة (الحد ${MIN_DERIVATIVE_CONCURRENCY}..${MAX_DERIVATIVE_CONCURRENCY})`));
+  }
+
+  const ffmpegThreads = resolveFfmpegThreadsEnv(undefined, env as NodeJS.ProcessEnv);
+  if (ffmpegThreads.state === 'invalid') {
+    checks.push(check('ffmpeg-threads', 'warn',
+      `${FFMPEG_THREADS_ENV} قيمته فاسدة (لازم رقم ≥ 1) — هتتجاهل ويرجع الافتراضي: خيوط ffmpeg الفعلية ${ffmpegThreads.effective} من ${ffmpegThreads.cores} كور متاح`));
+  } else if (ffmpegThreads.state === 'clamped') {
+    checks.push(check('ffmpeg-threads', 'warn',
+      `${FFMPEG_THREADS_ENV}=${ffmpegThreads.requested} أكبر من الكورز المتاحة (${ffmpegThreads.cores}) — هيتقيّد عند ${ffmpegThreads.effective}: خيوط ffmpeg الفعلية ${ffmpegThreads.effective}`));
+  } else if (ffmpegThreads.state === 'valid') {
+    checks.push(check('ffmpeg-threads', 'ok',
+      `خيوط ffmpeg الفعلية ${FFMPEG_THREADS_ENV}=${ffmpegThreads.effective} (من ${ffmpegThreads.cores} كور متاح)`));
+  } else {
+    checks.push(check('ffmpeg-threads', 'info',
+      `${FFMPEG_THREADS_ENV} مش متظبط — خيوط ffmpeg الافتراضية ${ffmpegThreads.effective} من ${ffmpegThreads.cores} كور متاح (75% من الكورز، وحدّها عدد الكورز)`));
+  }
 
   // --- graceful shutdown drain timeout ----------------------------------------------
   // Must stay below the container stop grace period (stop_grace_period: 30s
