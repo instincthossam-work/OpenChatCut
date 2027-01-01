@@ -24,6 +24,11 @@ services:
     # cannot starve the host. Raise mem_limit if your VPS has room.
     mem_limit: 3g
     cpus: 2.0
+    # Graceful shutdown: on stop/redeploy the app drains in-flight
+    # requests for up to OPENCHATCUT_SHUTDOWN_TIMEOUT_MS (default 25s)
+    # before force-closing them; this grace period must stay above it,
+    # otherwise Docker SIGKILLs mid-drain. Raise both together.
+    stop_grace_period: 30s
 
 volumes:
   openchatcut-data:

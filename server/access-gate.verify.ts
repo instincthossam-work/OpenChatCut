@@ -7,14 +7,24 @@ import {
   accessGateAuthorized,
   accessGateEnabled,
   accessGateMiddleware,
+  authClientIp,
+  createAccessGate,
   healthzMiddleware,
+  parseAuthThrottleConfig,
+  securityHeadersFor,
 } from './access-gate.ts';
 
-function req(url: string, authorization?: string, method = 'GET'): IncomingMessage {
+function req(
+  url: string,
+  authorization?: string,
+  method = 'GET',
+  extra: { ip?: string; headers?: Record<string, string> } = {},
+): IncomingMessage {
   return {
     url,
     method,
-    headers: authorization ? { authorization } : {},
+    headers: { ...(authorization ? { authorization } : {}), ...extra.headers },
+    socket: { remoteAddress: extra.ip ?? '203.0.113.7' },
     resume() {},
   } as unknown as IncomingMessage;
 }
@@ -53,6 +63,8 @@ try {
   const run = (r: IncomingMessage) => {
     let status = 0; let nexted = false; const headers: Record<string, string> = {};
     const res = {
+      headersSent: false,
+      setHeader(name: string, value: string) { headers[name] = value; },
       writeHead(code: number, h: Record<string, string>) { status = code; Object.assign(headers, h); },
       end() {},
     } as unknown as ServerResponse;
@@ -72,6 +84,26 @@ try {
     writeHead(code: number) { healthStatus = code; }, end() {},
   } as unknown as ServerResponse, () => { throw new Error('healthz must not fall through'); });
   assert.equal(healthStatus, 200);
+
+  // Graceful shutdown: healthz flips to 503 so the proxy stops routing
+  // new work here while in-flight requests drain. Without the callback
+  // (or with it false) the original 200 behaviour is unchanged.
+  const runHealthz = (isShuttingDown?: () => boolean) => {
+    let status = 0; let body = '';
+    healthzMiddleware(req('/healthz'), {
+      writeHead(code: number) { status = code; },
+      end(chunk?: string) { body = chunk ?? ''; },
+    } as unknown as ServerResponse,
+    () => { throw new Error('healthz must not fall through'); }, isShuttingDown);
+    return { status, body: JSON.parse(body) as Record<string, unknown> };
+  };
+  assert.deepEqual(runHealthz(), { status: 200, body: { ok: true, service: 'openchatcut' } },
+    'no shutdown callback: 200 as before');
+  assert.equal(runHealthz(() => false).status, 200, 'not shutting down: 200');
+  assert.deepEqual(runHealthz(() => true), {
+    status: 503,
+    body: { ok: false, service: 'openchatcut', shuttingDown: true },
+  }, 'shutting down: 503 with shuttingDown flag');
 } finally {
   if (saved === undefined) delete process.env.OPENCHATCUT_ACCESS_PASSWORD;
   else process.env.OPENCHATCUT_ACCESS_PASSWORD = saved;
@@ -117,4 +149,224 @@ console.log('access gate: OK');
     else process.env.OPENCHATCUT_EDITOR_URL = savedUrl;
   }
   console.log('access gate proxied trust: OK');
+}
+
+// --- brute-force throttling + security headers -------------------------------
+// Injectable clock: no real sleeps. Each scenario gets a fresh gate.
+{
+  const gateEnv = (patch: Record<string, string> = {}) => ({
+    OPENCHATCUT_ACCESS_PASSWORD: 'correct horse battery',
+    OPENCHATCUT_AUTH_MAX_FAILURES: '3',
+    OPENCHATCUT_AUTH_WINDOW_MS: '60000',
+    OPENCHATCUT_AUTH_LOCKOUT_MS: '30000',
+    ...patch,
+  }) as NodeJS.ProcessEnv;
+  const wrong = basic('openchatcut', 'wrong');
+  const right = basic('openchatcut', 'correct horse battery');
+
+  function harness(env: NodeJS.ProcessEnv, maxTrackedClients?: number) {
+    let clock = 1_000_000;
+    const logs: string[] = [];
+    const gate = createAccessGate({
+      env, now: () => clock, maxTrackedClients, log: (m) => logs.push(m),
+    });
+    const run = (r: IncomingMessage) => {
+      let status = 0; let nexted = false; let body = '';
+      const headers: Record<string, string> = {};
+      const res = {
+        headersSent: false,
+        setHeader(name: string, value: string) { headers[name] = value; },
+        writeHead(code: number, h: Record<string, string>) {
+          status = code; Object.assign(headers, h);
+        },
+        end(chunk?: string) { body = chunk ?? ''; },
+      } as unknown as ServerResponse;
+      gate.middleware(r, res, () => { nexted = true; });
+      return { status, nexted, headers, body };
+    };
+    return { gate, run, logs, advance: (ms: number) => { clock += ms; } };
+  }
+
+  // Below threshold: plain 401s. Threshold attempt: 429 + Retry-After.
+  {
+    const h = harness(gateEnv());
+    assert.equal(h.run(req('/', wrong)).status, 401, 'failure 1 below threshold');
+    assert.equal(h.run(req('/', wrong)).status, 401, 'failure 2 below threshold');
+    const third = h.run(req('/', wrong));
+    assert.equal(third.status, 429, 'threshold failure triggers lockout');
+    assert.equal(third.headers['Retry-After'], '30', 'Retry-After is the lockout in seconds');
+    assert.equal(third.headers['WWW-Authenticate'], undefined,
+      'no Basic challenge on 429 (browser stops re-prompting)');
+    assert.match(third.body, /too many/);
+    assert.equal(h.logs.length, 1, 'lockout logged once');
+    assert.ok(!h.logs[0].includes('wrong'), 'log never carries credentials');
+
+    // During lockout even the correct password (and no credentials) get 429,
+    // and attempts do not extend the lockout.
+    assert.equal(h.run(req('/', right)).status, 429,
+      'correct password refused during lockout (no oracle)');
+    assert.equal(h.run(req('/')).status, 429, 'no-credential request also 429 while locked');
+    h.advance(20_000);
+    const still = h.run(req('/', wrong));
+    assert.equal(still.status, 429);
+    assert.equal(still.headers['Retry-After'], '10', 'lockout counts down, never extends');
+    h.advance(10_001);
+    assert.equal(h.run(req('/', right)).nexted, true, 'lockout expires, login works again');
+    assert.equal(h.gate.trackedClientCount(), 0, 'expired lockout pruned');
+  }
+
+  // Successful login clears the failure count.
+  {
+    const h = harness(gateEnv());
+    h.run(req('/', wrong)); h.run(req('/', wrong));
+    assert.equal(h.run(req('/', right)).nexted, true);
+    assert.equal(h.gate.trackedClientCount(), 0, 'success clears tracked failures');
+    assert.equal(h.run(req('/', wrong)).status, 401, 'count restarted after success');
+    assert.equal(h.run(req('/', wrong)).status, 401, 'not locked at 2 fresh failures');
+  }
+
+  // No-credential challenges are not counted (browser first hit / prompt).
+  {
+    const h = harness(gateEnv());
+    for (let i = 0; i < 10; i += 1) assert.equal(h.run(req('/')).status, 401);
+    assert.equal(h.gate.trackedClientCount(), 0, 'missing header never counted');
+    assert.equal(h.run(req('/', right)).nexted, true, 'owner not locked out by prompts');
+  }
+
+  // Per-IP isolation + sliding window expiry of old failures.
+  {
+    const h = harness(gateEnv());
+    const attacker = { ip: '198.51.100.9' };
+    h.run(req('/', wrong, 'GET', attacker));
+    h.run(req('/', wrong, 'GET', attacker));
+    assert.equal(h.run(req('/', wrong, 'GET', attacker)).status, 429, 'attacker locked');
+    assert.equal(h.run(req('/', right)).nexted, true, 'other IP unaffected');
+    assert.equal(h.run(req('/healthz', undefined, 'GET', attacker)).nexted, true,
+      'healthz exempt even for a locked IP');
+    assert.equal(
+      h.run(req('/api/external-mcp/mcp', 'Bearer token', 'POST', attacker)).nexted, true,
+      'MCP bearer route exempt even for a locked IP');
+  }
+  {
+    const h = harness(gateEnv());
+    h.run(req('/', wrong)); h.run(req('/', wrong));
+    h.advance(60_001); // both failures fall out of the window
+    assert.equal(h.run(req('/', wrong)).status, 401, 'stale failures expired, no lockout');
+    assert.equal(h.gate.trackedClientCount(), 1, 'only the fresh failure tracked');
+  }
+
+  // Bounded memory: cap holds, oldest unlocked evicted first.
+  {
+    const h = harness(gateEnv({ OPENCHATCUT_AUTH_MAX_FAILURES: '100' }), 3);
+    for (const ip of ['10.0.0.1', '10.0.0.2', '10.0.0.3', '10.0.0.4', '10.0.0.5']) {
+      h.run(req('/', wrong, 'GET', { ip }));
+      assert.ok(h.gate.trackedClientCount() <= 3, 'tracked IPs capped');
+    }
+    assert.equal(h.gate.trackedClientCount(), 3);
+    h.advance(60_001);
+    h.run(req('/', wrong, 'GET', { ip: '10.0.0.6' }));
+    assert.equal(h.gate.trackedClientCount(), 1, 'expired entries pruned on insert');
+  }
+
+  // Env parsing: defaults, clamps, invalid -> default (never off, never crash).
+  {
+    const defaults = parseAuthThrottleConfig({} as NodeJS.ProcessEnv);
+    assert.deepEqual(defaults, {
+      maxFailures: 10, windowMs: 900_000, lockoutMs: 900_000, trustProxy: false,
+    }, 'sane defaults');
+    for (const bad of ['abc', '0', '-3', 'NaN', 'Infinity', '']) {
+      const parsed = parseAuthThrottleConfig({
+        OPENCHATCUT_AUTH_MAX_FAILURES: bad,
+        OPENCHATCUT_AUTH_WINDOW_MS: bad,
+        OPENCHATCUT_AUTH_LOCKOUT_MS: bad,
+      } as NodeJS.ProcessEnv);
+      assert.deepEqual(
+        [parsed.maxFailures, parsed.windowMs, parsed.lockoutMs],
+        [10, 900_000, 900_000], `invalid ${JSON.stringify(bad)} -> defaults`);
+    }
+    const clamped = parseAuthThrottleConfig({
+      OPENCHATCUT_AUTH_MAX_FAILURES: '99999',
+      OPENCHATCUT_AUTH_WINDOW_MS: '5',
+      OPENCHATCUT_AUTH_LOCKOUT_MS: '99999999999',
+    } as NodeJS.ProcessEnv);
+    assert.deepEqual(
+      [clamped.maxFailures, clamped.windowMs, clamped.lockoutMs],
+      [1_000, 1_000, 86_400_000], 'valid values clamped to bounds');
+    assert.equal(parseAuthThrottleConfig(
+      { OPENCHATCUT_TRUST_PROXY: 'TRUE' } as NodeJS.ProcessEnv).trustProxy, true);
+    assert.equal(parseAuthThrottleConfig(
+      { OPENCHATCUT_TRUST_PROXY: 'sometimes' } as NodeJS.ProcessEnv).trustProxy, false,
+    'only explicit truthy values enable proxy trust');
+  }
+
+  // Client IP: X-Forwarded-For honoured only in trust-proxy mode.
+  {
+    const spoofed = req('/', wrong, 'GET', {
+      ip: '172.17.0.1', headers: { 'x-forwarded-for': '198.51.100.9, 172.17.0.1' },
+    });
+    assert.equal(authClientIp(spoofed, false), '172.17.0.1',
+      'XFF ignored without trust mode (spoof-proof)');
+    assert.equal(authClientIp(spoofed, true), '198.51.100.9',
+      'first XFF entry used in trust mode');
+    const garbage = req('/', wrong, 'GET', {
+      ip: '172.17.0.1', headers: { 'x-forwarded-for': 'not-an-ip' },
+    });
+    assert.equal(authClientIp(garbage, true), '172.17.0.1',
+      'invalid XFF falls back to socket address');
+    assert.equal(authClientIp(req('/', wrong, 'GET', { ip: '::ffff:192.0.2.5' }), false),
+      '192.0.2.5', 'IPv4-mapped IPv6 normalized to the same bucket');
+  }
+
+  // Security headers on gate responses (401, pass-through, disabled gate).
+  {
+    const h = harness(gateEnv());
+    const challenged = h.run(req('/'));
+    assert.equal(challenged.headers['X-Content-Type-Options'], 'nosniff');
+    assert.equal(challenged.headers['Referrer-Policy'], 'same-origin');
+    assert.equal(challenged.headers['X-Frame-Options'], 'SAMEORIGIN');
+    assert.equal(challenged.headers['Strict-Transport-Security'], undefined,
+      'no HSTS on plain http');
+    const passed = h.run(req('/', right));
+    assert.equal(passed.nexted, true);
+    assert.equal(passed.headers['X-Content-Type-Options'], 'nosniff',
+      'authorized pass-through carries headers downstream');
+    const local = harness({} as NodeJS.ProcessEnv);
+    const localRun = local.run(req('/'));
+    assert.equal(localRun.nexted, true, 'gate disabled locally: pass-through');
+    assert.equal(localRun.headers['X-Frame-Options'], 'SAMEORIGIN',
+      'headers still set in local mode');
+    assert.equal(localRun.headers['Strict-Transport-Security'], undefined,
+      'no HSTS locally');
+  }
+
+  // HSTS only on demonstrably-https requests.
+  {
+    const httpsEnv = {
+      OPENCHATCUT_EDITOR_URL: 'https://cut.example.com',
+    } as NodeJS.ProcessEnv;
+    const proxiedHttps = req('/', undefined, 'GET', { headers: { host: 'cut.example.com' } });
+    assert.equal(
+      securityHeadersFor(proxiedHttps, httpsEnv)['Strict-Transport-Security'],
+      'max-age=31536000', 'HSTS when Host matches configured https origin');
+    const otherHost = req('/', undefined, 'GET', { headers: { host: 'evil.example' } });
+    assert.equal(
+      securityHeadersFor(otherHost, httpsEnv)['Strict-Transport-Security'], undefined,
+      'no HSTS for a non-matching Host');
+    const httpEnv = { OPENCHATCUT_EDITOR_URL: 'http://cut.example.com' } as NodeJS.ProcessEnv;
+    assert.equal(
+      securityHeadersFor(proxiedHttps, httpEnv)['Strict-Transport-Security'], undefined,
+      'no HSTS when configured origin is http');
+    const spoofedProto = req('/', undefined, 'GET', {
+      headers: { host: 'cut.example.com', 'x-forwarded-proto': 'https' },
+    });
+    assert.equal(
+      securityHeadersFor(spoofedProto, {} as NodeJS.ProcessEnv)['Strict-Transport-Security'],
+      undefined, 'X-Forwarded-Proto ignored without trust mode');
+    assert.equal(
+      securityHeadersFor(spoofedProto, { OPENCHATCUT_TRUST_PROXY: '1' } as NodeJS.ProcessEnv)
+        ['Strict-Transport-Security'],
+      'max-age=31536000', 'X-Forwarded-Proto honoured in trust mode');
+  }
+
+  console.log('access gate throttling + security headers: OK');
 }

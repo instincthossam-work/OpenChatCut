@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -50,9 +50,6 @@ try {
   const bat = join(tempFixture, 'agy.bat');
   const native = join(tempFixture, 'agy.exe');
   await Promise.all([cmd, bat, native].map((path) => writeFile(path, 'fixture')));
-  // The resolver requires the execute bit off Windows, and a written fixture has none:
-  // without this the env-override assertion below passes on Windows only.
-  await chmod(native, 0o755);
 
   assert.equal(
     await selectAntigravityExecutable([cmd, bat, native], 'win32'),

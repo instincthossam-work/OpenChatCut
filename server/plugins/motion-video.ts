@@ -2026,7 +2026,7 @@ export function motionSequenceFilter(args: {
   const parts = args.scenes.map((scene, i) => {
     const frames = Math.max(1, Math.round(scene.durationSeconds * frameRate));
     return `[${i}:v]${motionFilter(scene.motion, args.ratio, scene.durationSeconds, args.quality, args.imageFit, i, args.motionIntensity, frameRate, args.cropFocus, args.colorGrade, args.vignette, args.grain, args.flipHorizontal, args.imageRotation, args.imageTone, args.imageSharpness, args.imageDenoise)}`
-      + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB,fps=${frameRate}[v${i}]`;
+      + `,trim=end_frame=${frames},setpts=N/(${frameRate}*TB),settb=AVTB[v${i}]`;
   });
   const overlap = MOTION_TRANSITION_SPEEDS[args.transitionSpeed ?? 'normal'];
   const starts = motionSceneStarts(args.scenes.map((sc) => sc.durationSeconds), overlap);
@@ -2304,7 +2304,7 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawnMediaProcess(ffmpegBin(), ffmpegArgs, { stdio: ['ignore', 'ignore', 'pipe'], cwd });
     let stderr = '';
-    child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-12000); });
+    child.stderr?.on('data', (c: Buffer) => { stderr = (stderr + c.toString()).slice(-4000); });
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new Error('motion video render timed out'));
@@ -2313,7 +2313,7 @@ function runFfmpeg(ffmpegArgs: string[], cwd?: string): Promise<void> {
     child.on('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error(`ffmpeg motion render failed (${code}):\n${stderr.trim() || '(ffmpeg wrote nothing)'}\ncommand: ${ffmpegBin()} ${ffmpegArgs.join(' ')}`));
+      else reject(new Error(`ffmpeg motion render failed (${code}): ${stderr.split('\n').slice(-3).join(' ')}`));
     });
   });
 }

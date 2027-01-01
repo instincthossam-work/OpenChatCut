@@ -21,11 +21,31 @@ import { registerProductAssetRoot } from '../server/product-assets.ts';
 import { logMediaBinarySelfCheck } from '../server/media-binaries.ts';
 import { accessGateEnabled, accessGateMiddleware, healthzMiddleware } from '../server/access-gate.ts';
 import { isLoopbackAddress } from '../server/loopback-address.ts';
+import {
+  closeServerGracefully,
+  createShutdownState,
+  parseShutdownTimeoutMs,
+  type GracefulCloseResult,
+  type ShutdownState,
+} from '../server/graceful-shutdown.ts';
 
 export interface EmbeddedServer {
   server: Server;
   port: number;
   origin: string;
+  /**
+   * Graceful-shutdown state for this server. `shutdownState.shuttingDown`
+   * flips true the moment closeGracefully() begins (healthz then answers
+   * 503); exposed as the state object so callers can also read it live.
+   */
+  shutdownState: ShutdownState;
+  /**
+   * Drain in-flight requests instead of cutting them: stop new
+   * connections, close idle ones, wait up to `timeoutMs` (default:
+   * OPENCHATCUT_SHUTDOWN_TIMEOUT_MS, else 25s) for active ones, then
+   * force-close the remainder. Resolves { forced }.
+   */
+  closeGracefully(timeoutMs?: number): Promise<GracefulCloseResult>;
 }
 
 async function seedFromEnvLocal(): Promise<void> {
@@ -107,8 +127,11 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
   const server = createServer((req, res) => app.handle(req, res));
 
   // Health probe first (unauthenticated, no data), then the password gate
-  // before anything that can read keys, projects, or execute tools.
-  app.use(healthzMiddleware);
+  // before anything that can read keys, projects, or execute tools. During
+  // a shutdown drain healthz answers 503 so proxies stop routing here.
+  const shutdownState = createShutdownState();
+  app.use((req, res, next) =>
+    healthzMiddleware(req, res, next, () => shutdownState.shuttingDown));
   app.use(accessGateMiddleware);
 
   // Authorize the renderer request before the proxy can inject the provider key.
@@ -146,5 +169,12 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
     host: bindHost,
     ...(bindPort !== undefined ? { exactPort: bindPort } : {}),
   });
-  return { server, port, origin: `http://${loopbackBind ? '127.0.0.1' : bindHost}:${port}` };
+  return {
+    server,
+    port,
+    origin: `http://${loopbackBind ? '127.0.0.1' : bindHost}:${port}`,
+    shutdownState,
+    closeGracefully: (timeoutMs = parseShutdownTimeoutMs()) =>
+      closeServerGracefully(server, shutdownState, timeoutMs),
+  };
 }

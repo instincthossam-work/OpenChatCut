@@ -1,0 +1,276 @@
+// Server preflight collector: good server config is clean, each broken
+// knob reports the right status, secrets never leak into messages, and a
+// bad data-dir config is an error check instead of a crash. Binaries,
+// libass and statfs are faked; filesystem cases use real temp dirs.
+// npx tsx server/server-preflight.verify.ts
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  collectServerPreflight,
+  type PreflightStatus,
+  type ServerPreflightOptions,
+  type ServerPreflightResult,
+} from './server-preflight.ts';
+import type { MediaBinaryCheck } from './media-binaries.ts';
+
+const root = await mkdtemp(join(tmpdir(), 'openchatcut-preflight-verify-'));
+const homeDir = join(root, 'home');
+const cwd = join(root, 'app');
+const dataDir = join(root, 'data');
+const distDir = join(cwd, 'dist');
+await mkdir(homeDir, { recursive: true });
+await mkdir(distDir, { recursive: true });
+await mkdir(dataDir, { recursive: true });
+await writeFile(join(distDir, 'index.html'), '<!doctype html><title>test</title>');
+
+const FAKE_PASSWORD = 'distinctive-fake-password-0123456789';
+const FAKE_TOKEN = 'distinctive-fake-mcp-token-abcdef';
+
+const okBinary = async (name: 'ffmpeg' | 'ffprobe', bin: string): Promise<MediaBinaryCheck> => ({
+  name, bin, ok: true, version: `${name} version 7.0-test`,
+});
+const bigDisk = async () => ({ bavail: 10 * 1024 * 1024, bsize: 1024 }); // 10 GiB
+
+const goodEnv: Record<string, string> = {
+  OPENCHATCUT_HOST: '0.0.0.0',
+  OPENCHATCUT_PORT: '5199',
+  OPENCHATCUT_ACCESS_PASSWORD: FAKE_PASSWORD,
+  OPENCHATCUT_EDITOR_URL: 'https://cut.example.com',
+  OPENCHATCUT_DATA_DIR: dataDir,
+  OPENCHATCUT_KEYSTORE_PATH: join(dataDir, 'settings.env'),
+  OPENCHATCUT_RENDER_CONCURRENCY: '2',
+  OPENCHATCUT_MAX_ACTIVE_EXPORTS: '1',
+  OPENCHATCUT_MCP_TOKEN: FAKE_TOKEN,
+};
+
+function collect(overrides: ServerPreflightOptions = {}): Promise<ServerPreflightResult> {
+  return collectServerPreflight({
+    env: goodEnv,
+    cwd,
+    homeDir,
+    checkBinary: okBinary,
+    checkLibass: async () => true,
+    statfsFn: bigDisk,
+    ...overrides,
+  });
+}
+
+function statusOf(result: ServerPreflightResult, id: string): PreflightStatus {
+  const found = result.checks.find((entry) => entry.id === id);
+  assert.ok(found, `check ${id} exists`);
+  return found.status;
+}
+
+function envWith(patch: Record<string, string | undefined>): Record<string, string> {
+  const env = { ...goodEnv };
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
+  return env;
+}
+
+try {
+  // --- good server config: no errors, no warnings, secrets absent --------
+  const good = await collect();
+  assert.equal(good.summary.error, 0, 'good config has no errors');
+  assert.equal(good.summary.warn, 0, 'good config has no warnings');
+  assert.equal(
+    good.summary.ok + good.summary.warn + good.summary.error + good.summary.info,
+    good.summary.total,
+    'summary counts add up',
+  );
+  assert.equal(good.summary.total, good.checks.length);
+  const goodJson = JSON.stringify(good);
+  assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
+  assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
+  assert.equal(good.summary.total, 16, 'sixteen preflight checks');
+  assert.equal(statusOf(good, 'access-password'), 'ok');
+  assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
+
+  // --- local defaults: no errors, password/editor-url are info ------------
+  const local = await collect({ env: {} });
+  assert.equal(local.summary.error, 0, 'local defaults have no errors');
+  assert.equal(statusOf(local, 'bind-host'), 'ok');
+  assert.equal(statusOf(local, 'bind-port'), 'info');
+  assert.equal(statusOf(local, 'access-password'), 'info');
+  assert.equal(statusOf(local, 'editor-url'), 'info');
+  assert.equal(statusOf(local, 'keystore'), 'info', 'local keystore outside data dir is fine');
+  assert.equal(statusOf(local, 'mcp-token'), 'info', 'generated token is info');
+
+  // --- bind / password ------------------------------------------------------
+  const noPassword = await collect({ env: envWith({ OPENCHATCUT_ACCESS_PASSWORD: undefined }) });
+  assert.equal(statusOf(noPassword, 'access-password'), 'error',
+    'non-loopback bind without password is an error (server refuses to start)');
+  assert.ok(noPassword.summary.error >= 1);
+
+  const shortPassword = 'short-secret-1';
+  const short = await collect({ env: envWith({ OPENCHATCUT_ACCESS_PASSWORD: shortPassword }) });
+  assert.equal(statusOf(short, 'access-password'), 'warn', 'short password warns');
+  assert.ok(!JSON.stringify(short).includes(shortPassword), 'short password value hidden too');
+
+  for (const badPort of ['0', '65536', 'abc', '51.99', '-1']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_PORT: badPort }) });
+    assert.equal(statusOf(result, 'bind-port'), 'error', `port ${badPort} is an error`);
+  }
+  const badHost = await collect({ env: envWith({ OPENCHATCUT_HOST: 'http://0.0.0.0' }) });
+  assert.equal(statusOf(badHost, 'bind-host'), 'error', 'URL-shaped host is an error');
+
+  // --- editor URL -------------------------------------------------------------
+  for (const badUrl of ['not-a-url', 'ftp://cut.example.com', 'https://cut.example.com/app',
+    'https://cut.example.com/?x=1', 'https://cut.example.com/#frag']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_EDITOR_URL: badUrl }) });
+    assert.equal(statusOf(result, 'editor-url'), 'error', `editor URL ${badUrl} is an error`);
+  }
+  const credentialUrl = await collect({
+    env: envWith({ OPENCHATCUT_EDITOR_URL: 'https://user:distinctive-url-secret@cut.example.com' }),
+  });
+  assert.equal(statusOf(credentialUrl, 'editor-url'), 'error', 'credentials in editor URL are an error');
+  assert.ok(!JSON.stringify(credentialUrl).includes('distinctive-url-secret'),
+    'editor URL credentials never echoed');
+
+  const httpPublic = await collect({ env: envWith({ OPENCHATCUT_EDITOR_URL: 'http://cut.example.com' }) });
+  assert.equal(statusOf(httpPublic, 'editor-url'), 'warn', 'plain http on a public host warns');
+  const httpLocal = await collect({ env: envWith({ OPENCHATCUT_EDITOR_URL: 'http://localhost:5199' }) });
+  assert.equal(statusOf(httpLocal, 'editor-url'), 'ok', 'http on localhost is fine');
+  const trailingSlash = await collect({ env: envWith({ OPENCHATCUT_EDITOR_URL: 'https://cut.example.com/' }) });
+  assert.equal(statusOf(trailingSlash, 'editor-url'), 'ok', 'bare origin with / is fine');
+
+  const missingUrlServer = await collect({ env: envWith({ OPENCHATCUT_EDITOR_URL: undefined }) });
+  assert.equal(statusOf(missingUrlServer, 'editor-url'), 'warn',
+    'missing editor URL in server mode warns (writes would 403)');
+
+  // --- data dir -----------------------------------------------------------------
+  const relative = await collect({ env: envWith({ OPENCHATCUT_DATA_DIR: 'relative/data' }) });
+  assert.equal(statusOf(relative, 'data-dir'), 'error', 'relative data dir is an error, not a crash');
+  assert.equal(statusOf(relative, 'disk-space'), 'info', 'disk check skipped when profile is broken');
+  assert.equal(statusOf(relative, 'keystore'), 'info', 'keystore check skipped when profile is broken');
+
+  const missingData = await collect({
+    env: envWith({
+      OPENCHATCUT_DATA_DIR: join(root, 'not-yet', 'data'),
+      OPENCHATCUT_KEYSTORE_PATH: join(root, 'not-yet', 'data', 'settings.env'),
+    }),
+  });
+  assert.equal(statusOf(missingData, 'data-dir'), 'warn',
+    'missing data dir under a writable ancestor warns (created on first start)');
+
+  // A regular file as a path component: unwritable even when tests run as
+  // root (chmod would not stop root, ENOTDIR stops everyone).
+  const blockerFile = join(root, 'blocker');
+  await writeFile(blockerFile, 'not a directory');
+  const blocked = await collect({
+    env: envWith({ OPENCHATCUT_DATA_DIR: join(blockerFile, 'data') }),
+  });
+  assert.equal(statusOf(blocked, 'data-dir'), 'error', 'file in the data-dir path is an error');
+
+  const dataIsFile = await collect({ env: envWith({ OPENCHATCUT_DATA_DIR: blockerFile }) });
+  assert.equal(statusOf(dataIsFile, 'data-dir'), 'error', 'data dir that is a file is an error');
+
+  // --- disk thresholds (injected statfs) -----------------------------------------
+  const tinyDisk = await collect({ statfsFn: async () => ({ bavail: 100 * 1024, bsize: 1024 }) });
+  assert.equal(statusOf(tinyDisk, 'disk-space'), 'error', 'under 500 MB free is an error');
+  const lowDisk = await collect({ statfsFn: async () => ({ bavail: 1024 * 1024, bsize: 1024 }) });
+  assert.equal(statusOf(lowDisk, 'disk-space'), 'warn', 'under 2 GB free warns');
+  const unknownDisk = await collect({
+    statfsFn: async () => { throw new Error('statfs boom'); },
+  });
+  assert.equal(statusOf(unknownDisk, 'disk-space'), 'warn', 'statfs failure warns, never crashes');
+
+  // --- keystore ---------------------------------------------------------------------
+  const keystoreOutside = await collect({
+    env: envWith({ OPENCHATCUT_KEYSTORE_PATH: join(cwd, '.env.local') }),
+  });
+  assert.equal(statusOf(keystoreOutside, 'keystore'), 'warn',
+    'keystore outside the data volume warns in server mode (lost on redeploy)');
+  assert.equal(statusOf(good, 'keystore'), 'ok', 'keystore inside the data dir is ok');
+
+  // --- dist ---------------------------------------------------------------------------
+  const missingDist = await collect({ distDir: join(root, 'no-dist-here') });
+  assert.equal(statusOf(missingDist, 'dist'), 'warn', 'missing dist/index.html warns, not errors');
+
+  // --- media binaries -------------------------------------------------------------------
+  const ffmpegDown = await collect({
+    checkBinary: async (name, bin) => (name === 'ffmpeg'
+      ? { name, bin, ok: false, error: 'spawn ENOENT', hint: 'install ffmpeg' }
+      : okBinary(name, bin)),
+  });
+  assert.equal(statusOf(ffmpegDown, 'ffmpeg'), 'error', 'broken ffmpeg is an error');
+  assert.equal(statusOf(ffmpegDown, 'ffprobe'), 'ok');
+  assert.equal(statusOf(ffmpegDown, 'ffmpeg-libass'), 'info', 'libass skipped when ffmpeg is down');
+
+  const ffprobeDown = await collect({
+    checkBinary: async (name, bin) => (name === 'ffprobe'
+      ? { name, bin, ok: false, error: 'spawn ENOENT' }
+      : okBinary(name, bin)),
+  });
+  assert.equal(statusOf(ffprobeDown, 'ffprobe'), 'error', 'broken ffprobe is an error');
+
+  const noLibass = await collect({ checkLibass: async () => false });
+  assert.equal(statusOf(noLibass, 'ffmpeg-libass'), 'warn',
+    'ffmpeg without libass warns (burned Arabic captions would fail)');
+  assert.equal(statusOf(good, 'ffmpeg-libass'), 'ok');
+
+  // --- resource guardrails -----------------------------------------------------------------
+  for (const bad of ['0', '-2', 'two', '1.5']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: bad }) });
+    assert.equal(statusOf(result, 'render-concurrency'), 'error', `concurrency ${bad} is an error`);
+    const exportsResult = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: bad }) });
+    assert.equal(statusOf(exportsResult, 'max-active-exports'), 'error', `max exports ${bad} is an error`);
+  }
+  const highConcurrency = await collect({ env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: '8' }) });
+  assert.equal(statusOf(highConcurrency, 'render-concurrency'), 'warn', 'concurrency > 4 warns on a small VPS');
+  const highExports = await collect({ env: envWith({ OPENCHATCUT_MAX_ACTIVE_EXPORTS: '3' }) });
+  assert.equal(statusOf(highExports, 'max-active-exports'), 'warn', 'max exports > 2 warns on a small VPS');
+  const unsetLimits = await collect({
+    env: envWith({ OPENCHATCUT_RENDER_CONCURRENCY: undefined, OPENCHATCUT_MAX_ACTIVE_EXPORTS: undefined }),
+  });
+  assert.equal(statusOf(unsetLimits, 'render-concurrency'), 'info', 'unset concurrency is info (auto)');
+  assert.equal(statusOf(unsetLimits, 'max-active-exports'), 'info', 'unset max exports is info (default 1)');
+
+  // --- graceful shutdown timeout -----------------------------------------------------
+  assert.equal(statusOf(good, 'shutdown-timeout'), 'info', 'unset shutdown timeout is info (25s default)');
+  assert.equal(statusOf(local, 'shutdown-timeout'), 'info');
+  const shutdownOk = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '25000' }) });
+  assert.equal(statusOf(shutdownOk, 'shutdown-timeout'), 'ok', '25s drain timeout is ok');
+  assert.equal(shutdownOk.summary.warn, 0, 'valid shutdown timeout adds no warning');
+  const shutdownZero = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '0' }) });
+  assert.equal(statusOf(shutdownZero, 'shutdown-timeout'), 'ok', '0 (force immediately) is a valid choice');
+  for (const bad of ['abc', '-5', 'NaN', 'Infinity']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: bad }) });
+    assert.equal(statusOf(result, 'shutdown-timeout'), 'warn',
+      `invalid shutdown timeout ${bad} warns (falls back to default, never crashes)`);
+  }
+  const shutdownLong = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '60000' }) });
+  assert.equal(statusOf(shutdownLong, 'shutdown-timeout'), 'warn',
+    'drain timeout above the 30s container grace period warns');
+  const shutdownHuge = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '999999' }) });
+  assert.equal(statusOf(shutdownHuge, 'shutdown-timeout'), 'warn', 'huge drain timeout warns (and clamps)');
+
+  // --- auth throttling -----------------------------------------------------------------
+  assert.equal(statusOf(good, 'auth-throttle'), 'info', 'unset throttle knobs are info (defaults)');
+  const throttleOk = await collect({
+    env: envWith({ OPENCHATCUT_AUTH_MAX_FAILURES: '5', OPENCHATCUT_TRUST_PROXY: '1' }),
+  });
+  assert.equal(statusOf(throttleOk, 'auth-throttle'), 'ok',
+    'valid throttle knobs + trust proxy behind https editor URL are ok');
+  for (const bad of ['abc', '0', '-3']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_AUTH_MAX_FAILURES: bad }) });
+    assert.equal(statusOf(result, 'auth-throttle'), 'warn',
+      `invalid throttle value ${bad} warns (falls back to default, never disables)`);
+  }
+  const trustNoHttps = await collect({
+    env: envWith({
+      OPENCHATCUT_TRUST_PROXY: '1',
+      OPENCHATCUT_EDITOR_URL: 'http://cut.example.com',
+    }),
+  });
+  assert.equal(statusOf(trustNoHttps, 'auth-throttle'), 'warn',
+    'trust proxy without https editor URL warns');
+
+  console.log('server-preflight.verify: all checks passed ✓');
+} finally {
+  await rm(root, { recursive: true, force: true });
+}
