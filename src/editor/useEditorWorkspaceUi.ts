@@ -224,10 +224,14 @@ export function useEditorWorkspaceExportActions(
     input.docRef,
   );
   const batchSession = useMemo(
-    () => createPlatformBatchSession({
-      initialQueue: loadPlatformBatchSummary(input.projectId),
-      onQueueChange: (q) => savePlatformBatchSummary(q, input.projectId),
-    }),
+    () => {
+      const restored = loadPlatformBatchSummary(input.projectId);
+      return createPlatformBatchSession({
+        initialQueue: restored.queue,
+        initialSavedAt: restored.savedAt,
+        onQueueChange: (q) => savePlatformBatchSummary(q, input.projectId),
+      });
+    },
     [input.projectId],
   );
   const [exportOpen, setExportOpen] = useState(false);
