@@ -9,6 +9,7 @@ import {
   resolveH264VideoBitrate,
   resolveOffthreadVideoThreads,
   resolveRenderConcurrency,
+  resolveRenderConcurrencyEnv,
   withHardwareEncoderFallback,
   withEncoderProfileFallback,
 } from './performance.mjs';
@@ -24,6 +25,22 @@ assert.equal(resolveRenderConcurrency({ cores: 10, override: '70%' }), 7);
 assert.equal(resolveRenderConcurrency({ cores: 10, override: '6' }), 6);
 assert.equal(resolveRenderConcurrency({ cores: 10, override: '99' }), 10);
 assert.equal(resolveRenderConcurrency({ cores: 10, memoryBytes: abundantMemory, override: 'invalid' }), 8);
+
+// Env-state resolution for the server preflight: effective always matches
+// resolveRenderConcurrency, state names the fallback/clamp.
+assert.deepEqual(
+  resolveRenderConcurrencyEnv({ cores: 10, memoryBytes: abundantMemory, override: undefined }),
+  { envName: 'OPENCHATCUT_RENDER_CONCURRENCY', effective: 8, cores: 10, state: 'unset' },
+);
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '70%' }).state, 'valid');
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '70%' }).effective, 7);
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '150%' }).state, 'clamped');
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '150%' }).effective, 10);
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '99' }).state, 'clamped');
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '0' }).state, 'clamped');
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, override: '0' }).effective, 1);
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, memoryBytes: abundantMemory, override: 'two' }).state, 'invalid');
+assert.equal(resolveRenderConcurrencyEnv({ cores: 10, memoryBytes: abundantMemory, override: 'two' }).effective, 8);
 
 assert.equal(resolveOffthreadVideoThreads({ cores: 2 }), 1);
 assert.equal(resolveOffthreadVideoThreads({ cores: 4 }), 2);

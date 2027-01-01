@@ -20,6 +20,51 @@ function configuredConcurrency(value, cores) {
   return null;
 }
 
+export const RENDER_CONCURRENCY_ENV = 'OPENCHATCUT_RENDER_CONCURRENCY';
+
+/**
+ * Resolve the render-concurrency override with its state, so the server
+ * preflight (server/server-preflight.ts) reports the value renders will
+ * actually use instead of re-parsing the env its own way. Runtime
+ * behaviour is unchanged: an integer clamps into 1..cores, a percent
+ * ("70%") clamps into 1%..100% of cores, and anything else is ignored
+ * (automatic sizing) — the state just makes that visible. `requested`
+ * is the parsed integer, or the parsed percent when `percent` is true.
+ */
+export function resolveRenderConcurrencyEnv({
+  cores = availableParallelism(),
+  memoryBytes = totalmem(),
+  override = process.env[RENDER_CONCURRENCY_ENV],
+} = {}) {
+  const count = cpuCount(cores);
+  const effective = resolveRenderConcurrency({ cores: count, memoryBytes, override });
+  const base = { envName: RENDER_CONCURRENCY_ENV, effective, cores: count };
+  if (typeof override !== 'string' || !override.trim()) {
+    return { ...base, state: 'unset' };
+  }
+  const raw = override.trim();
+  const percent = raw.match(/^(\d+(?:\.\d+)?)%$/);
+  if (percent) {
+    const requested = Number(percent[1]);
+    return {
+      ...base,
+      state: requested < 1 || requested > 100 ? 'clamped' : 'valid',
+      requested,
+      percent: true,
+    };
+  }
+  if (/^\d+$/.test(raw)) {
+    const requested = Number(raw);
+    return {
+      ...base,
+      state: requested < 1 || requested > count ? 'clamped' : 'valid',
+      requested,
+      percent: false,
+    };
+  }
+  return { ...base, state: 'invalid' };
+}
+
 /**
  * Use most of the CPU during export while leaving one or two logical cores for
  * Electron and the OS. Remotion's default is 50% (capped at 8), which leaves a
