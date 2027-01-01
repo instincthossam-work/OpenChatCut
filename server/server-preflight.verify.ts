@@ -94,7 +94,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 21, 'twenty-one preflight checks');
+  assert.equal(good.summary.total, 22, 'twenty-two preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -459,6 +459,83 @@ try {
     'connection limit above ceiling warns (clamped)');
   assert.ok(messageOf(clampedConnections, 'http-max-connections').includes('4096'),
     'clamped connection cap shown');
+
+  // --- hardware encoding knobs -----------------------------------------------------
+  // All three are silently ignored when mistyped at runtime; the check
+  // must surface that (warn + effective fallback), never error.
+  assert.equal(statusOf(good, 'hardware-encoding'), 'info',
+    'unset hardware-encoding knobs are info (auto-detect, libx264 fallback)');
+  assert.ok(messageOf(good, 'hardware-encoding').includes('libx264'),
+    'software fallback named when unset');
+
+  const hwDisabled = await collect({
+    env: envWith({ OPENCHATCUT_DISABLE_HARDWARE_ENCODING: '1' }),
+  });
+  assert.equal(statusOf(hwDisabled, 'hardware-encoding'), 'ok', 'disable=1 is ok');
+  assert.ok(messageOf(hwDisabled, 'hardware-encoding').includes('libx264'),
+    'disabled means software libx264');
+  assert.equal(hwDisabled.summary.warn, 0, 'valid disable adds no warning');
+
+  for (const bad of ['on', 'enabled', '0', 'false', ' 1']) {
+    const result = await collect({
+      env: envWith({ OPENCHATCUT_DISABLE_HARDWARE_ENCODING: bad }),
+    });
+    assert.equal(statusOf(result, 'hardware-encoding'), 'warn',
+      `disable=${JSON.stringify(bad)} warns (silently ignored at runtime)`);
+    assert.ok(messageOf(result, 'hardware-encoding').includes('OPENCHATCUT_DISABLE_HARDWARE_ENCODING'),
+      'ignored disable var named');
+  }
+
+  const hwForced = await collect({ env: envWith({ OPENCHATCUT_H264_ENCODER: 'h264_nvenc' }) });
+  assert.equal(statusOf(hwForced, 'hardware-encoding'), 'ok', 'forced known encoder is ok');
+  assert.ok(messageOf(hwForced, 'hardware-encoding').includes('h264_nvenc'),
+    'forced encoder shown');
+  assert.equal(hwForced.summary.warn, 0, 'valid forced encoder adds no warning');
+
+  const hwForcedSoftware = await collect({ env: envWith({ OPENCHATCUT_H264_ENCODER: ' libx264 ' }) });
+  assert.equal(statusOf(hwForcedSoftware, 'hardware-encoding'), 'ok',
+    'forced libx264 (trimmed) is ok');
+
+  const hwUnknown = await collect({ env: envWith({ OPENCHATCUT_H264_ENCODER: 'bogus' }) });
+  assert.equal(statusOf(hwUnknown, 'hardware-encoding'), 'warn',
+    'forced unknown encoder warns (auto-detect fallback)');
+  assert.ok(messageOf(hwUnknown, 'hardware-encoding').includes('bogus'),
+    'mistyped encoder name echoed');
+  const hwUpper = await collect({ env: envWith({ OPENCHATCUT_H264_ENCODER: 'H264_NVENC' }) });
+  assert.equal(statusOf(hwUpper, 'hardware-encoding'), 'warn',
+    'encoder names are case-sensitive at runtime');
+
+  const hwVaapi = await collect({ env: envWith({ OPENCHATCUT_VAAPI_DEVICE: '/dev/dri/renderD129' }) });
+  assert.equal(statusOf(hwVaapi, 'hardware-encoding'), 'ok', 'valid VAAPI device is ok');
+  assert.ok(messageOf(hwVaapi, 'hardware-encoding').includes('/dev/dri/renderD129'),
+    'effective VAAPI device shown');
+  assert.equal(hwVaapi.summary.warn, 0, 'valid VAAPI device adds no warning');
+
+  const hwVaapiBad = await collect({ env: envWith({ OPENCHATCUT_VAAPI_DEVICE: '/dev/dri/card0' }) });
+  assert.equal(statusOf(hwVaapiBad, 'hardware-encoding'), 'warn',
+    'invalid VAAPI device warns (default render node fallback)');
+  assert.ok(messageOf(hwVaapiBad, 'hardware-encoding').includes('/dev/dri/renderD128'),
+    'fallback VAAPI device shown');
+
+  const hwConflict = await collect({
+    env: envWith({
+      OPENCHATCUT_DISABLE_HARDWARE_ENCODING: 'yes',
+      OPENCHATCUT_H264_ENCODER: 'h264_qsv',
+    }),
+  });
+  assert.equal(statusOf(hwConflict, 'hardware-encoding'), 'warn',
+    'disabled + forced hardware encoder warns (forced encoder ignored)');
+  assert.ok(messageOf(hwConflict, 'hardware-encoding').includes('h264_qsv'),
+    'ignored forced encoder named');
+
+  const hwNoConflict = await collect({
+    env: envWith({
+      OPENCHATCUT_DISABLE_HARDWARE_ENCODING: 'true',
+      OPENCHATCUT_H264_ENCODER: 'libx264',
+    }),
+  });
+  assert.equal(statusOf(hwNoConflict, 'hardware-encoding'), 'ok',
+    'disabled + forced libx264 agree (both software), no warning');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

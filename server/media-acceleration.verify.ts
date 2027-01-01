@@ -11,6 +11,7 @@ import {
   hwDecodeArgs,
   isHardwareH264Encoder,
   resolveH264TargetBitrate,
+  resolveHardwareEncodingEnv,
   resolveHwDecodeArgs,
   resolveVaapiDevice,
   selectWorkingH264Encoder,
@@ -183,5 +184,60 @@ assert.notDeepEqual(hwDecodeArgs('h264_qsv'), ['-hwaccel', 'qsv'], 'QSV decodes 
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+}
+// ── Hardware-encoding env resolution (server:check source of truth) ──
+// Must mirror runtime exactly: disable = 1/true/yes with NO trim,
+// forced encoder trims + known names only, VAAPI device trims + pattern.
+{
+  const unset = resolveHardwareEncodingEnv({});
+  assert.equal(unset.disable.state, 'unset');
+  assert.equal(unset.disable.disabled, false);
+  assert.equal(unset.encoder.state, 'unset');
+  assert.equal(unset.encoder.effective, undefined);
+  assert.equal(unset.vaapiDevice.state, 'unset');
+  assert.equal(unset.vaapiDevice.effective, '/dev/dri/renderD128');
+  assert.equal(unset.forcedEncoderIgnored, false);
+
+  for (const value of ['1', 'true', 'TRUE', 'yes']) {
+    const resolved = resolveHardwareEncodingEnv({ OPENCHATCUT_DISABLE_HARDWARE_ENCODING: value });
+    assert.equal(resolved.disable.state, 'valid', `disable=${value} is valid`);
+    assert.equal(resolved.disable.disabled, true);
+  }
+  for (const value of ['on', 'enabled', '0', 'false', ' 1', '1 ']) {
+    const resolved = resolveHardwareEncodingEnv({ OPENCHATCUT_DISABLE_HARDWARE_ENCODING: value });
+    assert.equal(resolved.disable.state, 'invalid', `disable=${JSON.stringify(value)} is ignored`);
+    assert.equal(resolved.disable.disabled, false);
+  }
+  assert.equal(
+    resolveHardwareEncodingEnv({ OPENCHATCUT_DISABLE_HARDWARE_ENCODING: '' }).disable.state,
+    'unset',
+    'empty disable value is unset',
+  );
+
+  const forced = resolveHardwareEncodingEnv({ OPENCHATCUT_H264_ENCODER: ' h264_vaapi ' });
+  assert.equal(forced.encoder.state, 'valid');
+  assert.equal(forced.encoder.effective, 'h264_vaapi');
+  for (const value of ['bogus', 'H264_NVENC', 'nvenc']) {
+    const resolved = resolveHardwareEncodingEnv({ OPENCHATCUT_H264_ENCODER: value });
+    assert.equal(resolved.encoder.state, 'invalid', `encoder=${value} is ignored`);
+    assert.equal(resolved.encoder.effective, undefined);
+  }
+
+  const vaapi = resolveHardwareEncodingEnv({ OPENCHATCUT_VAAPI_DEVICE: ' /dev/dri/renderD131 ' });
+  assert.equal(vaapi.vaapiDevice.state, 'valid');
+  assert.equal(vaapi.vaapiDevice.effective, '/dev/dri/renderD131');
+  const vaapiBad = resolveHardwareEncodingEnv({ OPENCHATCUT_VAAPI_DEVICE: '/dev/dri/card0' });
+  assert.equal(vaapiBad.vaapiDevice.state, 'invalid');
+  assert.equal(vaapiBad.vaapiDevice.effective, '/dev/dri/renderD128');
+  assert.equal(vaapiBad.vaapiDevice.defaultValue, '/dev/dri/renderD128');
+
+  assert.equal(resolveHardwareEncodingEnv({
+    OPENCHATCUT_DISABLE_HARDWARE_ENCODING: '1',
+    OPENCHATCUT_H264_ENCODER: 'h264_nvenc',
+  }).forcedEncoderIgnored, true, 'disable wins over a forced hardware encoder');
+  assert.equal(resolveHardwareEncodingEnv({
+    OPENCHATCUT_DISABLE_HARDWARE_ENCODING: '1',
+    OPENCHATCUT_H264_ENCODER: 'libx264',
+  }).forcedEncoderIgnored, false, 'forced libx264 agrees with disable');
 }
 console.log('media acceleration verification passed');

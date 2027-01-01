@@ -38,6 +38,14 @@ const DEFAULT_VAAPI_DEVICE = '/dev/dri/renderD128';
 const PROBE_FRAME_SIZE = 160;
 const PROBE_FRAME_BYTES = PROBE_FRAME_SIZE * PROBE_FRAME_SIZE * 3 / 2;
 const VAAPI_DEVICE_PATTERN = /^\/dev\/dri\/renderD\d+$/;
+// The ONLY values that disable hardware encoding. Deliberately no trim:
+// " 1" does not disable (same regex remotion/performance.mjs uses for the
+// Remotion-side acceleration switch — keep the two in sync).
+const DISABLE_HARDWARE_ENCODING_PATTERN = /^(?:1|true|yes)$/i;
+
+export const DISABLE_HARDWARE_ENCODING_ENV = 'OPENCHATCUT_DISABLE_HARDWARE_ENCODING';
+export const H264_ENCODER_ENV = 'OPENCHATCUT_H264_ENCODER';
+export const VAAPI_DEVICE_ENV = 'OPENCHATCUT_VAAPI_DEVICE';
 const ENCODER_LABELS: Record<H264Encoder, string> = {
   h264_videotoolbox: 'Apple VideoToolbox',
   h264_nvenc: 'NVIDIA NVENC',
@@ -188,10 +196,92 @@ export function h264EncoderFallbackReason(encoder: H264Encoder, error: unknown):
 }
 
 export function resolveVaapiDevice(
-  value = process.env.OPENCHATCUT_VAAPI_DEVICE,
+  value = process.env[VAAPI_DEVICE_ENV],
 ): string {
   const candidate = typeof value === 'string' ? value.trim() : '';
   return VAAPI_DEVICE_PATTERN.test(candidate) ? candidate : DEFAULT_VAAPI_DEVICE;
+}
+
+function hardwareEncodingDisabled(value: string | undefined): boolean {
+  return DISABLE_HARDWARE_ENCODING_PATTERN.test(value ?? '');
+}
+
+function forcedH264Encoder(value: string | undefined): H264Encoder | undefined {
+  const trimmed = value?.trim();
+  return trimmed && Object.hasOwn(KNOWN_ENCODERS, trimmed)
+    ? trimmed as H264Encoder
+    : undefined;
+}
+
+export type HardwareEncodingEnvState = 'unset' | 'valid' | 'invalid';
+
+export interface HardwareEncodingEnvResolution {
+  readonly disable: {
+    readonly envName: string;
+    readonly state: HardwareEncodingEnvState;
+    /** Effective: true only for 1/true/yes, matched without trimming. */
+    readonly disabled: boolean;
+    readonly requested?: string;
+  };
+  readonly encoder: {
+    readonly envName: string;
+    readonly state: HardwareEncodingEnvState;
+    /** Forced encoder when valid; undefined means auto-detect. */
+    readonly effective?: H264Encoder;
+    readonly requested?: string;
+  };
+  readonly vaapiDevice: {
+    readonly envName: string;
+    readonly state: HardwareEncodingEnvState;
+    readonly effective: string;
+    readonly defaultValue: string;
+    readonly requested?: string;
+  };
+  /** Disable wins over a forced hardware encoder at runtime. */
+  readonly forcedEncoderIgnored: boolean;
+}
+
+/**
+ * Report how the three hardware-encoding env vars resolve, for
+ * server:check. All three are silently ignored when mistyped at runtime
+ * (disable accepts only 1/true/yes with NO trim, the forced encoder must
+ * be a known name after trim, the VAAPI device must match
+ * /dev/dri/renderD<N> after trim) — this makes that fallback visible
+ * instead of silent. It reuses the exact runtime helpers/patterns above,
+ * so the report can never drift from what the encoder selection does.
+ * Runtime behaviour is unchanged.
+ */
+export function resolveHardwareEncodingEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): HardwareEncodingEnvResolution {
+  const disableRaw = env[DISABLE_HARDWARE_ENCODING_ENV];
+  const disabled = hardwareEncodingDisabled(disableRaw);
+  const encoderRaw = env[H264_ENCODER_ENV]?.trim();
+  const forced = forcedH264Encoder(env[H264_ENCODER_ENV]);
+  const vaapiRaw = env[VAAPI_DEVICE_ENV]?.trim();
+  const vaapiDevice = resolveVaapiDevice(env[VAAPI_DEVICE_ENV]);
+  return {
+    disable: {
+      envName: DISABLE_HARDWARE_ENCODING_ENV,
+      state: !disableRaw ? 'unset' : disabled ? 'valid' : 'invalid',
+      disabled,
+      ...(disableRaw ? { requested: disableRaw } : {}),
+    },
+    encoder: {
+      envName: H264_ENCODER_ENV,
+      state: !encoderRaw ? 'unset' : forced ? 'valid' : 'invalid',
+      ...(forced ? { effective: forced } : {}),
+      ...(encoderRaw ? { requested: encoderRaw } : {}),
+    },
+    vaapiDevice: {
+      envName: VAAPI_DEVICE_ENV,
+      state: !vaapiRaw ? 'unset' : vaapiRaw === vaapiDevice ? 'valid' : 'invalid',
+      effective: vaapiDevice,
+      defaultValue: DEFAULT_VAAPI_DEVICE,
+      ...(vaapiRaw ? { requested: vaapiRaw } : {}),
+    },
+    forcedEncoderIgnored: disabled && forced !== undefined && forced !== 'libx264',
+  };
 }
 
 export function h264EncoderProfile(encoder: H264Encoder): H264EncoderProfile {
@@ -238,7 +328,7 @@ export function h264ProbeArgs(
 }
 
 function disabledByEnvironment(): boolean {
-  return /^(?:1|true|yes)$/i.test(process.env.OPENCHATCUT_DISABLE_HARDWARE_ENCODING ?? '');
+  return hardwareEncodingDisabled(process.env[DISABLE_HARDWARE_ENCODING_ENV]);
 }
 
 function probeEncoder(
@@ -305,10 +395,8 @@ export function resolveH264Encoder(
   ffmpeg: string,
   platform: NodeJS.Platform = process.platform,
 ): Promise<H264Encoder> {
-  const forcedValue = process.env.OPENCHATCUT_H264_ENCODER?.trim();
-  const forced = forcedValue && Object.hasOwn(KNOWN_ENCODERS, forcedValue)
-    ? forcedValue as H264Encoder
-    : undefined;
+  const forcedValue = process.env[H264_ENCODER_ENV]?.trim();
+  const forced = forcedH264Encoder(process.env[H264_ENCODER_ENV]);
   const disabled = disabledByEnvironment();
   const vaapiDevice = resolveVaapiDevice();
   const key = `${ffmpeg}\0${platform}\0${forcedValue ?? ''}\0${disabled}\0${vaapiDevice}`;

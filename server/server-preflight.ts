@@ -59,6 +59,7 @@ import {
 // @ts-expect-error — plain .mjs render pipeline has no .d.ts (same as export-rendering.ts)
 import { resolveRenderConcurrencyEnv } from '../remotion/performance.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
+import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -469,6 +470,50 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('ffmpeg-threads', 'info',
       `${FFMPEG_THREADS_ENV} مش متظبط — خيوط ffmpeg الافتراضية ${ffmpegThreads.effective} من ${ffmpegThreads.cores} كور متاح (75% من الكورز، وحدّها عدد الكورز)`));
+  }
+
+  // --- hardware H.264 encoding -----------------------------------------------------
+  // All three knobs are silently ignored when mistyped (disable accepts
+  // only 1/true/yes with no trim, an unknown forced encoder falls back to
+  // auto-detect, a malformed VAAPI device falls back to the default
+  // render node), and disable silently wins over a forced encoder.
+  // resolveHardwareEncodingEnv reuses the runtime helpers, so the
+  // effective behaviour reported here is the one encoder selection runs.
+  // Values are not secrets; mistyped ones are echoed truncated so the
+  // typo is visible.
+  const hwEncoding = resolveHardwareEncodingEnv(env);
+  const hwProblems: string[] = [];
+  if (hwEncoding.disable.state === 'invalid') {
+    hwProblems.push(`${hwEncoding.disable.envName}=${truncate(hwEncoding.disable.requested ?? '', 40)} مش قيمة معروفة (التعطيل بيقبل 1 أو true أو yes بس، من غير مسافات) — هتتجاهل وترميز العتاد يفضل شغال بالكشف التلقائي`);
+  }
+  if (hwEncoding.encoder.state === 'invalid') {
+    hwProblems.push(`${hwEncoding.encoder.envName}=${truncate(hwEncoding.encoder.requested ?? '', 40)} مش مرمّز معروف (المقبول: h264_videotoolbox أو h264_nvenc أو h264_qsv أو h264_amf أو h264_vaapi أو libx264) — هتتجاهل ويرجع الكشف التلقائي عن مرمّز عتادي`);
+  }
+  if (hwEncoding.vaapiDevice.state === 'invalid') {
+    hwProblems.push(`${hwEncoding.vaapiDevice.envName}=${truncate(hwEncoding.vaapiDevice.requested ?? '', 40)} مش مسار render node صالح (الشكل /dev/dri/renderD وبعده رقم) — هتتجاهل ويتستخدم الافتراضي ${hwEncoding.vaapiDevice.effective}`);
+  }
+  if (hwEncoding.forcedEncoderIgnored) {
+    hwProblems.push(`${hwEncoding.disable.envName} معطّل ترميز العتاد و${hwEncoding.encoder.envName}=${hwEncoding.encoder.effective} مفروض في نفس الوقت — التعطيل بيكسب والمرمّز المفروض هيتجاهل (الترميز برمجي libx264)؛ شيل واحد منهم`);
+  }
+  if (hwProblems.length > 0) {
+    checks.push(check('hardware-encoding', 'warn', hwProblems.join('؛ ')));
+  } else if (hwEncoding.disable.state === 'valid'
+    || hwEncoding.encoder.state === 'valid'
+    || hwEncoding.vaapiDevice.state === 'valid') {
+    const hwParts: string[] = [];
+    if (hwEncoding.disable.disabled) {
+      hwParts.push(`ترميز العتاد معطّل بـ${hwEncoding.disable.envName}=${hwEncoding.disable.requested} — الترميز برمجي libx264 دايمًا`);
+    }
+    if (hwEncoding.encoder.effective) {
+      hwParts.push(`المرمّز المفروض ${hwEncoding.encoder.envName}=${hwEncoding.encoder.effective}${hwEncoding.encoder.effective === 'libx264' ? ' (برمجي)' : ' (عتادي، ولو فشل التجريب بيتراجع لـlibx264)'}`);
+    }
+    if (hwEncoding.vaapiDevice.state === 'valid') {
+      hwParts.push(`جهاز VAAPI الفعلي ${hwEncoding.vaapiDevice.envName}=${hwEncoding.vaapiDevice.effective}`);
+    }
+    checks.push(check('hardware-encoding', 'ok', hwParts.join('؛ ')));
+  } else {
+    checks.push(check('hardware-encoding', 'info',
+      `إعدادات ترميز العتاد مش متظبطة — الكشف التلقائي عن مرمّز H.264 عتادي شغال، ولو مفيش مرمّز شغال هيتراجع للبرمجي libx264 (تتظبط بـ${hwEncoding.disable.envName} و${hwEncoding.encoder.envName} و${hwEncoding.vaapiDevice.envName})`));
   }
 
   // --- graceful shutdown drain timeout ----------------------------------------------
