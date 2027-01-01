@@ -6,6 +6,7 @@ import { listExportHistory, clearExportHistory, nextClearExportHistoryConfirm, t
 import { t, useT } from '../i18n/locale';
 import { isolateFileName, isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
+import { exportFormatLabel } from '../export/exportHistoryFormat';
 
 // Export history. Self-contained: renders its own topbar trigger
 // button AND the popover. GLOBAL history (single-user app) — loads straight from
@@ -30,13 +31,9 @@ function fmtSize(bytes?: number): string {
   return isolateLtr(`${bytes} B`);
 }
 
-// Every format the store can hold needs a label here: an unmapped one falls
-// through to the raw enum, which paints English inside the Arabic UI.
-const FORMAT_LABEL: Record<string, string> = { video: '视频', audio: '音频', subtitles: '字幕', xml: 'XML' };
-
 function meta(r: ExportRecord, t: (key: string) => string): string {
   const size = fmtSize(r.sizeBytes);
-  const format = FORMAT_LABEL[r.format] ? t(FORMAT_LABEL[r.format]!) : r.format.toUpperCase();
+  const format = exportFormatLabel(r.format, t);
   return [format, r.codec, size].filter(Boolean).join(' · ');
 }
 
