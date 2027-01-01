@@ -9,6 +9,8 @@ import {
   type TrackId,
 } from '../editor/types';
 import { useT } from '../i18n/locale';
+import { isolateAuto, isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
 import { sanitizeFileName } from '../media/fileName';
 import {
   DEFAULT_CUSTOM_BITRATE_MBPS,
@@ -268,7 +270,7 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
     subtitleFormat: subtitles.format, subtitleCaptions: subtitles.captions,
     nleFormat, includeMg: includeAvailableMg, mgItems, onClose,
   }, exportJobs, batchSession);
-  const name = outputName(exportBase, tab, video, subtitles, nleFormat, t('{n} 个透明 MOV 文件', { n: mgItems.length }));
+  const name = outputName(exportBase, tab, video, subtitles, nleFormat, tCount('{n} 个透明 MOV 文件', mgItems.length));
   const qualityTag = qualityMode === 'master' ? ` · ${t('画质优先')}` : '';
   const codecLabel = video.codec === 'prores'
     ? 'MOV · ProRes 422 HQ'
@@ -276,7 +278,16 @@ export function useExportDialogModel({ state, project, projectId, projectName, e
   const rateLabel = video.codec === 'prores'
     ? t('母带')
     : `${(video.resolvedBitrate / 1_000_000).toFixed(1)} Mbps`;
-  const videoSummary = `${codecLabel} · ${video.dimensions.width}×${video.dimensions.height} · ${video.fps} fps · ${rateLabel}${qualityTag}`;
+  // The summary mixes Latin codec names with translated words ("母带", "画质优先"),
+  // so each part is isolated by its own nature: a translated word follows its own
+  // text, and a size, a rate or a frame rate keeps its left-to-right order.
+  const videoSummary = [
+    isolateAuto(codecLabel),
+    isolateLtr(`${video.dimensions.width}×${video.dimensions.height}`),
+    isolateLtr(`${video.fps} fps`),
+    isolateAuto(rateLabel),
+    qualityTag ? isolateAuto(qualityTag) : '',
+  ].filter(Boolean).join(' · ');
   const disabled = !!workflow.busy
     || workflow.batchRunning
     || (tab === 'subtitles' && !subtitles.captions)

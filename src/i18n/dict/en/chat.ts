@@ -1,6 +1,8 @@
 // EN dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 // Override: components/chat/*. The chat message content ontology (LLM generated text) is not entered into the dictionary, but can only be translated into Chrome.
 export default {
+  'Agent': 'Agent',
+  'Q&A': 'Q&A',
   '请按“{name}”工作流处理当前工程：{summary}。先检查素材和时间线，再执行并检查成片。': 'Follow the “{name}” workflow for the current project: {summary}. Inspect the media and timeline first, then execute and verify the result.',
   // ── ChatPanel shell ──
   '展开 OpenChatCut Agent': 'Expand OpenChatCut Agent',
@@ -260,7 +262,8 @@ export default {
 
   // ── ChatComposer: Reference / Skill / Action Bar ──
   '选择模式：点片段 / 拖画布 / 选文字稿作为引用': 'Selection mode: click clips / drag canvas / select transcript as references',
-  '引用媒体池素材': 'Reference media-pool assets',  '媒体池暂无素材': 'No assets in the media pool yet',
+  '引用媒体池素材': 'Reference media-pool assets',
+  '媒体池暂无素材': 'No assets in the media pool yet',
   '引用模板库': 'Reference template library',
   '引用': 'Reference',
   '时间线': 'Timeline',

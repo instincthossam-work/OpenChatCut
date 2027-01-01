@@ -1,6 +1,7 @@
 // 可运行自检：`npx tsx src/components/chat/widget-parse.check.ts`
 // 覆盖 widget 样例 + formatWidgetAnswer 拼答案 + 畸形 widget 的容错。
 import assert from 'node:assert';
+import { setLocale } from '../../i18n/locale';
 import {
   parseWidgets, formatWidgetAnswer,
   type FormMulti, type FormRichChoice, type FormSingle,
@@ -81,6 +82,9 @@ assert.deepStrictEqual(voiceId.options[1], {
 });
 
 // ---- formatWidgetAnswer ----
+// The label separator and the list join follow the interface language, so the
+// assertions below pin the language instead of relying on the node default.
+setLocale('zh');
 const answer = formatWidgetAnswer(fields, {
   duration: '180s',
   ratio: '16:9',
@@ -95,6 +99,29 @@ assert.strictEqual(
 // 未作答的字段应跳过；allow_other 的自由文本应原样作为展示
 const partial = formatWidgetAnswer(fields, { duration: '自定义两分钟' });
 assert.strictEqual(partial, '- 视频时长大概多少？：自定义两分钟');
+
+// Every other language writes its own colon and its own list join.
+function assertAnswerIn(locale: 'en' | 'it' | 'ru' | 'ar', join: string): void {
+  setLocale(locale);
+  assert.strictEqual(
+    formatWidgetAnswer(fields, {
+      duration: '180s',
+      ratio: '16:9',
+      content: ['生平经历', '代表诗作赏析'],
+      voiceId: 'ruyayichen',
+    }),
+    [
+      '- 视频时长大概多少？: 约3分钟',
+      '- 视频画幅比例: 横屏 16:9',
+      '- 想重点涵盖哪些内容？（多选）: 生平经历' + join + '代表诗作赏析',
+      '- 选择一个配音音色：: 儒雅逸辰',
+    ].join('\n'),
+    locale + ' answer uses its own colon and list join',
+  );
+}
+for (const locale of ['en', 'it', 'ru'] as const) assertAnswerIn(locale, ', ');
+assertAnswerIn('ar', '\u060c ');
+setLocale('zh');
 
 // ---- 无 widget 的普通文本：整段原样返回 ----
 const plain = parseWidgets('这是一句普通回复，没有表单。');

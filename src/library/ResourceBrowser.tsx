@@ -197,7 +197,7 @@ const ResourceListItem = memo(function ResourceListItem({ item, clickable, canDr
       onClick={() => { if (clickable) onApply(item.id); }}
       title={title}
       style={{
-        cursor: canDrag || clickable ? 'grab' : 'default', textAlign: 'left', display: 'flex',
+        cursor: canDrag || clickable ? 'grab' : 'default', textAlign: 'start', display: 'flex',
         flexDirection: 'column', gap: 3, padding: '9px 11px', border: `0.5px solid ${theme.border}`,
         borderRadius: 4, background: theme.panelAlt, color: clickable || canDrag ? theme.text : theme.textDim,
         opacity: clickable || canDrag ? 1 : 0.55,

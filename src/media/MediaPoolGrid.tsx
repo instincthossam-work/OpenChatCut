@@ -51,6 +51,8 @@ type MarqueeState = {
   start: MarqueePoint;
   end: MarqueePoint;
   initialSelected: Set<string>;
+  /** The grid's frame when the drag began: a ref must not be read during render. */
+  origin: { left: number; top: number; scrollLeft: number; scrollTop: number };
 };
 
 function useMediaGridWindow(props: Pick<MediaPoolGridProps, 'entries' | 'view' | 'selected' | 'assetMenu'>) {
@@ -110,11 +112,19 @@ export function MediaPoolGrid(props: MediaPoolGridProps) {
     const target = event.target as HTMLElement;
     // Include .cc-folder-card: folders are div[role=button] (for HTML5 drop), not <button>.
     if (target.closest('[data-cc-media-asset-id], .cc-folder-card, button, input, select, textarea')) return;
+    const grid = gridRef.current;
+    const bounds = grid?.getBoundingClientRect();
     const state: MarqueeState = {
       pointerId: event.pointerId,
       start: { x: event.clientX, y: event.clientY },
       end: { x: event.clientX, y: event.clientY },
       initialSelected: event.metaKey || event.ctrlKey ? new Set(props.selected) : new Set(),
+      origin: {
+        left: bounds?.left ?? 0,
+        top: bounds?.top ?? 0,
+        scrollLeft: grid?.scrollLeft ?? 0,
+        scrollTop: grid?.scrollTop ?? 0,
+      },
     };
     event.currentTarget.setPointerCapture(event.pointerId);
     props.onSetSelected([...state.initialSelected]);
@@ -135,13 +145,12 @@ export function MediaPoolGrid(props: MediaPoolGridProps) {
     setMarquee(null);
   };
   const marqueeStyle = (() => {
-    const grid = gridRef.current;
-    if (!marquee || !grid) return undefined;
+    if (!marquee) return undefined;
     const selection = marqueeRect(marquee.start, marquee.end);
-    const bounds = grid.getBoundingClientRect();
+    const { origin } = marquee;
     return {
-      left: selection.left - bounds.left + grid.scrollLeft,
-      top: selection.top - bounds.top + grid.scrollTop,
+      left: selection.left - origin.left + origin.scrollLeft,
+      top: selection.top - origin.top + origin.scrollTop,
       width: selection.right - selection.left,
       height: selection.bottom - selection.top,
     };

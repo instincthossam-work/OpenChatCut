@@ -2,6 +2,8 @@
 // Data: sound-library/sounds.json + assets/sound-effects/<id>.mp3.
 // UI: search + chips(popular/group) + waveform cards with peaks.
 
+import { formatLocaleDuration } from '../i18n/locale';
+
 export interface SoundEffect {
   id: string;
   name: string;
@@ -78,8 +80,10 @@ export const SOUND_EFFECTS: SoundEffect[] = [
 export const soundEffectSrc = (id: string): string => `/sound-effects/${id}.mp3`;
 
 export function formatSoundDuration(seconds: number): string {
-  if (seconds < 10) return `${seconds.toFixed(1)}s`;
-  if (seconds < 60) return `${Math.round(seconds)}s`;
+  // The unit belongs to the interface language: «1.3s» in English, «1.3ث» in
+  // Arabic. A minute or more is a timecode and stays neutral in every language.
+  if (seconds < 10) return formatLocaleDuration(seconds, 1);
+  if (seconds < 60) return formatLocaleDuration(seconds, 0);
   const m = Math.floor(seconds / 60);
   const s = Math.round(seconds % 60);
   return `${m}:${String(s).padStart(2, '0')}`;

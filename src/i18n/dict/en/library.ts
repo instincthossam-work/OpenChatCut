@@ -1,5 +1,8 @@
 // EN dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 export default {
+  '把带货、游戏、访谈、教学、娱乐、体育、音乐或混合直播录屏剪成有证据、可发布的高光切片。': 'Cut livestream recordings - commerce, gaming, interviews, teaching, entertainment, sports, music or a mix - into evidenced, publish-ready highlight clips.',
+  '把新闻素材粗剪为一条内容完整、逻辑清晰、节奏紧凑的新闻短视频，不加任何外部声音。': 'Rough-cut news footage into one short news video that is complete, clearly ordered and tightly paced, with no added external audio.',
+  '把重复流程或想法做成可复用的自定义技能（SKILL.md），并安装到本机技能目录。': 'Turn a repeated process or idea into a reusable custom skill (SKILL.md) and install it into the skills folder on this machine.',
   // LibraryPanel main/sub tab
   '我的素材': 'My Media',
   '序列': 'Sequences',
@@ -185,7 +188,6 @@ export default {
   '还没有最近使用的模板。点卡片右上角＋或拖到时间线后会出现在这里。': 'No recently used templates yet. Click ＋ on a card or drag one to the timeline and it will appear here.',
   // Built-in creative skill names + summaries (catalog data rendered via t())
   '直播智能切片': 'Livestream to Clips',
-  '把带货、游戏、访谈、教学、娱乐、体育、音乐或混合直播录屏剪成有证据、可发布的高光切片。': 'Cut commerce, gaming, interview, teaching, entertainment, sports, music or mixed livestream recordings into evidence-backed, publishable highlight clips.',
   '长视频转短视频': 'Long Video to Shorts',
   '把一条长播客、访谈、课程或直播剪成适合社媒发布的短视频和高光。': 'Cut a long podcast, interview, course or livestream into short videos and highlights ready for social media.',
   '多素材剪 Reels': 'Multi Clips to Reels',
@@ -203,9 +205,7 @@ export default {
   '视频封面生成': 'Video Thumbnail Generator',
   '基于视频内容和真实画面生成适合平台的封面图。': 'Generate a platform-ready cover image from the video content and real frames.',
   '新闻智能粗剪': 'News Rough Cut',
-  '把新闻素材粗剪为一条内容完整、逻辑清晰、节奏紧凑的新闻短视频，不加任何外部声音。': 'Rough-cut news footage into a complete, clearly structured, tightly paced news short, with no added external audio.',
   '技能创作器': 'Skill Creator',
-  '把重复流程或想法做成可复用的自定义技能（SKILL.md），并安装到本机技能目录。': 'Turn a repeated workflow or idea into a reusable custom skill (SKILL.md) and install it in the local skills directory.',
   '{at}: name 必须是 1..{max} 字符的字符串': '{at}: name must be a string of 1..{max} characters',
   '{at}: props 必须是 ≤{max} 项的数组': '{at}: props must be an array of at most {max} items',
   '{at}: 必须是对象': '{at}: must be an object',

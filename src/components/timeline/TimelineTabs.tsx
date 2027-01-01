@@ -8,11 +8,14 @@ import { nextTimelineDeleteConfirm } from './timelineDeleteConfirm';
 
 /** Default names are stored as `序列 N` / `X 副本` at creation; show them localized. */
 function displayTimelineName(name: string, t: ReturnType<typeof useT>): string {
-  const seq = name.match(/^序列 (\d+)$/);
+  // The generated names do not always carry the same spacing, and a name the
+  // user typed is passed through the dictionary unchanged, so an Arabic name
+  // still shows as written while a stored Chinese one is translated.
+  const seq = name.match(/^序列\s*(\d+)$/);
   if (seq) return t('序列 {n}', { n: seq[1] });
-  const copy = name.match(/^(.+) 副本$/);
-  if (copy) return `${displayTimelineName(copy[1], t)} ${t('副本')}`;
-  return name;
+  const copy = name.match(/^(.+?)\s*副本$/);
+  if (copy && copy[1]) return `${displayTimelineName(copy[1], t)} ${t('副本')}`;
+  return t(name);
 }
 
 interface TimelineTabsProps {
@@ -25,6 +28,7 @@ interface TimelineTabsProps {
  * long→short retargeting. */
 export function TimelineTabs({ doc, commands }: TimelineTabsProps) {
   const t = useT();
+
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);

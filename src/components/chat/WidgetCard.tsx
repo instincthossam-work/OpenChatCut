@@ -194,7 +194,7 @@ export function WidgetCard({ fields, title, submitLabel, messagePrefix, persiste
                     >
                       <span className="cc-widget-radio" aria-hidden />
                       <span className="cc-widget-visual-body">
-                        <span className="cc-widget-visual-name">{o.name}</span>
+                        <span className="cc-widget-visual-name" dir="auto">{o.name}</span>
                         {o.description ? <span className="cc-widget-visual-summary">{o.description}</span> : null}
                         <MediaPreview media={o.media} aspectRatio={o.aspectRatio} forceAudio={f.kind === 'voice'} label={o.name} />
                       </span>

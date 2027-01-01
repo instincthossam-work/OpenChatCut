@@ -10,7 +10,8 @@ import {
   type ModelCapabilities,
   type ModelCapabilityOverride,
 } from '../../../shared/model-capabilities';
-import { formatLocaleNumber, t, useT } from '../../i18n/locale';
+import { useT } from '../../i18n/locale';
+import { formatUiNumber } from '../../i18n/numberFormat';
 import { theme } from '../../theme';
 import { nextResetConfirm } from '../../ui/resetConfirm';
 import { displaySettingsError } from './settingsError';
@@ -29,10 +30,7 @@ type CapabilityBoolean = 'supportsTools' | 'supportsImages' | 'supportsReasoning
 function resolvedSummary(capabilities: ModelCapabilities): string {
   const context = capabilities.contextWindowTokens;
   const output = capabilities.maxOutputTokens;
-  return t('上下文 {context} · 输出 {output}', {
-    context: formatLocaleNumber(context.value),
-    output: formatLocaleNumber(output.value),
-  });
+  return `Context ${formatUiNumber(context.value)} · Output ${formatUiNumber(output.value)}`;
 }
 
 function parseRecords(raw: string): readonly ModelCapabilityOverride[] {
@@ -69,7 +67,7 @@ function NumericOverride({ label, value, resolved, minimum, onCommit }: {
   return (
     <label style={fieldStyle}>
       <span>{t(label)}</span>
-      <input key={`${label}:${value ?? `resolved-${resolved.value}`}`} type="number" min={minimum} max={4_000_000}
+      <input key={`${label}:${value ?? `resolved-${resolved.value}`}`} type="number" dir="ltr" min={minimum} max={4_000_000}
         defaultValue={value ?? resolved.value}
         onBlur={(event) => {
           const raw = event.target.value.trim();
@@ -120,12 +118,12 @@ export function ModelCapabilityEditor({
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <b style={{ fontSize: 11.5 }}>{t('模型能力')}</b>
-          <div style={summaryStyle}>{modelId} · {resolvedSummary(resolved)}</div>
+          <div style={summaryStyle}><span dir="ltr">{modelId}</span> · {resolvedSummary(resolved)}</div>
           {(resolved.contextWindowTokens.estimated || resolved.maxOutputTokens.estimated) && (
             <div style={{ fontSize: 10.5, lineHeight: 1.5, marginTop: 4, color: theme.textDim, maxWidth: 420 }}>
               {t('该模型不在内置目录，以上数值为估算（上下文 {context} / 输出 {output}）。若与实际不符，点「展开」手动修改。', {
-                context: formatLocaleNumber(resolved.contextWindowTokens.value),
-                output: formatLocaleNumber(resolved.maxOutputTokens.value),
+                context: formatUiNumber(resolved.contextWindowTokens.value),
+                output: formatUiNumber(resolved.maxOutputTokens.value),
               })}
             </div>
           )}

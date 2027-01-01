@@ -18,7 +18,9 @@ import type { EditorCommands } from '../../editor/store';
 import { hasLibraryDrag, parseLibraryDrag, type LibraryDragPayload } from '../../library/drag';
 import { ALL_FX, FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import { ZOOM_SHAPE_LABELS } from '../../editor/types';
-import { useT } from '../../i18n/locale';
+import { formatLocaleDuration, useT } from '../../i18n/locale';
+import { isolateFileName } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { hasOperationalTranscript } from '../../transcript/types';
 import {
   CLIP_COLOR, fmt, intersectFrameRange, visibleTimelineItems, waveformPath,
@@ -59,7 +61,7 @@ function ClipEffectBadges({
     const n = fxNames.length + otherFx.length;
     chips.push({
       key: 'fx',
-      label: n > 1 ? t('特效×{n}', { n }) : (fxNames[0] ?? t(ALL_FX[otherFx[0]?.assetId]?.name ?? '特效')),
+      label: n > 1 ? tCount('特效×{n}', n) : (fxNames[0] ?? t(ALL_FX[otherFx[0]?.assetId]?.name ?? '特效')),
       title: [...fxNames, ...otherFx.map((e) => t(ALL_FX[e.assetId]?.name ?? e.assetId))].join(' · '),
       className: 'fx',
     });
@@ -283,9 +285,12 @@ export function TrackLane({
         const isLibOver = libDropTarget === it.id;
         const itemIndex = itemIndexById.get(it.id) ?? 0;
         const overlapSpans = topClipOverlapSpans(start, dur, items.slice(0, itemIndex));
-        let clipTitle = it.name;
+        // A clip name is stored data: its Latin extension must not flip to "mp4."
+        // when the name itself is Arabic.
+        const isolatedName = isolateFileName(it.name);
+        let clipTitle = isolatedName;
         if (editMode === 'slip' && !canSlip) clipTitle = t('此类型没有可滑移的源区间');
-        else if (audioMuted) clipTitle = `${it.name} · ${t('轨道已静音')}`;
+        else if (audioMuted) clipTitle = `${isolatedName} · ${t('轨道已静音')}`;
         return (
           <div
             key={it.id}
@@ -456,7 +461,10 @@ export function TrackLane({
             {/* trim handles (hidden in blade / pen / selection-pick modes) */}
             {showHandles && <div onPointerDown={(e) => startDrag(e, it.id, 'trim-left', it.startFrame, it.durationInFrames, it.track, it.srcInFrame ?? 0)}
               style={{ position: 'absolute', left: 0, top: 0, width: 8, height: '100%', cursor: 'ew-resize', background: editMode === 'trim' || editMode === 'rate-stretch' ? themeAlpha.accent(0.5) : selected ? themeAlpha.shadow(0.25) : 'transparent' }} />}
-            <span className={`cc-clip-label${it.kind === 'audio' ? ' audio' : ''}`}>{it.name}</span>
+            {/* A clip's name can be one the editor generated in the source
+                language («纯色» for a solid card); t() translates those and
+                passes a name the user typed through unchanged. */}
+            <span className={`cc-clip-label${it.kind === 'audio' ? ' audio' : ''}`}>{isolateFileName(t(it.name))}</span>
             {showHandles && <div onPointerDown={(e) => startDrag(e, it.id, 'trim-right', it.startFrame, it.durationInFrames, it.track, it.srcInFrame ?? 0)}
               style={{ position: 'absolute', right: 0, top: 0, width: 8, height: '100%', cursor: 'ew-resize', background: editMode === 'trim' || editMode === 'rate-stretch' ? themeAlpha.accent(0.5) : selected ? themeAlpha.shadow(0.25) : 'transparent' }} />}
           </div>
@@ -468,7 +476,7 @@ export function TrackLane({
         if (!inItem) return null;
         const label = t(TRANSITION_LABELS[tn.type as TransitionType] ?? tn.type);
         return (
-          <div key={tn.id} title={`${label} · ${(tn.durationInFrames / state.fps).toFixed(1)}s`}
+          <div key={tn.id} title={`${label} · ${formatLocaleDuration(tn.durationInFrames / state.fps)}`}
             onClick={() => commands.selectItem(tn.incomingItemId)}
             // The badge is the transition's only handle on the timeline: without this
             // it could be selected but never edited or removed from where it is drawn.

@@ -2,12 +2,14 @@ import { useMemo, useState, type RefObject } from 'react';
 import type { SequenceLibraryOption } from './sequenceOptions';
 import type { PlayerRef } from '@remotion/player';
 import { theme } from '../theme';
-import { useT } from '../i18n/locale';
+import { documentDirection, formatLocaleDuration, getLocale, useT } from '../i18n/locale';
+import { labelSeparator } from '../i18n/listJoin';
 import type { Tpl } from '../types';
 import type { MediaAsset, MediaAssetRelinkPatch, MediaFolder, TimelineItem, TimelineState, TrackId, TransitionType, ZoomShape } from '../editor/types';
 import type { MobileUploadRecord } from '../media/mobileUploadApi';
 import { AUDIO_TRANSITION_ORDER, TRANSITION_LABELS, TRANSITION_ORDER, ZOOM_SHAPE_LABELS, ZOOM_SHAPE_ORDER } from '../editor/types';
 import type { CaptionsData } from '../captions/types';
+import { defaultCaptionTemplate } from '../captions/styles';
 import type { TranscriptWord } from '../transcript/types';
 import type { AudioAsset } from '../audio/library';
 import { FX_EFFECTS, FX_IDS, LUT_EFFECTS, LUT_IDS } from '../gl/fx/effects';
@@ -174,7 +176,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
   const openCaptionStyles = (sourceItemIds: string[]) => {
     const target = captionTracks[0];
     if (!target?.captions && sourceItemIds.length) {
-      onSetCaptions({ enabled: true, template: 'black-bar', pacing: 'phrase', sourceItemId: sourceItemIds[0]!, sources: sourceItemIds.length > 1 ? sourceItemIds : undefined, sourceMode: sourceItemIds.length > 1 ? 'item' : undefined, bilingual: false }, target?.id);
+      onSetCaptions({ enabled: true, template: defaultCaptionTemplate(documentDirection()), pacing: 'phrase', sourceItemId: sourceItemIds[0]!, sources: sourceItemIds.length > 1 ? sourceItemIds : undefined, sourceMode: sourceItemIds.length > 1 ? 'item' : undefined, bilingual: false }, target?.id);
     }
     setMainTab('字幕');
   };
@@ -189,7 +191,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
       setMainTab('字幕');
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      window.alert(`${t('SRT 导入失败')}：${displayTimelineError(detail, t)}`);
+      window.alert(`${t('SRT 导入失败')}${labelSeparator(getLocale())}${displayTimelineError(detail, t)}`);
     }
   };
 
@@ -225,7 +227,7 @@ export function LibraryPanel({ semanticScopeId, templates, onAddTemplate, onAddA
                 className="cc-sequence-row"
               >
                 <span className="cc-sequence-name">{localizeDefaultSequenceName(option.name, t)}</span>
-                <span className="cc-sequence-duration">{(option.durationInFrames / fps).toFixed(1)}s</span>
+                <span className="cc-sequence-duration">{formatLocaleDuration(option.durationInFrames / fps)}</span>
               </button>
             ))}
           </div>

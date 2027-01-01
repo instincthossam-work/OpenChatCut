@@ -252,7 +252,7 @@ export function SegmentView({ groups, deleted, editMode, onWord, fps }: ViewProp
         <div key={i} className="cc-tx-speech">
           <div className="cc-tx-speech-label" style={{ color: speakerColor(s.speaker) }}>
             {speakerLabel(s.speaker)}
-            <span className="cc-tx-muted" style={{ marginLeft: 8, fontWeight: 400 }}>
+            <span className="cc-tx-muted" style={{ marginInlineStart: 8, fontWeight: 400 }}>
               {msToFrame(s.words[0]!.start, fps)}f
             </span>
           </div>

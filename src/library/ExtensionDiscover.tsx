@@ -71,12 +71,13 @@ function DiscoverToolbar({ query, category, onQuery, onCategory }: Pick<Discover
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
       <div style={{ flex: 1, position: 'relative' }}>
-        <span style={{ position: 'absolute', left: 8, top: 7, color: theme.textDim }}><Icon name="search" size={12} /></span>
+        <span style={{ position: 'absolute', insetInlineStart: 8, top: 7, color: theme.textDim }}><Icon name="search" size={12} /></span>
         <input
           value={query}
+          dir="auto"
           onChange={(event) => onQuery(event.target.value)}
           placeholder={t('搜索扩展…')}
-          style={{ width: '100%', boxSizing: 'border-box', border: `0.5px solid ${theme.border}`, borderRadius: 4, background: theme.panelAlt, color: theme.text, padding: '6px 8px 6px 25px', fontSize: 11.5 }}
+          style={{ width: '100%', boxSizing: 'border-box', border: `0.5px solid ${theme.border}`, borderRadius: 4, background: theme.panelAlt, color: theme.text, paddingBlock: 6, paddingInline: '25px 8px', fontSize: 11.5 }}
         />
       </div>
       <div style={{ display: 'flex', gap: 3 }}>

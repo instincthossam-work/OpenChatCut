@@ -1,6 +1,8 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
+import { isolateAuto } from '../i18n/bidi';
 import { useT } from '../i18n/locale';
 import { ExportDestinationBar } from './ExportDestinationBar';
+import { translateTargetPathPrefix } from './exportDestinationModel';
 import { ExportFooter } from './ExportDialogFooter';
 import { ExportTabContent } from './ExportDialogTabs';
 import { EXPORT_TABS, type ExportDialogModel } from './useExportDialogModel';
@@ -52,7 +54,7 @@ function BackgroundExportJobs({ model }: { model: ExportDialogModel }) {
           <div className="cc-export-progress-meta" key={job.id}>
             <button type="button" onClick={() => viewJob(job.id)}
               aria-pressed={selectedJobId === job.id}>
-              {job.label} · {job.progress.phase} · {job.progress.percent}%
+              {isolateAuto(job.label)} · {phaseLabel(job.progress.phase, t)} · <span dir="ltr">{job.progress.percent}%</span>
             </button>
             {!terminal && (
               <button type="button" onClick={() => cancelJob(job.id)}>{t('取消')}</button>
@@ -79,9 +81,13 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
   return (
     <div className="cc-export-error" role="alert">
       <strong>{displayExportFailureMessage(failure.message, t, '导出失败')}</strong>
-      <div><span dir="ltr" style={{ unicodeBidi: 'isolate' }}>{failure.stage} · {failure.code}</span> · {failure.retryable ? t('可重试') : t('不可重试')}</div>
+      {/* The stage and code are diagnostics: the stage is translated, and the
+          raw pair stays in the tooltip so a report can still quote it. */}
+      <div title={`${failure.stage} · ${failure.code}`}>
+        {t(failure.stage)} · {failure.retryable ? t('可重试') : t('不可重试')}
+      </div>
       <div>{t('清理：{status}', { status: t(CLEANUP_LABEL_KEYS[failure.cleanupStatus] ?? failure.cleanupStatus) })}</div>
-      {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{failure.targetPath}</bdi></div>}
+      {failure.targetPath && <div dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}><bdi>{translateTargetPathPrefix(failure.targetPath, t)}</bdi></div>}
       {failure.mediaIssues?.length ? (
         <ul>
           {failure.mediaIssues.map((issue, index) => (
@@ -93,6 +99,20 @@ function StructuredExportFailure({ model }: { model: ExportDialogModel }) {
       ) : null}
     </div>
   );
+}
+
+// The job phase is a machine token (queued, rendering, failed...). Showing it
+// raw put the English word "failed" in the middle of an Arabic row.
+function phaseLabel(phase: string, t: (key: string) => string): string {
+  switch (phase) {
+    case 'queued': return isolateAuto(t('等待中'));
+    case 'rendering': return isolateAuto(t('渲染中'));
+    case 'encoding': return isolateAuto(t('导出中'));
+    case 'completed': return isolateAuto(t('完成'));
+    case 'failed': return isolateAuto(t('失败'));
+    case 'cancelled': return isolateAuto(t('已取消'));
+    default: return isolateAuto(phase);
+  }
 }
 
 export function ExportDialogMain({ state, project, projectId, model, getPlayhead }: { state: TimelineState; project: ProjectDoc; projectId: string; model: ExportDialogModel; getPlayhead?: () => number }) {

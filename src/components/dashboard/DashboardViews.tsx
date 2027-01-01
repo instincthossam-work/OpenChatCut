@@ -2,6 +2,8 @@ import { Suspense, useEffect } from 'react';
 import type { ProjectMeta } from '../../persist/projectStoreCoordinators';
 import { theme } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
+import { isolateAuto } from '../../i18n/bidi';
 import { DashboardHeaderLinks } from '../DashboardHeaderLinks';
 import { BrandMark, Icon, OpenChatCutWordmark } from '../icons';
 import { bindAction } from '../../shortcuts/actionRegistry';
@@ -43,6 +45,7 @@ function ProjectSearch({ value, onChange }: { value: string; onChange: (value: s
       <span style={searchIcon}><Icon name="search" size={13} /></span>
       <input
         type="search"
+        dir="auto"
         aria-label={t('搜索工程')}
         placeholder={t('搜索工程')}
         value={value}
@@ -64,7 +67,7 @@ export function DashboardTitlebarContent({ model }: { model: DashboardModel }) {
       <BrandMark size={20} />
       <OpenChatCutWordmark />
       <span style={{ color: theme.textDim, fontSize: 13 }}>{t('· 我的工程')}</span>
-      <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+      <span style={{ marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
         <DashboardHeaderLinks />
         <button onClick={() => model.setDialog('mcp', true)} data-tip={t('外部 Agent 接入 (MCP)')} aria-label={t('外部 Agent 接入 (MCP)')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="plug" size={16} /></button>
         <button onClick={() => model.setDialog('shortcuts', true)} data-tip={t('编辑快捷键')} aria-label={t('编辑快捷键')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="keyboard" size={16} /></button>
@@ -82,7 +85,7 @@ function ProjectToolbar({ projects, model }: { projects: ProjectMeta[]; model: D
     <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
       <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>{t('工程')}</h1>
       {model.transfer.note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model.transfer.note}</span>}
-      <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+      <span style={{ marginInlineStart: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
         <ProjectSearch value={model.query} onChange={model.setQuery} />
         <button onClick={() => model.setDialog('cleanup', true)} style={importBtn} title={t('清理所有工程都不引用的上传素材(测试/已删工程残留)')}><Icon name="trash" size={13} /> {t('清理素材')}</button>
         <button onClick={() => model.transfer.fileRef.current?.click()} disabled={model.transfer.busy} style={importBtn} title={t('导入 .ccproj 工程文件(兼容旧 .ccproj.json)')}><Icon name="upload" size={13} /> {t('导入工程')}</button>
@@ -121,7 +124,7 @@ function ProjectActions({ project, props, model }: { project: ProjectMeta; props
   if (model.rename.confirmId === project.id) {
     return <button
       onClick={() => {
-        void model.transfer.run(props.onDelete(project.id).then(() => t('已永久删除「{name}」', { name: displayProjectName(project.name, t) })));
+        void model.transfer.run(props.onDelete(project.id).then(() => t('已永久删除「{name}」', { name: isolateAuto(displayProjectName(project.name, t)) })));
         model.rename.setConfirmId(null);
       }}
       disabled={model.transfer.busy}
@@ -143,7 +146,7 @@ function ProjectCard({ project, props, model }: { project: ProjectMeta; props: D
   const t = useT();
   return (
     <div style={card}>
-      <button onClick={() => props.onOpen(project.id)} style={thumb} title={t('打开 {name}', { name: displayProjectName(project.name, t) })}>
+      <button onClick={() => props.onOpen(project.id)} style={thumb} title={t('打开 {name}', { name: isolateAuto(displayProjectName(project.name, t)) })}>
         {model.thumbs[project.id]
           ? <img src={model.thumbs[project.id]} alt="" draggable={false} loading="lazy" decoding="async" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
           : <span style={{ color: theme.borderLight, display: 'inline-flex' }}><Icon name="play" size={26} /></span>}
@@ -151,7 +154,7 @@ function ProjectCard({ project, props, model }: { project: ProjectMeta; props: D
       <div style={{ padding: '9px 11px', display: 'flex', flexDirection: 'column', gap: 4 }}>
         <ProjectName project={project} model={model} />
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 11, color: theme.textDim, fontVariantNumeric: 'tabular-nums' }}>{relativeProjectTime(project.updatedAt, t)}</span>
+          <span style={{ fontSize: 11, color: theme.textDim, fontVariantNumeric: 'tabular-nums' }}>{relativeProjectTime(project.updatedAt, t, tCount)}</span>
           <div style={{ display: 'flex', gap: 2 }} className="acts"><ProjectActions project={project} props={props} model={model} /></div>
         </div>
       </div>
@@ -171,7 +174,7 @@ function ProjectGrid({ props, model }: { props: DashboardProps; model: Dashboard
         {model.visibleProjects.map((project) => <ProjectCard key={project.id} project={project} props={props} model={model} />)}
       </div>
       {model.normalizedQuery && model.visibleProjects.length === 0 && (
-        <div role="status" style={searchEmpty}><Icon name="search" size={14} />{t('没有找到匹配“{query}”的工程', { query: model.query.trim() })}</div>
+        <div role="status" style={searchEmpty}><Icon name="search" size={14} />{t('没有找到匹配“{query}”的工程', { query: isolateAuto(model.query.trim()) })}</div>
       )}
     </>
   );

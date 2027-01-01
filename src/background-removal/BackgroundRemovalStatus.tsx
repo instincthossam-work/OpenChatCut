@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
+import { isolateFileName } from '../i18n/bidi';
 import { theme, themeAlpha } from '../theme';
 import {
   cancelRemovalJob, dismissRemovalJob, getRemovalJobSnapshot, subscribeRemovalJob,
@@ -36,13 +37,16 @@ export function BackgroundRemovalStatus() {
   const percent = Math.round(job.progress * 100);
   return (
     <div role="status" aria-live="polite" style={{
-      position: 'fixed', right: 16, bottom: 16, zIndex: 1000, width: 300, padding: '10px 12px',
+      // Bottom-center, like the app's other status toast. Anchored to a physical
+      // right edge it landed in the corner the chat panel occupies in Arabic and
+      // covered the composer while a removal job ran; a screenshot showed it.
+      position: 'fixed', left: '50%', transform: 'translateX(-50%)', bottom: 16, zIndex: 1000, width: 300, padding: '10px 12px',
       background: theme.panelAlt, color: theme.text, border: `0.5px solid ${theme.borderLight}`,
       borderRadius: 6, boxShadow: `0 12px 36px ${themeAlpha.shadow(0.55)}`, fontSize: 12,
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <strong style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {t('去除背景')} · {job.name}
+          {t('去除背景')} · {isolateFileName(job.name)}
         </strong>
         {running
           ? <button type="button" onClick={cancelRemovalJob} style={buttonStyle}>{t('取消')}</button>

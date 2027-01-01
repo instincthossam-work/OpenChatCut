@@ -4,7 +4,9 @@ import type { TimelineItem } from '../../editor/types';
 import { backgroundFillStrengthOf } from '../../editor/backgroundFill';
 import { KEYFRAME_PROPS, getKeyframePropertyDefinition } from '../../editor/keyframeRegistry';
 import { inspectorMixedValue } from '../../editor/inspectorBatch';
-import { useT } from '../../i18n/locale';
+import { documentDirection, useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
+import { nextInspectorTab as nextTab, type InspectorTab } from './inspectorTabNav';
 import { hasFlexCrop, type FlexCropEdge } from '../../editor/flexCrop';
 import { PropSchemaField } from './PropSchemaField';
 import { TransformControl, VolumeControl } from './InspectorKeyframeControls';
@@ -14,7 +16,7 @@ import type { InspectorPanelProps } from './InspectorTypes';
 import { InspectorSlipControl } from './InspectorSlipControl';
 import { groupInspectorPropSchema } from './inspectorPropSchemaLayout';
 
-export type InspectorTab = 'basic' | 'video' | 'audio' | 'animation';
+export type { InspectorTab };
 
 interface InspectorContentProps {
   panel: InspectorPanelProps;
@@ -31,19 +33,6 @@ const TAB_DEFS: ReadonlyArray<{ id: InspectorTab; label: string }> = [
   { id: 'audio', label: '音频' },
   { id: 'animation', label: '动画' },
 ];
-function nextInspectorTab(
-  current: InspectorTab,
-  key: string,
-  available: Record<InspectorTab, boolean>,
-): InspectorTab | null {
-  const tabs = TAB_DEFS.filter((tab) => available[tab.id]).map((tab) => tab.id);
-  const index = tabs.indexOf(current);
-  if (key === 'Home') return tabs[0] ?? null;
-  if (key === 'End') return tabs.at(-1) ?? null;
-  if (key === 'ArrowRight' || key === 'ArrowDown') return tabs[(index + 1) % tabs.length] ?? null;
-  if (key === 'ArrowLeft' || key === 'ArrowUp') return tabs[(index - 1 + tabs.length) % tabs.length] ?? null;
-  return null;
-}
 const isMixed = <T,>(panel: InspectorPanelProps, read: (item: TimelineItem) => T): boolean =>
   inspectorMixedValue(panel.selectedItems, read).mixed;
 
@@ -93,7 +82,7 @@ function InspectorTabBar({ id, activeTab, available, onChange }: {
 }) {
   const t = useT();
   const selectFromKey = (event: KeyboardEvent, current: InspectorTab) => {
-    const next = nextInspectorTab(current, event.key, available);
+    const next = nextTab(current, event.key, available, documentDirection(), TAB_DEFS.map((tab) => tab.id));
     if (!next) return;
     event.preventDefault();
     onChange(next);
@@ -292,7 +281,7 @@ function InspectorHint({ item, count }: { item: TimelineItem; count: number }) {
   const sourceBacked = ['audio', 'video', 'image', 'gif', 'svg'].includes(item.kind);
   return (
     <div className="cc-insp-scope">
-      {count > 1 && <strong>{t('已选择 {n} 个片段', { n: count })}</strong>}
+      {count > 1 && <strong>{tCount('已选择 {n} 个片段', count)}</strong>}
       <span className="cc-insp-scope-kind">{t(labels[item.kind] ?? '片段')}</span>
       <span>{sourceBacked
         ? t('仅作用于当前时间线片段，不修改媒体池中的源文件。')

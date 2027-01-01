@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../icons';
 import { useT } from '../../i18n/locale';
+import { tCount } from '../../i18n/count';
 import {
   TRANSITION_DURATION_PRESETS,
   activeTransitionPreset,
@@ -93,7 +94,7 @@ export function TransitionContextMenu({
       {TRANSITION_DURATION_PRESETS.map((seconds) => (
         <MenuItem
           key={seconds}
-          label={t('{n} 秒', { n: seconds })}
+          label={tCount('{n} 秒', seconds)}
           icon="clock"
           checked={active === seconds}
           disabled={locked}

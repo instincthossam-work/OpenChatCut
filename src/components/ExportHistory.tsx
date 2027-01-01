@@ -4,6 +4,9 @@ import { Icon } from './icons';
 import { TopBarIconButton } from './TopBarIconButton';
 import { listExportHistory, clearExportHistory, nextClearExportHistoryConfirm, type ExportRecord } from '../persist/exportHistoryStore';
 import { t, useT } from '../i18n/locale';
+import { isolateFileName, isolateLtr } from '../i18n/bidi';
+import { tCount } from '../i18n/count';
+import { exportFormatLabel } from '../export/exportHistoryFormat';
 
 // Export history. Self-contained: renders its own topbar trigger
 // button AND the popover. GLOBAL history (single-user app) — loads straight from
@@ -14,23 +17,24 @@ function relTime(ms: number): string {
   const diff = Math.max(0, Date.now() - ms);
   const min = Math.floor(diff / 60_000);
   if (min < 1) return t('刚刚');
-  if (min < 60) return t('{n} 分钟前', { n: min });
+  if (min < 60) return tCount('{n} 分钟前', min);
   const hr = Math.floor(min / 60);
-  if (hr < 24) return t('{n} 小时前', { n: hr });
-  return t('{n} 天前', { n: Math.floor(hr / 24) });
+  if (hr < 24) return tCount('{n} 小时前', hr);
+  return tCount('{n} 天前', Math.floor(hr / 24));
 }
 
 /** bytes → "1.2 MB" / "340 KB" / "12 B" */
 function fmtSize(bytes?: number): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes)) return '';
-  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${bytes} B`;
+  if (bytes >= 1_048_576) return isolateLtr(`${(bytes / 1_048_576).toFixed(1)} MB`);
+  if (bytes >= 1024) return isolateLtr(`${Math.round(bytes / 1024)} KB`);
+  return isolateLtr(`${bytes} B`);
 }
 
-function meta(r: ExportRecord): string {
+function meta(r: ExportRecord, t: (key: string) => string): string {
   const size = fmtSize(r.sizeBytes);
-  return [r.format.toUpperCase(), r.codec, size].filter(Boolean).join(' · ');
+  const format = exportFormatLabel(r.format, t);
+  return [format, r.codec, size].filter(Boolean).join(' · ');
 }
 
 export function ExportHistory() {
@@ -88,8 +92,8 @@ export function ExportHistory() {
                   <div key={r.id} style={row}>
                     <span style={{ color: theme.textDim, lineHeight: 0 }}><Icon name="clock" size={14} /></span>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name}</div>
-                      <div style={{ fontSize: 11, color: theme.textDim }}>{meta(r)} · {relTime(r.createdAt)}</div>
+                      <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{isolateFileName(r.name)}</div>
+                      <div style={{ fontSize: 11, color: theme.textDim }}>{meta(r, t)} · {relTime(r.createdAt)}</div>
                     </div>
                     {r.destinationId && window.openChatCutDesktop?.revealExport && (
                       <button type="button" onClick={() => {

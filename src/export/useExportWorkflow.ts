@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { loadExportAutoQaPreference, saveExportAutoQaPreference } from './autoQa';
 import { createArtifactExporters } from './artifactExportOperations';
 import {
@@ -83,7 +84,7 @@ function createWorkflowOperations(
     verifyCompletedExport,
     ...setters,
   });
-  const artifacts = createArtifactExporters({ destination, options, t, ...setters });
+  const artifacts = createArtifactExporters({ destination, options, t, tCount, ...setters });
   const exportVideo = createVideoExporter({
     autoQaEnabled,
     browserAbortRef,
@@ -212,7 +213,7 @@ export function useExportWorkflow(
     const filename = suggestedExportFilename(options) ?? `${options.base}-${options.tab}`;
     let targetPath: string;
     try {
-      targetPath = exportDestinationTargetPath(destinationState.destination, filename);
+      targetPath = exportDestinationTargetPath(destinationState.destination, filename, t);
     } catch (error) {
       setSetupError(exportDestinationErrorMessage(error, t));
       return;
@@ -389,7 +390,7 @@ export function useExportWorkflow(
       const selected = await destinationState.chooseDestination();
       const renderId = recoveredServerRenderId(viewedJobId);
       if (!selected || !renderId || !viewedJob) return;
-      const targetPath = exportDestinationTargetPath(selected, viewedJob.label);
+      const targetPath = exportDestinationTargetPath(selected, viewedJob.label, t);
       const jobId = await rebindAndResumePersistedServerExport({
         destination: selected,
         exportJobs,

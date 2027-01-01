@@ -25,10 +25,10 @@ export function identifyManualCues(words: readonly TranscriptWord[]): Transcript
   return words.map((word) => ({ ...word, id: newManualCueIdentity() }));
 }
 
-export function newManualCaptions(): CaptionsData {
+export function newManualCaptions(template: CaptionTemplate = 'black-bar'): CaptionsData {
   return {
     enabled: true,
-    template: 'black-bar',
+    template,
     pacing: 'phrase',
     sourceEntries: [newManualEntry(1)],
     sourceMode: 'item',

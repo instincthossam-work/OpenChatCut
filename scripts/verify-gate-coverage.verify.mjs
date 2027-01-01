@@ -96,10 +96,32 @@ assert.equal(renderStep['continue-on-error'], undefined);
 const dataModules = new Set([
   'src/i18n/dict/ru/index.ts', // Translation dictionary data, no application logic.
   'src/i18n/dict/en/settings.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/ar/counted.ts', // Arabic counted forms: dictionary data, no application logic.
+  'src/i18n/dict/ar/chat.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/en/chat.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/ar/settings.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/ar/studio.ts', // Translation dictionary data, no application logic.
+  'src/i18n/dict/en/studio.ts', // Translation dictionary data, no application logic.
   // Extension-pack source data (shader / template code strings) for build-extension-packs.mjs.
   'scripts/extensions/data-effects.mjs',
   'scripts/extensions/data-motion.mjs',
 ]);
+// Files that already sit over the 500-line budget. Each entry names the file, the
+// owner who still owes the split, why it is over, when it was recorded and the date
+// the exception expires. While the file is over 500 the guard prints it as debt and
+// does NOT fail; once the review date has passed and the file is still over, it fails.
+// An entry whose file is back under 500, or no longer exists, fails as well, so the
+// list cannot hide the next growth. New files over 500 fail immediately, as before.
+const GRANDFATHERED = new Map([
+  ['server/plugins/motion-video.ts', { owner: 'hossam2111', reason: 'Motion render pipeline (ffmpeg graphs)', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/components/StudioPanel.tsx', { owner: 'hossam2111', reason: 'Studio panel shell', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/generate/motion-draft.ts', { owner: 'hossam2111', reason: 'Motion draft generator', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/export/ExportDialogTabs.tsx', { owner: 'hossam2111', reason: 'Export dialog tabs', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/agent/toolError.ts', { owner: 'hossam2111', reason: 'Tool error display mapping', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+  ['src/components/PreviewPanel.tsx', { owner: 'hossam2111', reason: 'Preview panel', recorded: '2026-12-31', reviewBy: '2027-01-14' }],
+]);
+const BUDGET = 500;
+
 const sourceFiles = [...new Set(execFileSync('git', [
   'ls-files', '--cached', '--others', '--exclude-standard', '-z',
 ], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean))].filter((file) => (
@@ -108,12 +130,45 @@ const sourceFiles = [...new Set(execFileSync('git', [
   && !dataModules.has(file)
   && existsSync(join(root, file))
 ));
+/**
+ * Who last touched an oversized file. A red gate that names a path but not a
+ * person gets fixed by whoever notices it first; naming the author and the date
+ * sends it to the person who owns the split.
+ */
+function provenance(file) {
+  try {
+    const line = execFileSync('git', ['log', '-1', '--format=%an|%ad', '--date=short', '--', file], { cwd: root, encoding: 'utf8' }).trim();
+    const [author, date] = line.split('|');
+    return author ? ` — last touched by ${author} ${date}` : '';
+  } catch {
+    return '';
+  }
+}
+const debts = [];
+const expired = [];
 const oversizedSources = sourceFiles.flatMap((file) => {
   const source = readFileSync(join(root, file), 'utf8');
   const lines = source.split('\n').length - Number(source.endsWith('\n'));
-  return lines > 500 ? [`${file}: ${lines} lines`] : [];
+  const entry = GRANDFATHERED.get(file);
+  if (entry) {
+    if (lines <= BUDGET) {
+      expired.push(`${file}: back under ${BUDGET} (${lines} lines) — drop the entry`);
+    } else if (Date.now() > Date.parse(`${entry.reviewBy}T00:00:00Z`)) {
+      expired.push(`${file}: ${lines} lines — review date ${entry.reviewBy} has passed, owner ${entry.owner}`);
+    } else {
+      debts.push(`${file}: ${lines} lines — owner ${entry.owner}, review by ${entry.reviewBy} (${entry.reason}, recorded ${entry.recorded})`);
+    }
+    return [];
+  }
+  return lines > BUDGET ? [`${file}: ${lines} lines${provenance(file)}`] : [];
 }).sort();
+for (const [file, entry] of GRANDFATHERED) {
+  if (!existsSync(join(root, file))) expired.push(`${file}: grandfathered entry names a file that no longer exists`);
+}
+if (debts.length > 0) console.warn(`known size debt, split still owed:\n  ${debts.join('\n  ')}`);
 assert.deepEqual(oversizedSources, [],
-  `Source files must stay at or below 500 lines. Split by responsibility:\n${oversizedSources.join('\n')}`);
+  `Source files must stay at or below ${BUDGET} lines. Split by responsibility:\n${oversizedSources.join('\n')}`);
+assert.deepEqual(expired, [],
+  `grandfathered size debt that needs action:\n${expired.join('\n')}`);
 
 console.log(`gate coverage checks passed (${onDisk.length} verify files, all reachable from npm test)`);

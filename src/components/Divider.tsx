@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { theme } from '../theme';
-import { useT } from '../i18n/locale';
+import { getLocale, localeDirection, useT } from '../i18n/locale';
+import { panelResizeDelta } from '../editor/panelResizeDelta';
 
 // A thin drag handle for resizing adjacent panels. Reports the pointer delta
 // (along its axis) on each move; the parent clamps and applies it to a size.
@@ -10,6 +11,9 @@ export function Divider({ onResize, orientation = 'vertical' }: { onResize: (del
   const [active, setActive] = useState(false);
   const [hovered, setHovered] = useState(false);
   const horiz = orientation === 'horizontal';
+  // Panels mirror with the document, so the raw pointer or arrow delta has to be
+  // read in the panel's own terms before the layout applies it.
+  const report = (delta: number) => onResize(panelResizeDelta(delta, orientation, localeDirection(getLocale())));
   const axis = (e: React.PointerEvent) => (horiz ? e.clientY : e.clientX);
 
   return (
@@ -29,7 +33,7 @@ export function Divider({ onResize, orientation = 'vertical' }: { onResize: (del
         const cur = axis(e);
         const d = cur - last.current;
         last.current = cur;
-        if (d) onResize(d);
+        if (d) report(d);
       }}
       onPointerUp={(e) => {
         last.current = null;
@@ -43,7 +47,7 @@ export function Divider({ onResize, orientation = 'vertical' }: { onResize: (del
           : event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
         if (!delta) return;
         event.preventDefault();
-        onResize(delta);
+        report(delta);
       }}
       title={t('拖动调整大小')}
       style={{

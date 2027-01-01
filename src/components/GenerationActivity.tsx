@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { isTerminal, normalizeStatus } from '../agent/progress/job-model';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import {
   listTrackedJobs,
@@ -40,11 +41,11 @@ function isResumable(job: TrackedJob): boolean {
 function relativeTime(timestamp: number, t: Translate): string {
   const minutes = Math.floor(Math.max(0, Date.now() - timestamp) / 60_000);
   if (minutes < 1) return t('刚刚');
-  if (minutes < 60) return t('{n} 分钟前', { n: minutes });
+  if (minutes < 60) return tCount('{n} 分钟前', minutes);
   const hours = Math.floor(minutes / 60);
   return hours < 24
-    ? t('{n} 小时前', { n: hours })
-    : t('{n} 天前', { n: Math.floor(hours / 24) });
+    ? tCount('{n} 小时前', hours)
+    : tCount('{n} 天前', Math.floor(hours / 24));
 }
 
 function statusLabel(status: string, t: Translate): string {
@@ -104,7 +105,7 @@ export function GenerationActivity({ projectId, onResume }: GenerationActivityPr
         label={t('生成任务')}
         onClick={() => setOpen(true)}
         badge={activeCount > 0 ? (
-          <span style={{ position: 'absolute', right: 1, top: 1, minWidth: 13, height: 13, padding: '0 3px', borderRadius: 7, background: theme.accent, color: theme.onAccent, fontSize: 9, lineHeight: '13px', fontWeight: 700 }}>
+          <span style={{ position: 'absolute', insetInlineStart: 1, top: 1, minWidth: 13, height: 13, padding: '0 3px', borderRadius: 7, background: theme.accent, color: theme.onAccent, fontSize: 9, lineHeight: '13px', fontWeight: 700 }}>
             {activeCount}
           </span>
         ) : null}
@@ -116,7 +117,7 @@ export function GenerationActivity({ projectId, onResume }: GenerationActivityPr
             aria-modal="true"
             aria-label={t('生成任务')}
             onClick={(event) => event.stopPropagation()}
-            style={{ position: 'absolute', top: 42, right: 72, width: 'min(460px, calc(100vw - 24px))', maxHeight: 'min(620px, calc(100vh - 64px))', overflow: 'auto', padding: 14, border: `0.5px solid ${theme.border}`, borderRadius: 8, background: theme.panel, boxShadow: '0 18px 48px rgba(0,0,0,0.34)' }}
+            style={{ position: 'absolute', top: 42, insetInlineStart: 72, width: 'min(460px, calc(100vw - 24px))', maxHeight: 'min(620px, calc(100vh - 64px))', overflow: 'auto', padding: 14, border: `0.5px solid ${theme.border}`, borderRadius: 8, background: theme.panel, boxShadow: '0 18px 48px rgba(0,0,0,0.34)' }}
           >
             <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <div>

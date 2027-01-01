@@ -13,6 +13,7 @@ import {
   type ReviewComment,
 } from './reviewModel';
 import { nextReviewCommentDeleteConfirm } from './reviewCommentDeleteConfirm';
+import { placeReviewPanel } from './reviewPanelPlacement';
 import { loadReviewComments, saveReviewComments } from './reviewStore';
 
 interface ReviewCommentsButtonProps {
@@ -135,6 +136,25 @@ function ReviewPanel(props: ReviewPanelProps) {
     [props.comments],
   );
 
+  // Opened from the toolbar there is no click target, and the old popover
+  // anchored itself to a physical edge of the button box. In Arabic that put it
+  // at x = -274 in a 1600px window, nearly all of it off-screen. Place it
+  // against the button and clamp it inside the viewport instead.
+  const [toolbarPlacement, setToolbarPlacement] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    if (props.target || !panelRef.current) { setToolbarPlacement(null); return; }
+    const anchor = panelRef.current.parentElement;
+    if (!anchor) return;
+    const box = anchor.getBoundingClientRect();
+    setToolbarPlacement(placeReviewPanel({
+      anchorLeft: box.left,
+      anchorBottom: box.bottom,
+      panelWidth: panelRef.current.offsetWidth,
+      panelHeight: panelRef.current.offsetHeight,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    }));
+  }, [props.target, visible.length, replyingTo, props.error, text]);
   useLayoutEffect(() => {
     if (!props.target || !panelRef.current) return;
     const rect = panelRef.current.getBoundingClientRect();
@@ -168,7 +188,9 @@ function ReviewPanel(props: ReviewPanelProps) {
 
   return (
     <div ref={panelRef} role="dialog" aria-label={t('审阅评论')}
-      style={props.target ? { ...popover, position: 'fixed', left: position.left, top: position.top, right: 'auto' } : popover}>
+      style={props.target
+        ? { ...popover, position: 'fixed', left: position.left, top: position.top, right: 'auto' }
+        : { ...popover, position: 'fixed', left: toolbarPlacement?.left ?? 8, top: toolbarPlacement?.top ?? 72, right: 'auto' }}>
       <PanelHeader onClose={props.onClose} />
       <AddCommentForm text={text} setText={setText} busy={props.busy} onAdd={addComment} />
       <CommentList {...props} comments={visible} replyingTo={replyingTo} reply={reply}
@@ -339,7 +361,7 @@ const anchorButton: CSSProperties = {
   fontSize: 10, cursor: 'pointer',
 };
 const replyRow: CSSProperties = {
-  marginTop: 5, padding: '6px 7px', borderLeft: `2px solid ${theme.border}`,
+  marginTop: 5, padding: '6px 7px', borderInlineStart: `2px solid ${theme.border}`,
   color: theme.textDim, background: themeAlpha.ink(0.025), whiteSpace: 'pre-wrap',
 };
 const replyInput: CSSProperties = {

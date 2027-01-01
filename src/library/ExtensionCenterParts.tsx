@@ -122,6 +122,7 @@ function UrlInstallRow({ busy, onInstall }: {
     <>
       <input
         value={url}
+        dir="ltr"
         onChange={(event) => setUrl(event.target.value)}
         onKeyDown={(event) => { if (event.key === 'Enter' && url.trim() && !busy) submit(); }}
         placeholder={t('扩展包 JSON URL…')}

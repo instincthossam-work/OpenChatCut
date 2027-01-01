@@ -1,7 +1,7 @@
 {
   "format": "openchatcut-plugin@1",
   "id": "hyperframes-pack-2",
-  "name": "مكتبة HyperFrames — الجزء التاني",
+  "name": "مكتبة HyperFrames — الجزء الثاني",
   "version": "1.0.0",
   "author": "Arabic Studio · HyperFrames (HeyGen)",
   "description": "مؤثرات على الإيقاع، عدّادات بعجلات وبكرات، كروت تابعنا وآراء العملاء، سباق أعمدة ومقارنات قبل وبعد — عربي أولاً بخط القاهرة واتجاه من اليمين — HyperFrames Library Part 2 (Apache-2.0)",
@@ -787,7 +787,7 @@
           "key": "f2",
           "type": "text",
           "defaultValue": "صدّر|بجودة عالية",
-          "label": "الميزة التانية (| = سطر جديد)"
+          "label": "الميزة الثانية (| = سطر جديد)"
         },
         {
           "key": "f3",
@@ -1405,7 +1405,7 @@
           "key": "labelB",
           "type": "text",
           "defaultValue": "مع الذكاء الاصطناعي",
-          "label": "شارة الجهة التانية"
+          "label": "شارة الجهة الثانية"
         },
         {
           "key": "split",

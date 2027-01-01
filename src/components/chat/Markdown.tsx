@@ -15,12 +15,19 @@ interface MarkdownProps {
 export function Markdown({ text, style }: MarkdownProps) {
   if (!text) return null;
   return (
-    <div className="cc-md" style={{ color: theme.text, wordBreak: 'break-word', lineHeight: 1.6, ...style }}>
+    <div className="cc-md" dir="auto" style={{ color: theme.text, wordBreak: 'break-word', lineHeight: 1.6, ...style }}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
           a: ({ href, children }) => (
             <a href={href} target="_blank" rel="noreferrer">{children}</a>
+          ),
+          // A fenced block is code: it stays left to right inside an Arabic reply.
+          pre: ({ children }) => <pre dir="ltr" style={{ unicodeBidi: 'isolate', textAlign: 'start' }}>{children}</pre>,
+          code: ({ children, className }) => (
+            className
+              ? <code className={className} dir="ltr">{children}</code>
+              : <code dir="ltr" style={{ unicodeBidi: 'isolate' }}>{children}</code>
           ),
           table: ({ children }) => (
             <div className="cc-md-table-scroll" tabIndex={0}>

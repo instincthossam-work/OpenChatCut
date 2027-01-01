@@ -27,6 +27,8 @@ interface ArtifactExportContext {
   setBusy: StateSetter<string | null>;
   setProgress: StateSetter<ExportProgress | null>;
   t: Translate;
+  /** Counted phrases: a failure count decides the Arabic word for it. */
+  tCount: (key: string, count: number) => string;
 }
 
 
@@ -200,7 +202,7 @@ async function exportXml(context: ArtifactExportContext, signal?: AbortSignal): 
   if (failedRenderNames.length) {
     context.setProgress((current) => current ? {
       ...current,
-      detail: context.t('{n} 个动态图层渲染失败，XML 已保留占位', { n: failedRenderNames.length }),
+      detail: context.tCount('{n} 个动态图层渲染失败，XML 已保留占位', failedRenderNames.length),
     } : current);
   }
 }

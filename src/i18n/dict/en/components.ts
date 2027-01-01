@@ -1,6 +1,8 @@
 // EN dictionary (field fragmentation, key = Chinese original text). Data files are exempt from the upper limit of row count.
 // Cover partition: App.tsx / Editor.tsx / components root directory shell / reframe.
 export default {
+  '自动保存': 'Autosaved',
+  '未命名版本': 'Unnamed version',
   '背景颜色': 'Background color',
   '透明度': 'Opacity',
   "字体样式": "Font style",
@@ -152,8 +154,6 @@ export default {
   '确定': 'OK',
   '取消': 'Cancel',
   '保存当前版本': 'Save Current Version',
-  '自动保存': 'Autosave',
-  '未命名版本': 'Unnamed version',
   '未命名风格': 'Unnamed style',
   '未命名风格 ({n})': 'Unnamed style ({n})',
   '[Copy] {name}': '[Copy] {name}',
@@ -421,6 +421,7 @@ export default {
   '边框阴影': 'Border shadow',
   '边框颜色': 'Border color',
   '预览画布片段变换': 'Preview canvas clip transform',
+  '版本 {time}': 'Version {time}',
   // ── Persist/save errors (project package + shared library, displayPersistError) ──
   '不是合法的 JSON 文件': 'Not a valid JSON file',
   '文件内容不是对象': 'File content is not an object',

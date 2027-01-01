@@ -1,6 +1,9 @@
 import { useState, type CSSProperties } from 'react';
 import { displayAgentChangeOperation, displayAgentChangeSummary, type AgentChangeSession } from '../../agent/changeLog';
-import { formatLocaleDateTime, useT } from '../../i18n/locale';
+import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
+import { formatUiDate } from '../../i18n/numberFormat';
 import { theme, themeAlpha } from '../../theme';
 import { Icon } from '../icons';
 
@@ -31,8 +34,8 @@ export function AgentChangeLogMenu({
     <>
       <button
         type="button"
-        title={`${t('Agent 修改记录')}（${changeLog.length}）`}
-        aria-label={`${t('Agent 修改记录')}（${changeLog.length}）`}
+        title={`${t('Agent 修改记录')} (${isolateLtr(String(changeLog.length))})`}
+        aria-label={`${t('Agent 修改记录')} (${isolateLtr(String(changeLog.length))})`}
         onClick={() => setOpen(true)}
         onMouseEnter={(event) => { event.currentTarget.style.color = theme.text; event.currentTarget.style.background = theme.panelAlt; }}
         onMouseLeave={(event) => { event.currentTarget.style.color = theme.textDim; event.currentTarget.style.background = 'none'; }}
@@ -61,7 +64,7 @@ export function AgentChangeLogMenu({
                   <div key={session.id} style={row}>
                     <div style={{ color: theme.text, fontSize: 12.5, lineHeight: 1.45 }}>{displayAgentChangeSummary(session.summary, t)}</div>
                     <div style={{ color: theme.textDim, fontSize: 11, marginTop: 3 }}>
-                      {formatLocaleDateTime(session.createdAt)} · {session.operations.length} {t('项操作')}
+                      {isolateLtr(formatUiDate(session.createdAt))} · {tCount('项操作', session.operations.length)}
                     </div>
                     {session.operations.map((operation, index) => (
                       <div key={`${session.id}:${index}`} style={{ color: theme.textDim, fontSize: 11.5, marginTop: 4 }}>
@@ -96,7 +99,7 @@ const trigger: CSSProperties = {
   cursor: 'pointer', lineHeight: 0,
 };
 const badge: CSSProperties = {
-  position: 'absolute', top: 1, right: 0, minWidth: 12, height: 12, padding: '0 2px',
+  position: 'absolute', top: 1, insetInlineEnd: 0, minWidth: 12, height: 12, padding: '0 2px',
   display: 'grid', placeItems: 'center', borderRadius: 8, background: theme.accent,
   color: theme.onAccent, fontSize: 8, lineHeight: '12px', fontWeight: 700,
 };

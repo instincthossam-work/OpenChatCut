@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { editorBootstrapInfo } from '../../agent/editor-credential';
 import { theme, themeAlpha } from '../../theme';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
 import { Icon } from '../icons';
 import { qwenWorkConnectJson } from './mcpClientConfig';
 import claudeSvg from '../../../assets/vendor-icons/claude-color.svg?raw';
@@ -127,7 +128,9 @@ function ConnectButton({ client, onStatus }: { client: ClientSnippet['client']; 
             const result = data as { ok?: boolean; paths?: string[]; error?: string; notice?: string } | null;
             if (response.ok && result?.ok) {
               setState('done');
-              const paths = (result.paths ?? []).join('、');
+              // Each written path is a left-to-right run; the Chinese list comma was
+              // also the wrong separator outside Chinese.
+              const paths = (result.paths ?? []).map(isolateLtr).join(', ');
               // Only processes started after a Windows user variable is saved see it.
               const message = result.notice === 'restart-codex'
                 ? t('已写入 {paths}。请完全退出并重新打开 Codex，令牌才会生效。', { paths })
@@ -252,7 +255,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
               {t('Streamable HTTP · 与内置 Agent 共享编辑工具')}
             </span>
           </div>
-          <button type="button" onClick={onClose} style={{ marginLeft: 'auto', padding: '3px 9px' }}>{t('关闭')}</button>
+          <button type="button" onClick={onClose} style={{ marginInlineStart: 'auto', padding: '3px 9px' }}>{t('关闭')}</button>
         </div>
 
         <div style={cardStyle}>
@@ -260,7 +263,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
             <span style={{ fontSize: 12, fontWeight: 600 }}>{t('端点地址')}</span>
             <span style={{ color: theme.textMuted, fontSize: 11.5 }}>{t('所有客户端共用一个端点')}</span>
           </div>
-          <pre style={endpointStyle}>{endpoint}</pre>
+          <pre dir="ltr" style={endpointStyle}>{endpoint}</pre>
         </div>
 
         {mcpToken ? (
@@ -273,7 +276,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
                     <span style={{ fontSize: 12, fontWeight: 600 }}>{t(snippet.name)}</span>
                     <span style={{ color: theme.textMuted, fontSize: 11.5 }}>{t(snippet.desc)}</span>
                   </div>
-                  <div style={{ marginLeft: 'auto' }}>
+                  <div style={{ marginInlineStart: 'auto' }}>
                     {snippet.mode === 'connect' ? (
                       <ConnectButton
                         client={snippet.client}
@@ -287,7 +290,7 @@ export function McpGuideDialog({ onClose }: { onClose: () => void }) {
                     )}
                   </div>
                 </div>
-                {snippet.mode === 'paste' ? <pre style={snippetStyle}>{qwenWorkConnectJson(endpoint, mcpToken)}</pre> : null}
+                {snippet.mode === 'paste' ? <pre dir="ltr" style={snippetStyle}>{qwenWorkConnectJson(endpoint, mcpToken)}</pre> : null}
                 {connectStatus[snippet.client]?.message ? (
                   <div style={{ color: connectStatus[snippet.client].ok ? theme.accent : theme.danger, fontSize: 11 }}>
                     {connectStatus[snippet.client].message}

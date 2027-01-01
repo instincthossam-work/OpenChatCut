@@ -13,7 +13,7 @@ This directory contains creative extension packs (transitions, effects, color lo
 | `zooms-pack` | حركات التكبير والانقضاض | zoom | 20 | MIT (Original Work) |
 | `motion-pack` | عناوين ونصوص متحركة | mg-template | 6 | MIT (Original Work), except `mg-camcorder-hud`: Apache-2.0 (derived from HyperFrames) |
 | `hyperframes-pack-1` | مكتبة HyperFrames — الجزء الأول | mg-template | 24 | Apache-2.0 (HyperFrames by HeyGen, modified) |
-| `hyperframes-pack-2` | مكتبة HyperFrames — الجزء التاني | mg-template | 12 | Apache-2.0 (HyperFrames by HeyGen, modified) |
+| `hyperframes-pack-2` | مكتبة HyperFrames — الجزء الثاني | mg-template | 12 | Apache-2.0 (HyperFrames by HeyGen, modified) |
 
 ---
 

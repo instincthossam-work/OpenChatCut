@@ -10,6 +10,7 @@ import { captionPreviewTextColor, shadowBlurSize } from '../../captions/renderSt
 import type { SelectedCaptionInspector } from '../../captions/captionSelection';
 import type { CaptionLayout, CaptionsData } from '../../captions/types';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
 import { useHistoryGesture } from './historyGesture';
 
 interface CaptionInspectorControlsProps {
@@ -41,7 +42,7 @@ function RangeRow({ label, value, min, max, step, display, onChange }: {
       <span className="cc-insp-label">{label}</span>
       <input className="cc-insp-range" type="range" aria-label={label} min={min} max={max} step={step}
         value={value} onChange={(event) => onChange(Number(event.target.value))} {...gesture} />
-      <span className="cc-insp-val">{display}</span>
+      <span className="cc-insp-val" dir="ltr">{display}</span>
     </label>
   );
 }
@@ -136,7 +137,7 @@ export function CaptionInspectorControls({ selection, onUpdate }: CaptionInspect
   return (
     <div className="cc-insp-groups" data-caption-inspector="true">
       <div className="cc-insp-section">{t('文字')}</div>
-      <textarea className="cc-cap-input cc-cap-textarea" value={target.cue.text}
+      <textarea dir="auto" className="cc-cap-input cc-cap-textarea" value={target.cue.text}
         aria-label={t('字幕文字')}
         onChange={(event) => {
           const patch = captionPreviewTextPatch(captions, target, event.target.value);
@@ -179,7 +180,7 @@ export function CaptionInspectorControls({ selection, onUpdate }: CaptionInspect
         min={0.8}
         max={2.5}
         step={0.05}
-        display={`${Number(target.preset.lineHeight ?? 1.25).toFixed(2)}×`}
+        display={isolateLtr(`${Number(target.preset.lineHeight ?? 1.25).toFixed(2)}×`)}
         onChange={(value) => patchStyle({ lineHeight: value })}
       />
       <RangeRow label={t('字号')} value={target.preset.fontSize} min={0.02} max={0.14} step={0.001}

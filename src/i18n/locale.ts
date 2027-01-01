@@ -21,6 +21,11 @@ export function localeDirection(locale: Locale): 'rtl' | 'ltr' {
   return RTL_LOCALES.has(locale) ? 'rtl' : 'ltr';
 }
 
+/** The direction the document is laid out in right now. */
+export function documentDirection(): 'rtl' | 'ltr' {
+  return localeDirection(current);
+}
+
 const STORAGE_KEY = 'cc.locale';
 const DOCUMENT_LANG: Record<Locale, string> = {
   zh: 'zh-CN',
@@ -97,6 +102,14 @@ export function formatLocaleDate(value: Date | number): string {
 /** Grouped number in the UI language. */
 export function formatLocaleNumber(value: number): string {
   return value.toLocaleString(localeTag());
+}
+
+/** A short duration in the UI language: «4.0s» in English, «4.0ث» in Arabic. */
+export function formatLocaleDuration(seconds: number, digits = 1): string {
+  // Arabic takes a space before its unit: glued, the number and the unit read as
+  // one cramped token ("4.0ث"); spaced, the reader sees the number and then the
+  // unit in the order Arabic reads them.
+  return `${seconds.toFixed(digits)}${current === 'ar' ? ' ث' : 's'}`;
 }
 
 /** Subscribe to locale switches; returns the unsubscribe function. */

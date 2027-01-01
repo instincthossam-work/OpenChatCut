@@ -5,6 +5,8 @@ import type { ClipEffect, ClipEffectValue, ClipFilters, TimelineItem } from '../
 import { ALL_FX as FX_EFFECTS, LUT_EFFECTS } from '../../gl/fx/effects';
 import type { SelectedPreviewStatus } from '../../gl/previewAdapter';
 import { useT } from '../../i18n/locale';
+import { isolateLtr } from '../../i18n/bidi';
+import { tCount } from '../../i18n/count';
 import { ColorParamInput, SliderRow } from './InspectorKeyframeControls';
 import type { AutoGradeControlProps } from './InspectorTypes';
 import { PreviewFidelityStatus } from './PreviewFidelityStatus';
@@ -75,12 +77,12 @@ export function FilterControl({ item, mixed, onChange, autoGrade }: {
           {autoGrade.previewCount > 0 && (
             <div className="cc-auto-grade-result">
               <div>
-                <b>{t('预览中 · {n} 个片段', { n: autoGrade.previewCount })}</b>
-                {autoGrade.failedCount > 0 && <span>{t(' · {n} 个失败', { n: autoGrade.failedCount })}</span>}
+                <b>{tCount('预览中 · {n} 个片段', autoGrade.previewCount)}</b>
+                {autoGrade.failedCount > 0 && <span>{tCount(' · {n} 个失败', autoGrade.failedCount)}</span>}
                 {autoGrade.selectedPreview && (
                   <span>
-                    {` · ${autoGrade.selectedPreview.bitDepth}-bit${autoGrade.selectedPreview.hdr ? ' HDR' : ' SDR'}`}
-                    {` · ${Math.round(autoGrade.selectedPreview.filters.brightness * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.contrast * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.saturate * 100)}%`}
+                    {` · ${isolateLtr(`${autoGrade.selectedPreview.bitDepth}-bit${autoGrade.selectedPreview.hdr ? ' HDR' : ' SDR'}`)}`}
+                    {` · ${isolateLtr(`${Math.round(autoGrade.selectedPreview.filters.brightness * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.contrast * 100)}% / ${Math.round(autoGrade.selectedPreview.filters.saturate * 100)}%`)}`}
                   </span>
                 )}
               </div>
@@ -144,7 +146,7 @@ export function EffectsControl({ item, onChange, previewStatus }: { item: Timeli
           <div key={effect.id} style={{ display: 'flex', flexDirection: 'column', gap: 9, border: `0.5px solid ${theme.border}`, borderRadius: 4, padding: 9 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: theme.text }}>
               <b style={{ flex: 1 }}>{index + 1}. {t(def.name)}
-                {effect.assetId in LUT_EFFECTS && <span style={{ fontSize: 9, fontWeight: 700, color: theme.textDim, border: `0.5px solid ${theme.border}`, borderRadius: 3, padding: '0 3px', marginLeft: 5, verticalAlign: 'middle' }}>LUT</span>}
+                {effect.assetId in LUT_EFFECTS && <span style={{ fontSize: 9, fontWeight: 700, color: theme.textDim, border: `0.5px solid ${theme.border}`, borderRadius: 3, padding: '0 3px', marginInlineStart: 5, verticalAlign: 'middle' }}>LUT</span>}
               </b>
               <button title={t('上移')} disabled={index === 0} onClick={() => moveEffect(index, -1)}>↑</button>
               <button title={t('下移')} disabled={index === active.length - 1} onClick={() => moveEffect(index, 1)}>↓</button>
@@ -165,7 +167,7 @@ export function EffectsControl({ item, onChange, previewStatus }: { item: Timeli
               const value = typeof raw === 'number' ? raw : p.default;
               return (
                 <label key={p.key} style={{ display: 'block', fontSize: 11, color: theme.textDim }}>
-                  <div style={{ marginBottom: 4 }}>{t(p.label)} <span style={{ opacity: 0.7 }}>{fmt(p.step, value)}</span></div>
+                  <div style={{ marginBottom: 4 }}>{t(p.label)} <span dir="ltr" style={{ opacity: 0.7 }}>{fmt(p.step, value)}</span></div>
                   <input type="range" min={p.min} max={p.max} step={p.step ?? 0.01} value={value} onChange={(e) => setParam(effect, p.key, Number(e.target.value))} style={{ width: '100%' }} />
                 </label>
               );

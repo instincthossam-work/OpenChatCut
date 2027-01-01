@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { formatLocaleDateTime, useT } from '../../i18n/locale';
+import { useT } from '../../i18n/locale';
+import { formatUiDate, formatUiNumber } from '../../i18n/numberFormat';
 import {
   loadAgentRuntimeSidecar,
   subscribeAgentRuntime,
@@ -36,7 +37,7 @@ import { Icon } from '../icons';
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type PopoverBox = { left: number; top: number; width: number; maxHeight: number };
 
-const compactNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+const compactNumber = (value: number) => formatUiNumber(value, { maximumFractionDigits: 0 });
 const mono: CSSProperties = { fontFamily: 'Geist Mono, ui-monospace, SFMono-Regular, Menlo, monospace' };
 
 function useRuntimeSidecar(projectId: string, refreshKey: boolean) {
@@ -104,7 +105,7 @@ function statusColor(status: string): string {
 }
 
 function numberText(value: unknown): string | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? compactNumber.format(value) : undefined;
+  return typeof value === 'number' && Number.isFinite(value) ? compactNumber(value) : undefined;
 }
 function percentText(value: unknown): string | undefined {
   return typeof value === 'number' && Number.isFinite(value)
@@ -115,7 +116,7 @@ function percentText(value: unknown): string | undefined {
 
 function validTime(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
-    ? formatLocaleDateTime(value)
+    ? formatUiDate(value)
     : '—';
 }
 
@@ -160,7 +161,7 @@ function validToolOutcomes(events: unknown): AgentRunEvent[] {
 }
 
 function Metric({ label, value, title }: { label: string; value: string | number | undefined; title?: string }) {
-  return <span style={metric} title={title ?? label}><span style={{ color: theme.textDim }}>{label}</span> {value ?? '—'}</span>;
+  return <span style={metric} title={title ?? label}><span style={{ color: theme.textDim }}>{label}</span> <span dir="ltr">{value ?? '—'}</span></span>;
 }
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
@@ -329,7 +330,7 @@ function InspectorContent({ sidecar, loading, failed, t }: {
         <span style={{ ...statusDot, background: statusColor(run.status) }} />
         <strong style={{ color: theme.text, fontSize: 12.5 }}>{statusLabel(run.status, t)}</strong>
         {serverRun && <span style={serverBadge}>{t('服务端')}</span>}
-        <span style={{ marginLeft: 'auto', color: theme.textDim, fontSize: 10.5 }}>{validTime(run.updatedAt)}</span>
+        <span style={{ marginInlineStart: 'auto', color: theme.textDim, fontSize: 10.5 }}>{validTime(run.updatedAt)}</span>
       </div>
       <div style={backend}>{textValue(run.backend) ?? t('未知后端')} · {textValue(run.modelId) ?? t('未知模型')}</div>
       <div style={subtle}>{t('全部对话：{runs} 轮 · 累计 {requests} 次模型请求', { runs: numberText(runCount) ?? '0', requests: numberText(totalModelRequests) ?? '0' })}</div>
@@ -392,7 +393,7 @@ export function AgentRunInspector({ projectId }: { projectId: string }) {
 }
 
 const trigger: CSSProperties = { position: 'relative', width: 28, height: 28, display: 'grid', placeItems: 'center', padding: 0, border: 0, borderRadius: 4, background: 'none', color: theme.textDim, cursor: 'pointer', lineHeight: 0 };
-const triggerDot: CSSProperties = { position: 'absolute', right: 2, bottom: 2, width: 5, height: 5, borderRadius: '50%', boxShadow: `0 0 0 1px ${theme.panel}` };
+const triggerDot: CSSProperties = { position: 'absolute', insetInlineEnd: 2, bottom: 2, width: 5, height: 5, borderRadius: '50%', boxShadow: `0 0 0 1px ${theme.panel}` };
 const backdrop: CSSProperties = { position: 'fixed', inset: 0, zIndex: 70, background: 'transparent' };
 const popover: CSSProperties = { position: 'fixed', display: 'flex', flexDirection: 'column', overflow: 'hidden', color: theme.text, border: `0.5px solid ${theme.borderLight}`, borderRadius: 7, background: theme.panelAlt, boxShadow: `0 14px 42px ${themeAlpha.shadow(0.5)}` };
 const header: CSSProperties = { display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, padding: '11px 12px', borderBottom: `0.5px solid ${theme.border}` };

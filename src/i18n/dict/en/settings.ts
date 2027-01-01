@@ -458,6 +458,8 @@ export default {
   '已删 {ok} 个,{fail} 个失败': 'Deleted {ok}, {fail} failed',
   '已删 {n} 个文件': 'Deleted {n} files',
   '已选 {n} 个 · {size}': '{n} selected · {size}',
+  '中文 / English / Italiano / Русский / Português / العربية': 'Chinese / English / Italian / Russian / Portuguese / Arabic',
+  '约 {size}': 'about {size}',
   '删除中…': 'Deleting…',
   '删除所选': 'Delete selected',
   '确认删除所选文件': 'Confirm deleting selected files',
@@ -712,7 +714,6 @@ export default {
   '约 351MB': '≈351MB',
   '约 1.2GB': '≈1.2GB',
   '约 1.5GB': '≈1.5GB',
-  '中文 / English / Italiano / Русский / Português / العربية': 'Chinese / English / Italiano / Русский / Português / العربية',
 
   // ── Settings/accounts error display (settingsError.ts; key = server/client error template) ──
   '设置操作失败，请重试': 'Settings operation failed, please retry',

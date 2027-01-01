@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { toDataURL } from 'qrcode';
 import { Icon } from '../components/icons';
 import { useT } from '../i18n/locale';
+import { tCount } from '../i18n/count';
 import type { MobileUploadRecord, MobileUploadSession } from './mobileUploadApi';
 import { useMobileUploadSession } from './useMobileUploadSession';
 import './mobile-upload.css';
@@ -50,7 +51,7 @@ function SessionBody({ session, imported }: { session: MobileUploadSession; impo
       {session.urls.length > 1 && <label>{t('局域网地址')}<select value={selectedUrl} onChange={(event) => setSelectedUrl(event.target.value)}>{session.urls.map((url) => <option key={url} value={url}>{new URL(url).host}</option>)}</select></label>}
       <div className="cc-mobile-upload-link"><code>{selectedUrl}</code><button type="button" onClick={copyLink}>{t('复制链接')}</button></div>
       <p>{seconds > 0 ? t('通道将在 {seconds} 秒后关闭', { seconds }) : t('上传通道已过期，请关闭后重试')}</p>
-      <div className="cc-mobile-upload-count"><span className="cc-mobile-upload-live" />{t('已接收并导入 {n} 个素材', { n: imported })}</div>
+      <div className="cc-mobile-upload-count"><span className="cc-mobile-upload-live" />{tCount('已接收并导入 {n} 个素材', imported)}</div>
     </div>
   </div>;
 }

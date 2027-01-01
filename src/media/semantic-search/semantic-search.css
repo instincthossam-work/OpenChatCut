@@ -112,3 +112,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cc-semantic-panel button { transition:none; }
 }
+
+/* Arabic: the form's leading inset mirrors. */
+[dir="rtl"] .cc-semantic-ready form { padding-left:0; padding-right:8px; }

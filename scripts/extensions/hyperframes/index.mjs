@@ -154,7 +154,7 @@ export const HYPERFRAMES_PACK_1 = {
 export const HYPERFRAMES_PACK_2 = {
   format: 'openchatcut-plugin@1',
   id: 'hyperframes-pack-2',
-  name: 'مكتبة HyperFrames — الجزء التاني',
+  name: 'مكتبة HyperFrames — الجزء الثاني',
   version: '1.0.0',
   author: 'Arabic Studio · HyperFrames (HeyGen)',
   description: 'مؤثرات على الإيقاع، عدّادات بعجلات وبكرات، كروت تابعنا وآراء العملاء، سباق أعمدة ومقارنات قبل وبعد — عربي أولاً بخط القاهرة واتجاه من اليمين — HyperFrames Library Part 2 (Apache-2.0)',
