@@ -64,6 +64,10 @@ import { assessPlatformPublishLimits } from './platformPublishLimits';
 import { assessPlatformPublishReadiness } from './platformPublishReadiness';
 import { assessPlatformBatchReadiness } from './platformBatchReadiness';
 import {
+  estimatePlatformBatchSize,
+  formatEstimatedBytes,
+} from './platformBatchEstimate';
+import {
   PUBLISH_DESCRIPTION_MAX,
   PUBLISH_HASHTAGS_MAX,
   PUBLISH_PINNED_COMMENT_MAX,
@@ -361,6 +365,13 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
       id === metaPlatform ? publishMeta : loadPlatformPublishMeta(projectId, id),
     ])),
   });
+  // Estimated output size of the whole batch (preset video bitrate x
+  // timeline duration per platform; audio/container excluded, so a
+  // floor) shown under the batch readiness block before rendering.
+  const batchEstimate = estimatePlatformBatchSize({
+    selected: batchSelected,
+    durationSeconds: canvas.durationSeconds,
+  });
   const copyYoutubeChapters = async () => {
     if (!youtubeChaptersText) return;
     const copied = await copyTextToClipboard(youtubeChaptersText);
@@ -541,6 +552,15 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
             ))}
           </ul>
         </>
+      )}
+      {batchEstimate.platforms.length > 0 && batchEstimate.durationSeconds > 0 && (
+        <p className="cc-export-footnote" role="status">
+          {t('批量导出预计总大小约 {size}（{count} 个平台 · {seconds} 秒，仅视频码率估算）。', {
+            size: formatEstimatedBytes(batchEstimate.totalBytes),
+            count: batchEstimate.platforms.length,
+            seconds: Math.round(batchEstimate.durationSeconds),
+          })}
+        </p>
       )}
       {batchSelected.length === 0 && (
         <p className="cc-export-footnote">{t('请至少选择一个平台。')}</p>

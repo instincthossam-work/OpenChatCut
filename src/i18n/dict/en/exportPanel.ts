@@ -277,6 +277,7 @@ export default {
   '批量下载封面与字幕时，浏览器可能会询问是否允许多个文件下载。': 'When downloading covers and subtitles in batch, the browser may ask permission for multiple downloads.',
   '部分平台封面生成失败：{platforms}': 'Cover generation failed for some platforms: {platforms}',
   '批量就绪：{ready}/{total} 个平台全部就绪（仅提醒，不阻止批量导出）。': 'Batch readiness: {ready}/{total} platforms fully ready (advisory only; batch export is not blocked).',
+  '批量导出预计总大小约 {size}（{count} 个平台 · {seconds} 秒，仅视频码率估算）。': 'Estimated batch export size is about {size} ({count} platforms · {seconds} seconds, video bitrate only).',
   '画布比例': 'Canvas ratio',
   '封面': 'Cover',
   '取消批量导出': 'Cancel batch export',
