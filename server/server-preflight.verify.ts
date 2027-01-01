@@ -86,7 +86,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 15, 'fifteen preflight checks');
+  assert.equal(good.summary.total, 16, 'sixteen preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -248,6 +248,27 @@ try {
     'drain timeout above the 30s container grace period warns');
   const shutdownHuge = await collect({ env: envWith({ OPENCHATCUT_SHUTDOWN_TIMEOUT_MS: '999999' }) });
   assert.equal(statusOf(shutdownHuge, 'shutdown-timeout'), 'warn', 'huge drain timeout warns (and clamps)');
+
+  // --- auth throttling -----------------------------------------------------------------
+  assert.equal(statusOf(good, 'auth-throttle'), 'info', 'unset throttle knobs are info (defaults)');
+  const throttleOk = await collect({
+    env: envWith({ OPENCHATCUT_AUTH_MAX_FAILURES: '5', OPENCHATCUT_TRUST_PROXY: '1' }),
+  });
+  assert.equal(statusOf(throttleOk, 'auth-throttle'), 'ok',
+    'valid throttle knobs + trust proxy behind https editor URL are ok');
+  for (const bad of ['abc', '0', '-3']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_AUTH_MAX_FAILURES: bad }) });
+    assert.equal(statusOf(result, 'auth-throttle'), 'warn',
+      `invalid throttle value ${bad} warns (falls back to default, never disables)`);
+  }
+  const trustNoHttps = await collect({
+    env: envWith({
+      OPENCHATCUT_TRUST_PROXY: '1',
+      OPENCHATCUT_EDITOR_URL: 'http://cut.example.com',
+    }),
+  });
+  assert.equal(statusOf(trustNoHttps, 'auth-throttle'), 'warn',
+    'trust proxy without https editor URL warns');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

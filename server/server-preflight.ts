@@ -13,7 +13,14 @@ import { spawn } from 'node:child_process';
 import { access, stat, statfs } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { accessGateEnabled } from './access-gate.ts';
+import {
+  accessGateEnabled,
+  AUTH_LOCKOUT_MS_ENV,
+  AUTH_MAX_FAILURES_ENV,
+  AUTH_WINDOW_MS_ENV,
+  parseAuthThrottleConfig,
+  TRUST_PROXY_ENV,
+} from './access-gate.ts';
 import {
   DEFAULT_SHUTDOWN_TIMEOUT_MS,
   MAX_SHUTDOWN_TIMEOUT_MS,
@@ -374,6 +381,32 @@ export async function collectServerPreflight(
       checks.push(check('shutdown-timeout', 'ok',
         `مهلة الإغلاق التدريجي ${SHUTDOWN_TIMEOUT_ENV}=${Math.floor(shutdownValue)} مللي ثانية`));
     }
+  }
+
+  // --- auth throttling ---------------------------------------------------------------
+  // Invalid values never crash or disable the throttle: the gate falls back
+  // to defaults (parseAuthThrottleConfig). Warn so a typo is visible here
+  // instead of silently running different limits than intended.
+  const throttleRaw = [AUTH_MAX_FAILURES_ENV, AUTH_WINDOW_MS_ENV, AUTH_LOCKOUT_MS_ENV]
+    .map((name) => ({ name, raw: env[name]?.trim() }));
+  const throttleInvalid = throttleRaw.filter(({ raw }) => raw
+    && (!Number.isFinite(Number(raw)) || Number(raw) <= 0));
+  const throttle = parseAuthThrottleConfig(env as NodeJS.ProcessEnv);
+  const editorIsHttps = (() => {
+    try { return new URL(editorUrlRaw ?? '').protocol === 'https:'; } catch { return false; }
+  })();
+  if (throttleInvalid.length > 0) {
+    checks.push(check('auth-throttle', 'warn',
+      `${throttleInvalid.map(({ name }) => name).join(' و')} قيمته فاسدة (لازم رقم موجب) — السيرفر هيتجاهلها ويستخدم الافتراضي: قفل بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية`));
+  } else if (throttle.trustProxy && !editorIsHttps) {
+    checks.push(check('auth-throttle', 'warn',
+      `${TRUST_PROXY_ENV} مفعّل بس OPENCHATCUT_EDITOR_URL مش https — وضع الثقة في البروكسي معمول للنشر ورا Coolify بـHTTPS؛ اتأكد إن بورت التطبيق مش مكشوف مباشرة وإلا X-Forwarded-For ممكن يتزوّر`));
+  } else if (throttleRaw.some(({ raw }) => raw) || throttle.trustProxy) {
+    checks.push(check('auth-throttle', 'ok',
+      `حماية تخمين كلمة السر: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية${throttle.trustProxy ? `؛ ${TRUST_PROXY_ENV} مفعّل (IP العميل من X-Forwarded-For — لازم بورت التطبيق ما يكونش مكشوف إلا عبر البروكسي)` : ''}`));
+  } else {
+    checks.push(check('auth-throttle', 'info',
+      `حماية تخمين كلمة السر بالافتراضي: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية (تتظبط بـ${AUTH_MAX_FAILURES_ENV} و${AUTH_WINDOW_MS_ENV} و${AUTH_LOCKOUT_MS_ENV})`));
   }
 
   // --- MCP token (presence only, never the value) ----------------------------------
