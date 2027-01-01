@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http';
 import { runtimeProfile, type RuntimeProfile } from './runtime-profile.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
+import { accessGateAuthorized } from './access-gate.ts';
 
 /**
  * Local-device trust model (no shared secrets).
@@ -47,6 +48,12 @@ function trustedLoopback(req: IncomingMessage): boolean {
   return isLoopbackAddress(req.socket.remoteAddress) && loopbackHost(req.headers.host);
 }
 
+/** Server deployment: the password gate replaces loopback as trust anchor.
+ *  Same-origin + Sec-Fetch-Site checks below still apply on top. */
+function trustedGate(req: IncomingMessage): boolean {
+  return accessGateAuthorized(req);
+}
+
 function sameOrigin(req: IncomingMessage): boolean {
   const origin = header(req, 'origin');
   if (!origin || !req.headers.host) return false;
@@ -67,12 +74,12 @@ function browserEnforcedRequest(req: IncomingMessage): boolean {
 /** Read-only access: loopback requests from same-origin pages (or direct
  *  local navigation) may read the active runtime profile's project library. */
 export function projectStoreReadAuthorized(req: IncomingMessage): boolean {
-  return trustedLoopback(req) && browserEnforcedRequest(req);
+  return (trustedLoopback(req) || trustedGate(req)) && browserEnforcedRequest(req);
 }
 
 /** Write access: loopback, same-origin, browser-enforced requests only. */
 export function projectStoreHttpAuthorized(req: IncomingMessage): boolean {
-  return trustedLoopback(req) && browserEnforcedRequest(req) && sameOrigin(req);
+  return (trustedLoopback(req) || trustedGate(req)) && browserEnforcedRequest(req) && sameOrigin(req);
 }
 
 export function resetProjectStoreHttpAuthForTests(): void {

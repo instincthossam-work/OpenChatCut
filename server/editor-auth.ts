@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import { TLSSocket } from 'node:tls';
 import type { EditorBootstrapInfo } from '../shared/editor-auth-transport.ts';
 import { isLoopbackAddress } from './loopback-address.ts';
+import { accessGateAuthorized } from './access-gate.ts';
 import { loadOrCreateMcpToken } from './mcp-token.ts';
 import { runtimeProfile } from './runtime-profile.ts';
 
@@ -83,7 +84,12 @@ function requestEditorOrigin(req: IncomingMessage): string | null {
 }
 
 export function trustedEditorRequest(req: IncomingMessage, requireOrigin: boolean): boolean {
-  if (!isLoopbackAddress(req.socket.remoteAddress)) return false;
+  // Loopback (local desktop/dev) OR a request that passed the server access
+  // gate (password configured + Basic credentials present). Behind a reverse
+  // proxy the socket is never loopback, so the gate is the trust anchor there;
+  // the Origin/Host checks below still apply either way, which is why server
+  // deployments must set OPENCHATCUT_EDITOR_URL to their public origin.
+  if (!isLoopbackAddress(req.socket.remoteAddress) && !accessGateAuthorized(req)) return false;
   const expected = requestEditorOrigin(req);
   if (!expected) return false;
   const origin = headerValue(req, 'origin');

@@ -53,6 +53,10 @@ export interface ListenWithAffinityOptions extends EmbeddedPortLocation {
   /** Overridable for tests; the real server always uses the documented port. */
   readonly canonicalPort?: number;
   readonly log?: (message: string) => void;
+  /** Bind host. Defaults to loopback; server deployments pass 0.0.0.0. */
+  readonly host?: string;
+  /** Exact port (server deployments): bind it or fail, no affinity fallback. */
+  readonly exactPort?: number;
 }
 
 /**
@@ -65,12 +69,12 @@ export interface ListenWithAffinityOptions extends EmbeddedPortLocation {
  */
 export async function listenWithAffinity(
   server: Server,
-  { canonicalPort = CANONICAL_EMBEDDED_PORT, home, profileId, log = console.warn }: ListenWithAffinityOptions = {},
+  { canonicalPort = CANONICAL_EMBEDDED_PORT, home, profileId, log = console.warn, host = '127.0.0.1', exactPort }: ListenWithAffinityOptions = {},
 ): Promise<number> {
   const listenOn = (port: number) => new Promise<number>((resolvePort, reject) => {
     const onError = (err: Error) => reject(err);
     server.once('error', onError);
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(port, host, () => {
       server.off('error', onError);
       const addr = server.address();
       if (addr && typeof addr === 'object') resolvePort(addr.port);
@@ -78,6 +82,8 @@ export async function listenWithAffinity(
     });
   });
   const inUse = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === 'EADDRINUSE';
+
+  if (exactPort !== undefined) return listenOn(exactPort);
 
   const remembered = readRememberedPort({ home, profileId });
   if (remembered !== null) {
