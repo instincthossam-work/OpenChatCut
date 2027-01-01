@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { theme, themeAlpha } from '../theme';
 import { useT } from '../i18n/locale';
-import { isolateLtr } from '../i18n/bidi';
+import { isolateFileName, isolateLtr } from '../i18n/bidi';
 import { tCount } from '../i18n/count';
 import { Icon } from '../components/icons';
 import { scanUnreferenced, deleteUploadFile, nextCleanupDeleteConfirm, type UploadFileInfo } from '../persist/mediaCleanup';
@@ -107,7 +107,7 @@ export function MediaCleanupDialog({ onClose }: MediaCleanupDialogProps) {
           {files?.map((f) => (
             <label key={f.name} style={row}>
               <input type="checkbox" checked={picked.has(f.name)} onChange={() => toggle(f.name)} style={{ accentColor: theme.accent }} />
-              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5 }}>{f.name}</span>
+              <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12.5 }}>{isolateFileName(f.name)}</span>
               <span style={cell}>{isolateLtr(fmtBytes(f.bytes))}</span>
               <span style={{ ...cell, width: 76 }}>{fmtDate(f.mtimeMs)}</span>
             </label>

@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
+import { isolateFileName } from '../i18n/bidi';
 import { theme, themeAlpha } from '../theme';
 import {
   cancelRemovalJob, dismissRemovalJob, getRemovalJobSnapshot, subscribeRemovalJob,
@@ -45,7 +46,7 @@ export function BackgroundRemovalStatus() {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <strong style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {t('去除背景')} · {job.name}
+          {t('去除背景')} · {isolateFileName(job.name)}
         </strong>
         {running
           ? <button type="button" onClick={cancelRemovalJob} style={buttonStyle}>{t('取消')}</button>
