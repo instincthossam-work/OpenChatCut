@@ -14,11 +14,55 @@
 // after the first prompt, so the editor UI and its API calls work unchanged.
 // This is a single-operator gate, not multi-user auth: put it behind HTTPS
 // (Coolify/Traefik terminates TLS) and use a long random password.
+//
+// Brute-force throttling: failed Basic attempts are counted per client IP
+// in a sliding window; reaching the limit locks that IP out (HTTP 429 +
+// Retry-After) for the lockout period, during which even the correct
+// password is refused from that IP (no password oracle, and attempts during
+// lockout do NOT extend it, so an attacker cannot keep the owner locked
+// out forever by spamming). A successful login clears the IP's failures.
+// Requests with no Basic credentials at all (the browser's first hit
+// before the prompt) are challenged with 401 but never counted.
+//
+// Client IP: the socket address, unless OPENCHATCUT_TRUST_PROXY is enabled,
+// in which case the first X-Forwarded-For entry is used. Behind Coolify's
+// reverse proxy the socket address is the proxy itself, so without trust
+// mode every visitor shares one throttle bucket (an attacker could lock
+// the owner out). Only enable trust mode when the app port is reachable
+// exclusively through that proxy — otherwise anyone can spoof
+// X-Forwarded-For to rotate buckets or frame another IP. This mirrors the
+// existing trust model: nothing else in the server reads X-Forwarded-For,
+// and editor-auth.ts anchors trust on the configured
+// OPENCHATCUT_EDITOR_URL origin instead.
+//
+// Security headers are set on every response that passes through this
+// middleware (and on /healthz, which is mounted before it): nosniff,
+// Referrer-Policy, X-Frame-Options SAMEORIGIN (the editor is never framed
+// cross-origin; same-origin framing keeps working), and HSTS only when the
+// request demonstrably arrived over HTTPS (direct TLS socket, a Host that
+// matches an https OPENCHATCUT_EDITOR_URL, or — in trust-proxy mode —
+// X-Forwarded-Proto: https). Never HSTS on plain-http local use. No CSP:
+// the Vite app's inline styles/scripts and blob/media workers would need a
+// carefully proven policy; a guessed one breaks the editor, so it is
+// deliberately left for a dedicated pass. COOP/Permissions-Policy are
+// likewise skipped (OAuth popups / camera+mic features).
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { isIP } from 'node:net';
+import { TLSSocket } from 'node:tls';
 
 export const ACCESS_PASSWORD_ENV = 'OPENCHATCUT_ACCESS_PASSWORD';
 export const ACCESS_USER_ENV = 'OPENCHATCUT_ACCESS_USER';
+export const AUTH_MAX_FAILURES_ENV = 'OPENCHATCUT_AUTH_MAX_FAILURES';
+export const AUTH_WINDOW_MS_ENV = 'OPENCHATCUT_AUTH_WINDOW_MS';
+export const AUTH_LOCKOUT_MS_ENV = 'OPENCHATCUT_AUTH_LOCKOUT_MS';
+export const TRUST_PROXY_ENV = 'OPENCHATCUT_TRUST_PROXY';
+
+export const DEFAULT_AUTH_MAX_FAILURES = 10;
+export const DEFAULT_AUTH_WINDOW_MS = 15 * 60_000;
+export const DEFAULT_AUTH_LOCKOUT_MS = 15 * 60_000;
+/** Hard cap on tracked client IPs, so failure state cannot grow unbounded. */
+export const MAX_TRACKED_AUTH_CLIENTS = 10_000;
 
 export function accessGateEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(env[ACCESS_PASSWORD_ENV]?.trim());
@@ -53,6 +97,142 @@ export function accessGateAuthorized(
   return secretMatches(user, expectedUser) && secretMatches(pass, password);
 }
 
+// --- throttling configuration ----------------------------------------------
+
+export interface AuthThrottleConfig {
+  readonly maxFailures: number;
+  readonly windowMs: number;
+  readonly lockoutMs: number;
+  readonly trustProxy: boolean;
+}
+
+/**
+ * One throttle knob, parsed like parseShutdownTimeoutMs: unset, empty,
+ * non-numeric, non-finite or <= 0 falls back to the default (a typo must
+ * never disable throttling or crash the gate); valid values are floored
+ * and clamped into [min, max]. There is deliberately no "0 = off".
+ */
+function parseThrottleKnob(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const text = raw?.trim();
+  if (!text) return fallback;
+  const value = Number(text);
+  if (!Number.isFinite(value) || value <= 0) return fallback;
+  return Math.min(Math.max(Math.floor(value), min), max);
+}
+
+export function trustProxyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const raw = env[TRUST_PROXY_ENV]?.trim().toLowerCase();
+  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+}
+
+export function parseAuthThrottleConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): AuthThrottleConfig {
+  return {
+    maxFailures: parseThrottleKnob(
+      env[AUTH_MAX_FAILURES_ENV], DEFAULT_AUTH_MAX_FAILURES, 1, 1_000),
+    windowMs: parseThrottleKnob(
+      env[AUTH_WINDOW_MS_ENV], DEFAULT_AUTH_WINDOW_MS, 1_000, 24 * 60 * 60_000),
+    lockoutMs: parseThrottleKnob(
+      env[AUTH_LOCKOUT_MS_ENV], DEFAULT_AUTH_LOCKOUT_MS, 1_000, 24 * 60 * 60_000),
+    trustProxy: trustProxyEnabled(env),
+  };
+}
+
+function normalizeIp(address: string): string {
+  const lower = address.trim().toLowerCase();
+  return lower.startsWith('::ffff:') && isIP(lower.slice('::ffff:'.length)) === 4
+    ? lower.slice('::ffff:'.length)
+    : lower;
+}
+
+/**
+ * Throttle bucket key for a request. Socket address by default;
+ * X-Forwarded-For is honoured ONLY in explicit trust-proxy mode (see the
+ * header comment — a spoofable header must never decide lockouts).
+ */
+export function authClientIp(req: IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const forwarded = req.headers['x-forwarded-for'];
+    const first = (Array.isArray(forwarded) ? forwarded.join(',') : forwarded ?? '')
+      .split(',')[0]?.trim();
+    if (first && isIP(first)) return normalizeIp(first);
+  }
+  const remote = req.socket?.remoteAddress;
+  return remote ? normalizeIp(remote) : 'unknown';
+}
+
+// --- security headers --------------------------------------------------------
+
+/**
+ * True when this request demonstrably arrived over HTTPS. Direct TLS
+ * socket, or a Host matching an https OPENCHATCUT_EDITOR_URL (the same
+ * configured-origin anchor editor-auth.ts uses — Coolify terminates TLS
+ * and forwards plain http, so the socket alone would never show https),
+ * or X-Forwarded-Proto: https in explicit trust-proxy mode.
+ */
+function requestArrivedOverHttps(
+  req: IncomingMessage,
+  env: NodeJS.ProcessEnv,
+  trustProxy: boolean,
+): boolean {
+  if (req.socket instanceof TLSSocket) return true;
+  const configured = env.OPENCHATCUT_EDITOR_URL?.trim();
+  const host = req.headers.host;
+  if (configured && typeof host === 'string' && host) {
+    try {
+      const url = new URL(configured);
+      if (url.protocol === 'https:' && url.host.toLowerCase() === host.toLowerCase()) {
+        return true;
+      }
+    } catch {
+      // Invalid configured URL: fall through, never guess https.
+    }
+  }
+  if (trustProxy) {
+    const proto = req.headers['x-forwarded-proto'];
+    const first = (Array.isArray(proto) ? proto.join(',') : proto ?? '')
+      .split(',')[0]?.trim().toLowerCase();
+    if (first === 'https') return true;
+  }
+  return false;
+}
+
+export function securityHeadersFor(
+  req: IncomingMessage,
+  env: NodeJS.ProcessEnv = process.env,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'SAMEORIGIN',
+  };
+  if (requestArrivedOverHttps(req, env, trustProxyEnabled(env))) {
+    // No includeSubDomains: other subdomains of the owner's domain are
+    // not this app's to pin to https.
+    headers['Strict-Transport-Security'] = 'max-age=31536000';
+  }
+  return headers;
+}
+
+function applySecurityHeaders(
+  req: IncomingMessage,
+  res: ServerResponse,
+  env: NodeJS.ProcessEnv,
+): void {
+  if (res.headersSent) return;
+  for (const [name, value] of Object.entries(securityHeadersFor(req, env))) {
+    res.setHeader(name, value);
+  }
+}
+
+// --- the gate ----------------------------------------------------------------
+
 function gateExempt(req: IncomingMessage): boolean {
   const pathname = (req.url ?? '/').split('?')[0];
   if (pathname === '/healthz' && (req.method === 'GET' || req.method === 'HEAD')) return true;
@@ -60,24 +240,155 @@ function gateExempt(req: IncomingMessage): boolean {
   return false;
 }
 
-/** Connect-style middleware; mount before every other route. */
-export function accessGateMiddleware(
-  req: IncomingMessage,
-  res: ServerResponse,
-  next: () => void,
-): void {
-  if (!accessGateEnabled() || gateExempt(req) || accessGateAuthorized(req)) {
-    next();
-    return;
-  }
-  req.resume();
-  res.writeHead(401, {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-    'WWW-Authenticate': 'Basic realm="OpenChatCut", charset="UTF-8"',
-  });
-  res.end(JSON.stringify({ error: 'authentication required' }));
+interface AuthClientState {
+  failures: number[];
+  lockedUntil: number;
 }
+
+export interface AccessGateOptions {
+  /** Env source; a function is re-read per request (default: process.env). */
+  readonly env?: NodeJS.ProcessEnv | (() => NodeJS.ProcessEnv);
+  /** Injectable clock for tests (default: Date.now). */
+  readonly now?: () => number;
+  /** Cap on tracked client IPs (default: MAX_TRACKED_AUTH_CLIENTS). */
+  readonly maxTrackedClients?: number;
+  /** Lockout log sink (default: console.warn). Never receives credentials. */
+  readonly log?: (message: string) => void;
+}
+
+export interface AccessGate {
+  readonly middleware: (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => void;
+  /** Number of client IPs currently tracked (observability/tests). */
+  trackedClientCount(): number;
+}
+
+export function createAccessGate(options: AccessGateOptions = {}): AccessGate {
+  const resolveEnv = (): NodeJS.ProcessEnv => {
+    if (typeof options.env === 'function') return options.env();
+    return options.env ?? process.env;
+  };
+  const now = options.now ?? Date.now;
+  const maxTracked = Math.max(1, Math.floor(options.maxTrackedClients
+    ?? MAX_TRACKED_AUTH_CLIENTS));
+  const log = options.log ?? ((message: string) => console.warn(message));
+  // Insertion-ordered: oldest first, refreshed on each recorded failure.
+  const clients = new Map<string, AuthClientState>();
+
+  /** Drop expired lockouts/failures; returns the live entry, if any. */
+  function liveEntry(ip: string, at: number, windowMs: number): AuthClientState | undefined {
+    const entry = clients.get(ip);
+    if (!entry) return undefined;
+    if (entry.lockedUntil > at) return entry;
+    entry.lockedUntil = 0;
+    entry.failures = entry.failures.filter((t) => t > at - windowMs);
+    if (entry.failures.length === 0) {
+      clients.delete(ip);
+      return undefined;
+    }
+    return entry;
+  }
+
+  function pruneExpired(at: number, windowMs: number): void {
+    for (const ip of [...clients.keys()]) liveEntry(ip, at, windowMs);
+  }
+
+  function makeRoom(at: number, windowMs: number): void {
+    if (clients.size < maxTracked) return;
+    pruneExpired(at, windowMs);
+    // Still full: evict oldest unlocked first; only if every tracked
+    // client is locked do we evict a locked one (bounded memory wins).
+    for (const pass of [false, true]) {
+      for (const [ip, entry] of clients) {
+        if (clients.size < maxTracked) return;
+        if ((entry.lockedUntil > at) === pass) clients.delete(ip);
+      }
+    }
+  }
+
+  function rejectLockedOut(
+    req: IncomingMessage,
+    res: ServerResponse,
+    retryAfterSeconds: number,
+  ): void {
+    req.resume();
+    // No WWW-Authenticate on 429: the browser must stop re-prompting (and
+    // stop resending the same credentials) until the lockout expires.
+    res.writeHead(429, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'Retry-After': String(retryAfterSeconds),
+    });
+    res.end(JSON.stringify({ error: 'too many authentication attempts' }));
+  }
+
+  function middleware(req: IncomingMessage, res: ServerResponse, next: () => void): void {
+    const env = resolveEnv();
+    // Every response through here carries the baseline headers, including
+    // authorized pass-throughs (setHeader merges with downstream
+    // writeHead; downstream wins on a name clash) and the exempt MCP
+    // route. /healthz is mounted before the gate and adds its own.
+    applySecurityHeaders(req, res, env);
+    if (!accessGateEnabled(env) || gateExempt(req)) {
+      next();
+      return;
+    }
+    const config = parseAuthThrottleConfig(env);
+    const ip = authClientIp(req, config.trustProxy);
+    const at = now();
+    const entry = liveEntry(ip, at, config.windowMs);
+    if (entry && entry.lockedUntil > at) {
+      // Locked: refuse everything from this IP, correct password
+      // included, and never extend the lockout.
+      rejectLockedOut(req, res, Math.max(1, Math.ceil((entry.lockedUntil - at) / 1000)));
+      return;
+    }
+    if (accessGateAuthorized(req, env)) {
+      clients.delete(ip);
+      next();
+      return;
+    }
+    const header = req.headers.authorization;
+    if (typeof header === 'string' && header.startsWith('Basic ')) {
+      // A presented-but-wrong credential is a guess; count it. (A missing
+      // header is just the browser's first hit — challenged, not counted.)
+      let state = entry;
+      if (!state) {
+        makeRoom(at, config.windowMs);
+        state = { failures: [], lockedUntil: 0 };
+      } else {
+        clients.delete(ip); // refresh eviction order below
+      }
+      state.failures.push(at);
+      clients.set(ip, state);
+      if (state.failures.length >= config.maxFailures) {
+        state.failures = [];
+        state.lockedUntil = at + config.lockoutMs;
+        log(`[access-gate] too many failed login attempts from ${ip}; `
+          + `locked out for ${Math.round(config.lockoutMs / 1000)}s`);
+        rejectLockedOut(req, res, Math.max(1, Math.ceil(config.lockoutMs / 1000)));
+        return;
+      }
+    }
+    req.resume();
+    res.writeHead(401, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+      'WWW-Authenticate': 'Basic realm="OpenChatCut", charset="UTF-8"',
+    });
+    res.end(JSON.stringify({ error: 'authentication required' }));
+  }
+
+  return { middleware, trackedClientCount: () => clients.size };
+}
+
+const defaultGate = createAccessGate();
+
+/** Connect-style middleware; mount before every other route. */
+export const accessGateMiddleware = defaultGate.middleware;
 
 /**
  * Liveness probe for Docker/Coolify: no auth, no data, no side effects.
@@ -97,11 +408,18 @@ export function healthzMiddleware(
     next();
     return;
   }
+  // Mounted before the gate, so it carries the baseline headers itself
+  // (in the writeHead object — no setHeader needed).
+  const headers = {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+    ...securityHeadersFor(req),
+  };
   if (isShuttingDown?.()) {
-    res.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.writeHead(503, headers);
     res.end(JSON.stringify({ ok: false, service: 'openchatcut', shuttingDown: true }));
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.writeHead(200, headers);
   res.end(JSON.stringify({ ok: true, service: 'openchatcut' }));
 }
