@@ -1,0 +1,359 @@
+// Server readiness preflight: validate deployment configuration WITHOUT
+// starting the server, so a Coolify/Docker misconfiguration (missing access
+// password, wrong editor origin, unwritable data volume, broken ffmpeg…)
+// is one command away instead of a log-reading session after a failed boot.
+//
+//   npm run server:check [-- --json]
+//
+// The collector only reads env + filesystem metadata and spawns the media
+// binaries with -version/-filters. It never writes anything and never puts
+// secret values (access password, MCP token) into messages — presence and
+// length category only.
+import { spawn } from 'node:child_process';
+import { access, stat, statfs } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { accessGateEnabled } from './access-gate.ts';
+import { isLoopbackAddress } from './loopback-address.ts';
+import {
+  checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
+} from './media-binaries.ts';
+import type { RuntimeProfile } from './runtime-profile.ts';
+
+export type PreflightStatus = 'ok' | 'warn' | 'error' | 'info';
+
+export interface PreflightCheck {
+  readonly id: string;
+  readonly status: PreflightStatus;
+  readonly message: string;
+}
+
+export interface ServerPreflightResult {
+  readonly checks: PreflightCheck[];
+  readonly summary: Readonly<Record<PreflightStatus, number> & { total: number }>;
+}
+
+type PreflightEnv = Readonly<Record<string, string | undefined>>;
+
+export interface ServerPreflightOptions {
+  readonly env?: PreflightEnv;
+  readonly cwd?: string;
+  readonly homeDir?: string;
+  /** Directory holding the built editor (default: <cwd>/dist). */
+  readonly distDir?: string;
+  /** Injectable for tests; defaults to checkMediaBinary. */
+  readonly checkBinary?: (name: 'ffmpeg' | 'ffprobe', bin: string) => Promise<MediaBinaryCheck>;
+  /** Injectable for tests; defaults to spawning `ffmpeg -filters`. */
+  readonly checkLibass?: (bin: string) => Promise<boolean>;
+  /** Injectable for tests; defaults to fs.statfs. */
+  readonly statfsFn?: (path: string) => Promise<{ bavail: number; bsize: number }>;
+}
+
+const MIN_PASSWORD_LENGTH = 16;
+const DISK_ERROR_BYTES = 500 * 1024 * 1024;
+const DISK_WARN_BYTES = 2 * 1024 * 1024 * 1024;
+
+function check(id: string, status: PreflightStatus, message: string): PreflightCheck {
+  return { id, status, message };
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let i = 1; i < units.length && value >= 1024; i += 1) {
+    value /= 1024;
+    unit = units[i];
+  }
+  return `${value.toFixed(1)} ${unit}`;
+}
+
+function truncate(text: string, max = 120): string {
+  const oneLine = text.replace(/\s+/g, ' ').trim();
+  return oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
+}
+
+/** Nearest existing ancestor of `path` (itself included), or null at the root. */
+async function nearestExisting(path: string): Promise<{ path: string; isDirectory: boolean } | null> {
+  let current = resolve(path);
+  for (;;) {
+    try {
+      const info = await stat(current);
+      return { path: current, isDirectory: info.isDirectory() };
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return null;
+      current = parent;
+    }
+  }
+}
+
+async function isWritable(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isInsideDir(dir: string, path: string): boolean {
+  const rel = relative(resolve(dir), resolve(path));
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+}
+
+/** True when ffmpeg lists the libass-backed ass/subtitles filters. Never rejects. */
+function ffmpegHasLibass(bin: string, timeoutMs = 5_000): Promise<boolean> {
+  return new Promise((resolveCheck) => {
+    let settled = false;
+    const done = (value: boolean) => { if (!settled) { settled = true; resolveCheck(value); } };
+    let child;
+    try {
+      child = spawn(bin, ['-hide_banner', '-filters'], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      done(false);
+      return;
+    }
+    let out = '';
+    const timer = setTimeout(() => { child.kill('SIGKILL'); done(false); }, timeoutMs);
+    child.stdout?.on('data', (chunk) => { out += chunk; });
+    child.stderr?.on('data', (chunk) => { out += chunk; });
+    child.on('error', () => { clearTimeout(timer); done(false); });
+    child.on('close', () => {
+      clearTimeout(timer);
+      done(/^\s*\S+\s+(ass|subtitles)\s/m.test(out));
+    });
+  });
+}
+
+function positiveIntCheck(
+  id: string,
+  envName: string,
+  raw: string | undefined,
+  warnAbove: number,
+  unsetMessage: string,
+): PreflightCheck {
+  const value = raw?.trim();
+  if (!value) return check(id, 'info', unsetMessage);
+  if (!/^\d+$/.test(value) || Number(value) < 1) {
+    return check(id, 'error', `${envName} لازم يكون رقم صحيح موجب (القيمة الحالية: ${truncate(value, 40)})`);
+  }
+  if (Number(value) > warnAbove) {
+    return check(id, 'warn', `${envName}=${value} عالي على VPS صغير (المُوصى به ≤ ${warnAbove}) — ممكن يضغط الذاكرة والمعالج`);
+  }
+  return check(id, 'ok', `${envName}=${value}`);
+}
+
+export async function collectServerPreflight(
+  options: ServerPreflightOptions = {},
+): Promise<ServerPreflightResult> {
+  const env: PreflightEnv = options.env ?? process.env;
+  const cwd = options.cwd ?? process.cwd();
+  const checks: PreflightCheck[] = [];
+
+  // --- bind host / port (mirrors desktop/embedded-server.ts) ---------------
+  const bindHost = env.OPENCHATCUT_HOST?.trim() || '127.0.0.1';
+  const hostValid = /^[A-Za-z0-9._:%-]+$/.test(bindHost) || /^\[[0-9a-fA-F:]+\]$/.test(bindHost);
+  const loopbackBind = bindHost === 'localhost' || isLoopbackAddress(bindHost);
+  checks.push(hostValid
+    ? check('bind-host', 'ok', `عنوان الربط OPENCHATCUT_HOST=${bindHost}${loopbackBind ? ' (محلي فقط)' : ' (غير محلي — هيتعرّض بره الجهاز)'}`)
+    : check('bind-host', 'error', `OPENCHATCUT_HOST شكله غلط: ${truncate(bindHost, 60)} — استخدم IP أو اسم مضيف زي 0.0.0.0 أو 127.0.0.1`));
+
+  const portRaw = env.OPENCHATCUT_PORT?.trim();
+  if (!portRaw) {
+    checks.push(check('bind-port', 'info', 'OPENCHATCUT_PORT مش متظبط — السيرفر هيستخدم البورت الافتراضي 5199'));
+  } else if (!/^\d+$/.test(portRaw) || Number(portRaw) < 1 || Number(portRaw) > 65535) {
+    checks.push(check('bind-port', 'error', `OPENCHATCUT_PORT لازم يكون رقم بين 1 و65535 (القيمة الحالية: ${truncate(portRaw, 40)})`));
+  } else {
+    checks.push(check('bind-port', 'ok', `بورت الربط OPENCHATCUT_PORT=${portRaw}`));
+  }
+
+  // --- access password ------------------------------------------------------
+  const passwordSet = accessGateEnabled(env as NodeJS.ProcessEnv);
+  const passwordLength = env.OPENCHATCUT_ACCESS_PASSWORD?.trim().length ?? 0;
+  const serverMode = !loopbackBind || passwordSet;
+  if (!loopbackBind && !passwordSet) {
+    checks.push(check('access-password', 'error',
+      'ربط غير محلي من غير OPENCHATCUT_ACCESS_PASSWORD — السيرفر هيرفض يشتغل أصلًا. ظبط كلمة سر طويلة عشوائية'));
+  } else if (passwordSet && passwordLength < MIN_PASSWORD_LENGTH) {
+    checks.push(check('access-password', 'warn',
+      `OPENCHATCUT_ACCESS_PASSWORD قصيرة (أقل من ${MIN_PASSWORD_LENGTH} حرف) — استخدم كلمة سر طويلة عشوائية`));
+  } else if (passwordSet) {
+    checks.push(check('access-password', 'ok',
+      `OPENCHATCUT_ACCESS_PASSWORD متظبطة وطولها كافٍ (${MIN_PASSWORD_LENGTH}+ حرف)`));
+  } else {
+    checks.push(check('access-password', 'info',
+      'OPENCHATCUT_ACCESS_PASSWORD مش متظبطة — تمام للتشغيل المحلي على 127.0.0.1 بس'));
+  }
+
+  // --- editor origin ---------------------------------------------------------
+  const editorUrlRaw = env.OPENCHATCUT_EDITOR_URL?.trim();
+  if (!editorUrlRaw) {
+    checks.push(serverMode
+      ? check('editor-url', 'warn',
+        'OPENCHATCUT_EDITOR_URL مش متظبطة والسيرفر في وضع نشر — طلبات الكتابة ورا الدومين هتترفض 403 (فحص Origin). ظبطها على الأصل العام بالظبط، مثال https://cut.yourdomain.com')
+      : check('editor-url', 'info', 'OPENCHATCUT_EDITOR_URL مش متظبطة — مش لازمة للتشغيل المحلي'));
+  } else {
+    let url: URL | null = null;
+    try { url = new URL(editorUrlRaw); } catch { url = null; }
+    if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
+      // Never echo the raw value: it could carry credentials.
+      checks.push(check('editor-url', 'error',
+        'OPENCHATCUT_EDITOR_URL مش رابط http/https صالح — لازم تكون الأصل العام بس، مثال https://cut.yourdomain.com'));
+    } else if (url.username || url.password || (url.pathname !== '/' && url.pathname !== '')
+      || url.search || url.hash) {
+      checks.push(check('editor-url', 'error',
+        `OPENCHATCUT_EDITOR_URL لازم تكون أصل بس من غير مسار أو بيانات دخول أو ? أو # (الأصل الحالي: ${url.origin})`));
+    } else if (url.protocol === 'http:'
+      && url.hostname !== 'localhost' && !isLoopbackAddress(url.hostname)) {
+      checks.push(check('editor-url', 'warn',
+        `OPENCHATCUT_EDITOR_URL على http بره الجهاز (${url.origin}) — كلمة السر هتمشي مكشوفة؛ فعّل HTTPS من Coolify`));
+    } else {
+      checks.push(check('editor-url', 'ok', `OPENCHATCUT_EDITOR_URL=${url.origin}`));
+    }
+  }
+
+  // --- runtime profile / data dir -------------------------------------------
+  // Imported dynamically: runtime-profile resolves the ACTIVE profile at
+  // module load, so a bad OPENCHATCUT_DATA_DIR in this process's own env
+  // would throw on a static import before we could report it as a check.
+  let profile: RuntimeProfile | null = null;
+  let profileError: string | null = null;
+  try {
+    const { resolveRuntimeProfile } = await import('./runtime-profile.ts');
+    profile = resolveRuntimeProfile(env, { cwd, homeDir: options.homeDir });
+  } catch (error) {
+    profileError = error instanceof Error ? error.message : String(error);
+  }
+
+  let diskTarget: string | null = null;
+  if (!profile) {
+    checks.push(check('data-dir', 'error',
+      `إعداد مجلد البيانات غلط والسيرفر مش هيقوم: ${truncate(profileError ?? 'unknown error', 160)}`));
+  } else {
+    const rootDir = profile.rootDir;
+    const nearest = await nearestExisting(rootDir);
+    if (nearest && nearest.path === resolve(rootDir) && nearest.isDirectory) {
+      diskTarget = nearest.path;
+      checks.push(await isWritable(rootDir)
+        ? check('data-dir', 'ok', `مجلد البيانات موجود وقابل للكتابة: ${rootDir}`)
+        : check('data-dir', 'error', `مجلد البيانات موجود بس مش قابل للكتابة: ${rootDir} — راجع صلاحيات الحجم الدائم (volume)`));
+    } else if (nearest && !nearest.isDirectory) {
+      diskTarget = dirname(nearest.path);
+      checks.push(check('data-dir', 'error',
+        `مجلد البيانات ${rootDir} مش هيتخلق: ${nearest.path} ملف عادي واقف في الطريق — راجع OPENCHATCUT_DATA_DIR وتركيب الحجم`));
+    } else if (nearest && await isWritable(nearest.path)) {
+      diskTarget = nearest.path;
+      checks.push(check('data-dir', 'warn',
+        `مجلد البيانات لسه مش موجود وهيتخلق عند أول تشغيل: ${rootDir}`));
+    } else {
+      diskTarget = nearest?.path ?? null;
+      checks.push(check('data-dir', 'error',
+        `مجلد البيانات ${rootDir} مش موجود وأقرب مجلد فوقه مش قابل للكتابة — راجع صلاحيات الحجم الدائم (volume)`));
+    }
+  }
+
+  // --- disk space -------------------------------------------------------------
+  if (!diskTarget) {
+    checks.push(check('disk-space', 'info', 'مساحة القرص: اتخطّت عشان مجلد البيانات نفسه مش سليم'));
+  } else {
+    try {
+      const stats = await (options.statfsFn ?? statfs)(diskTarget);
+      const free = Number(stats.bavail) * Number(stats.bsize);
+      if (!Number.isFinite(free) || free < 0) throw new Error('invalid statfs result');
+      if (free < DISK_ERROR_BYTES) {
+        checks.push(check('disk-space', 'error',
+          `المساحة الفاضية على قرص البيانات ${formatBytes(free)} بس — أقل من 500 MB، المشاريع والتصدير هيقفوا. فضّي مساحة أو كبّر القرص`));
+      } else if (free < DISK_WARN_BYTES) {
+        checks.push(check('disk-space', 'warn',
+          `المساحة الفاضية على قرص البيانات ${formatBytes(free)} — أقل من 2 GB، الميديا والتصديرات بتكبر بسرعة`));
+      } else {
+        checks.push(check('disk-space', 'ok', `المساحة الفاضية على قرص البيانات: ${formatBytes(free)}`));
+      }
+    } catch {
+      checks.push(check('disk-space', 'warn', 'مساحة القرص الفاضية مش معروفة (فحص القرص فشل) — اتأكد يدويًا إن فيه مساحة كفاية'));
+    }
+  }
+
+  // --- keystore location -------------------------------------------------------
+  if (!profile) {
+    checks.push(check('keystore', 'info', 'مكان ملف الإعدادات (keystore): اتخطّى عشان مجلد البيانات مش سليم'));
+  } else if (isInsideDir(profile.rootDir, profile.keystorePath)) {
+    checks.push(check('keystore', 'ok',
+      `ملف الإعدادات جوه مجلد البيانات وهيعيش مع إعادة النشر: ${profile.keystorePath}`));
+  } else if (serverMode) {
+    checks.push(check('keystore', 'warn',
+      `ملف الإعدادات بره مجلد البيانات (${profile.keystorePath}) — الإعدادات ومفاتيح المزودين هيضيعوا مع إعادة النشر. ظبط OPENCHATCUT_KEYSTORE_PATH على مسار جوه الحجم الدائم`));
+  } else {
+    checks.push(check('keystore', 'info', `ملف الإعدادات المحلي: ${profile.keystorePath}`));
+  }
+
+  // --- built editor ------------------------------------------------------------
+  const distDir = options.distDir ?? join(cwd, 'dist');
+  const distIndex = join(distDir, 'index.html');
+  let distExists = false;
+  try { distExists = (await stat(distIndex)).isFile(); } catch { distExists = false; }
+  checks.push(distExists
+    ? check('dist', 'ok', `الواجهة المبنية موجودة: ${distIndex}`)
+    : check('dist', 'warn', `الواجهة المبنية مش موجودة (${distIndex}) — شغّل npm run build (بناء صورة Docker بيعملها تلقائيًا)`));
+
+  // --- media binaries ------------------------------------------------------------
+  const checkBinary = options.checkBinary ?? checkMediaBinary;
+  const ffmpegPath = env.OPENCHATCUT_FFMPEG?.trim() || env.FFMPEG_PATH?.trim() || ffmpegBin();
+  const ffprobePath = env.OPENCHATCUT_FFPROBE?.trim() || env.FFPROBE_PATH?.trim() || ffprobeBin();
+  const binaryChecks = await Promise.all([
+    Promise.resolve().then(() => checkBinary('ffmpeg', ffmpegPath))
+      .catch((error: unknown): MediaBinaryCheck => ({
+        name: 'ffmpeg', bin: ffmpegPath, ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      })),
+    Promise.resolve().then(() => checkBinary('ffprobe', ffprobePath))
+      .catch((error: unknown): MediaBinaryCheck => ({
+        name: 'ffprobe', bin: ffprobePath, ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      })),
+  ]);
+  for (const binary of binaryChecks) {
+    checks.push(binary.ok
+      ? check(binary.name, 'ok', `${binary.name} شغال: ${truncate(binary.version ?? '', 80)}`)
+      : check(binary.name, 'error',
+        `${binary.name} مش شغال — الاستيراد والتصدير هيقفوا. ${truncate(binary.hint ?? binary.error ?? 'unknown error', 220)}`));
+  }
+  const ffmpegOk = binaryChecks[0]?.ok === true;
+  if (!ffmpegOk) {
+    checks.push(check('ffmpeg-libass', 'info', 'فحص libass اتخطّى عشان ffmpeg نفسه مش شغال'));
+  } else {
+    let hasLibass = false;
+    try {
+      hasLibass = await (options.checkLibass ?? ffmpegHasLibass)(ffmpegPath);
+    } catch {
+      hasLibass = false;
+    }
+    checks.push(hasLibass
+      ? check('ffmpeg-libass', 'ok', 'ffmpeg فيه libass — حرق الترجمة العربية على الفيديو هيشتغل')
+      : check('ffmpeg-libass', 'warn',
+        'ffmpeg من غير libass (فلتر ass/subtitles مش موجود) — حرق الترجمة العربية هيفشل، وباقي الرندر شغال. الصورة الرسمية فيها libass؛ لو مثبّت يدويًا استخدم بناء ffmpeg كامل'));
+  }
+
+  // --- resource guardrails ---------------------------------------------------------
+  checks.push(positiveIntCheck(
+    'render-concurrency', 'OPENCHATCUT_RENDER_CONCURRENCY',
+    env.OPENCHATCUT_RENDER_CONCURRENCY, 4,
+    'OPENCHATCUT_RENDER_CONCURRENCY مش متظبط — التزامن هيتحدد تلقائيًا حسب الجهاز (على VPS صغير ظبطه 2)',
+  ));
+  checks.push(positiveIntCheck(
+    'max-active-exports', 'OPENCHATCUT_MAX_ACTIVE_EXPORTS',
+    env.OPENCHATCUT_MAX_ACTIVE_EXPORTS, 2,
+    'OPENCHATCUT_MAX_ACTIVE_EXPORTS مش متظبط — الافتراضي تصدير تقيل واحد في المرة',
+  ));
+
+  // --- MCP token (presence only, never the value) ----------------------------------
+  checks.push(env.OPENCHATCUT_MCP_TOKEN?.trim()
+    ? check('mcp-token', 'info', 'OPENCHATCUT_MCP_TOKEN متظبط — توكن MCP مثبّت وهيعيش مع إعادة النشر')
+    : check('mcp-token', 'info', 'OPENCHATCUT_MCP_TOKEN مش متظبط — التوكن هيتولّد ويتحفظ محليًا (ظبطه لو عايز تثبّته عبر إعادات النشر)'));
+
+  const summary = { ok: 0, warn: 0, error: 0, info: 0, total: checks.length };
+  for (const entry of checks) summary[entry.status] += 1;
+  return { checks, summary };
+}
