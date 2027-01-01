@@ -29,6 +29,7 @@ import {
   type ShutdownState,
 } from '../server/graceful-shutdown.ts';
 import { applyHttpTimeouts } from '../server/http-timeouts.ts';
+import { applyHttpConnectionLimit } from '../server/http-connection-limit.ts';
 
 export interface EmbeddedServer {
   server: Server;
@@ -131,6 +132,11 @@ export async function startEmbeddedServer(distDir: string): Promise<EmbeddedServ
   // ceiling cutting large uploads or agent SSE, keep-alive longer than
   // the proxy's idle timeout. See server/http-timeouts.ts.
   applyHttpTimeouts(server);
+  // Cap simultaneous connections (Node default is unbounded): a flood of
+  // half-open/slow sockets must hit a ceiling before fd/memory limits.
+  // Default 256, OPENCHATCUT_HTTP_MAX_CONNECTIONS overrides. See
+  // server/http-connection-limit.ts.
+  applyHttpConnectionLimit(server);
 
   // Health probe first (unauthenticated, no data), then the password gate
   // before anything that can read keys, projects, or execute tools. During
