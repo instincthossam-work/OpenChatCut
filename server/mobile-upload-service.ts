@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { isSafeUploadName, uploadDir } from './media-dir.ts';
+import { applyHttpTimeouts } from './http-timeouts.ts';
 
 const DEFAULT_SESSION_TTL_MS = 10 * 60_000;
 const DEFAULT_MAX_BYTES = 10 * 1024 * 1024 * 1024;
@@ -279,6 +280,10 @@ export class MobileUploadService {
     if (this.starting) return this.starting;
     this.starting = new Promise<void>((resolve, reject) => {
       const server = createServer((req, res) => { void this.handle(req, res); });
+      // Same explicit timeouts as the production server: Node's default
+      // 300s requestTimeout would cut a large single-POST phone upload
+      // (up to 10 GiB) mid-flight. See server/http-timeouts.ts.
+      applyHttpTimeouts(server);
       server.once('error', reject);
       server.listen(0, this.options.bindHost, () => {
         const address = server.address();
