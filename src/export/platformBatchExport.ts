@@ -206,6 +206,64 @@ export function retryableBatchPresetIds(queue: BatchExportQueue): PlatformPreset
 }
 
 /**
+ * Build the queue for retrying the selected failed/cancelled items of a
+ * previous batch, preserving the whole previous queue in its original
+ * order instead of replacing it with just the retried subset: done items
+ * stay exactly as they were (old fileBase/filename, 100%), so the batch
+ * summary remains complete and a retry never erases the evidence that a
+ * platform already succeeded — nor re-exports it, since the runner only
+ * executes pending items. Selected failed/cancelled items reset to
+ * pending with fresh names from the current `base` (same naming as
+ * buildBatchExportQueue, so a renamed project retries under its new
+ * name); unselected failed/cancelled items stay as they are. A
+ * pending/running item in `previous` (a finished summary has none; this
+ * is the interrupted edge) becomes cancelled and is not reset even when
+ * selected — retry is for failed/cancelled only. Duplicate presetIds in
+ * `previous` keep the first occurrence; selected ids that are unknown
+ * or not in `previous` are ignored. When no selected item is actually
+ * retryable the result is [] so the caller starts no empty session
+ * (which would re-stamp the summary's savedAt for nothing).
+ */
+export function buildBatchRetryQueue(
+  previous: BatchExportQueue,
+  base: string,
+  selected: readonly unknown[],
+  extension = 'mp4',
+): BatchExportItem[] {
+  const ext = extension.replace(/^\./, '') || 'mp4';
+  const wanted = new Set(
+    selected.filter((entry): entry is string => typeof entry === 'string'),
+  );
+  const seen = new Set<string>();
+  const queue: BatchExportItem[] = [];
+  let reset = 0;
+  for (const item of previous) {
+    if (seen.has(item.presetId)) continue;
+    seen.add(item.presetId);
+    if (item.status === 'pending' || item.status === 'running') {
+      queue.push({ ...item, status: 'cancelled' });
+    } else if (
+      (item.status === 'failed' || item.status === 'cancelled')
+      && wanted.has(item.presetId)
+    ) {
+      const fileBase = platformVideoExportBase(base, item.presetId);
+      queue.push({
+        ...item,
+        fileBase,
+        filename: `${fileBase}.${ext}`,
+        status: 'pending',
+        percent: 0,
+        error: null,
+      });
+      reset += 1;
+    } else {
+      queue.push(item);
+    }
+  }
+  return reset > 0 ? queue : [];
+}
+
+/**
  * What one item's executor reports back. 'cancelled' is distinct from a
  * thrown failure so a user-cancelled running item is not shown as failed;
  * anything thrown (or an explicit failed result) marks only that item.

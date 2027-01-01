@@ -127,7 +127,10 @@ export interface ExportWorkflowModel {
   batchQueue: readonly BatchExportItem[];
   batchRunning: boolean;
   batchSavedAt: number | null;
-  runBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
+  runBatch: (
+    selectedPresetIds: readonly string[],
+    options?: { retry?: boolean },
+  ) => Promise<void>;
   cancelBatch: () => void;
   clearBatchSummary: () => void;
 }

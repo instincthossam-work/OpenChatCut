@@ -29,6 +29,7 @@ import { requestedVideoBitrateBps } from './bitrate';
 import { applyPlatformPreset, platformPresetById } from './platformPresets';
 import {
   buildBatchExportQueue,
+  buildBatchRetryQueue,
   runBatchExportQueue,
   type BatchExportItemOutcome,
 } from './platformBatchExport';
@@ -293,11 +294,23 @@ export function useExportWorkflow(
       check();
     })
   );
-  const runBatch = async (selectedPresetIds: readonly string[]) => {
+  const runBatch = async (
+    selectedPresetIds: readonly string[],
+    runOptions?: { retry?: boolean },
+  ) => {
     if (batchSnapshot.running || state.busy) return;
-    const queue = buildBatchExportQueue(
-      options.base, selectedPresetIds, exportMediaExtension('video', 'h264'),
-    );
+    // Retry keeps the previous queue whole (done items preserved, only
+    // the selected failed/cancelled reset to pending); a fresh batch
+    // builds a new queue from the selection. Either way an empty queue
+    // (nothing selected, or nothing actually retryable) starts nothing.
+    const queue = runOptions?.retry
+      ? buildBatchRetryQueue(
+        batchSnapshot.queue, options.base, selectedPresetIds,
+        exportMediaExtension('video', 'h264'),
+      )
+      : buildBatchExportQueue(
+        options.base, selectedPresetIds, exportMediaExtension('video', 'h264'),
+      );
     if (queue.length === 0) return;
     // A single-file destination would write every item to the same file
     // (and the job store dedupes active jobs by target path), so batch
