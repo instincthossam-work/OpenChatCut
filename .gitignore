@@ -97,6 +97,8 @@ MODEL-OPT-PLAN.md
 !/scripts/extensions/
 # Production static server behind `npm run serve:prod` / `npm run prod`
 !/scripts/serve-production.mts
+# Server data backup/restore CLI (npm run backup:data / restore:data)
+!/scripts/data-backup.mts
 # Local ASR benchmark (run by hand) + its scoring verify (in verify:speech-providers)
 !/scripts/asr-bench/
 
