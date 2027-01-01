@@ -12,6 +12,7 @@ import {
   createAccessGate,
   healthzMiddleware,
   parseAuthThrottleConfig,
+  PERMISSIONS_POLICY,
   securityHeadersFor,
 } from './access-gate.ts';
 
@@ -437,6 +438,49 @@ console.log('access gate: OK');
         `${label} carries COOP same-origin`);
       assert.equal(headers['Cross-Origin-Embedder-Policy'], 'credentialless',
         `${label} carries COEP credentialless`);
+    }
+  }
+
+  // Permissions-Policy: audited allowlist. The features the editor
+  // actually uses stay available to this origin only; everything else
+  // audited is denied, and no feature is delegated cross-origin.
+  {
+    const features = new Map(PERMISSIONS_POLICY.split(', ')
+      .map((part) => {
+        const eq = part.indexOf('=');
+        return [part.slice(0, eq), part.slice(eq + 1)] as const;
+      }));
+    for (const feature of ['microphone', 'clipboard-write', 'fullscreen', 'autoplay']) {
+      assert.equal(features.get(feature), '(self)',
+        `${feature} stays available to this origin (audited use)`);
+    }
+    for (const feature of [
+      'camera', 'display-capture', 'geolocation', 'clipboard-read',
+      'payment', 'usb', 'serial', 'hid', 'midi',
+      'encrypted-media', 'picture-in-picture', 'screen-wake-lock',
+      'accelerometer', 'gyroscope', 'magnetometer',
+      'idle-detection', 'local-fonts',
+      'publickey-credentials-get', 'identity-credentials-get',
+      'xr-spatial-tracking', 'window-management', 'storage-access',
+      'browsing-topics', 'interest-cohort',
+    ]) {
+      assert.equal(features.get(feature), '()',
+        `${feature} denied (no audited use in src/)`);
+    }
+    assert.ok(!PERMISSIONS_POLICY.includes('*'),
+      'no wildcard delegation');
+    assert.ok(!/https?:/.test(PERMISSIONS_POLICY),
+      'no cross-origin delegation');
+
+    const h = harness(gateEnv());
+    for (const [label, headers] of [
+      ['401 challenge', h.run(req('/')).headers],
+      ['authorized pass-through', h.run(req('/', right)).headers],
+      ['local mode', harness({} as NodeJS.ProcessEnv).run(req('/')).headers],
+      ['healthz path', securityHeadersFor(req('/'), {} as NodeJS.ProcessEnv)],
+    ] as const) {
+      assert.equal(headers['Permissions-Policy'], PERMISSIONS_POLICY,
+        `${label} carries Permissions-Policy`);
     }
   }
 
