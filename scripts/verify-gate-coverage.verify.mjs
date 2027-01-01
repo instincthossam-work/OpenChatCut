@@ -130,6 +130,20 @@ const sourceFiles = [...new Set(execFileSync('git', [
   && !dataModules.has(file)
   && existsSync(join(root, file))
 ));
+/**
+ * Who last touched an oversized file. A red gate that names a path but not a
+ * person gets fixed by whoever notices it first; naming the author and the date
+ * sends it to the person who owns the split.
+ */
+function provenance(file) {
+  try {
+    const line = execFileSync('git', ['log', '-1', '--format=%an|%ad', '--date=short', '--', file], { cwd: root, encoding: 'utf8' }).trim();
+    const [author, date] = line.split('|');
+    return author ? ` — last touched by ${author} ${date}` : '';
+  } catch {
+    return '';
+  }
+}
 const debts = [];
 const expired = [];
 const oversizedSources = sourceFiles.flatMap((file) => {
@@ -146,7 +160,7 @@ const oversizedSources = sourceFiles.flatMap((file) => {
     }
     return [];
   }
-  return lines > BUDGET ? [`${file}: ${lines} lines`] : [];
+  return lines > BUDGET ? [`${file}: ${lines} lines${provenance(file)}`] : [];
 }).sort();
 for (const [file, entry] of GRANDFATHERED) {
   if (!existsSync(join(root, file))) expired.push(`${file}: grandfathered entry names a file that no longer exists`);
