@@ -1,7 +1,7 @@
 import type { ProjectDoc, TimelineState } from '../editor/types';
 import { trackAlias } from '../editor/types';
 import { Icon } from '../components/icons';
-import { useT } from '../i18n/locale';
+import { formatLocaleDateTime, useT } from '../i18n/locale';
 import { displaySurfaceError } from '../i18n/surfaceError';
 import { displayExportFailureMessage } from './exportFailure';
 import { jianyingDraftPayload } from './jianyingDraftRequest';
@@ -128,6 +128,9 @@ interface VideoSettingsProps {
   /** Batch multi-platform export queue (workflow-owned, runs sequentially). */
   batchQueue: readonly BatchExportItem[];
   batchRunning: boolean;
+  /** When the finished batch summary was last saved (epoch ms); null
+   * when unknown, and then no time line is shown. */
+  batchSavedAt: number | null;
   onRunBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
   onCancelBatch: () => void;
   onClearBatchSummary: () => void;
@@ -141,7 +144,7 @@ const BATCH_STATUS_LABELS: Record<BatchExportItemStatus, string> = {
   cancelled: '已取消',
 };
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, batchSavedAt, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -502,6 +505,11 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
                   cancelled: batchProgress.cancelled,
                 })}
               </p>
+              {batchSavedAt !== null && (
+                <p className="cc-export-footnote">
+                  {t('上次批量导出时间：{time}', { time: formatLocaleDateTime(batchSavedAt) })}
+                </p>
+              )}
               <div className="cc-export-publish-actions">
                 {retryIds.length > 0 && (
                   <button
@@ -792,7 +800,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, batchSavedAt, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -803,7 +811,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
         base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead} subtitles={subtitles}
-        batchQueue={batchQueue} batchRunning={batchRunning} onRunBatch={onRunBatch} onCancelBatch={onCancelBatch} onClearBatchSummary={onClearBatchSummary}
+        batchQueue={batchQueue} batchRunning={batchRunning} batchSavedAt={batchSavedAt} onRunBatch={onRunBatch} onCancelBatch={onCancelBatch} onClearBatchSummary={onClearBatchSummary}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>

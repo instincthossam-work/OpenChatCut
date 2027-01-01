@@ -404,6 +404,7 @@ export function useExportWorkflow(
     engineReason: state.engineReason,
     batchQueue: batchSnapshot.queue,
     batchRunning: batchSnapshot.running,
+    batchSavedAt: batchSnapshot.savedAt,
     runBatch,
     cancelBatch,
     clearBatchSummary: () => batchSession.clearSummary(),
