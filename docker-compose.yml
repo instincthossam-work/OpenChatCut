@@ -1,0 +1,29 @@
+# OpenChatCut on a server (Coolify can import this file, or use the
+# Dockerfile directly and set the same environment + volume there).
+# Copy .env.server.example to .env.server, fill it, then: docker compose up -d --build
+services:
+  openchatcut:
+    build: .
+    image: openchatcut:latest
+    restart: unless-stopped
+    env_file:
+      - .env.server
+    environment:
+      OPENCHATCUT_HOST: "0.0.0.0"
+      OPENCHATCUT_PORT: "5199"
+      OPENCHATCUT_DATA_DIR: "/data"
+      OPENCHATCUT_KEYSTORE_PATH: "/data/settings.env"
+    ports:
+      # Behind Coolify/Traefik you can drop this mapping and let the proxy
+      # route to 5199; keep it only for direct LAN testing.
+      - "5199:5199"
+    volumes:
+      - openchatcut-data:/data
+    # Small-VPS guardrails: one heavy export at a time is enforced in-app
+    # (OPENCHATCUT_MAX_ACTIVE_EXPORTS=1); cap the container so a render
+    # cannot starve the host. Raise mem_limit if your VPS has room.
+    mem_limit: 3g
+    cpus: 2.0
+
+volumes:
+  openchatcut-data:
