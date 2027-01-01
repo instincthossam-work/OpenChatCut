@@ -85,6 +85,48 @@ export function accessGateEnabled(env: NodeJS.ProcessEnv = process.env): boolean
   return Boolean(env[ACCESS_PASSWORD_ENV]?.trim());
 }
 
+export const DEFAULT_ACCESS_USER = 'openchatcut';
+
+export interface AccessUserEnvResolution {
+  readonly state: 'unset' | 'valid' | 'invalid';
+  /**
+   * The user name the gate actually expects: the trimmed configured value,
+   * or DEFAULT_ACCESS_USER when unset/blank. An invalid value stays
+   * effective as-is (no silent fallback) — the resolver only reports it,
+   * so a misconfiguration can never quietly open the default account.
+   */
+  readonly effectiveUser: string;
+  /** Why the configured name can never log in; only when state is invalid. */
+  readonly invalidReason?: 'colon' | 'control-characters';
+}
+
+/**
+ * Resolve OPENCHATCUT_ACCESS_USER exactly as the gate reads it (trim,
+ * blank = default) and flag names that can never authenticate: Basic
+ * credentials are split at the FIRST ':' (see accessGateAuthorized), so
+ * a user name containing ':' is unreachable no matter what is typed, and
+ * control characters cannot be typed into the browser prompt reliably.
+ * Reporting only — runtime behaviour is unchanged for every state.
+ */
+export function resolveAccessUserEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): AccessUserEnvResolution {
+  const configured = env[ACCESS_USER_ENV]?.trim();
+  if (!configured) return { state: 'unset', effectiveUser: DEFAULT_ACCESS_USER };
+  if (configured.includes(':')) {
+    return { state: 'invalid', effectiveUser: configured, invalidReason: 'colon' };
+  }
+  let hasControlCharacter = false;
+  for (let i = 0; i < configured.length; i += 1) {
+    const code = configured.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) { hasControlCharacter = true; break; }
+  }
+  if (hasControlCharacter) {
+    return { state: 'invalid', effectiveUser: configured, invalidReason: 'control-characters' };
+  }
+  return { state: 'valid', effectiveUser: configured };
+}
+
 function secretMatches(actual: string, expected: string): boolean {
   const left = Buffer.from(actual);
   const right = Buffer.from(expected);
@@ -110,7 +152,7 @@ export function accessGateAuthorized(
   if (sep < 0) return false;
   const user = decoded.slice(0, sep);
   const pass = decoded.slice(sep + 1);
-  const expectedUser = env[ACCESS_USER_ENV]?.trim() || 'openchatcut';
+  const expectedUser = resolveAccessUserEnv(env).effectiveUser;
   return secretMatches(user, expectedUser) && secretMatches(pass, password);
 }
 

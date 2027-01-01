@@ -15,10 +15,14 @@ import { constants } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   accessGateEnabled,
+  ACCESS_PASSWORD_ENV,
+  ACCESS_USER_ENV,
   AUTH_LOCKOUT_MS_ENV,
   AUTH_MAX_FAILURES_ENV,
   AUTH_WINDOW_MS_ENV,
+  DEFAULT_ACCESS_USER,
   parseAuthThrottleConfig,
+  resolveAccessUserEnv,
   TRUST_PROXY_ENV,
 } from './access-gate.ts';
 import {
@@ -212,6 +216,28 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('access-password', 'info',
       'OPENCHATCUT_ACCESS_PASSWORD مش متظبطة — تمام للتشغيل المحلي على 127.0.0.1 بس'));
+  }
+
+  // --- access user ------------------------------------------------------------
+  // A user name with ':' can never log in (Basic credentials split at the
+  // first colon) and control characters cannot be typed reliably — that
+  // is a silent total lockout, so it errors here instead of at the first
+  // login attempt. The configured name itself is never printed.
+  const accessUser = resolveAccessUserEnv(env as NodeJS.ProcessEnv);
+  if (accessUser.state === 'invalid') {
+    checks.push(check('access-user', 'error',
+      accessUser.invalidReason === 'colon'
+        ? `${ACCESS_USER_ENV} فيه علامة : — تسجيل الدخول مستحيل نهائيًا لأن Basic Auth بيقسم الاسم وكلمة السر عند أول :. اختار اسم مستخدم من غير : أو شيل المتغير عشان يرجع الافتراضي ${DEFAULT_ACCESS_USER}`
+        : `${ACCESS_USER_ENV} فيه حروف تحكم (control characters) — تسجيل الدخول بيه مستحيل عمليًا. اختار اسم مستخدم عادي من غير حروف تحكم أو شيل المتغير عشان يرجع الافتراضي ${DEFAULT_ACCESS_USER}`));
+  } else if (accessUser.state === 'valid' && passwordSet) {
+    checks.push(check('access-user', 'ok',
+      `${ACCESS_USER_ENV} متظبط وصالح — تسجيل الدخول هيطلب الاسم ده مع كلمة السر`));
+  } else if (accessUser.state === 'valid') {
+    checks.push(check('access-user', 'warn',
+      `${ACCESS_USER_ENV} متظبط بس مفيش ${ACCESS_PASSWORD_ENV} — الاسم هيتم تجاهله لحد ما تتظبط كلمة سر وصول`));
+  } else {
+    checks.push(check('access-user', 'info',
+      `${ACCESS_USER_ENV} مش متظبط — اسم مستخدم تسجيل الدخول الافتراضي ${DEFAULT_ACCESS_USER}`));
   }
 
   // --- editor origin ---------------------------------------------------------

@@ -94,7 +94,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 22, 'twenty-two preflight checks');
+  assert.equal(good.summary.total, 23, 'twenty-three preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -118,6 +118,49 @@ try {
   const short = await collect({ env: envWith({ OPENCHATCUT_ACCESS_PASSWORD: shortPassword }) });
   assert.equal(statusOf(short, 'access-password'), 'warn', 'short password warns');
   assert.ok(!JSON.stringify(short).includes(shortPassword), 'short password value hidden too');
+
+  // --- access user --------------------------------------------------------------
+  // goodEnv leaves OPENCHATCUT_ACCESS_USER unset: info, default named.
+  assert.equal(statusOf(good, 'access-user'), 'info', 'unset access user is info');
+  assert.ok(messageOf(good, 'access-user').includes('openchatcut'),
+    'default access user named when unset');
+  assert.equal(statusOf(local, 'access-user'), 'info', 'local defaults: access user info');
+
+  const namedUser = 'distinctive-access-user';
+  const userOk = await collect({ env: envWith({ OPENCHATCUT_ACCESS_USER: namedUser }) });
+  assert.equal(statusOf(userOk, 'access-user'), 'ok', 'valid access user + password is ok');
+  assert.ok(!JSON.stringify(userOk).includes(namedUser), 'configured user name never echoed');
+  assert.equal(userOk.summary.warn, 0, 'valid access user adds no warning');
+  assert.equal(userOk.summary.error, 0, 'valid access user adds no error');
+
+  const userNoPassword = await collect({
+    env: envWith({
+      OPENCHATCUT_ACCESS_USER: namedUser,
+      OPENCHATCUT_ACCESS_PASSWORD: undefined,
+      OPENCHATCUT_HOST: '127.0.0.1',
+    }),
+  });
+  assert.equal(statusOf(userNoPassword, 'access-user'), 'warn',
+    'valid access user without a password warns (silently ignored until one is set)');
+  assert.ok(!JSON.stringify(userNoPassword).includes(namedUser),
+    'ignored user name never echoed either');
+
+  const colonUser = 'distinctive:user';
+  const colonResult = await collect({ env: envWith({ OPENCHATCUT_ACCESS_USER: colonUser }) });
+  assert.equal(statusOf(colonResult, 'access-user'), 'error',
+    'colon in access user is an error (login impossible: Basic splits at first colon)');
+  assert.ok(colonResult.summary.error >= 1, 'colon user fails server:check');
+  assert.ok(!JSON.stringify(colonResult).includes(colonUser), 'invalid user name never echoed');
+
+  const controlUser = 'distinctive\u0007user';
+  const controlResult = await collect({ env: envWith({ OPENCHATCUT_ACCESS_USER: controlUser }) });
+  assert.equal(statusOf(controlResult, 'access-user'), 'error',
+    'control character in access user is an error');
+  assert.ok(!JSON.stringify(controlResult).includes(controlUser),
+    'control-char user name never echoed');
+
+  const blankUser = await collect({ env: envWith({ OPENCHATCUT_ACCESS_USER: '   ' }) });
+  assert.equal(statusOf(blankUser, 'access-user'), 'info', 'blank access user counts as unset');
 
   for (const badPort of ['0', '65536', 'abc', '51.99', '-1']) {
     const result = await collect({ env: envWith({ OPENCHATCUT_PORT: badPort }) });

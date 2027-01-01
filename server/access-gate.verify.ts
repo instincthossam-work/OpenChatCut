@@ -13,6 +13,7 @@ import {
   healthzMiddleware,
   parseAuthThrottleConfig,
   PERMISSIONS_POLICY,
+  resolveAccessUserEnv,
   securityHeadersFor,
 } from './access-gate.ts';
 
@@ -57,6 +58,43 @@ assert.equal(accessGateAuthorized(
   req('/', basic('openchatcut', 'a:b:c')),
   { OPENCHATCUT_ACCESS_PASSWORD: 'a:b:c' } as NodeJS.ProcessEnv,
 ), true);
+
+// Access-user resolver: reports only, never changes runtime behaviour.
+// A ':' in the name can never authenticate (Basic splits at the first
+// colon) and must NOT silently fall back to the default user.
+assert.deepEqual(resolveAccessUserEnv({} as NodeJS.ProcessEnv),
+  { state: 'unset', effectiveUser: 'openchatcut' }, 'unset user resolves to the default');
+for (const blank of ['', '   ', '\t\n']) {
+  assert.deepEqual(
+    resolveAccessUserEnv({ OPENCHATCUT_ACCESS_USER: blank } as NodeJS.ProcessEnv),
+    { state: 'unset', effectiveUser: 'openchatcut' },
+    `blank user ${JSON.stringify(blank)} counts as unset`);
+}
+assert.deepEqual(
+  resolveAccessUserEnv({ OPENCHATCUT_ACCESS_USER: 'hossam' } as NodeJS.ProcessEnv),
+  { state: 'valid', effectiveUser: 'hossam' }, 'plain user name is valid');
+assert.deepEqual(
+  resolveAccessUserEnv({ OPENCHATCUT_ACCESS_USER: '  hossam  ' } as NodeJS.ProcessEnv),
+  { state: 'valid', effectiveUser: 'hossam' }, 'configured user is trimmed, as the gate reads it');
+assert.deepEqual(
+  resolveAccessUserEnv({ OPENCHATCUT_ACCESS_USER: 'a:b' } as NodeJS.ProcessEnv),
+  { state: 'invalid', effectiveUser: 'a:b', invalidReason: 'colon' },
+  'colon user is invalid and stays effective (no fallback)');
+for (const control of ['a\u0007b', 'a\u001fb', 'a\u007fb']) {
+  assert.deepEqual(
+    resolveAccessUserEnv({ OPENCHATCUT_ACCESS_USER: control } as NodeJS.ProcessEnv),
+    { state: 'invalid', effectiveUser: control, invalidReason: 'control-characters' },
+    `control character in ${JSON.stringify(control)} is invalid`);
+}
+// Runtime unchanged for an invalid name: nothing authorizes — not the
+// name as typed, not its pre-colon part, not the default user.
+{
+  const colonEnv = { ...env, OPENCHATCUT_ACCESS_USER: 'a:b' } as NodeJS.ProcessEnv;
+  assert.equal(accessGateAuthorized(req('/', basic('a', 'b:correct horse battery')), colonEnv), false,
+    'colon user can never log in (split at first colon)');
+  assert.equal(accessGateAuthorized(req('/', basic('openchatcut', 'correct horse battery')), colonEnv), false,
+    'invalid user does not fall back to the default');
+}
 
 // Middleware behaviour with the real process env.
 const saved = process.env.OPENCHATCUT_ACCESS_PASSWORD;
