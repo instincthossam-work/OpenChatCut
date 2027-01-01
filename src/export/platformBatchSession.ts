@@ -12,7 +12,28 @@ import type { BatchExportItem } from './platformBatchExport';
  * getSnapshot/subscribe for useSyncExternalStore. The cancel flag and the
  * current job id are session internals, not snapshot state: they are read
  * imperatively by the queue runner / cancel actions, never rendered.
+ *
+ * A session can be seeded with a restored queue (initialQueue, from
+ * platformBatchSummary) so the last batch's summary survives page /
+ * project close, and onQueueChange persists the queue as it changes.
+ * The callback fires only when the queue's status signature changes
+ * (each item's presetId:status:error), never on percent-only ticks, so
+ * persistence is not spammed by progress updates; the initial queue
+ * does not trigger it either (it was just loaded from storage).
  */
+
+export interface PlatformBatchSessionOptions {
+  /** Restored last-batch summary; shown as a finished queue, not running. */
+  initialQueue?: readonly BatchExportItem[];
+  /** Persist the queue; called only on status-signature changes. */
+  onQueueChange?: (queue: readonly BatchExportItem[]) => void;
+}
+
+/** What persistence cares about: which presets, in which state, with
+ * which failure. Percent is deliberately excluded. */
+function queueStatusSignature(queue: readonly BatchExportItem[]): string {
+  return JSON.stringify(queue.map((item) => [item.presetId, item.status, item.error]));
+}
 
 export interface PlatformBatchSessionSnapshot {
   queue: readonly BatchExportItem[];
@@ -46,18 +67,30 @@ export interface PlatformBatchSession {
   finish(): void;
 }
 
-export function createPlatformBatchSession(): PlatformBatchSession {
+export function createPlatformBatchSession(
+  options: PlatformBatchSessionOptions = {},
+): PlatformBatchSession {
   let snapshot: PlatformBatchSessionSnapshot = Object.freeze({
-    queue: Object.freeze([]),
+    queue: Object.freeze([...(options.initialQueue ?? [])]),
     running: false,
   });
   let cancelRequested = false;
   let currentJobId: string | null = null;
+  let lastSignature = queueStatusSignature(snapshot.queue);
   const listeners = new Set<() => void>();
 
   const publish = (queue: readonly BatchExportItem[], running: boolean) => {
     snapshot = Object.freeze({ queue: Object.freeze([...queue]), running });
     for (const listener of listeners) listener();
+    const signature = queueStatusSignature(snapshot.queue);
+    if (signature !== lastSignature) {
+      lastSignature = signature;
+      try {
+        options.onQueueChange?.(snapshot.queue);
+      } catch {
+        // Persistence must never break the running batch.
+      }
+    }
   };
 
   return {
