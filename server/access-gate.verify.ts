@@ -421,5 +421,24 @@ console.log('access gate: OK');
       CONTENT_SECURITY_POLICY, 'securityHeadersFor includes CSP (healthz path)');
   }
 
+  // Cross-origin isolation (COOP same-origin + COEP credentialless):
+  // threaded WASM (onnxruntime local ASR) needs crossOriginIsolated in
+  // production too, on challenged / passed / local-mode / healthz
+  // responses alike — the gate is the one place every response passes.
+  {
+    const h = harness(gateEnv());
+    for (const [label, headers] of [
+      ['401 challenge', h.run(req('/')).headers],
+      ['authorized pass-through', h.run(req('/', right)).headers],
+      ['local mode', harness({} as NodeJS.ProcessEnv).run(req('/')).headers],
+      ['healthz path', securityHeadersFor(req('/'), {} as NodeJS.ProcessEnv)],
+    ] as const) {
+      assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin',
+        `${label} carries COOP same-origin`);
+      assert.equal(headers['Cross-Origin-Embedder-Policy'], 'credentialless',
+        `${label} carries COEP credentialless`);
+    }
+  }
+
   console.log('access gate throttling + security headers: OK');
 }
