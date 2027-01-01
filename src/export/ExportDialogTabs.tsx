@@ -133,6 +133,7 @@ interface VideoSettingsProps {
   batchRunning: boolean;
   onRunBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
   onCancelBatch: () => void;
+  onClearBatchSummary: () => void;
 }
 
 const BATCH_STATUS_LABELS: Record<BatchExportItemStatus, string> = {
@@ -143,7 +144,7 @@ const BATCH_STATUS_LABELS: Record<BatchExportItemStatus, string> = {
   cancelled: '已取消',
 };
 
-function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch }: VideoSettingsProps) {
+function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base, state, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoSettingsProps) {
   const t = useT();
   // Shared platform selection with the preview safe-zone picker: storage holds
   // 'generic' or a preset id; this dialog's none-option is labelled 'custom'.
@@ -504,8 +505,8 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
                   cancelled: batchProgress.cancelled,
                 })}
               </p>
-              {retryIds.length > 0 && (
-                <div className="cc-export-publish-actions">
+              <div className="cc-export-publish-actions">
+                {retryIds.length > 0 && (
                   <button
                     type="button"
                     className="cc-export-cancel"
@@ -514,8 +515,16 @@ function VideoSettings({ video, canvas, busy, qualityMode, setQualityMode, base,
                   >
                     {t('重试失败/已取消的平台（{count}）', { count: retryIds.length })}
                   </button>
-                </div>
-              )}
+                )}
+                <button
+                  type="button"
+                  className="cc-export-cancel"
+                  onClick={onClearBatchSummary}
+                  disabled={batchRunning}
+                >
+                  {t('清除批量导出摘要')}
+                </button>
+              </div>
             </>
           )}
         </>
@@ -786,7 +795,7 @@ function QaSettings({ enabled, busy, qa, onToggle }: QaSettingsProps) {
 
 interface VideoTabProps extends Omit<VideoSettingsProps, 'canvas'>, QaSettingsProps {}
 
-function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch }: VideoTabProps & { state: TimelineState }) {
+function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onToggle, state, base, project, projectId, getPlayhead, subtitles, batchQueue, batchRunning, onRunBatch, onCancelBatch, onClearBatchSummary }: VideoTabProps & { state: TimelineState }) {
   const durationSeconds = state.items.reduce(
     (maximum, item) => Math.max(maximum, item.startFrame + item.durationInFrames), 0,
   ) / Math.max(1, state.fps);
@@ -797,7 +806,7 @@ function VideoTab({ video, busy, qualityMode, setQualityMode, enabled, qa, onTog
         canvas={{ width: state.width, height: state.height, durationSeconds }}
         busy={busy} qualityMode={qualityMode} setQualityMode={setQualityMode}
         base={base} state={state} project={project} projectId={projectId} getPlayhead={getPlayhead} subtitles={subtitles}
-        batchQueue={batchQueue} batchRunning={batchRunning} onRunBatch={onRunBatch} onCancelBatch={onCancelBatch}
+        batchQueue={batchQueue} batchRunning={batchRunning} onRunBatch={onRunBatch} onCancelBatch={onCancelBatch} onClearBatchSummary={onClearBatchSummary}
       />
       <QaSettings enabled={enabled} busy={busy} qa={qa} onToggle={onToggle} />
     </>

@@ -370,6 +370,16 @@ assert.deepEqual(savePlatformBatchSummary([], 'proj-a', throwing), [],
   assert.equal(persisted.length, 2, 'finish with unchanged queue does not re-persist');
   assert.deepEqual(loadPlatformBatchSummary('proj-a', storage).map((entry) => entry.status),
     ['cancelled'], 'persisted pending queue restores as cancelled after close');
+
+  // Clearing the finished summary persists an empty queue, which removes
+  // the project's stored entry so nothing is restored on next open.
+  assert.equal(session.clearSummary(), true, 'clear after finish accepted');
+  assert.equal(persisted.length, 3, 'clear calls onQueueChange');
+  assert.deepEqual(persisted[2], [], 'clear persists an empty queue');
+  assert.deepEqual(loadPlatformBatchSummary('proj-a', storage), [],
+    'cleared summary is gone from storage');
+  assert.equal(session.clearSummary(), false, 'second clear refused');
+  assert.equal(persisted.length, 3, 'refused clear does not call onQueueChange');
 }
 
 // Wiring guard: the workspace seeds the batch session from the saved
@@ -389,4 +399,4 @@ assert.match(workspace, /\[input\.projectId\]/,
 assert.doesNotMatch(workspace, /cc\.batchSummary\.v1/,
   'workspace does not hard-code the storage key');
 
-console.log(`platformBatchSummary.verify OK (round-trip, pending/running->cancelled retryable, normalize drops, isolation, hostile id, corrupt, empty-save removes, prune ${BATCH_SUMMARY_MAX_PROJECTS}, throwing storage, session wiring)`);
+console.log(`platformBatchSummary.verify OK (round-trip, pending/running->cancelled retryable, normalize drops, isolation, hostile id, corrupt, empty-save removes, prune ${BATCH_SUMMARY_MAX_PROJECTS}, throwing storage, session wiring, clear removes stored summary)`);

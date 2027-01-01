@@ -126,7 +126,7 @@ export function ExportDialogMain({ state, project, projectId, model, getPlayhead
           tab={model.tab} state={state} project={project} projectId={projectId} video={model.video} subtitles={model.subtitles}
           busy={!!workflow.busy || workflow.batchRunning} enabled={workflow.autoQaEnabled} qa={workflow.qa}
           batchQueue={workflow.batchQueue} batchRunning={workflow.batchRunning}
-          onRunBatch={workflow.runBatch} onCancelBatch={workflow.cancelBatch}
+          onRunBatch={workflow.runBatch} onCancelBatch={workflow.cancelBatch} onClearBatchSummary={workflow.clearBatchSummary}
           qualityMode={model.qualityMode} setQualityMode={model.setQualityMode}
           onToggle={workflow.toggleAutoQa} nleFormat={model.nleFormat}
           setNleFormat={model.setNleFormat} includeMg={model.includeMg}

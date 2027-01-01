@@ -65,6 +65,13 @@ export interface PlatformBatchSession {
    * the snapshot as the last batch's summary until the next tryStart.
    */
   finish(): void;
+  /**
+   * Dismiss the finished batch's summary: clear the queue so the dialog
+   * stops showing it (and persistence drops the project's stored entry
+   * via onQueueChange). Returns false (and changes nothing) while a
+   * batch is running or when the queue is already empty.
+   */
+  clearSummary(): boolean;
 }
 
 export function createPlatformBatchSession(
@@ -120,6 +127,13 @@ export function createPlatformBatchSession(
     finish() {
       currentJobId = null;
       publish(snapshot.queue, false);
+    },
+    clearSummary() {
+      if (snapshot.running || snapshot.queue.length === 0) return false;
+      cancelRequested = false;
+      currentJobId = null;
+      publish([], false);
+      return true;
     },
   };
 }
