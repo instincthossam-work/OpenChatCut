@@ -78,4 +78,25 @@ unsubscribeReopened();
 const second = createPlatformBatchSession();
 assert.deepEqual(second.getSnapshot(), { queue: [], running: false });
 
-console.log('platformBatchSession.verify OK (double-start refused/update publishes/reopen keeps queue/cancel returns job/finish keeps summary/restart clears cancel)');
+// clearSummary dismisses a finished summary, but never a running batch
+// and never an already-empty queue.
+assert.equal(second.clearSummary(), false, 'clear on empty fresh session refused');
+let clearNotifications = 0;
+const unsubscribeClear = second.subscribe(() => { clearNotifications += 1; });
+assert.equal(second.tryStart(buildBatchExportQueue('v', ['tiktok'])), true);
+const runningSnapshot = second.getSnapshot();
+const notificationsWhileRunning = clearNotifications;
+assert.equal(second.clearSummary(), false, 'clear while running refused');
+assert.equal(second.getSnapshot(), runningSnapshot, 'refused clear leaves queue untouched');
+assert.equal(clearNotifications, notificationsWhileRunning,
+  'refused clear does not notify subscribers');
+second.finish();
+const notificationsBeforeClear = clearNotifications;
+assert.equal(second.clearSummary(), true, 'clear after finish accepted');
+assert.deepEqual(second.getSnapshot(), { queue: [], running: false },
+  'clear empties the queue and stays not running');
+assert.ok(clearNotifications > notificationsBeforeClear, 'clear notified subscribers');
+assert.equal(second.clearSummary(), false, 'second clear on empty queue refused');
+unsubscribeClear();
+
+console.log('platformBatchSession.verify OK (double-start refused/update publishes/reopen keeps queue/cancel returns job/finish keeps summary/restart clears cancel/clear summary)');

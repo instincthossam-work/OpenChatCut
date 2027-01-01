@@ -406,6 +406,7 @@ export function useExportWorkflow(
     batchRunning: batchSnapshot.running,
     runBatch,
     cancelBatch,
+    clearBatchSummary: () => batchSession.clearSummary(),
     cancelExport: () => {
       // Cancelling the viewed job mid-batch must not let the queue quietly
       // start the next platform: stop the batch as a whole.

@@ -128,6 +128,7 @@ export interface ExportWorkflowModel {
   batchRunning: boolean;
   runBatch: (selectedPresetIds: readonly string[]) => Promise<void>;
   cancelBatch: () => void;
+  clearBatchSummary: () => void;
 }
 
 export interface ExportDialogModel {
