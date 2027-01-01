@@ -39,13 +39,26 @@
 // middleware (and on /healthz, which is mounted before it): nosniff,
 // Referrer-Policy, X-Frame-Options SAMEORIGIN (the editor is never framed
 // cross-origin; same-origin framing keeps working), the
-// Content-Security-Policy below, and HSTS only when the request
-// demonstrably arrived over HTTPS (direct TLS socket, a Host that
-// matches an https OPENCHATCUT_EDITOR_URL, or — in trust-proxy mode —
-// X-Forwarded-Proto: https). Never HSTS on plain-http local use.
-// COOP/Permissions-Policy are skipped (OAuth popups / camera+mic
-// features); COOP/COEP for WASM threading live in the Vite dev/preview
-// plugin (server/plugins/cross-origin-isolation.ts), not here.
+// Content-Security-Policy below, COOP same-origin + COEP credentialless
+// (cross-origin isolation, so onnxruntime-web's threaded WASM gets
+// SharedArrayBuffer — local ASR and the other WASM workers run
+// multi-threaded on the production server, not single-threaded), and
+// HSTS only when the request demonstrably arrived over HTTPS (direct TLS
+// socket, a Host that matches an https OPENCHATCUT_EDITOR_URL, or — in
+// trust-proxy mode — X-Forwarded-Proto: https). Never HSTS on plain-http
+// local use.
+// COOP same-origin is safe here: nothing relies on window.opener or
+// cross-origin postMessage — the OAuth auth URL and every external link
+// open with noopener/noreferrer (useCodexSettings.ts, upstreamUpdate.ts,
+// target=_blank rel=noreferrer), there are no external iframes, and Vite
+// dev/preview already serve the app under COOP same-origin + COEP
+// credentialless (server/plugins/cross-origin-isolation.ts). That plugin
+// also runs inside the embedded production server, so authorized
+// responses already carried both headers; setting them here too covers
+// the responses that never reach the plugin (401/429 challenges and
+// /healthz) and keeps isolation independent of plugin ordering.
+// Permissions-Policy is still skipped: the editor uses camera/mic
+// features, and a wrong allowlist would break recording.
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isIP } from 'node:net';
@@ -274,6 +287,14 @@ export function securityHeadersFor(
     'Referrer-Policy': 'same-origin',
     'X-Frame-Options': 'SAMEORIGIN',
     'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    // Cross-origin isolation for threaded WASM (see header comment).
+    // Downstream handlers that writeHead() their own headers still win
+    // per-header (e.g. the SVG `sandbox` CSP); these two simply ride
+    // along on those responses too, which is harmless — an SVG document
+    // is not a browsing context that needs an opener. The mobile-upload
+    // page is a separate listener that never passes through here.
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'credentialless',
   };
   if (requestArrivedOverHttps(req, env, trustProxyEnabled(env))) {
     // No includeSubDomains: other subdomains of the owner's domain are
