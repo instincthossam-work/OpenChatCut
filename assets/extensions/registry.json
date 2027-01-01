@@ -85,12 +85,12 @@
   },
   {
     "id": "hyperframes-pack-2",
-    "name": "مكتبة HyperFrames — الجزء التاني",
+    "name": "مكتبة HyperFrames — الجزء الثاني",
     "description": "مؤثرات على الإيقاع، عدّادات بعجلات وبكرات، كروت تابعنا وآراء العملاء، سباق أعمدة ومقارنات قبل وبعد — عربي أولاً بخط القاهرة واتجاه من اليمين — HyperFrames Library Part 2 (Apache-2.0)",
     "author": "Arabic Studio · HyperFrames (HeyGen)",
     "version": "1.0.0",
     "url": "/extensions/packs/hyperframes-pack-2.json",
-    "sha256": "e427e1e286d3ab064097f9d468ea74cd6c4a84a1e9a4587eae60dff0c5d1f401",
+    "sha256": "64d3a0df5bcd894708d58994c48bbac9010e32f13569fd5b03881d664f8dc8f8",
     "categories": [
       "mg"
     ]
