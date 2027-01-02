@@ -1,8 +1,12 @@
 import { execFile } from 'node:child_process';
-import { constants } from 'node:fs';
-import { access, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join, resolve, sep } from 'node:path';
+import { join } from 'node:path';
+import {
+  agentCliConfiguredCandidates,
+  agentCliPathCandidates,
+  CLAUDE_CODE_CLI_PATH_DESCRIPTOR,
+  isAgentCliExecutable,
+} from '../agent-cli-path-env.ts';
 import { claudeCodeCommand } from './command.ts';
 
 const VERSION_TIMEOUT_MS = 10_000;
@@ -20,25 +24,6 @@ export interface ClaudeCodeInstallation {
   readonly supported: boolean;
   readonly path: string | null;
   readonly version: string | null;
-}
-
-function executableNames(name = 'claude'): string[] {
-  if (process.platform !== 'win32' || /\.(?:exe|cmd|bat)$/i.test(name)) return [name];
-  return [`${name}.exe`, `${name}.cmd`, `${name}.bat`];
-}
-
-function pathCandidates(name: string): string[] {
-  const entries = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
-  return entries.flatMap((entry) => executableNames(name).map((file) => join(entry, file)));
-}
-
-function configuredCandidates(): string[] {
-  const configured = process.env.OPENCHATCUT_CLAUDE_CODE_PATH?.trim();
-  if (!configured) return [];
-  if (isAbsolute(configured) || configured.includes(sep) || configured.includes('/')) {
-    return [resolve(configured)];
-  }
-  return pathCandidates(configured);
 }
 
 function commonCandidates(): string[] {
@@ -61,27 +46,16 @@ function commonCandidates(): string[] {
   ];
 }
 
-async function executable(candidate: string): Promise<boolean> {
-  try {
-    const info = await stat(candidate);
-    if (!info.isFile()) return false;
-    if (process.platform !== 'win32') await access(candidate, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export async function resolveClaudeCodeCli(): Promise<string | null> {
   const candidates = [
-    ...configuredCandidates(),
-    ...pathCandidates('claude'),
+    ...agentCliConfiguredCandidates(CLAUDE_CODE_CLI_PATH_DESCRIPTOR),
+    ...agentCliPathCandidates(CLAUDE_CODE_CLI_PATH_DESCRIPTOR),
     ...commonCandidates(),
   ];
   const unique = [...new Set(candidates)];
   const checks = await Promise.all(unique.map(async (candidate) => ({
     candidate,
-    executable: await executable(candidate),
+    executable: await isAgentCliExecutable(CLAUDE_CODE_CLI_PATH_DESCRIPTOR, candidate),
   })));
   return checks.find((check) => check.executable)?.candidate ?? null;
 }
