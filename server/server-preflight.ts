@@ -102,7 +102,8 @@ import {
   resolvePreviewCacheMaxBytesEnv,
 } from './preview-cache-limit.ts';
 import {
-  checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
+  checkMediaBinary, resolveMediaBinaryEnv, resolveWhisperCliEnv,
+  type MediaBinaryCheck,
 } from './media-binaries.ts';
 import { resolveCapcutCliEnv } from './external-agent/capcut-command.ts';
 import type {
@@ -142,6 +143,9 @@ export interface ServerPreflightOptions {
   /** Injectable for tests; defaults to process.platform. HOME only drives
    *  os.homedir() on POSIX — Windows uses USERPROFILE instead. */
   readonly platform?: string;
+  /** Injectable for tests; defaults to the real bundled whisper-cli
+   *  candidates (public/whisper-cli/<platform>/ + packaged resources). */
+  readonly whisperCliCandidates?: readonly string[];
 }
 
 const MIN_PASSWORD_LENGTH = 16;
@@ -1131,6 +1135,52 @@ export async function collectServerPreflight(
         ? check('capcut-cli', 'warn', problems.join('؛ '))
         : check('capcut-cli', 'ok',
           `تصدير CapCut/剪映 متظبط بـ${capcutCli.envName} على ملف تنفيذي صالح: ${truncate(absolute, 80)}`));
+    }
+  }
+
+  // --- local transcription CLI (OPENCHATCUT_WHISPER_CLI) ----------------------------
+  // Local ASR spawns whisperCliBin(): a configured override verbatim
+  // (trimmed), else the bundled public/whisper-cli/<platform>/ binary.
+  // A blank value was silently ignored, a wrong/relative/non-executable
+  // path only failed at transcription time, and a missing bundled
+  // binary resolved to a nonexistent candidate path with no signal at
+  // all. Same resolver as the runtime (media-binaries.ts), and a
+  // configured path is checked against the real filesystem here. The
+  // value is not a secret; a mistyped one is echoed truncated.
+  {
+    const whisperCli = resolveWhisperCliEnv(env, options.whisperCliCandidates);
+    const bundledFix = `شغّل npm run sync:whisper-cli عشان الباينري المدمج يتنزّل، أو ظبط ${whisperCli.envName} على مسار مطلق لملف whisper-cli تنفيذي`;
+    if (whisperCli.state === 'unset' && whisperCli.bundledExists) {
+      checks.push(check('whisper-cli', 'ok',
+        `التفريغ الصوتي المحلي (ASR) هيستخدم whisper-cli المدمج: ${truncate(whisperCli.bundled, 80)} (${whisperCli.envName} مش متظبط)`));
+    } else if (whisperCli.state === 'unset') {
+      checks.push(check('whisper-cli', 'warn',
+        `${whisperCli.envName} مش متظبط والباينري المدمج مش موجود (${truncate(whisperCli.bundled, 80)}) — التفريغ الصوتي المحلي (ASR) هيقع وقت ما يشتغل؛ ${bundledFix}`));
+    } else if (whisperCli.state === 'blank') {
+      checks.push(check('whisper-cli', 'warn',
+        `${whisperCli.envName} فاضي — هيتجاهل كأنه مش متظبط والتفريغ الصوتي المحلي (ASR) ${whisperCli.bundledExists
+          ? `هيستخدم whisper-cli المدمج: ${truncate(whisperCli.bundled, 80)}`
+          : `هيقع لأن الباينري المدمج مش موجود (${truncate(whisperCli.bundled, 80)})`}; شيل المتغير أو حط مسار مطلق لملف تنفيذي${whisperCli.bundledExists ? '' : ` — و${bundledFix}`}`));
+    } else {
+      const whisperPlatform = options.platform ?? process.platform;
+      const absolute = resolve(cwd, whisperCli.effective);
+      const problems: string[] = [];
+      if (!isAbsolute(whisperCli.effective)) {
+        problems.push(`${whisperCli.envName}=${truncate(whisperCli.effective, 80)} مسار نسبي — هيتحل على مجلد تشغيل العملية ويدّي ${truncate(absolute, 80)}، وده بيتغير حسب مكان الإطلاق؛ استخدم مسار مطلق`);
+      }
+      const info = await stat(absolute).catch(() => null);
+      if (!info) {
+        problems.push(`${whisperCli.envName} بيشاور على ملف مش موجود (${truncate(absolute, 80)}) — التفريغ الصوتي المحلي (ASR) هيقع وقت ما يشتغل؛ صلّح المسار أو شيل المتغير عشان whisper-cli المدمج يشتغل`);
+      } else if (info.isDirectory()) {
+        problems.push(`${whisperCli.envName} بيشاور على مجلد مش ملف تنفيذي (${truncate(absolute, 80)}) — التفريغ الصوتي المحلي (ASR) هيقع وقت ما يشتغل`);
+      } else if (whisperPlatform !== 'win32'
+        && !(await access(absolute, constants.X_OK).then(() => true, () => false))) {
+        problems.push(`${whisperCli.envName} بيشاور على ملف مش قابل للتنفيذ (${truncate(absolute, 80)}) — راجع صلاحية التنفيذ (chmod +x) أو صلّح المسار`);
+      }
+      checks.push(problems.length > 0
+        ? check('whisper-cli', 'warn', problems.join('؛ '))
+        : check('whisper-cli', 'ok',
+          `التفريغ الصوتي المحلي (ASR) متظبط بـ${whisperCli.envName} على ملف تنفيذي صالح: ${truncate(absolute, 80)}`));
     }
   }
 

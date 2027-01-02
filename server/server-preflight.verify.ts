@@ -41,6 +41,13 @@ const bigDisk = async () => ({ bavail: 10 * 1024 * 1024, bsize: 1024 }); // 10 G
 const fakeFont = join(root, 'fake-font.ttf');
 await writeFile(fakeFont, 'not a real font, existence is what matters');
 
+// A real file standing in as the bundled whisper-cli, injected through
+// whisperCliCandidates so the whisper-cli check is deterministic whether
+// or not this host has the real bundled binary synced.
+const fakeWhisperCli = join(root, 'bundled-whisper-cli');
+await writeFile(fakeWhisperCli, '#!/bin/sh\n');
+await chmod(fakeWhisperCli, 0o755);
+
 const goodEnv: Record<string, string> = {
   OPENCHATCUT_HOST: '0.0.0.0',
   OPENCHATCUT_PORT: '5199',
@@ -64,6 +71,7 @@ function collect(overrides: ServerPreflightOptions = {}): Promise<ServerPrefligh
     checkBinary: okBinary,
     checkLibass: async () => true,
     statfsFn: bigDisk,
+    whisperCliCandidates: [fakeWhisperCli],
     ...overrides,
   });
 }
@@ -103,7 +111,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 36, 'thirty-six preflight checks');
+  assert.equal(good.summary.total, 37, 'thirty-seven preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -948,6 +956,70 @@ try {
   });
   assert.ok(messageOf(capcutRelative, 'capcut-cli').includes('نسبي'),
     'relative CAPCUT_CLI warns about cwd dependence even when it exists');
+
+  // --- local transcription CLI (OPENCHATCUT_WHISPER_CLI) ---------------------------
+  // Unset with the bundled binary present is ok naming its path; unset
+  // with it missing warns (local ASR would spawn a nonexistent
+  // candidate); a blank value warns instead of being silently ignored;
+  // a configured path is checked against the real filesystem.
+  assert.equal(statusOf(good, 'whisper-cli'), 'ok',
+    'unset OPENCHATCUT_WHISPER_CLI with bundled binary present is ok');
+  assert.ok(messageOf(good, 'whisper-cli').includes(fakeWhisperCli),
+    'unset ok message names the bundled path');
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'whisper-cli')
+      === good.checks.findIndex((entry) => entry.id === 'capcut-cli') + 1,
+    'whisper-cli runs right after capcut-cli');
+  const whisperMissingBundled = await collect({
+    whisperCliCandidates: [join(root, 'no-such-bundled-whisper-cli')],
+  });
+  assert.equal(statusOf(whisperMissingBundled, 'whisper-cli'), 'warn',
+    'unset with the bundled binary missing warns instead of failing at transcription');
+  assert.ok(messageOf(whisperMissingBundled, 'whisper-cli').includes('OPENCHATCUT_WHISPER_CLI'),
+    'missing-bundled warn names OPENCHATCUT_WHISPER_CLI');
+  assert.ok(messageOf(whisperMissingBundled, 'whisper-cli').includes('sync:whisper-cli'),
+    'missing-bundled warn names the sync fix');
+  const whisperSpacedGood = await collect({
+    env: envWith({ OPENCHATCUT_WHISPER_CLI: `  ${fakeBrowser}  ` }),
+  });
+  assert.equal(statusOf(whisperSpacedGood, 'whisper-cli'), 'ok',
+    'surrounding spaces are trimmed like the runtime, not a broken path');
+  assert.ok(messageOf(whisperSpacedGood, 'whisper-cli').includes(fakeBrowser));
+  await writeFile(join(cwd, 'relative-whisper-cli'), '#!/bin/sh\n');
+  await chmod(join(cwd, 'relative-whisper-cli'), 0o755);
+  for (const patch of [
+    { OPENCHATCUT_WHISPER_CLI: '   ' },
+    { OPENCHATCUT_WHISPER_CLI: join(root, 'no-such-whisper-cli') },
+    { OPENCHATCUT_WHISPER_CLI: `  ${join(root, 'no-such-whisper-cli')}  ` },
+    { OPENCHATCUT_WHISPER_CLI: fakeBundle },
+    { OPENCHATCUT_WHISPER_CLI: './relative-whisper-cli' },
+  ]) {
+    const result = await collect({ env: envWith(patch) });
+    assert.equal(statusOf(result, 'whisper-cli'), 'warn',
+      `OPENCHATCUT_WHISPER_CLI=${patch.OPENCHATCUT_WHISPER_CLI} warns instead of failing at transcription`);
+    assert.ok(messageOf(result, 'whisper-cli').includes('OPENCHATCUT_WHISPER_CLI'),
+      'warn message names OPENCHATCUT_WHISPER_CLI');
+  }
+  const whisperBlankMissing = await collect({
+    env: envWith({ OPENCHATCUT_WHISPER_CLI: '  ' }),
+    whisperCliCandidates: [join(root, 'no-such-bundled-whisper-cli')],
+  });
+  assert.equal(statusOf(whisperBlankMissing, 'whisper-cli'), 'warn',
+    'blank with the bundled binary missing warns about both');
+  assert.ok(messageOf(whisperBlankMissing, 'whisper-cli').includes('sync:whisper-cli'));
+  if (process.platform !== 'win32') {
+    const whisperNotExecutable = await collect({
+      env: envWith({ OPENCHATCUT_WHISPER_CLI: notExecutable }),
+    });
+    assert.equal(statusOf(whisperNotExecutable, 'whisper-cli'), 'warn',
+      'a non-executable OPENCHATCUT_WHISPER_CLI file warns (existence alone is enough only on Windows)');
+    assert.ok(messageOf(whisperNotExecutable, 'whisper-cli').includes('OPENCHATCUT_WHISPER_CLI'));
+  }
+  const whisperRelative = await collect({
+    env: envWith({ OPENCHATCUT_WHISPER_CLI: './relative-whisper-cli' }),
+  });
+  assert.ok(messageOf(whisperRelative, 'whisper-cli').includes('نسبي'),
+    'relative OPENCHATCUT_WHISPER_CLI warns about cwd dependence even when it exists');
 
   // --- configured agent-CLI paths -------------------------------------------------
   // A mistyped OPENCHATCUT_*_PATH is silently ignored at runtime (the

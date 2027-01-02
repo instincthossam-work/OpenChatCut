@@ -82,27 +82,82 @@ export function ffprobeBin(): string {
   return resolveMediaBinaryEnv('ffprobe').bin;
 }
 
-/**
- * whisper.cpp CLI used by the desktop native-ASR worker (Metal/CPU). Dev and
- * packaged builds resolve from public/whisper-cli/<platform>/ (provisioned by
- * scripts/sync-whisper-cli.mjs and shipped through extraResources); an
- * explicit override wins for locally compiled binaries.
- */
-export function whisperCliBin(): string {
-  const override = process.env.OPENCHATCUT_WHISPER_CLI?.trim();
-  if (override) return override;
+export const WHISPER_CLI_ENV = 'OPENCHATCUT_WHISPER_CLI';
+
+export interface WhisperCliEnvResolution {
+  readonly envName: typeof WHISPER_CLI_ENV;
+  readonly state: 'unset' | 'blank' | 'configured';
+  /** Raw configured value, when state is 'configured' or 'blank'. */
+  readonly requested?: string;
+  /** What whisperCliBin() returns: the trimmed override, else the bundled
+   *  candidate (the first existing one, or the first candidate when none
+   *  exists — that missing path is what ASR would fail to spawn). */
+  readonly effective: string;
+  /** The bundled candidate the default resolves to (same as effective when
+   *  no override is configured). */
+  readonly bundled: string;
+  /** Whether that bundled candidate actually exists on disk. */
+  readonly bundledExists: boolean;
+}
+
+/** Bundled whisper-cli candidates, in runtime order. Dev and packaged
+ *  builds resolve from public/whisper-cli/<platform>/ (provisioned by
+ *  scripts/sync-whisper-cli.mjs and shipped through extraResources). */
+function whisperCliCandidates(): string[] {
   const platformKey = `${process.platform}-${process.arch}`;
   const suffix = process.platform === 'win32' ? '.exe' : '';
   const relative = join('whisper-cli', platformKey, `whisper-cli${suffix}`);
-  const candidates = [
+  return [
     join(import.meta.dirname, '..', 'public', relative),
     join(process.resourcesPath ?? '', 'dist', relative),
     join(process.resourcesPath ?? '', relative),
   ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
+}
+
+/**
+ * Single source of truth for OPENCHATCUT_WHISPER_CLI between the ASR
+ * runtime and server:check, so the preflight reports the binary local
+ * transcription would really spawn. Behavior is unchanged from the old
+ * whisperCliBin: the override is trimmed, a blank/whitespace-only value
+ * counts as unset and falls back to the bundled candidates in the same
+ * order, and when no bundled candidate exists the first candidate is
+ * returned as-is (a path that cannot spawn). The only new surface is
+ * reporting: state/requested/bundledExists let server:check warn about
+ * a blank override, a mistyped path, or a missing bundled binary
+ * instead of all three surfacing only at transcription time. A clean
+ * configured value resolves literally, exactly as before.
+ * `candidates` is injectable for tests; the runtime uses the default.
+ */
+export function resolveWhisperCliEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  candidates: readonly string[] = whisperCliCandidates(),
+): WhisperCliEnvResolution {
+  const bundled = candidates.find((candidate) => existsSync(candidate)) ?? candidates[0] ?? '';
+  const bundledExists = bundled !== '' && existsSync(bundled);
+  const raw = env[WHISPER_CLI_ENV];
+  if (raw === undefined) {
+    return { envName: WHISPER_CLI_ENV, state: 'unset', effective: bundled, bundled, bundledExists };
   }
-  return join(candidates[0]!);
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return {
+      envName: WHISPER_CLI_ENV, state: 'blank', requested: raw,
+      effective: bundled, bundled, bundledExists,
+    };
+  }
+  return {
+    envName: WHISPER_CLI_ENV, state: 'configured', requested: raw,
+    effective: trimmed, bundled, bundledExists,
+  };
+}
+
+/**
+ * whisper.cpp CLI used by the desktop native-ASR worker (Metal/CPU). An
+ * explicit OPENCHATCUT_WHISPER_CLI override wins for locally compiled
+ * binaries; see resolveWhisperCliEnv for the exact rules.
+ */
+export function whisperCliBin(): string {
+  return resolveWhisperCliEnv().effective;
 }
 
 
