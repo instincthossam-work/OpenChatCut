@@ -23,6 +23,11 @@ import { resolveRenderTimeout } from './render-timeout.mjs';
 import { getServeUrl } from './serve-bundle.mjs';
 import { resolveServerVideoDecoder } from './video-decoder.mjs';
 import { resolveRenderGlBackend } from './render-gl.mjs';
+import {
+  resolveBinariesDirectory,
+  resolveBrowserExecutable,
+  resolveHardwareBinariesDirectory,
+} from './render-paths.mjs';
 
 export { prebuildServeBundle, setUploadsDirProvider } from './serve-bundle.mjs';
 
@@ -33,14 +38,17 @@ const renderTimeoutInMilliseconds = () => resolveRenderTimeout();
 
 // Renderer GL backend (CC_RENDER_GL override) lives in render-gl.mjs so
 // server:check reports the same effective backend without importing the
-// render pipeline.
-const browserExecutable = () => process.env.CC_BROWSER_EXECUTABLE || undefined;
-const binariesDirectory = () => process.env.CC_REMOTION_BINARIES_DIR || null;
+// render pipeline. The render paths (CC_BROWSER_EXECUTABLE,
+// CC_REMOTION_BINARIES_DIR, CC_REMOTION_HARDWARE_BINARIES_DIR) likewise
+// live in render-paths.mjs: trimmed, ~/ expanded, blank counts as unset,
+// read on every call because the packaged runtime sets them after load.
+const browserExecutable = () => resolveBrowserExecutable();
+const binariesDirectory = () => resolveBinariesDirectory();
 // The direct hardware attempt needs an ffmpeg with the platform's hardware encoders. The
 // packaged Windows app mirrors one with the static build swapped in; elsewhere it is the
 // ordinary directory. Nothing else may render from it: the static build has no libfdk_aac,
 // so Remotion's own AAC encode fails there (issue #223).
-const hardwareBinariesDirectory = () => process.env.CC_REMOTION_HARDWARE_BINARIES_DIR || binariesDirectory();
+const hardwareBinariesDirectory = () => resolveHardwareBinariesDirectory();
 
 /** Every server render tells the composition which decoder feeds its video
  *  frames (see video-decoder.mjs); the Player and browser export never set it. */

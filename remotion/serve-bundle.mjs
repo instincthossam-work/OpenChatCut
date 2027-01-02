@@ -6,6 +6,7 @@ import { bundle } from '@remotion/bundler';
 import path from 'node:path';
 import { cp, mkdir, rm, symlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { resolveRemotionBundle } from './render-paths.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENTRY_POINT = path.join(REPO_ROOT, 'remotion', 'index.ts');
@@ -83,7 +84,7 @@ async function buildBundle(outDir) {
  */
 export async function disposeServeBundle() {
   const pending = bundlePromise;
-  if (!pending || process.env.CC_REMOTION_BUNDLE) return;
+  if (!pending || resolveRemotionBundle()) return;
   bundlePromise = undefined;
   uploadsLive = false;
   linkedDir = null;
@@ -127,7 +128,7 @@ let uploadsLive = false;
 // uploads still render, at the old per-render copy cost.
 export async function getServeUrl() {
   if (!bundlePromise) {
-    const prebuilt = process.env.CC_REMOTION_BUNDLE;
+    const prebuilt = resolveRemotionBundle();
     bundlePromise = prebuilt
       ? relinkUploads(prebuilt).then(() => prebuilt)  // Pre-bundle: skip webpack and only take over uploads
       : buildServeUrl();

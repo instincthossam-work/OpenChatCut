@@ -200,8 +200,18 @@ console.log('remotion performance verification passed');
   // compositor for every ordinary render, and one with the static ffmpeg swapped in for its
   // hardware encoders. Only the direct hardware attempt, and the probe that checks its encoder,
   // may use the second: it has no libfdk_aac, so a software render from it fails (issue #223).
-  assert.match(render, /const hardwareBinariesDirectory = \(\) => process\.env\.CC_REMOTION_HARDWARE_BINARIES_DIR \|\| binariesDirectory\(\)/,
+  assert.match(render, /const hardwareBinariesDirectory = \(\) => resolveHardwareBinariesDirectory\(\)/,
+    'the hardware mirror resolves through the shared render-paths module server:check reports');
+  const renderPaths = await readFile(new URL('./render-paths.mjs', import.meta.url), 'utf8');
+  assert.match(renderPaths, /resolveHardwareBinariesDirectoryEnv\(\{ override, homeDir \}\)\.effective\s*\n?\s*\?\? resolveBinariesDirectoryEnv/,
     'without a hardware mirror the hardware attempt uses the ordinary directory');
+  assert.doesNotMatch(render, /process\.env\.CC_(BROWSER_EXECUTABLE|REMOTION_BINARIES_DIR|REMOTION_HARDWARE_BINARIES_DIR)/,
+    'render paths are read only through render-paths.mjs, never verbatim from the environment');
+  const serveBundle = await readFile(new URL('./serve-bundle.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(serveBundle, /process\.env\.CC_REMOTION_BUNDLE/,
+    'the bundle path is read only through render-paths.mjs');
+  assert.ok((serveBundle.match(/resolveRemotionBundle\(\)/g) ?? []).length >= 2,
+    'both getServeUrl and disposeServeBundle resolve the bundle per call');
   assert.match(render, /const directBinaries = customOverride \? hardwareBinariesDirectory\(\) : null/,
     'the direct hardware attempt renders from the hardware mirror');
   assert.match(render, /export function remotionHardwareFfmpegPath\(\) \{[^}]*binariesDirectory: hardwareBinariesDirectory\(\)/,
