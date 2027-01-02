@@ -11,9 +11,9 @@ import { capturePreviewGenerationEpoch, invalidatePreviewGenerations, isPreviewG
 import { editorCredentialAuthorized } from '../editor-auth.ts';
 import { PEAKS_PER_SECOND, probe, computePeaks, buildFilmstrip, buildFrame } from './media-preview-transforms.ts';
 import { activePreviewPaths, protectPreviewPath } from './preview-active-paths.ts';
+import { resolvePreviewCacheMaxBytesEnv } from '../preview-cache-limit.ts';
 
 const PREVIEW_TRANSFORM_VERSION = 'preview-v3';
-const DEFAULT_PREVIEW_MAX_BYTES = 512 * 1024 * 1024;
 const PREVIEW_GC_INTERVAL_MS = 5 * 60_000;
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -73,8 +73,7 @@ export function selectPreviewEvictions(
 }
 
 function previewMaxBytes(): number {
-  const value = Number(process.env.MEDIA_PREVIEW_MAX_BYTES);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : DEFAULT_PREVIEW_MAX_BYTES;
+  return resolvePreviewCacheMaxBytesEnv().effective;
 }
 
 function isPreviewDerivative(name: string): boolean {
