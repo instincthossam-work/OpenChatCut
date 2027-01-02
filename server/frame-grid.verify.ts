@@ -11,7 +11,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   FONT_FILE_ENV,
+  PIL_STAMP_SCRIPT,
   SYSTEM_FONT_CANDIDATES,
+  pilStampFontCandidates,
   resolveFontFileEnv,
 } from './frame-grid.ts';
 
@@ -112,6 +114,48 @@ try {
     indexOf('/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf')
       < indexOf('/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf'),
     'Noto Arabic before general Noto Sans',
+  );
+
+  // --- PIL stamp candidates ---------------------------------------------------
+  // The PIL backend must honour the same resolution as drawtext: a valid
+  // override first, then every system candidate (incl. Liberation/Noto,
+  // which the old hardcoded PIL list lacked), duplicates dropped.
+  assert.deepEqual(
+    pilStampFontCandidates({ [FONT_FILE_ENV]: overrideFont }, withSystem),
+    [overrideFont, missingFont, systemFont, secondSystemFont],
+    'valid override leads the PIL candidates, system list follows in order',
+  );
+  assert.deepEqual(
+    pilStampFontCandidates({}, withSystem),
+    [systemFont, missingFont, secondSystemFont],
+    'unset: effective system font first, rest of the list kept as fallback',
+  );
+  assert.deepEqual(
+    pilStampFontCandidates({ [FONT_FILE_ENV]: missingFont }, withSystem),
+    [systemFont, missingFont, secondSystemFont],
+    'invalid override never reaches PIL; system resolution leads',
+  );
+  assert.deepEqual(
+    pilStampFontCandidates({}, noSystem),
+    [missingFont],
+    'no resolvable font: raw candidates still offered to Pillow',
+  );
+  assert.deepEqual(
+    pilStampFontCandidates({ [FONT_FILE_ENV]: systemFont }, withSystem),
+    [systemFont, missingFont, secondSystemFont],
+    'override equal to a system candidate is not duplicated',
+  );
+  const defaultPil = pilStampFontCandidates({});
+  for (const candidate of SYSTEM_FONT_CANDIDATES) {
+    assert.ok(defaultPil.includes(candidate), `PIL candidates include ${candidate}`);
+  }
+  assert.ok(
+    PIL_STAMP_SCRIPT.includes('json.loads(sys.argv[4])'),
+    'PIL script reads candidates from argv, not a hardcoded list',
+  );
+  assert.ok(
+    !PIL_STAMP_SCRIPT.includes('DejaVuSans.ttf'),
+    'PIL script carries no hardcoded font paths',
   );
 
   console.log('frame-grid.verify: all checks passed ✓');

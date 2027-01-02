@@ -180,6 +180,59 @@ function fontFile(): string | null {
   return resolveFontFileEnv(process.env).effective;
 }
 
+/**
+ * Font candidates for the PIL stamp, in try order: the resolved effective
+ * font first (so a valid OPENCHATCUT_FONT_FILE override is honoured here
+ * exactly as in drawtext), then every system candidate. The PIL path used
+ * to hardcode a shorter list — no override, no Liberation, no Noto — so on
+ * a Noto-only Linux box it silently fell back to Pillow's tiny bitmap font
+ * while drawtext resolved a real face. Duplicates are dropped, order kept.
+ */
+export function pilStampFontCandidates(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+  options: { readonly systemCandidates?: readonly string[] } = {},
+): string[] {
+  const candidates = options.systemCandidates ?? SYSTEM_FONT_CANDIDATES;
+  const effective = resolveFontFileEnv(env, options).effective;
+  const ordered = effective ? [effective, ...candidates] : [...candidates];
+  return [...new Set(ordered)];
+}
+
+/**
+ * Pillow stamp script. argv: input, output, label, JSON font candidates
+ * (pilStampFontCandidates). First candidate Pillow can actually load wins;
+ * a candidate that exists but is not a loadable font is skipped, and only
+ * when none load does it fall back to the default bitmap font.
+ */
+export const PIL_STAMP_SCRIPT = `
+import json
+import sys
+from PIL import Image, ImageDraw, ImageFont
+path_in, path_out, label = sys.argv[1], sys.argv[2], sys.argv[3]
+try:
+    font_candidates = json.loads(sys.argv[4]) if len(sys.argv) > 4 else []
+except Exception:
+    font_candidates = []
+im = Image.open(path_in).convert("RGB")
+draw = ImageDraw.Draw(im)
+font = None
+for fp in font_candidates:
+    try:
+        font = ImageFont.truetype(fp, max(14, im.width // 14))
+        break
+    except Exception:
+        pass
+if font is None:
+    font = ImageFont.load_default()
+pad = 6
+bbox = draw.textbbox((0, 0), label, font=font)
+tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+# semi-opaque black bar
+draw.rectangle([4, 4, 4 + tw + pad * 2, 4 + th + pad * 2], fill=(0, 0, 0, 180))
+draw.text((4 + pad, 4 + pad), label, fill=(255, 255, 255), font=font)
+im.save(path_out, "JPEG", quality=88)
+`;
+
 async function stampWithDrawtext(
   input: string,
   output: string,
@@ -228,38 +281,10 @@ async function stampWithPil(
     scaled,
   ]);
 
-  const script = `
-import sys
-from PIL import Image, ImageDraw, ImageFont
-path_in, path_out, label = sys.argv[1], sys.argv[2], sys.argv[3]
-im = Image.open(path_in).convert("RGB")
-draw = ImageDraw.Draw(im)
-# Prefer a real TTF; fall back to default bitmap font
-font = None
-for fp in [
-    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    "/System/Library/Fonts/Supplemental/Arial.ttf",
-    "/System/Library/Fonts/Helvetica.ttc",
-    "/Library/Fonts/Arial.ttf",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-]:
-    try:
-        font = ImageFont.truetype(fp, max(14, im.width // 14))
-        break
-    except Exception:
-        pass
-if font is None:
-    font = ImageFont.load_default()
-pad = 6
-bbox = draw.textbbox((0, 0), label, font=font)
-tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-# semi-opaque black bar
-draw.rectangle([4, 4, 4 + tw + pad * 2, 4 + th + pad * 2], fill=(0, 0, 0, 180))
-draw.text((4 + pad, 4 + pad), label, fill=(255, 255, 255), font=font)
-im.save(path_out, "JPEG", quality=88)
-`;
+  const script = PIL_STAMP_SCRIPT;
+  const fontCandidates = JSON.stringify(pilStampFontCandidates());
   await new Promise<void>((resolve, reject) => {
-    const child = spawn('python3', ['-c', script, scaled, output, label || ''], {
+    const child = spawn('python3', ['-c', script, scaled, output, label || '', fontCandidates], {
       stdio: ['ignore', 'ignore', 'pipe'],
     });
     let err = '';
