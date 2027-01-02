@@ -15,6 +15,7 @@ import {
   normalizeLlmProvider,
 } from "../shared/llm-providers.ts";
 import { KEY_NAMES, NON_SECRET_NAMES, type KeyName } from "./keystore-names.ts";
+import { canonicalizeToggleSetting } from "./toggle-setting.ts";
 import { agyImageReadyCached } from "./antigravity/image-status.ts";
 export { KEY_NAMES, NON_SECRET_NAMES, type KeyName } from "./keystore-names.ts";
 import {
@@ -35,7 +36,11 @@ const store = new Map<string, string>(); // current value per key (seed + runtim
 const envSeeded = new Set<string>(); // which keys came from .env.local / process.env at startup
 
 function normalizeStoredValue(name: string, raw: unknown, loading = false): string {
-  const value = String(raw ?? "").trim();
+  // Boolean toggles canonicalize to the UI's '1'/'0' here — the one boundary
+  // both env seeding and settings saves pass through — so a hand-written
+  // R2_ENABLED=false actually disables sync instead of being silently
+  // ignored by every `!== '0'` reader (see toggle-setting.ts).
+  const value = canonicalizeToggleSetting(name, String(raw ?? "").trim());
   return name === MODEL_CAPABILITY_OVERRIDES_KEY && value
     ? serializeModelCapabilityOverrides(parseModelCapabilityOverrides(decodePersistedEnvValue(value), {
       ignoreUnavailableProviders: loading,

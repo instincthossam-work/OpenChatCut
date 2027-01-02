@@ -106,6 +106,11 @@ import {
   type MediaBinaryCheck,
 } from './media-binaries.ts';
 import { resolveCapcutCliEnv } from './external-agent/capcut-command.ts';
+import {
+  TOGGLE_SETTINGS,
+  parseToggleSetting,
+  toggleSettingEnabled,
+} from './toggle-setting.ts';
 import type {
   PersistencePathEnvResolution,
   RuntimeProfile,
@@ -1375,6 +1380,37 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('outbound-proxy', 'info',
         `مفيش بروكسي صادر متظبط في البيئة (${PROXY_ENV_NAMES.join(' و')}) — الاتصالات الخارجية هتمشي مباشرة (قيمة PROXY_URL من واجهة الإعدادات لو متظبطة الفحص ده مش بيشوفها)`));
+    }
+  }
+
+  // --- boolean settings toggles ------------------------------------------------------
+  // The settings UI writes '1'/'0' and every reader compares against those
+  // spellings, so a hand-written env value like R2_ENABLED=false used to be
+  // silently ignored (cloud sync stayed ON) and ANTIGRAVITY_RISK_ACK=true
+  // never acknowledged anything. The keystore now canonicalizes recognized
+  // spellings (1/true/yes/on, 0/false/no/off) at seed/save time; a value
+  // outside that set keeps the toggle's default, so warn here instead of
+  // letting it pass as configured. Toggle values are not secrets (all are
+  // NON_SECRET_NAMES), so an invalid one is echoed truncated. Values saved
+  // from the settings UI live in the keystore file and are not seen here —
+  // the UI only ever writes '1'/'0'.
+  {
+    const entries = TOGGLE_SETTINGS.map((toggle) => ({
+      toggle,
+      parsed: parseToggleSetting(env[toggle.name]),
+      enabled: toggleSettingEnabled(toggle, env[toggle.name]),
+    }));
+    const invalid = entries.filter((entry) => entry.parsed.state === 'invalid');
+    const configured = entries.filter((entry) => entry.parsed.state === 'on' || entry.parsed.state === 'off');
+    if (invalid.length > 0) {
+      checks.push(check('settings-toggles', 'warn',
+        invalid.map((entry) => `${entry.toggle.name}=${truncate(entry.parsed.state === 'invalid' ? entry.parsed.raw : '', 40)} قيمة مش مفهومة — هتتجاهل و${entry.toggle.label} هتفضل ${entry.enabled ? 'مفعّلة' : 'مقفولة'} بالافتراضي؛ استخدم 1/true/yes/on للتفعيل أو 0/false/no/off للإقفال`).join('؛ ')));
+    } else if (configured.length > 0) {
+      checks.push(check('settings-toggles', 'ok',
+        `مفاتيح الإعدادات من البيئة: ${configured.map((entry) => `${entry.toggle.name} ${entry.enabled ? 'مفعّلة' : 'مقفولة'}`).join('، ')} (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    } else {
+      checks.push(check('settings-toggles', 'info',
+        `مفاتيح الإعدادات (${TOGGLE_SETTINGS.map((toggle) => toggle.name).join('، ')}) مش متظبطة في البيئة — الافتراضي شغال: مزامنة R2 ورفعها المباشر وتمييز المتحدثين مفعّلين، وإقرارات المخاطر مقفولة (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
     }
   }
 

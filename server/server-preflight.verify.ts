@@ -111,7 +111,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 37, 'thirty-seven preflight checks');
+  assert.equal(good.summary.total, 38, 'thirty-eight preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1372,6 +1372,32 @@ try {
   });
   assert.equal(statusOf(mediaDirDefaultOutside, 'media-dir'), 'warn',
     'unset MEDIA_DIR with the default outside the data dir warns in server mode');
+
+  // --- boolean settings toggles ---------------------------------------------
+  assert.equal(statusOf(good, 'settings-toggles'), 'info',
+    'no toggles in env is info (defaults apply)');
+  const togglesOff = await collect({
+    env: envWith({ R2_ENABLED: 'false', R2_PRESIGN: 'off', TRANSCRIPTION_DIARIZATION: 'no' }),
+  });
+  assert.equal(statusOf(togglesOff, 'settings-toggles'), 'ok',
+    'recognized off spellings are ok, not silently ignored');
+  assert.ok(messageOf(togglesOff, 'settings-toggles').includes('R2_ENABLED مقفولة'),
+    'effective off state is reported');
+  const ackOn = await collect({ env: envWith({ ANTIGRAVITY_RISK_ACK: 'true' }) });
+  assert.equal(statusOf(ackOn, 'settings-toggles'), 'ok', 'true risk ack is recognized');
+  assert.ok(messageOf(ackOn, 'settings-toggles').includes('ANTIGRAVITY_RISK_ACK مفعّلة'));
+  const toggleInvalid = await collect({ env: envWith({ R2_ENABLED: 'maybe' }) });
+  assert.equal(statusOf(toggleInvalid, 'settings-toggles'), 'warn',
+    'unrecognized toggle value warns instead of passing as configured');
+  assert.ok(messageOf(toggleInvalid, 'settings-toggles').includes('R2_ENABLED=maybe'),
+    'invalid toggle value is echoed (not a secret)');
+  assert.ok(messageOf(toggleInvalid, 'settings-toggles').includes('مفعّلة'),
+    'warn states the default that actually applies');
+  const ackInvalid = await collect({ env: envWith({ EDGE_TTS_RISK_ACK: '2' }) });
+  assert.equal(statusOf(ackInvalid, 'settings-toggles'), 'warn',
+    'invalid default-off toggle also warns');
+  assert.ok(messageOf(ackInvalid, 'settings-toggles').includes('مقفولة'),
+    'default-off invalid value reports closed default');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

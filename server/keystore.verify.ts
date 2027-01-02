@@ -215,4 +215,24 @@ const migrated = parseModelCapabilityOverrides(keyStatus().models[MODEL_CAPABILI
 assert.deepEqual(migrated.find((record) => record.modelId === 'custom/migrated')?.contextWindowTokens, 65_536,
   'legacy provider context migrates to the exact selected model identity');
 
+// ── boolean toggles canonicalize at seed: hand-written spellings become the
+// UI's '1'/'0' so every `=== '1'` / `!== '0'` reader sees the intended state;
+// an unrecognized value stays raw (default applies, server:check warns) ──
+seedKeystore({
+  ...isolatedSeed,
+  R2_ENABLED: 'false',
+  R2_PRESIGN: ' OFF ',
+  TRANSCRIPTION_DIARIZATION: 'no',
+  ANTIGRAVITY_RISK_ACK: 'true',
+  CODEX_RISK_ACK: 'yes',
+  EDGE_TTS_RISK_ACK: 'maybe',
+});
+assert.equal(getKey('R2_ENABLED'), '0', 'R2_ENABLED=false seeds as off, not ignored');
+assert.equal(getKey('R2_PRESIGN'), '0', 'R2_PRESIGN=OFF seeds as off');
+assert.equal(getKey('TRANSCRIPTION_DIARIZATION'), '0', 'diarization=no seeds as off');
+assert.equal(getKey('ANTIGRAVITY_RISK_ACK'), '1', 'risk ack=true seeds as acknowledged');
+assert.equal(getKey('CODEX_RISK_ACK'), '1', 'risk ack=yes seeds as acknowledged');
+assert.equal(getKey('EDGE_TTS_RISK_ACK'), 'maybe', 'unrecognized toggle stays raw, never guessed');
+assert.equal(keyStatus().models['R2_ENABLED'], '0', 'settings UI sees the canonical off state');
+
 console.log('keystore.verify: ok');
