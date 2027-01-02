@@ -104,6 +104,7 @@ import {
 import {
   checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
+import { resolveCapcutCliEnv } from './external-agent/capcut-command.ts';
 import type {
   PersistencePathEnvResolution,
   RuntimeProfile,
@@ -1084,6 +1085,52 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('render-paths', 'info',
         `مسارات الرندر مش متظبطة — Remotion بيجيب متصفحه بنفسه وبيبني الـbundle بنفسه وبيستخدم حزمة الـcompositor بتاعته (تتظبط بـ${renderPaths.map(({ resolution }) => resolution.envName).join(' و')} — مسار غلط في أي واحد بيبان هنا تحذير بدل ما يقع وقت التصدير)`));
+    }
+  }
+
+  // --- CapCut/JianYing exporter CLI (CAPCUT_CLI) ----------------------------------
+  // The exporter spawns CAPCUT_CLI as-is: a path runs directly, anything
+  // else is an npm package spec npx fetches at export time. A blank value
+  // used to be truthy and win over the pinned default (npx ran '   '), a
+  // path with surrounding spaces was spawned verbatim (ENOENT), and a
+  // wrong path or an unpinned spec only surfaced at export. Same resolver
+  // as the runtime (capcut-command.ts: trimmed, blank counts as unset),
+  // and a configured path is checked against the real filesystem here.
+  // The value is not a secret; a mistyped one is echoed truncated.
+  {
+    const capcutCli = resolveCapcutCliEnv(env);
+    if (capcutCli.state === 'unset') {
+      checks.push(check('capcut-cli', 'info',
+        `${capcutCli.envName} مش متظبط — تصدير CapCut/剪映 هيشغّل الحزمة المثبّتة ${capcutCli.effective} عبر npx (أول تصدير هيجيبها من npm؛ يتظبط بـ${capcutCli.envName} على مسار ملف تنفيذي محلي أو حزمة تانية)`));
+    } else if (capcutCli.state === 'blank') {
+      checks.push(check('capcut-cli', 'warn',
+        `${capcutCli.envName} فاضي — هيتجاهل كأنه مش متظبط وتصدير CapCut/剪映 هيشغّل الحزمة المثبّتة ${capcutCli.effective} عبر npx؛ شيل المتغير أو حط مسار ملف تنفيذي أو حزمة مثبّتة الإصدار`));
+    } else if (!capcutCli.pathLike) {
+      checks.push(capcutCli.pinned
+        ? check('capcut-cli', 'ok',
+          `تصدير CapCut/剪映 متظبط بـ${capcutCli.envName} على حزمة مثبّتة الإصدار ${truncate(capcutCli.effective, 80)} — npx هيجيبها وقت التصدير`)
+        : check('capcut-cli', 'warn',
+          `${capcutCli.envName}=${truncate(capcutCli.effective, 80)} حزمة من غير إصدار مثبّت — npx هيجيب ويشغّل أحدث إصدار على npm وقت التصدير، وإصدار جديد مكسور أو غير مراجَع هيتنفذ على الجهاز؛ ثبّت الإصدار زي ${truncate(capcutCli.effective.split('@')[0], 60)}@x.y.z أو شيل المتغير عشان الافتراضي المثبّت يشتغل`));
+    } else {
+      const capcutPlatform = options.platform ?? process.platform;
+      const absolute = resolve(cwd, capcutCli.effective);
+      const problems: string[] = [];
+      if (!isAbsolute(capcutCli.effective)) {
+        problems.push(`${capcutCli.envName}=${truncate(capcutCli.effective, 80)} مسار نسبي — هيتحل على مجلد تشغيل العملية ويدّي ${truncate(absolute, 80)}، وده بيتغير حسب مكان الإطلاق؛ استخدم مسار مطلق`);
+      }
+      const info = await stat(absolute).catch(() => null);
+      if (!info) {
+        problems.push(`${capcutCli.envName} بيشاور على ملف مش موجود (${truncate(absolute, 80)}) — تصدير CapCut/剪映 هيقع وقت ما يشتغل؛ صلّح المسار أو شيل المتغير عشان الحزمة المثبّتة تشتغل عبر npx`);
+      } else if (info.isDirectory()) {
+        problems.push(`${capcutCli.envName} بيشاور على مجلد مش ملف تنفيذي (${truncate(absolute, 80)}) — تصدير CapCut/剪映 هيقع وقت ما يشتغل`);
+      } else if (capcutPlatform !== 'win32'
+        && !(await access(absolute, constants.X_OK).then(() => true, () => false))) {
+        problems.push(`${capcutCli.envName} بيشاور على ملف مش قابل للتنفيذ (${truncate(absolute, 80)}) — راجع صلاحية التنفيذ (chmod +x) أو صلّح المسار`);
+      }
+      checks.push(problems.length > 0
+        ? check('capcut-cli', 'warn', problems.join('؛ '))
+        : check('capcut-cli', 'ok',
+          `تصدير CapCut/剪映 متظبط بـ${capcutCli.envName} على ملف تنفيذي صالح: ${truncate(absolute, 80)}`));
     }
   }
 

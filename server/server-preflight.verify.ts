@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 35, 'thirty-five preflight checks');
+  assert.equal(good.summary.total, 36, 'thirty-six preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -895,6 +895,59 @@ try {
     'extensionless binaries do not satisfy the windows check');
   assert.ok(messageOf(winMissingExe, 'render-paths').includes('remotion.exe'));
 
+
+  // --- CapCut/JianYing exporter CLI (CAPCUT_CLI) ----------------------------------
+  // Unset is info (the pinned package runs through npx), a blank value
+  // warns instead of silently winning over the pin, a configured path is
+  // checked against the real filesystem, and an unpinned package spec
+  // warns because npx would fetch whatever npm serves at export time.
+  assert.equal(statusOf(good, 'capcut-cli'), 'info',
+    'unset CAPCUT_CLI is info (pinned package via npx)');
+  assert.ok(messageOf(good, 'capcut-cli').includes('CAPCUT_CLI'),
+    'unset message names CAPCUT_CLI');
+  assert.ok(messageOf(good, 'capcut-cli').includes('capcut-cli@'),
+    'unset message names the pinned package');
+  const capcutSpacedGood = await collect({
+    env: envWith({ CAPCUT_CLI: `  ${fakeBrowser}  ` }),
+  });
+  assert.equal(statusOf(capcutSpacedGood, 'capcut-cli'), 'ok',
+    'surrounding spaces are trimmed like the runtime, not a broken path');
+  assert.ok(messageOf(capcutSpacedGood, 'capcut-cli').includes(fakeBrowser));
+  const capcutPinnedSpec = await collect({
+    env: envWith({ CAPCUT_CLI: 'capcut-cli@0.27.0' }),
+  });
+  assert.equal(statusOf(capcutPinnedSpec, 'capcut-cli'), 'ok',
+    'a pinned package spec is ok');
+  await writeFile(join(cwd, 'relative-capcut-cli'), '#!/bin/sh\n');
+  await chmod(join(cwd, 'relative-capcut-cli'), 0o755);
+  for (const patch of [
+    { CAPCUT_CLI: '   ' },
+    { CAPCUT_CLI: join(root, 'no-such-capcut-cli') },
+    { CAPCUT_CLI: `  ${join(root, 'no-such-capcut-cli')}  ` },
+    { CAPCUT_CLI: fakeBundle },
+    { CAPCUT_CLI: './relative-capcut-cli' },
+    { CAPCUT_CLI: 'capcut-cli' },
+    { CAPCUT_CLI: 'capcut-cli@latest' },
+  ]) {
+    const result = await collect({ env: envWith(patch) });
+    assert.equal(statusOf(result, 'capcut-cli'), 'warn',
+      `CAPCUT_CLI=${patch.CAPCUT_CLI} warns instead of failing at export`);
+    assert.ok(messageOf(result, 'capcut-cli').includes('CAPCUT_CLI'),
+      'warn message names CAPCUT_CLI');
+  }
+  if (process.platform !== 'win32') {
+    const capcutNotExecutable = await collect({
+      env: envWith({ CAPCUT_CLI: notExecutable }),
+    });
+    assert.equal(statusOf(capcutNotExecutable, 'capcut-cli'), 'warn',
+      'a non-executable CAPCUT_CLI file warns (existence alone is enough only on Windows)');
+    assert.ok(messageOf(capcutNotExecutable, 'capcut-cli').includes('CAPCUT_CLI'));
+  }
+  const capcutRelative = await collect({
+    env: envWith({ CAPCUT_CLI: './relative-capcut-cli' }),
+  });
+  assert.ok(messageOf(capcutRelative, 'capcut-cli').includes('نسبي'),
+    'relative CAPCUT_CLI warns about cwd dependence even when it exists');
 
   // --- configured agent-CLI paths -------------------------------------------------
   // A mistyped OPENCHATCUT_*_PATH is silently ignored at runtime (the
