@@ -9,6 +9,7 @@ import type { Dirent } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { getKey } from './keystore.ts';
+import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
 import { parseSkillFrontmatter } from '../src/agent/skills/skill-frontmatter.ts';
 
 /** Slug whitelist — mirrors src/persist/skillStore.ts SAFE_SLUG. */
@@ -16,7 +17,7 @@ const SAFE_SLUG = /^[A-Za-z0-9_-]{1,120}$/;
 
 /** Override for tests and unusual installs; defaults to ~/.openchatcut/skills. */
 export function skillFilesRoot(): string {
-  return getKey('OPENCHATCUT_SKILLS_DIR') || join(homedir(), '.openchatcut', 'skills');
+  return resolveSkillsDirEnv(getKey(SKILLS_DIR_ENV), homedir()).effective;
 }
 
 export function skillDirFor(root: string, slug: string): string | null {

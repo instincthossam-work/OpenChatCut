@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 28, 'twenty-eight preflight checks');
+  assert.equal(good.summary.total, 29, 'twenty-nine preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -948,6 +948,43 @@ try {
     'win32 ignores HOME and judges the injected home instead');
   assert.ok(!messageOf(homeWin32, 'home-dir').includes('HOME متظبط فاضي'),
     'win32 warn is not about the ignored HOME variable');
+
+  // --- custom skills directory override ---------------------------------------
+  assert.equal(statusOf(good, 'skills-dir'), 'info', 'unset skills dir is info');
+  assert.ok(messageOf(good, 'skills-dir').includes(
+    join(dataDir, 'home', '.openchatcut', 'skills')),
+    'unset skills dir shows the default under HOME');
+  const skillsBlank = await collect({ env: envWith({ OPENCHATCUT_SKILLS_DIR: '   ' }) });
+  assert.equal(statusOf(skillsBlank, 'skills-dir'), 'info',
+    'blank skills dir counts as unset (keystore trims)');
+  const skillsInside = await collect({
+    env: envWith({ OPENCHATCUT_SKILLS_DIR: join(dataDir, 'skills') }),
+  });
+  assert.equal(statusOf(skillsInside, 'skills-dir'), 'ok',
+    'skills dir inside the data dir is ok');
+  const skillsRelative = await collect({
+    env: envWith({ OPENCHATCUT_SKILLS_DIR: 'relative-skills' }),
+  });
+  assert.equal(statusOf(skillsRelative, 'skills-dir'), 'warn', 'relative skills dir warns');
+  assert.ok(messageOf(skillsRelative, 'skills-dir').includes(join(cwd, 'relative-skills')),
+    'relative skills dir warn shows where it resolves');
+  const skillsOutside = await collect({
+    env: envWith({ OPENCHATCUT_SKILLS_DIR: join(homeDir, 'skills') }),
+  });
+  assert.equal(statusOf(skillsOutside, 'skills-dir'), 'warn',
+    'skills dir outside the data dir warns in server mode');
+  const skillsOutsideLocal = await collect({
+    env: { OPENCHATCUT_SKILLS_DIR: join(homeDir, 'skills') },
+  });
+  assert.equal(statusOf(skillsOutsideLocal, 'skills-dir'), 'ok',
+    'explicit skills dir outside the data dir is fine locally');
+  const skillsFile = join(root, 'skills-is-a-file');
+  await writeFile(skillsFile, 'not a directory');
+  const skillsBlocked = await collect({
+    env: envWith({ OPENCHATCUT_SKILLS_DIR: skillsFile }),
+  });
+  assert.equal(statusOf(skillsBlocked, 'skills-dir'), 'warn',
+    'skills dir pointing at a file warns');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

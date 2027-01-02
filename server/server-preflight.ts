@@ -67,6 +67,7 @@ import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts'
 import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
+import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
 import {
   checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -488,10 +489,10 @@ export async function collectServerPreflight(
   // silently relocates them under the process cwd / ephemeral storage and
   // they die on redeploy — Node returns '' for a blank HOME on POSIX, so
   // joins become relative paths. Warn, never error: the server still starts.
+  const homePlatform = options.platform ?? process.platform;
+  const homeFromEnv = homePlatform !== 'win32' && 'HOME' in env;
+  const rawHome = homeFromEnv ? (env.HOME ?? '') : (options.homeDir ?? homedir());
   {
-    const platform = options.platform ?? process.platform;
-    const homeFromEnv = platform !== 'win32' && 'HOME' in env;
-    const rawHome = homeFromEnv ? (env.HOME ?? '') : (options.homeDir ?? homedir());
     const homeProblems: string[] = [];
     if (!rawHome.trim()) {
       homeProblems.push(homeFromEnv
@@ -530,6 +531,43 @@ export async function collectServerPreflight(
     }
     if (homeProblems.length > 0 && !rawHome.trim()) {
       checks.push(check('home-dir', 'warn', homeProblems.join('؛ ')));
+    }
+  }
+
+  // --- custom skills directory override ---------------------------------------
+  // OPENCHATCUT_SKILLS_DIR relocates the mirrored custom-skill files away
+  // from ~/.openchatcut/skills. The value is taken as-is (keystore-trimmed):
+  // relative resolves on the process cwd, and outside the persistent volume
+  // the mirrored skills die on redeploy while the home-dir check above
+  // still looks clean. Same resolver as the runtime (skills-dir-env.ts).
+  // Note: the value can also be saved from the settings UI into the
+  // keystore file, which this env-only check cannot see — the unset
+  // message says so instead of claiming the default for certain.
+  {
+    const skillsDir = resolveSkillsDirEnv(env[SKILLS_DIR_ENV], rawHome);
+    if (skillsDir.state === 'unset') {
+      checks.push(check('skills-dir', 'info',
+        `${skillsDir.envName} مش متظبط في البيئة — مجلد المهارات المخصصة الافتراضي تحت مجلد البيت: ${skillsDir.effective} (لو متظبط من واجهة الإعدادات الفحص ده مش بيشوفه)`));
+    } else if (!profile) {
+      checks.push(check('skills-dir', 'info',
+        `مجلد المهارات المخصصة متظبط بـ${skillsDir.envName}: ${resolve(cwd, skillsDir.effective)} — فحص مكانه اتخطّى عشان مجلد البيانات مش سليم`));
+    } else {
+      const skillsProblems = await persistencePathProblems(
+        skillsDir,
+        {
+          rootDir: profile.rootDir,
+          cwd,
+          serverMode,
+          kind: 'dir',
+          outsideConsequence: 'المهارات المخصصة المنسوخة هناك هتضيع',
+        },
+      );
+      if (skillsProblems.length > 0) {
+        checks.push(check('skills-dir', 'warn', skillsProblems.join('؛ ')));
+      } else {
+        checks.push(check('skills-dir', 'ok',
+          `مجلد المهارات المخصصة متظبط بـ${skillsDir.envName} وصالح: ${resolve(cwd, skillsDir.effective)}`));
+      }
     }
   }
 
