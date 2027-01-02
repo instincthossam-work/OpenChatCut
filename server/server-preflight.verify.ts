@@ -24,6 +24,7 @@ const distDir = join(cwd, 'dist');
 await mkdir(homeDir, { recursive: true });
 await mkdir(distDir, { recursive: true });
 await mkdir(dataDir, { recursive: true });
+await mkdir(join(dataDir, 'home'), { recursive: true });
 await writeFile(join(distDir, 'index.html'), '<!doctype html><title>test</title>');
 
 const FAKE_PASSWORD = 'distinctive-fake-password-0123456789';
@@ -46,6 +47,7 @@ const goodEnv: Record<string, string> = {
   OPENCHATCUT_ACCESS_PASSWORD: FAKE_PASSWORD,
   OPENCHATCUT_EDITOR_URL: 'https://cut.example.com',
   OPENCHATCUT_DATA_DIR: dataDir,
+  HOME: join(dataDir, 'home'),
   OPENCHATCUT_KEYSTORE_PATH: join(dataDir, 'settings.env'),
   OPENCHATCUT_RENDER_CONCURRENCY: '2',
   OPENCHATCUT_MAX_ACTIVE_EXPORTS: '1',
@@ -101,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 27, 'twenty-seven preflight checks');
+  assert.equal(good.summary.total, 28, 'twenty-eight preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -906,6 +908,46 @@ try {
     'mistyped font path echoed truncated, never in full');
   assert.ok(messageOf(fontLong, 'font-file').includes('…'),
     'truncation marker shown');
+
+
+  // --- home directory ---------------------------------------------------------
+  assert.equal(statusOf(good, 'home-dir'), 'ok', 'HOME inside the data dir is ok');
+  assert.ok(messageOf(good, 'home-dir').includes(join(dataDir, 'home')),
+    'effective home shown');
+  assert.equal(statusOf(local, 'home-dir'), 'info', 'local home is info');
+  for (const blank of ['', '   ']) {
+    const result = await collect({ env: envWith({ HOME: blank }) });
+    assert.equal(statusOf(result, 'home-dir'), 'warn',
+      `blank HOME ${JSON.stringify(blank)} warns (homedir() returns '' on POSIX)`);
+    assert.ok(messageOf(result, 'home-dir').includes('HOME'),
+      'blank-HOME warn names the variable');
+  }
+  const homeRelative = await collect({ env: envWith({ HOME: 'relative-home' }) });
+  assert.equal(statusOf(homeRelative, 'home-dir'), 'warn', 'relative HOME warns');
+  assert.ok(messageOf(homeRelative, 'home-dir').includes(join(cwd, 'relative-home')),
+    'relative HOME warn shows where it resolves');
+  const homeOutside = await collect({ env: envWith({ HOME: homeDir }) });
+  assert.equal(statusOf(homeOutside, 'home-dir'), 'warn',
+    'HOME outside the data dir warns in server mode');
+  assert.ok(messageOf(homeOutside, 'home-dir').includes(homeDir),
+    'outside-HOME warn echoes the path');
+  const homeOutsideLocal = await collect({
+    env: { HOME: homeDir },
+  });
+  assert.equal(statusOf(homeOutsideLocal, 'home-dir'), 'info',
+    'HOME outside the data dir is fine locally');
+  const homeFile = join(root, 'home-is-a-file');
+  await writeFile(homeFile, 'not a directory');
+  const homeBlocked = await collect({ env: envWith({ HOME: homeFile }) });
+  assert.equal(statusOf(homeBlocked, 'home-dir'), 'warn', 'HOME pointing at a file warns');
+  const homeWin32 = await collect({
+    env: envWith({ HOME: '' }),
+    platform: 'win32',
+  });
+  assert.equal(statusOf(homeWin32, 'home-dir'), 'warn',
+    'win32 ignores HOME and judges the injected home instead');
+  assert.ok(!messageOf(homeWin32, 'home-dir').includes('HOME متظبط فاضي'),
+    'win32 warn is not about the ignored HOME variable');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

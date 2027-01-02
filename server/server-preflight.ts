@@ -12,6 +12,7 @@
 import { spawn } from 'node:child_process';
 import { access, stat, statfs } from 'node:fs/promises';
 import { constants } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import {
   accessGateEnabled,
@@ -103,6 +104,9 @@ export interface ServerPreflightOptions {
   readonly statfsFn?: (path: string) => Promise<{ bavail: number; bsize: number }>;
   /** Injectable for tests; defaults to the real system font candidates. */
   readonly fontSystemCandidates?: readonly string[];
+  /** Injectable for tests; defaults to process.platform. HOME only drives
+   *  os.homedir() on POSIX — Windows uses USERPROFILE instead. */
+  readonly platform?: string;
 }
 
 const MIN_PASSWORD_LENGTH = 16;
@@ -471,6 +475,61 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('project-store-auth-dir', 'info',
         `${persistence.authDir.envName} مش متظبط — مجلد مصادقة مخزن المشاريع الافتراضي جوه مجلد البيانات: ${persistence.authDir.effective}`));
+    }
+  }
+
+
+  // --- home directory ---------------------------------------------------------
+  // Several stores hang off os.homedir(), not the data dir: mirrored custom
+  // skills (~/.openchatcut/skills), installed extension packs
+  // (~/.openchatcut/plugins), the generated MCP token, and the Codex/Copilot
+  // agent homes. The Docker image pins HOME=/data/home so they persist, but
+  // a blank/relative HOME in Coolify (or an override outside the volume)
+  // silently relocates them under the process cwd / ephemeral storage and
+  // they die on redeploy — Node returns '' for a blank HOME on POSIX, so
+  // joins become relative paths. Warn, never error: the server still starts.
+  {
+    const platform = options.platform ?? process.platform;
+    const homeFromEnv = platform !== 'win32' && 'HOME' in env;
+    const rawHome = homeFromEnv ? (env.HOME ?? '') : (options.homeDir ?? homedir());
+    const homeProblems: string[] = [];
+    if (!rawHome.trim()) {
+      homeProblems.push(homeFromEnv
+        ? 'HOME متظبط فاضي — os.homedir() هيرجع قيمة فاضية فالمهارات المخصصة والإضافات وتوكن MCP المولّد وبيوت وكلاء Codex/Copilot هيقعوا في مسارات نسبية تحت مجلد تشغيل العملية ويضيعوا مع إعادة النشر؛ شيل المتغير أو ظبطه على مجلد جوه الحجم الدائم (الصورة الرسمية بتستخدم /data/home)'
+        : 'مجلد البيت (home) فاضي — المهارات المخصصة والإضافات وتوكن MCP المولّد هيقعوا في مسارات نسبية تحت مجلد تشغيل العملية؛ ظبط HOME على مجلد جوه الحجم الدائم (الصورة الرسمية بتستخدم /data/home)');
+    } else {
+      if (rawHome !== rawHome.trim()) {
+        homeProblems.push(`HOME=${truncate(rawHome, 80)} محاط بمسافات وos.homedir() بياخده حرفيًا بالمسافات — غالبًا غلطة كتابة والمجلد الحقيقي مش هيتلاقى`);
+      }
+      const absoluteHome = resolve(cwd, rawHome);
+      if (!isAbsolute(rawHome)) {
+        homeProblems.push(`HOME=${truncate(rawHome, 80)} مسار نسبي — هيتحل على مجلد تشغيل العملية ويدّي ${truncate(absoluteHome, 80)}، وده بيتغير حسب مكان الإطلاق وفي الحاوية غالبًا بره الحجم الدائم؛ استخدم مسار مطلق جوه مجلد البيانات`);
+      }
+      const nearestHome = await nearestExisting(absoluteHome);
+      if (nearestHome && nearestHome.path === absoluteHome && !nearestHome.isDirectory) {
+        homeProblems.push(`HOME بيشاور على ملف عادي مش مجلد (${truncate(absoluteHome, 80)}) — كتابة المهارات والإضافات وتوكن MCP جواه هتفشل`);
+      } else if (nearestHome && nearestHome.path === absoluteHome
+        && !(await isWritable(absoluteHome))) {
+        homeProblems.push(`مجلد البيت مش قابل للكتابة (${truncate(absoluteHome, 80)}) — حفظ المهارات المخصصة والإضافات وتوكن MCP هيفشل؛ راجع صلاحيات الحجم الدائم (volume)`);
+      } else if (nearestHome && !nearestHome.isDirectory) {
+        homeProblems.push(`مجلد البيت ${truncate(absoluteHome, 80)} مش هيتخلق: ${truncate(nearestHome.path, 80)} ملف عادي واقف في الطريق`);
+      }
+      if (serverMode && profile
+        && absoluteHome !== resolve(profile.rootDir)
+        && !isInsideDir(profile.rootDir, absoluteHome)) {
+        homeProblems.push(`مجلد البيت بره مجلد البيانات (${truncate(absoluteHome, 80)}) — في وضع النشر ده بره الحجم الدائم، فالمهارات المخصصة والإضافات المثبتة وتوكن MCP المولّد وبيوت وكلاء Codex/Copilot هيضيعوا مع إعادة بناء أو نشر الحاوية؛ ظبط HOME جوه مجلد البيانات (${profile.rootDir}) زي الصورة الرسمية (/data/home)`);
+      }
+      if (homeProblems.length > 0) {
+        checks.push(check('home-dir', 'warn', homeProblems.join('؛ ')));
+      } else if (serverMode) {
+        checks.push(check('home-dir', 'ok',
+          `مجلد البيت جوه مجلد البيانات وهيعيش مع إعادة النشر: ${absoluteHome} (المهارات المخصصة والإضافات وتوكن MCP المولّد تحت ~/.openchatcut)`));
+      } else {
+        checks.push(check('home-dir', 'info', `مجلد البيت المحلي: ${absoluteHome}`));
+      }
+    }
+    if (homeProblems.length > 0 && !rawHome.trim()) {
+      checks.push(check('home-dir', 'warn', homeProblems.join('؛ ')));
     }
   }
 
