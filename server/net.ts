@@ -7,13 +7,16 @@
 // proxy for this machine, and entries like NO_PROXY=api.firecrawl.dev would
 // otherwise keep the walled-off endpoints on the direct path.
 import { ProxyAgent, setGlobalDispatcher } from 'undici';
+import { resolveProxyEnv } from './proxy-env.ts';
 
 let installed = false;
 
 export function installSystemProxy(): void {
   if (installed) return;
   installed = true;
-  const proxy = process.env.HTTPS_PROXY || process.env.HTTP_PROXY || process.env.https_proxy || process.env.http_proxy;
+  // Same resolution as outbound-proxy.ts: blank never shadows a valid
+  // value, unusable values are skipped instead of throwing here.
+  const proxy = resolveProxyEnv(process.env).effective;
   if (!proxy) return;
   try {
     setGlobalDispatcher(new ProxyAgent({ uri: proxy }));
