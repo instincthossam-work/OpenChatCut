@@ -117,6 +117,11 @@ import {
   PROVIDER_BASE_URL_REASON_LABELS,
   parseProviderBaseUrl,
 } from './provider-base-url.ts';
+import {
+  AGENT_IMPORT_ROOTS_ENV,
+  agentImportRootShape,
+  resolveAgentImportRootsEnv,
+} from './agent-import-roots-env.ts';
 import type {
   PersistencePathEnvResolution,
   RuntimeProfile,
@@ -1491,6 +1496,62 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('provider-base-urls', 'info',
         `عناوين المزودين الأساسية (${PROVIDER_BASE_URL_NAMES.length} متغير *_BASE_URL وATLASCLOUD_API_BASE) مش متظبطة في البيئة — الافتراضيات المدمجة شغالة لكل مزود (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    }
+  }
+
+  // --- agent import roots ----------------------------------------------------------
+  // AGENT_IMPORT_ROOTS seeded from env gates every browser-session
+  // local-media/import route, but nothing validated its entries: a typo'd
+  // or relative root passed this check clean, then canonicalRoots dropped
+  // it at use time and every import was refused; a '/' entry quietly
+  // exposed the whole filesystem to any authenticated session. Report
+  // only — paths are not secrets, echoed truncated. A value saved from
+  // the settings UI overrides the env seed and is not seen here.
+  {
+    const roots = resolveAgentImportRootsEnv(env);
+    if (roots.state === 'unset') {
+      checks.push(check('agent-import-roots', 'info',
+        `${AGENT_IMPORT_ROOTS_ENV} مش متظبط في البيئة — مسارات الوسائط المحلية والاستيراد من جلسة المتصفح هتترفض لحد ما تتظبط قائمة مجلدات مسموحة (في البيئة هنا أو من واجهة الإعدادات، والفحص مش بيشوف قيمة الواجهة)`));
+    } else if (roots.state === 'blank') {
+      checks.push(check('agent-import-roots', 'warn',
+        `${AGENT_IMPORT_ROOTS_ENV} متظبط بقيمة فاضية — هيتتجاهل كأنه مش موجود ومسارات الوسائط المحلية من جلسة المتصفح هتترفض؛ ظبطه على مجلدات مطلقة مفصولة بفواصل أو شيل المتغير`));
+    } else {
+      const problems: string[] = [];
+      let usable = 0;
+      for (const entry of roots.entries) {
+        const shown = truncate(entry, 80);
+        const shape = agentImportRootShape(entry);
+        if (shape === 'relative') {
+          problems.push(`${shown} مسار نسبي — هيتحل على مجلد تشغيل السيرفر (${cwd}) مش على مكان مقصود؛ خليه مطلق`);
+          continue;
+        }
+        if (shape === 'filesystem-root') {
+          problems.push(`${shown} جذر نظام الملفات كله — أي جلسة مسجّلة هتقدر تقرأ أي ملف على الجهاز عبر الوسائط المحلية؛ ضيّقه لمجلد مواد بعينه`);
+          usable += 1;
+          continue;
+        }
+        try {
+          const info = await stat(entry);
+          if (!info.isDirectory()) {
+            problems.push(`${shown} مش مجلد — هيتتجاهل وقت الاستيراد`);
+            continue;
+          }
+          await access(entry, constants.R_OK | constants.X_OK);
+          usable += 1;
+        } catch {
+          problems.push(`${shown} مش موجود أو مش قابل للقراءة — هيتتجاهل وقت الاستيراد وكل مسار تحته هيترفض`);
+        }
+      }
+      if (roots.duplicates.length > 0) {
+        problems.push(`مكرر: ${roots.duplicates.map((entry) => truncate(entry, 80)).join('، ')}`);
+      }
+      if (problems.length > 0) {
+        checks.push(check('agent-import-roots', 'warn',
+          `${AGENT_IMPORT_ROOTS_ENV}: ${problems.join('؛ ')} (المجلدات الصالحة فعليًا ${usable} من ${roots.entries.length}؛ القيمة المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+      } else {
+        checks.push(check('agent-import-roots', 'ok',
+          `مجلدات الاستيراد المحلي المسموحة من البيئة (${roots.entries.length}): ${roots.entries.map((entry) => truncate(entry, 80)).join('، ')} (القيمة المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+      }
     }
   }
 
