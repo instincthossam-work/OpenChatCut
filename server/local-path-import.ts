@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute } from 'node:path';
 import { realpath, stat, readdir } from 'node:fs/promises';
 import type { Dirent } from 'node:fs';
 import { getKey } from './keystore.ts';
+import { parseAgentImportRoots } from './agent-import-roots-env.ts';
 import { localized } from './ui-locale.ts';
 import { mediaBinarySpawnHint } from './media-binaries.ts';
 import type {
@@ -24,13 +25,6 @@ import {
 
 export const AGENT_IMPORT_ROOTS_KEY = 'AGENT_IMPORT_ROOTS';
 
-function parseAuthorizedRoots(raw: string): string[] {
-  return raw
-    .split(/[\n,]+/)
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
-
 export function appendAgentImportRoot(raw: string, root: string): string {
   const clean = root.trim();
   if (!clean || /[\r\n,]/.test(clean)) throw new Error(localized({
@@ -38,7 +32,7 @@ export function appendAgentImportRoot(raw: string, root: string): string {
     en: 'The selected folder name cannot contain commas or line breaks',
     ar: 'اسم المجلد المختار لا يمكن أن يحتوي على فواصل أو أسطر جديدة',
   }));
-  return [...new Set([...parseAuthorizedRoots(raw), clean])].join(',');
+  return [...new Set([...parseAgentImportRoots(raw), clean])].join(',');
 }
 
 /** Whether a requested path sits inside one of the configured import
@@ -49,7 +43,7 @@ export function pathAllowedByRoots(roots: readonly string[], path: string): bool
 }
 
 function authorizedRoots(): readonly string[] {
-  return parseAuthorizedRoots(getKey(AGENT_IMPORT_ROOTS_KEY as never));
+  return parseAgentImportRoots(getKey(AGENT_IMPORT_ROOTS_KEY as never));
 }
 
 /** Whether the explicit allowlist is set. Browser-hosted routes demand it:
