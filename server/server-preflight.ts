@@ -65,6 +65,7 @@ import { resolveRenderConcurrencyEnv } from '../remotion/performance.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
+import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -97,6 +98,8 @@ export interface ServerPreflightOptions {
   readonly checkLibass?: (bin: string) => Promise<boolean>;
   /** Injectable for tests; defaults to fs.statfs. */
   readonly statfsFn?: (path: string) => Promise<{ bavail: number; bsize: number }>;
+  /** Injectable for tests; defaults to the real system font candidates. */
+  readonly fontSystemCandidates?: readonly string[];
 }
 
 const MIN_PASSWORD_LENGTH = 16;
@@ -681,6 +684,30 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('agent-cli-paths', 'info',
       `مسارات وكلاء CLI مش متظبطة — الكشف التلقائي عن ${agentCliPaths.map((entry) => entry.label).join(' و')} شغال (تتظبط بـ${agentCliPaths.map((entry) => entry.envName).join(' و')})`));
+  }
+
+  // --- frame-grid label font ------------------------------------------------------
+  // A mistyped OPENCHATCUT_FONT_FILE is silently ignored at runtime, and
+  // with no system candidate either (the Docker image ships Noto only,
+  // which the resolver now knows) drawtext labels depend on the fontconfig
+  // default and may not render. Unset + system font is info, like the
+  // other auto-detection checks; only a configured-but-wrong path or no
+  // font at all warns. The path is not a secret, echoed truncated.
+  const fontFile = resolveFontFileEnv(env, {
+    systemCandidates: options.fontSystemCandidates,
+  });
+  if (fontFile.state === 'invalid') {
+    checks.push(check('font-file', 'warn',
+      `${FONT_FILE_ENV}=${truncate(fontFile.requested ?? '', 80)} مش ملف خط موجود — هيتتجاهل بصمت وقت التشغيل، والفعّال ${fontFile.effective ? `هو خط النظام ${fontFile.effective}` : 'مفيش خط خالص (تسميات frame-grid هتعتمد على fontconfig/PIL وقد لا تظهر)'}؛ صلّح المسار أو شيل المتغير`));
+  } else if (fontFile.state === 'valid') {
+    checks.push(check('font-file', 'ok',
+      `خط تسميات frame-grid متظبط بـ${FONT_FILE_ENV} وصالح: ${fontFile.effective}`));
+  } else if (fontFile.effective) {
+    checks.push(check('font-file', 'info',
+      `${FONT_FILE_ENV} مش متظبط — تسميات frame-grid هتستخدم خط النظام ${fontFile.effective} (يتظبط بـ${FONT_FILE_ENV} لو عايز خط بعينه)`));
+  } else {
+    checks.push(check('font-file', 'warn',
+      `مفيش أي خط تسميات متاح لـframe-grid (${FONT_FILE_ENV} مش متظبط ومفيش خط نظام من المرشحين المعروفين) — التسميات هتعتمد على fontconfig الافتراضي في drawtext أو خط PIL الافتراضي وقد لا تظهر؛ ظبط ${FONT_FILE_ENV} على مسار ملف خط موجود`));
   }
 
   // --- MCP token (presence only, never the value) ----------------------------------

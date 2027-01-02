@@ -34,6 +34,12 @@ const okBinary = async (name: 'ffmpeg' | 'ffprobe', bin: string): Promise<MediaB
 });
 const bigDisk = async () => ({ bavail: 10 * 1024 * 1024, bsize: 1024 }); // 10 GiB
 
+// A real file standing in as the configured label font, so the good
+// config's font-file check is ok on any host (no dependence on which
+// system fonts happen to be installed).
+const fakeFont = join(root, 'fake-font.ttf');
+await writeFile(fakeFont, 'not a real font, existence is what matters');
+
 const goodEnv: Record<string, string> = {
   OPENCHATCUT_HOST: '0.0.0.0',
   OPENCHATCUT_PORT: '5199',
@@ -44,6 +50,7 @@ const goodEnv: Record<string, string> = {
   OPENCHATCUT_RENDER_CONCURRENCY: '2',
   OPENCHATCUT_MAX_ACTIVE_EXPORTS: '1',
   UPLOAD_MAX_BYTES: '2147483648',
+  OPENCHATCUT_FONT_FILE: fakeFont,
   OPENCHATCUT_MCP_TOKEN: FAKE_TOKEN,
 };
 
@@ -94,7 +101,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 24, 'twenty-four preflight checks');
+  assert.equal(good.summary.total, 25, 'twenty-five preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -660,6 +667,86 @@ try {
   assert.ok(!messageOf(agentLong, 'agent-cli-paths').includes(longTypo),
     'mistyped path echoed truncated, never in full');
   assert.ok(messageOf(agentLong, 'agent-cli-paths').includes('…'),
+    'truncation marker shown');
+
+  // --- frame-grid label font ------------------------------------------------------
+  // A mistyped OPENCHATCUT_FONT_FILE is silently ignored at runtime, and
+  // with no system font either the labels depend on fontconfig/PIL
+  // defaults. System candidates are injected so no case depends on the
+  // host's installed fonts.
+  assert.equal(statusOf(good, 'font-file'), 'ok',
+    'configured existing font file is ok');
+  assert.ok(messageOf(good, 'font-file').includes(fakeFont),
+    'ok message shows the configured font path');
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'agent-cli-paths')
+      < good.checks.findIndex((entry) => entry.id === 'font-file'),
+    'font-file runs after agent-cli-paths');
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'font-file')
+      < good.checks.findIndex((entry) => entry.id === 'mcp-token'),
+    'font-file runs before mcp-token');
+
+  const fontUnsetSystem = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: undefined }),
+    fontSystemCandidates: [join(root, 'missing-system.ttf'), fakeFont],
+  });
+  assert.equal(statusOf(fontUnsetSystem, 'font-file'), 'info',
+    'unset with a system font is info (auto-detection)');
+  assert.ok(messageOf(fontUnsetSystem, 'font-file').includes(fakeFont),
+    'info message shows the effective system font');
+  assert.equal(fontUnsetSystem.summary.warn, 0, 'system font adds no warning');
+
+  const fontUnsetNone = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: undefined }),
+    fontSystemCandidates: [join(root, 'missing-system.ttf')],
+  });
+  assert.equal(statusOf(fontUnsetNone, 'font-file'), 'warn',
+    'unset with no font at all warns');
+  assert.ok(messageOf(fontUnsetNone, 'font-file').includes('OPENCHATCUT_FONT_FILE'),
+    'no-font warn names the fix variable');
+  assert.ok(messageOf(fontUnsetNone, 'font-file').includes('fontconfig'),
+    'no-font warn says labels depend on fontconfig/PIL');
+
+  const typoFont = join(root, 'typo-font.ttf');
+  const fontBad = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: typoFont }),
+    fontSystemCandidates: [fakeFont],
+  });
+  assert.equal(statusOf(fontBad, 'font-file'), 'warn',
+    'configured nonexistent font warns (silently ignored at runtime)');
+  assert.ok(messageOf(fontBad, 'font-file').includes(typoFont),
+    'warn echoes the mistyped font path (not a secret)');
+  assert.ok(messageOf(fontBad, 'font-file').includes('هيتتجاهل بصمت'),
+    'warn says the value is silently ignored');
+  assert.ok(messageOf(fontBad, 'font-file').includes(fakeFont),
+    'warn shows the effective system font instead');
+
+  const fontBadNone = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: typoFont }),
+    fontSystemCandidates: [],
+  });
+  assert.equal(statusOf(fontBadNone, 'font-file'), 'warn',
+    'mistyped font with no system fallback still warns');
+  assert.ok(messageOf(fontBadNone, 'font-file').includes('مفيش خط خالص'),
+    'warn says there is no font at all');
+
+  const fontBlank = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: '   ' }),
+    fontSystemCandidates: [fakeFont],
+  });
+  assert.equal(statusOf(fontBlank, 'font-file'), 'info',
+    'blank font path counts as unset');
+
+  const longTypoFont = `/${'y'.repeat(200)}.ttf`;
+  const fontLong = await collect({
+    env: envWith({ OPENCHATCUT_FONT_FILE: longTypoFont }),
+    fontSystemCandidates: [fakeFont],
+  });
+  assert.equal(statusOf(fontLong, 'font-file'), 'warn', 'long typo font path warns');
+  assert.ok(!messageOf(fontLong, 'font-file').includes(longTypoFont),
+    'mistyped font path echoed truncated, never in full');
+  assert.ok(messageOf(fontLong, 'font-file').includes('…'),
     'truncation marker shown');
 
   console.log('server-preflight.verify: all checks passed ✓');

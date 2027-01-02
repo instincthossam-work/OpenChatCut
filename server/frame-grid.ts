@@ -5,7 +5,7 @@
 //   3. no pixel labels  — still tiles; labels remain in the tool note
 // Used by extract-frames + render-still grid mode.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,21 +100,84 @@ function escapeDrawtext(text: string): string {
     .replace(/%/g, '%%');
 }
 
+export const FONT_FILE_ENV = 'OPENCHATCUT_FONT_FILE';
+
+/**
+ * System font candidates for drawtext labels, first existing file wins.
+ * Order is deliberate: the historical macOS → DejaVu → Liberation order is
+ * kept so a machine that already resolved a font keeps resolving the same
+ * one; the Noto pair (Arabic first — labels are mostly numbers/timecodes
+ * but Arabic is possible) is appended for the Docker image, which ships
+ * fonts-noto-core only and previously resolved no font at all there.
+ */
+export const SYSTEM_FONT_CANDIDATES: readonly string[] = [
+  '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+  '/System/Library/Fonts/Supplemental/Arial.ttf',
+  '/System/Library/Fonts/Helvetica.ttc',
+  '/Library/Fonts/Arial.ttf',
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+  '/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf',
+  '/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf',
+];
+
+export interface FontFileEnvResolution {
+  /** unset: env missing/blank. valid: override is an existing file.
+   *  invalid: override configured but not an existing file — silently
+   *  ignored at runtime, exactly like a mistyped path always was. */
+  readonly state: 'unset' | 'valid' | 'invalid';
+  /** Raw configured value, present only when state is 'invalid'. */
+  readonly requested?: string;
+  /** Font actually used: valid override, else first existing system
+   *  candidate, else null (drawtext falls back to fontconfig default). */
+  readonly effective: string | null;
+  readonly source: 'override' | 'system' | null;
+}
+
+function isExistingFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Single source of truth for label-font resolution, shared by the runtime
+ * (fontFile below) and server:check. The configured value is NOT trimmed,
+ * preserving the historical behaviour: a padded path never matched a file
+ * and was silently ignored, so it still reports invalid here. A directory
+ * counts as invalid too — it is not a font file drawtext can load.
+ * `systemCandidates` is injectable so tests never depend on host fonts.
+ */
+export function resolveFontFileEnv(
+  env: Readonly<Record<string, string | undefined>>,
+  options: { readonly systemCandidates?: readonly string[] } = {},
+): FontFileEnvResolution {
+  const candidates = options.systemCandidates ?? SYSTEM_FONT_CANDIDATES;
+  const systemFont = candidates.find((candidate) => isExistingFile(candidate)) ?? null;
+  const configured = env[FONT_FILE_ENV];
+  if (configured === undefined || configured.trim() === '') {
+    return {
+      state: 'unset',
+      effective: systemFont,
+      source: systemFont ? 'system' : null,
+    };
+  }
+  if (isExistingFile(configured)) {
+    return { state: 'valid', effective: configured, source: 'override' };
+  }
+  return {
+    state: 'invalid',
+    requested: configured,
+    effective: systemFont,
+    source: systemFont ? 'system' : null,
+  };
+}
+
 /** Common macOS / Linux font paths for drawtext. */
 function fontFile(): string | null {
-  const candidates = [
-    process.env.OPENCHATCUT_FONT_FILE,
-    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
-    '/System/Library/Fonts/Supplemental/Arial.ttf',
-    '/System/Library/Fonts/Helvetica.ttc',
-    '/Library/Fonts/Arial.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
-  ].filter(Boolean) as string[];
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return null;
+  return resolveFontFileEnv(process.env).effective;
 }
 
 async function stampWithDrawtext(
