@@ -184,9 +184,37 @@ function parseThrottleKnob(
   return Math.min(Math.max(Math.floor(value), min), max);
 }
 
-export function trustProxyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export type TrustProxyEnvState = 'unset' | 'enabled' | 'disabled' | 'invalid';
+
+export interface TrustProxyEnvResolution {
+  readonly state: TrustProxyEnvState;
+}
+
+/**
+ * Classify OPENCHATCUT_TRUST_PROXY without changing what enables it: only
+ * 1/true/yes/on enable proxy trust, 0/false/no/off are an explicit opt-out,
+ * unset/blank is the default, and anything else (a typo like "enabled" or
+ * "y") is invalid — it silently behaves as disabled at runtime, which
+ * behind a reverse proxy puts every visitor in one throttle bucket, so
+ * server:check warns on it instead of letting it pass unnoticed. The raw
+ * value is never echoed back.
+ */
+export function resolveTrustProxyEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): TrustProxyEnvResolution {
   const raw = env[TRUST_PROXY_ENV]?.trim().toLowerCase();
-  return raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on';
+  if (!raw) return { state: 'unset' };
+  if (raw === '1' || raw === 'true' || raw === 'yes' || raw === 'on') {
+    return { state: 'enabled' };
+  }
+  if (raw === '0' || raw === 'false' || raw === 'no' || raw === 'off') {
+    return { state: 'disabled' };
+  }
+  return { state: 'invalid' };
+}
+
+export function trustProxyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return resolveTrustProxyEnv(env).state === 'enabled';
 }
 
 export function parseAuthThrottleConfig(

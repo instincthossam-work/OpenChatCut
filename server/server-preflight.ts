@@ -24,6 +24,7 @@ import {
   DEFAULT_ACCESS_USER,
   parseAuthThrottleConfig,
   resolveAccessUserEnv,
+  resolveTrustProxyEnv,
   TRUST_PROXY_ENV,
 } from './access-gate.ts';
 import {
@@ -1235,15 +1236,20 @@ export async function collectServerPreflight(
   const editorIsHttps = (() => {
     try { return new URL(editorUrlRaw ?? '').protocol === 'https:'; } catch { return false; }
   })();
-  if (throttleInvalid.length > 0) {
+  const trustProxyState = resolveTrustProxyEnv(env as NodeJS.ProcessEnv).state;
+  if (throttleInvalid.length > 0 || trustProxyState === 'invalid') {
+    const invalidNames = [
+      ...throttleInvalid.map(({ name }) => name),
+      ...(trustProxyState === 'invalid' ? [TRUST_PROXY_ENV] : []),
+    ];
     checks.push(check('auth-throttle', 'warn',
-      `${throttleInvalid.map(({ name }) => name).join(' و')} قيمته فاسدة (لازم رقم موجب) — السيرفر هيتجاهلها ويستخدم الافتراضي: قفل بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية`));
+      `${invalidNames.join(' و')} قيمته فاسدة${throttleInvalid.length > 0 ? ' (أرقام الحماية لازم رقم موجب)' : ''}${trustProxyState === 'invalid' ? ` (${TRUST_PROXY_ENV} المقبول: 1/true/yes/on للتفعيل أو 0/false/no/off للإيقاف — القيمة الحالية بتتعامل كأنها مقفولة، وورا بروكسي عكسي كل الزوار هيتشاركوا سلة قفل واحدة ومهاجم ممكن يقفل صاحب الحساب بره)` : ''} — السيرفر هيتجاهلها ويستخدم الافتراضي: قفل بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية`));
   } else if (throttle.trustProxy && !editorIsHttps) {
     checks.push(check('auth-throttle', 'warn',
       `${TRUST_PROXY_ENV} مفعّل بس OPENCHATCUT_EDITOR_URL مش https — وضع الثقة في البروكسي معمول للنشر ورا Coolify بـHTTPS؛ اتأكد إن بورت التطبيق مش مكشوف مباشرة وإلا X-Forwarded-For ممكن يتزوّر`));
-  } else if (throttleRaw.some(({ raw }) => raw) || throttle.trustProxy) {
+  } else if (throttleRaw.some(({ raw }) => raw) || trustProxyState !== 'unset') {
     checks.push(check('auth-throttle', 'ok',
-      `حماية تخمين كلمة السر: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية${throttle.trustProxy ? `؛ ${TRUST_PROXY_ENV} مفعّل (IP العميل من X-Forwarded-For — لازم بورت التطبيق ما يكونش مكشوف إلا عبر البروكسي)` : ''}`));
+      `حماية تخمين كلمة السر: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية${throttle.trustProxy ? `؛ ${TRUST_PROXY_ENV} مفعّل (IP العميل من X-Forwarded-For — لازم بورت التطبيق ما يكونش مكشوف إلا عبر البروكسي)` : trustProxyState === 'disabled' ? `؛ ${TRUST_PROXY_ENV} مقفول صراحة (IP العميل من عنوان الاتصال مباشرة)` : ''}`));
   } else {
     checks.push(check('auth-throttle', 'info',
       `حماية تخمين كلمة السر بالافتراضي: قفل الـIP بعد ${throttle.maxFailures} محاولات فاشلة في ${Math.round(throttle.windowMs / 1000)} ثانية، والقفل ${Math.round(throttle.lockoutMs / 1000)} ثانية (تتظبط بـ${AUTH_MAX_FAILURES_ENV} و${AUTH_WINDOW_MS_ENV} و${AUTH_LOCKOUT_MS_ENV})`));

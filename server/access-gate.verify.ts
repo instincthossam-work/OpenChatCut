@@ -14,6 +14,7 @@ import {
   parseAuthThrottleConfig,
   PERMISSIONS_POLICY,
   resolveAccessUserEnv,
+  resolveTrustProxyEnv,
   securityHeadersFor,
 } from './access-gate.ts';
 
@@ -337,6 +338,29 @@ console.log('access gate: OK');
     assert.equal(parseAuthThrottleConfig(
       { OPENCHATCUT_TRUST_PROXY: 'sometimes' } as NodeJS.ProcessEnv).trustProxy, false,
     'only explicit truthy values enable proxy trust');
+    // Classifier behind server:check: same enable set, explicit opt-outs
+    // recognised, typos flagged invalid instead of passing silently.
+    for (const v of ['1', 'true', 'TRUE', ' yes ', 'on']) {
+      assert.equal(resolveTrustProxyEnv(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).state, 'enabled', v);
+    }
+    for (const v of ['0', 'false', 'No', 'off']) {
+      assert.equal(resolveTrustProxyEnv(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).state, 'disabled', v);
+      assert.equal(parseAuthThrottleConfig(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).trustProxy, false, v);
+    }
+    for (const v of [undefined, '', '  ']) {
+      assert.equal(resolveTrustProxyEnv(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).state, 'unset');
+    }
+    for (const v of ['enabled', 'y', '2', 'sometimes', '-1']) {
+      assert.equal(resolveTrustProxyEnv(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).state, 'invalid', v);
+      assert.equal(parseAuthThrottleConfig(
+        { OPENCHATCUT_TRUST_PROXY: v } as NodeJS.ProcessEnv).trustProxy, false,
+      `invalid ${v} still behaves as disabled at runtime`);
+    }
   }
 
   // Client IP: X-Forwarded-For honoured only in trust-proxy mode.

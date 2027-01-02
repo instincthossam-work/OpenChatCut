@@ -598,6 +598,31 @@ try {
   });
   assert.equal(statusOf(trustNoHttps, 'auth-throttle'), 'warn',
     'trust proxy without https editor URL warns');
+  for (const bad of ['enabled', 'y', '2']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_TRUST_PROXY: bad }) });
+    assert.equal(statusOf(result, 'auth-throttle'), 'warn',
+      `invalid trust-proxy value ${bad} warns instead of silently disabling`);
+    assert.ok(messageOf(result, 'auth-throttle').includes('OPENCHATCUT_TRUST_PROXY'),
+      'invalid trust-proxy warning names the variable');
+    if (bad !== 'y') {
+      assert.ok(!messageOf(result, 'auth-throttle').includes(bad),
+        'raw invalid value is not echoed');
+    }
+  }
+  const trustInvalidPlusKnob = await collect({
+    env: envWith({ OPENCHATCUT_TRUST_PROXY: 'enabled', OPENCHATCUT_AUTH_MAX_FAILURES: 'abc' }),
+  });
+  assert.equal(statusOf(trustInvalidPlusKnob, 'auth-throttle'), 'warn');
+  assert.ok(messageOf(trustInvalidPlusKnob, 'auth-throttle').includes('OPENCHATCUT_AUTH_MAX_FAILURES')
+    && messageOf(trustInvalidPlusKnob, 'auth-throttle').includes('OPENCHATCUT_TRUST_PROXY'),
+  'both invalid names reported together');
+  const trustDisabled = await collect({
+    env: envWith({ OPENCHATCUT_TRUST_PROXY: 'off' }),
+  });
+  assert.equal(statusOf(trustDisabled, 'auth-throttle'), 'ok',
+    'explicit trust-proxy opt-out is a valid choice, not a warning');
+  assert.ok(messageOf(trustDisabled, 'auth-throttle').includes('مقفول صراحة'),
+    'explicit opt-out is named in the ok message');
 
 
   // --- HTTP timeouts + connection limit ----------------------------------------------
@@ -1522,6 +1547,7 @@ try {
   const rootsBlank = await collect({ env: envWith({ AGENT_IMPORT_ROOTS: '  ' }) });
   assert.equal(statusOf(rootsBlank, 'agent-import-roots'), 'warn',
     'blank import roots warn instead of passing as configured');
+
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {
   await rm(root, { recursive: true, force: true });
