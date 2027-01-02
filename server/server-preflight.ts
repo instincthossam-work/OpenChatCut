@@ -111,6 +111,7 @@ import {
   parseToggleSetting,
   toggleSettingEnabled,
 } from './toggle-setting.ts';
+import { PROVIDER_SETTINGS, parseProviderSetting } from './provider-setting.ts';
 import type {
   PersistencePathEnvResolution,
   RuntimeProfile,
@@ -1411,6 +1412,35 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('settings-toggles', 'info',
         `مفاتيح الإعدادات (${TOGGLE_SETTINGS.map((toggle) => toggle.name).join('، ')}) مش متظبطة في البيئة — الافتراضي شغال: مزامنة R2 ورفعها المباشر وتمييز المتحدثين مفعّلين، وإقرارات المخاطر مقفولة (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    }
+  }
+
+  // --- enum provider settings --------------------------------------------------------
+  // LLM_PROVIDER and the PREFERRED_* routing picks are seeded from env
+  // into the keystore, but nothing validated them: LLM_PROVIDER=chatgpt
+  // passed this check clean, then requireLlmProvider threw 'Unsupported
+  // LLM provider' at request time (other readers silently fell back to
+  // anthropic), and an unknown PREFERRED_*_VENDOR was silently ignored by
+  // routing. Report only — no runtime behaviour change. Values are not
+  // secrets (all NON_SECRET_NAMES), so an invalid one is echoed truncated.
+  // Values saved from the settings UI live in the keystore file and are
+  // not seen here — the UI only writes '' or exact valid values.
+  {
+    const entries = PROVIDER_SETTINGS.map((setting) => ({
+      setting,
+      parsed: parseProviderSetting(setting, env[setting.name]),
+    }));
+    const invalid = entries.filter((entry) => entry.parsed.state === 'invalid');
+    const configured = entries.filter((entry) => entry.parsed.state === 'valid');
+    if (invalid.length > 0) {
+      checks.push(check('provider-settings', 'warn',
+        invalid.map((entry) => `${entry.setting.name}=${truncate(entry.parsed.state === 'invalid' ? entry.parsed.raw : '', 40)} قيمة مش معروفة لـ${entry.setting.label} — ${entry.setting.invalidEffect}؛ القيم الصح: ${entry.setting.validValues.join('/')}`).join('؛ ')));
+    } else if (configured.length > 0) {
+      checks.push(check('provider-settings', 'ok',
+        `إعدادات المزودين من البيئة: ${configured.map((entry) => `${entry.setting.name}=${entry.parsed.state === 'valid' ? entry.parsed.value : ''}`).join('، ')} (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    } else {
+      checks.push(check('provider-settings', 'info',
+        `إعدادات المزودين (${PROVIDER_SETTINGS.map((setting) => setting.name).join('، ')}) مش متظبطة في البيئة — الافتراضي شغال: نموذج المحادثة anthropic، ومفيش مزود مفضّل للصور/الصوت/الفيديو/الموسيقى (الوكيل هيسأل أو يختار)، والتفريغ تلقائي (AssemblyAI بمفتاحه أو المحلي) (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
     }
   }
 

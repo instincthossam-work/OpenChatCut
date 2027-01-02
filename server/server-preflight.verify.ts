@@ -111,7 +111,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 38, 'thirty-eight preflight checks');
+  assert.equal(good.summary.total, 39, 'thirty-nine preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1398,6 +1398,40 @@ try {
     'invalid default-off toggle also warns');
   assert.ok(messageOf(ackInvalid, 'settings-toggles').includes('مقفولة'),
     'default-off invalid value reports closed default');
+
+  // --- enum provider settings ------------------------------------------------
+  assert.equal(statusOf(good, 'provider-settings'), 'info',
+    'no provider settings in env is info (defaults apply)');
+  const providersValid = await collect({
+    env: envWith({
+      LLM_PROVIDER: 'OpenAI',
+      PREFERRED_IMAGE_VENDOR: 'fal',
+      PREFERRED_TRANSCRIPTION_PROVIDER: 'local',
+    }),
+  });
+  assert.equal(statusOf(providersValid, 'provider-settings'), 'ok',
+    'valid provider values are ok');
+  assert.ok(messageOf(providersValid, 'provider-settings').includes('LLM_PROVIDER=openai'),
+    'LLM_PROVIDER reported in its effective lowercased spelling');
+  assert.ok(messageOf(providersValid, 'provider-settings').includes('PREFERRED_IMAGE_VENDOR=fal'));
+  const providersInvalid = await collect({
+    env: envWith({ LLM_PROVIDER: 'chatgpt', PREFERRED_IMAGE_VENDOR: 'bogus-vendor' }),
+  });
+  assert.equal(statusOf(providersInvalid, 'provider-settings'), 'warn',
+    'unknown provider values warn instead of passing as configured');
+  assert.ok(messageOf(providersInvalid, 'provider-settings').includes('LLM_PROVIDER=chatgpt'),
+    'invalid LLM provider is echoed (not a secret)');
+  assert.ok(messageOf(providersInvalid, 'provider-settings').includes('Unsupported LLM provider'),
+    'warn states the request-time failure that actually applies');
+  assert.ok(messageOf(providersInvalid, 'provider-settings').includes('anthropic'),
+    'warn states the silent fallback other readers use');
+  assert.ok(messageOf(providersInvalid, 'provider-settings').includes('PREFERRED_IMAGE_VENDOR=bogus-vendor'),
+    'invalid preferred vendor is echoed (not a secret)');
+  assert.ok(messageOf(providersInvalid, 'provider-settings').includes('fal/gpt-image-2'),
+    'warn lists the valid values');
+  const preferredCase = await collect({ env: envWith({ PREFERRED_VOICE_VENDOR: 'ElevenLabs' }) });
+  assert.equal(statusOf(preferredCase, 'provider-settings'), 'warn',
+    'differently-cased preferred vendor warns (readers compare exact strings)');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {
