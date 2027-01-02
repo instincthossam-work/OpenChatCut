@@ -101,7 +101,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 25, 'twenty-five preflight checks');
+  assert.equal(good.summary.total, 27, 'twenty-seven preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -244,6 +244,149 @@ try {
   assert.equal(statusOf(keystoreOutside, 'keystore'), 'warn',
     'keystore outside the data volume warns in server mode (lost on redeploy)');
   assert.equal(statusOf(good, 'keystore'), 'ok', 'keystore inside the data dir is ok');
+
+  // --- persistence-path overrides ---------------------------------------------------
+  // Unset defaults live inside the data dir (info); a configured path
+  // outside the persistent volume, relative, blank, or of the wrong type
+  // warns (silent container-ephemeral loss / legacy file never found),
+  // never errors. goodEnv leaves both unset.
+  assert.equal(statusOf(good, 'generation-job-store'), 'info', 'unset generation store is info');
+  assert.ok(messageOf(good, 'generation-job-store').includes(join(dataDir, 'generation-operations-v1.json')),
+    'default generation store inside the data dir shown');
+  assert.equal(statusOf(good, 'project-store-auth-dir'), 'info', 'unset auth dir is info');
+  assert.ok(messageOf(good, 'project-store-auth-dir').includes(join(dataDir, 'project-store-auth-v1')),
+    'default auth dir inside the data dir shown');
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'keystore')
+      < good.checks.findIndex((entry) => entry.id === 'generation-job-store'),
+    'generation-job-store runs after keystore');
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'project-store-auth-dir')
+      < good.checks.findIndex((entry) => entry.id === 'dist'),
+    'project-store-auth-dir runs before dist');
+  assert.equal(statusOf(local, 'generation-job-store'), 'info', 'local defaults: generation store info');
+  assert.equal(statusOf(local, 'project-store-auth-dir'), 'info', 'local defaults: auth dir info');
+  assert.equal(statusOf(relative, 'generation-job-store'), 'info',
+    'generation store skipped when profile is broken');
+  assert.equal(statusOf(relative, 'project-store-auth-dir'), 'info',
+    'auth dir skipped when profile is broken');
+
+  const generationInside = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: join(dataDir, 'legacy-jobs.json') }),
+  });
+  assert.equal(statusOf(generationInside, 'generation-job-store'), 'ok',
+    'configured generation store inside the data dir is ok (missing file = no legacy jobs)');
+  assert.equal(generationInside.summary.warn, 0, 'valid generation store adds no warning');
+
+  const generationOutside = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: join(cwd, 'legacy-jobs.json') }),
+  });
+  assert.equal(statusOf(generationOutside, 'generation-job-store'), 'warn',
+    'generation store outside the data volume warns in server mode (ephemeral)');
+  assert.ok(messageOf(generationOutside, 'generation-job-store').includes('OPENCHATCUT_GENERATION_JOB_STORE'),
+    'outside warn names the variable');
+  assert.ok(messageOf(generationOutside, 'generation-job-store').includes('SQLite'),
+    'outside warn clarifies current jobs live in SQLite');
+
+  const generationOutsideLocal = await collect({
+    env: {
+      OPENCHATCUT_DATA_DIR: dataDir,
+      OPENCHATCUT_GENERATION_JOB_STORE: join(cwd, 'legacy-jobs.json'),
+    },
+  });
+  assert.equal(statusOf(generationOutsideLocal, 'generation-job-store'), 'ok',
+    'generation store outside the data dir is fine locally (no container to lose it)');
+
+  for (const blank of ['', '   ']) {
+    const result = await collect({ env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: blank }) });
+    assert.equal(statusOf(result, 'generation-job-store'), 'warn',
+      `blank generation store ${JSON.stringify(blank)} warns (verbatim empty path)`);
+  }
+  const generationSpaced = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: ` ${join(dataDir, 'legacy-jobs.json')} ` }),
+  });
+  assert.equal(statusOf(generationSpaced, 'generation-job-store'), 'warn',
+    'space-padded generation store warns (taken verbatim at runtime)');
+
+  const generationRelative = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: 'legacy-jobs.json' }),
+  });
+  assert.equal(statusOf(generationRelative, 'generation-job-store'), 'warn',
+    'relative generation store warns (cwd-dependent)');
+  assert.ok(messageOf(generationRelative, 'generation-job-store').includes(join(cwd, 'legacy-jobs.json')),
+    'relative warn shows the cwd-resolved path');
+
+  const generationIsDir = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: dataDir }),
+  });
+  assert.equal(statusOf(generationIsDir, 'generation-job-store'), 'warn',
+    'generation store pointing at a directory warns');
+
+  const generationBlocked = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: join(blockerFile, 'legacy-jobs.json') }),
+  });
+  assert.equal(statusOf(generationBlocked, 'generation-job-store'), 'warn',
+    'generation store behind a regular file warns');
+
+  const authInside = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: join(dataDir, 'auth') }),
+  });
+  assert.equal(statusOf(authInside, 'project-store-auth-dir'), 'ok',
+    'configured auth dir inside the data dir is ok');
+  assert.equal(authInside.summary.warn, 0, 'valid auth dir adds no warning');
+
+  const authOutside = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: join(cwd, 'auth') }),
+  });
+  assert.equal(statusOf(authOutside, 'project-store-auth-dir'), 'warn',
+    'auth dir outside the data volume warns in server mode (ephemeral)');
+
+  const authRelative = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: 'auth' }),
+  });
+  assert.equal(statusOf(authRelative, 'project-store-auth-dir'), 'warn',
+    'relative auth dir warns (cwd-dependent)');
+
+  const authBlank = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: '   ' }),
+  });
+  assert.equal(statusOf(authBlank, 'project-store-auth-dir'), 'info',
+    'blank auth dir counts as unset');
+
+  const authIsFile = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: blockerFile }),
+  });
+  assert.equal(statusOf(authIsFile, 'project-store-auth-dir'), 'warn',
+    'auth dir pointing at a regular file warns');
+
+  const authBlocked = await collect({
+    env: envWith({ OPENCHATCUT_PROJECT_STORE_AUTH_DIR: join(blockerFile, 'auth') }),
+  });
+  assert.equal(statusOf(authBlocked, 'project-store-auth-dir'), 'warn',
+    'auth dir behind a regular file warns');
+
+  // Isolated dev profile: overrides are ignored at runtime, so warn.
+  const isolatedOverrides = await collect({
+    env: envWith({
+      OPENCHATCUT_DEV_PROFILE_ID: '11111111-1111-4111-8111-111111111111',
+      OPENCHATCUT_GENERATION_JOB_STORE: join(dataDir, 'legacy-jobs.json'),
+      OPENCHATCUT_PROJECT_STORE_AUTH_DIR: join(dataDir, 'auth'),
+    }),
+  });
+  assert.equal(statusOf(isolatedOverrides, 'generation-job-store'), 'warn',
+    'generation override ignored under isolated dev profile warns');
+  assert.equal(statusOf(isolatedOverrides, 'project-store-auth-dir'), 'warn',
+    'auth override ignored under isolated dev profile warns');
+
+  const longOutside = `/${'z'.repeat(200)}/legacy-jobs.json`;
+  const generationLong = await collect({
+    env: envWith({ OPENCHATCUT_GENERATION_JOB_STORE: longOutside }),
+  });
+  assert.equal(statusOf(generationLong, 'generation-job-store'), 'warn', 'long outside path warns');
+  assert.ok(!messageOf(generationLong, 'generation-job-store').includes(longOutside),
+    'configured path echoed truncated, never in full');
+  assert.ok(messageOf(generationLong, 'generation-job-store').includes('…'),
+    'truncation marker shown');
 
   // --- dist ---------------------------------------------------------------------------
   const missingDist = await collect({ distDir: join(root, 'no-dist-here') });

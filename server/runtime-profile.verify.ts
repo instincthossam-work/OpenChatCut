@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DATA_DIR_ENV, DEV_PROFILE_ID_ENV, defaultRootDir, resolveRuntimeProfile } from './runtime-profile.ts';
+import {
+  DATA_DIR_ENV,
+  DEV_PROFILE_ID_ENV,
+  GENERATION_JOB_STORE_ENV,
+  PROJECT_STORE_AUTH_DIR_ENV,
+  defaultRootDir,
+  resolvePersistencePathsEnv,
+  resolveRuntimeProfile,
+} from './runtime-profile.ts';
 import { dataDirPointerPath } from './data-dir.ts';
 import { projectStoreAuthDir } from './project-store-http-auth.ts';
 
@@ -43,6 +51,51 @@ assert.equal(resolveRuntimeProfile({ OPENCHATCUT_GENERATION_JOB_STORE: '' }, {
   homeDir,
   cwd,
 }).generationJobStore, '');
+
+// Persistence-path resolver (shared with server:check): unset defaults
+// inside the root, auth trimmed/blank-is-unset, generation verbatim
+// (including '' and surrounding spaces), relative kept relative, and
+// isolated profiles ignore both overrides.
+const persistenceUnset = resolvePersistencePathsEnv({}, globalRoot);
+assert.deepEqual(persistenceUnset.authDir, {
+  envName: PROJECT_STORE_AUTH_DIR_ENV,
+  state: 'unset',
+  effective: join(globalRoot, 'project-store-auth-v1'),
+});
+assert.deepEqual(persistenceUnset.generationJobStore, {
+  envName: GENERATION_JOB_STORE_ENV,
+  state: 'unset',
+  effective: join(globalRoot, 'generation-operations-v1.json'),
+});
+const persistenceBlank = resolvePersistencePathsEnv({
+  OPENCHATCUT_PROJECT_STORE_AUTH_DIR: '   ',
+  OPENCHATCUT_GENERATION_JOB_STORE: '',
+}, globalRoot);
+assert.equal(persistenceBlank.authDir.state, 'unset', 'blank auth dir counts as unset');
+assert.deepEqual(persistenceBlank.generationJobStore, {
+  envName: GENERATION_JOB_STORE_ENV,
+  state: 'configured',
+  requested: '',
+  effective: '',
+}, 'empty generation store is kept verbatim');
+const persistenceVerbatim = resolvePersistencePathsEnv({
+  OPENCHATCUT_PROJECT_STORE_AUTH_DIR: ' relative/auth ',
+  OPENCHATCUT_GENERATION_JOB_STORE: ' relative/jobs.json ',
+}, globalRoot);
+assert.equal(persistenceVerbatim.authDir.effective, 'relative/auth', 'auth dir trimmed, relative kept');
+assert.equal(persistenceVerbatim.generationJobStore.effective, ' relative/jobs.json ',
+  'generation store verbatim, spaces included');
+const persistenceIsolated = resolvePersistencePathsEnv({
+  OPENCHATCUT_PROJECT_STORE_AUTH_DIR: customAuth,
+  OPENCHATCUT_GENERATION_JOB_STORE: customGeneration,
+}, globalRoot, true);
+assert.equal(persistenceIsolated.authDir.state, 'ignored', 'isolated profile ignores auth override');
+assert.equal(persistenceIsolated.authDir.requested, customAuth);
+assert.equal(persistenceIsolated.authDir.effective, join(globalRoot, 'project-store-auth-v1'));
+assert.equal(persistenceIsolated.generationJobStore.state, 'ignored',
+  'isolated profile ignores generation override');
+assert.equal(persistenceIsolated.generationJobStore.effective,
+  join(globalRoot, 'generation-operations-v1.json'));
 
 const profileAId = '11111111-1111-4111-8111-111111111111';
 const profileBId = '22222222-2222-4222-8222-222222222222';

@@ -4,6 +4,8 @@ import { readDataDirPointer } from './data-dir.ts';
 
 export const DEV_PROFILE_ID_ENV = 'OPENCHATCUT_DEV_PROFILE_ID';
 export const DATA_DIR_ENV = 'OPENCHATCUT_DATA_DIR';
+export const PROJECT_STORE_AUTH_DIR_ENV = 'OPENCHATCUT_PROJECT_STORE_AUTH_DIR';
+export const GENERATION_JOB_STORE_ENV = 'OPENCHATCUT_GENERATION_JOB_STORE';
 const DEV_PROFILE_ENV_PREFIX = 'OPENCHATCUT_DEV_PROFILE_';
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -57,6 +59,65 @@ function projectStorePaths(rootDir: string): ProjectStoreProfilePaths {
     readyPath: join(directory, '.ready'),
     tombstonePath: join(rootDir, 'deleted-projects-v1.json'),
   });
+}
+
+export interface PersistencePathEnvResolution {
+  readonly envName: string;
+  /** unset: default applies. configured: the override is the effective path.
+   *  ignored: set, but an isolated dev profile never honours overrides. */
+  readonly state: 'unset' | 'configured' | 'ignored';
+  /** The override as the runtime sees it (auth dir trimmed, generation
+   *  store verbatim — including ''), when configured or ignored. */
+  readonly requested?: string;
+  readonly effective: string;
+}
+
+export interface PersistencePathsEnvResolution {
+  readonly authDir: PersistencePathEnvResolution;
+  readonly generationJobStore: PersistencePathEnvResolution;
+}
+
+/** Single source of truth for the two persistence-path overrides, shared by
+ *  resolveRuntimeProfile and the server preflight. The historical semantics
+ *  differ per variable and are preserved exactly: the auth dir is trimmed
+ *  (blank counts as unset), while the generation store is taken verbatim
+ *  ('' stays '', surrounding spaces stay part of the path). Neither is made
+ *  absolute here — a relative value resolves against the process cwd at use
+ *  time. Isolated dev profiles ignore both overrides so a checkout can
+ *  never be redirected into the real storage root. */
+export function resolvePersistencePathsEnv(
+  env: RuntimeProfileEnv,
+  rootDir: string,
+  isolated = false,
+): PersistencePathsEnvResolution {
+  const authDefault = join(rootDir, 'project-store-auth-v1');
+  const generationDefault = join(rootDir, 'generation-operations-v1.json');
+  const authOverride = env[PROJECT_STORE_AUTH_DIR_ENV]?.trim();
+  const generationOverride = env[GENERATION_JOB_STORE_ENV];
+  if (isolated) {
+    return {
+      authDir: {
+        envName: PROJECT_STORE_AUTH_DIR_ENV,
+        state: authOverride ? 'ignored' : 'unset',
+        ...(authOverride ? { requested: authOverride } : {}),
+        effective: authDefault,
+      },
+      generationJobStore: {
+        envName: GENERATION_JOB_STORE_ENV,
+        state: generationOverride !== undefined ? 'ignored' : 'unset',
+        ...(generationOverride !== undefined ? { requested: generationOverride } : {}),
+        effective: generationDefault,
+      },
+    };
+  }
+  return {
+    authDir: authOverride
+      ? { envName: PROJECT_STORE_AUTH_DIR_ENV, state: 'configured', requested: authOverride, effective: authOverride }
+      : { envName: PROJECT_STORE_AUTH_DIR_ENV, state: 'unset', effective: authDefault },
+    generationJobStore: generationOverride !== undefined
+      ? { envName: GENERATION_JOB_STORE_ENV, state: 'configured', requested: generationOverride, effective: generationOverride }
+      : { envName: GENERATION_JOB_STORE_ENV, state: 'unset', effective: generationDefault },
+  };
 }
 
 function profileBase(
@@ -133,23 +194,25 @@ export function resolveRuntimeProfile(
     // ignored for isolated profiles), so redirecting this checkout's root is a
     // deliberate per-run choice, never a leak from the machine-wide setting.
     const rootDir = dataDir ?? join(home, '.openchatcut', 'dev-profiles', profileId);
+    const persistence = resolvePersistencePathsEnv(env, rootDir, true);
     const base = profileBase(
       rootDir,
       join(rootDir, 'media', 'uploads'),
-      join(rootDir, 'generation-operations-v1.json'),
+      persistence.generationJobStore.effective,
       join(rootDir, 'settings.env'),
     );
-    return Object.freeze({ mode: 'isolated-dev', id: profileId, ...base });
+    return Object.freeze({
+      mode: 'isolated-dev', id: profileId, ...base, authDir: persistence.authDir.effective,
+    });
   }
   const rootDir = dataDir ?? join(home, '.openchatcut');
-  const authOverride = env.OPENCHATCUT_PROJECT_STORE_AUTH_DIR?.trim();
-  const generationOverride = env.OPENCHATCUT_GENERATION_JOB_STORE;
+  const persistence = resolvePersistencePathsEnv(env, rootDir);
   const base = profileBase(
     rootDir,
     // With a user-chosen data dir, media belongs next to the projects it
     // backs; the checkout-relative default only applies to the hidden root.
     dataDir ? join(dataDir, 'media', 'uploads') : join(cwd, 'public', 'media', 'uploads'),
-    generationOverride ?? join(rootDir, 'generation-operations-v1.json'),
+    persistence.generationJobStore.effective,
     // Server deployments point this at the persistent volume so settings
     // saved in the UI survive redeploys; local use keeps .env.local.
     env.OPENCHATCUT_KEYSTORE_PATH?.trim()
@@ -160,7 +223,7 @@ export function resolveRuntimeProfile(
     mode: 'default',
     id: 'default',
     ...base,
-    authDir: authOverride || base.authDir,
+    authDir: persistence.authDir.effective,
   });
 }
 

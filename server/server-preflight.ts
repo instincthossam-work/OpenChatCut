@@ -69,7 +69,10 @@ import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
 } from './media-binaries.ts';
-import type { RuntimeProfile } from './runtime-profile.ts';
+import type {
+  PersistencePathEnvResolution,
+  RuntimeProfile,
+} from './runtime-profile.ts';
 
 export type PreflightStatus = 'ok' | 'warn' | 'error' | 'info';
 
@@ -149,6 +152,69 @@ async function isWritable(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function isReadable(path: string): Promise<boolean> {
+  try {
+    await access(path, constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Problems with one configured persistence-path override, or [] when it is
+ *  usable. Never an error: the server still starts — the risk is silent
+ *  data loss (a path outside the persistent volume dies with the container)
+ *  or a legacy file that is never found. Paths are not secrets, so a
+ *  mistyped one is echoed truncated. */
+async function persistencePathProblems(
+  resolution: PersistencePathEnvResolution,
+  options: {
+    rootDir: string;
+    cwd: string;
+    serverMode: boolean;
+    kind: 'file' | 'dir';
+    outsideConsequence: string;
+  },
+): Promise<string[]> {
+  const { envName, effective } = resolution;
+  if (resolution.state === 'ignored') {
+    return [`${envName} متظبط بس هيتجاهل — بروفايل التطوير المعزول (isolated dev) ما بيقبلش تجاوزات مسارات التخزين، والفعّال هو الافتراضي جوه مجلد البيانات: ${effective}`];
+  }
+  if (resolution.state === 'unset') return [];
+  const problems: string[] = [];
+  if (!effective.trim()) {
+    problems.push(`${envName} متظبط بقيمة فاضية — وقت التشغيل بياخدها حرفيًا كمسار فاضي فالملف القديم مش هيتلاقى أبدًا؛ شيل المتغير عشان يرجع الافتراضي جوه مجلد البيانات`);
+    return problems;
+  }
+  if (effective !== effective.trim()) {
+    problems.push(`${envName}=${truncate(effective, 80)} محاط بمسافات ووقت التشغيل بياخده حرفيًا بالمسافات — غالبًا غلطة كتابة والملف الحقيقي مش هيتلاقى`);
+  }
+  const absolute = resolve(options.cwd, effective);
+  if (!isAbsolute(effective)) {
+    problems.push(`${envName}=${truncate(effective, 80)} مسار نسبي — هيتحل على مجلد تشغيل العملية ويدّي ${truncate(absolute, 80)}، وده بيتغير حسب مكان الإطلاق وفي الحاوية غالبًا بره الحجم الدائم؛ استخدم مسار مطلق جوه مجلد البيانات`);
+  }
+  const nearest = await nearestExisting(absolute);
+  if (nearest && nearest.path === absolute) {
+    if (options.kind === 'file' && nearest.isDirectory) {
+      problems.push(`${envName} بيشاور على مجلد مش ملف (${truncate(absolute, 80)}) — ملف JSON القديم مش هيتقرأ منه`);
+    } else if (options.kind === 'dir' && !nearest.isDirectory) {
+      problems.push(`${envName} بيشاور على ملف عادي مش مجلد (${truncate(absolute, 80)}) — أي كتابة جواه هتفشل`);
+    } else if (options.kind === 'file' && !(await isReadable(absolute))) {
+      problems.push(`${envName} بيشاور على ملف مش قابل للقراءة (${truncate(absolute, 80)}) — راجع الصلاحيات`);
+    } else if (options.kind === 'dir' && !(await isWritable(absolute))) {
+      problems.push(`${envName} بيشاور على مجلد مش قابل للكتابة (${truncate(absolute, 80)}) — راجع صلاحيات الحجم الدائم (volume)`);
+    }
+  } else if (nearest && !nearest.isDirectory) {
+    problems.push(`${envName} مساره ${truncate(absolute, 80)} مش هيتخلق: ${truncate(nearest.path, 80)} ملف عادي واقف في الطريق`);
+  }
+  if (options.serverMode
+    && absolute !== resolve(options.rootDir)
+    && !isInsideDir(options.rootDir, absolute)) {
+    problems.push(`${envName} بره مجلد البيانات (${truncate(absolute, 80)}) — في وضع النشر ده بره الحجم الدائم وهيضيع مع إعادة بناء أو نشر الحاوية: ${options.outsideConsequence}؛ حطه جوه مجلد البيانات (${options.rootDir}) أو شيل المتغير`);
+  }
+  return problems;
 }
 
 function isInsideDir(dir: string, path: string): boolean {
@@ -277,9 +343,11 @@ export async function collectServerPreflight(
   // would throw on a static import before we could report it as a check.
   let profile: RuntimeProfile | null = null;
   let profileError: string | null = null;
+  let resolvePersistencePaths: typeof import('./runtime-profile.ts').resolvePersistencePathsEnv | null = null;
   try {
-    const { resolveRuntimeProfile } = await import('./runtime-profile.ts');
-    profile = resolveRuntimeProfile(env, { cwd, homeDir: options.homeDir });
+    const runtimeProfileModule = await import('./runtime-profile.ts');
+    resolvePersistencePaths = runtimeProfileModule.resolvePersistencePathsEnv;
+    profile = runtimeProfileModule.resolveRuntimeProfile(env, { cwd, homeDir: options.homeDir });
   } catch (error) {
     profileError = error instanceof Error ? error.message : String(error);
   }
@@ -346,6 +414,64 @@ export async function collectServerPreflight(
       `ملف الإعدادات بره مجلد البيانات (${profile.keystorePath}) — الإعدادات ومفاتيح المزودين هيضيعوا مع إعادة النشر. ظبط OPENCHATCUT_KEYSTORE_PATH على مسار جوه الحجم الدائم`));
   } else {
     checks.push(check('keystore', 'info', `ملف الإعدادات المحلي: ${profile.keystorePath}`));
+  }
+
+  // --- persistence-path overrides ------------------------------------------------
+  // OPENCHATCUT_GENERATION_JOB_STORE (legacy generation-jobs JSON, imported
+  // into the SQLite store under the data dir; current jobs already live
+  // there) and OPENCHATCUT_PROJECT_STORE_AUTH_DIR (project-store auth dir)
+  // default inside the data dir, but a configured value is taken as-is:
+  // relative, blank, or outside the persistent volume it silently points
+  // at ephemeral container storage and dies on redeploy. The resolver is
+  // the runtime's own, so the effective paths reported here are the ones
+  // the server would use. Warn, never error — the server still starts.
+  if (!profile || !resolvePersistencePaths) {
+    checks.push(check('generation-job-store', 'info',
+      'مسار ملف مهام التوليد القديم: اتخطّى عشان مجلد البيانات مش سليم'));
+    checks.push(check('project-store-auth-dir', 'info',
+      'مجلد مصادقة مخزن المشاريع: اتخطّى عشان مجلد البيانات مش سليم'));
+  } else {
+    const persistence = resolvePersistencePaths(
+      env, profile.rootDir, profile.mode === 'isolated-dev',
+    );
+    const generationProblems = await persistencePathProblems(
+      persistence.generationJobStore,
+      {
+        rootDir: profile.rootDir,
+        cwd,
+        serverMode,
+        kind: 'file',
+        outsideConsequence: 'الملف القديم مش هيتلاقى للاستيراد في SQLite (المهام الحالية نفسها في SQLite جوه مجلد البيانات)',
+      },
+    );
+    if (generationProblems.length > 0) {
+      checks.push(check('generation-job-store', 'warn', generationProblems.join('؛ ')));
+    } else if (persistence.generationJobStore.state === 'configured') {
+      checks.push(check('generation-job-store', 'ok',
+        `ملف مهام التوليد القديم متظبط بـ${persistence.generationJobStore.envName} وصالح: ${resolve(cwd, persistence.generationJobStore.effective)} (بيستورد منه لـSQLite؛ المهام الحالية في SQLite جوه مجلد البيانات)`));
+    } else {
+      checks.push(check('generation-job-store', 'info',
+        `${persistence.generationJobStore.envName} مش متظبط — ملف مهام التوليد القديم الافتراضي جوه مجلد البيانات: ${persistence.generationJobStore.effective} (المهام الحالية في SQLite هناك)`));
+    }
+    const authProblems = await persistencePathProblems(
+      persistence.authDir,
+      {
+        rootDir: profile.rootDir,
+        cwd,
+        serverMode,
+        kind: 'dir',
+        outsideConsequence: 'أي بيانات مصادقة فيه هتضيع',
+      },
+    );
+    if (authProblems.length > 0) {
+      checks.push(check('project-store-auth-dir', 'warn', authProblems.join('؛ ')));
+    } else if (persistence.authDir.state === 'configured') {
+      checks.push(check('project-store-auth-dir', 'ok',
+        `مجلد مصادقة مخزن المشاريع متظبط بـ${persistence.authDir.envName} وصالح: ${resolve(cwd, persistence.authDir.effective)}`));
+    } else {
+      checks.push(check('project-store-auth-dir', 'info',
+        `${persistence.authDir.envName} مش متظبط — مجلد مصادقة مخزن المشاريع الافتراضي جوه مجلد البيانات: ${persistence.authDir.effective}`));
+    }
   }
 
   // --- built editor ------------------------------------------------------------
