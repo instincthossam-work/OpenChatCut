@@ -111,7 +111,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 39, 'thirty-nine preflight checks');
+  assert.equal(good.summary.total, 40, 'forty preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1432,6 +1432,39 @@ try {
   const preferredCase = await collect({ env: envWith({ PREFERRED_VOICE_VENDOR: 'ElevenLabs' }) });
   assert.equal(statusOf(preferredCase, 'provider-settings'), 'warn',
     'differently-cased preferred vendor warns (readers compare exact strings)');
+
+  // --- provider base URLs ------------------------------------------------------
+  assert.equal(statusOf(good, 'provider-base-urls'), 'info',
+    'no base URLs in env is info (built-in defaults apply)');
+  const baseUrlsValid = await collect({
+    env: envWith({
+      LLM_OPENAI_BASE_URL: 'https://api.openai.com/v1',
+      LLM_OLLAMA_BASE_URL: 'http://localhost:11434/v1',
+      ATLASCLOUD_API_BASE: 'https://api.atlascloud.ai/api/v1',
+    }),
+  });
+  assert.equal(statusOf(baseUrlsValid, 'provider-base-urls'), 'ok',
+    'valid base URLs (incl. http localhost) are ok');
+  assert.ok(messageOf(baseUrlsValid, 'provider-base-urls').includes('(3)'),
+    'ok reports how many are configured');
+  assert.ok(!messageOf(baseUrlsValid, 'provider-base-urls').includes('api.openai.com'),
+    'values are never echoed (not all names are non-secret)');
+  const baseUrlsInvalid = await collect({
+    env: envWith({
+      LLM_OPENAI_BASE_URL: 'api.openai.com',
+      ELEVENLABS_BASE_URL: 'htps://api.elevenlabs.io',
+      WAVESPEED_BASE_URL: 'https://user:secretpass@api.wavespeed.ai',
+    }),
+  });
+  assert.equal(statusOf(baseUrlsInvalid, 'provider-base-urls'), 'warn',
+    'scheme-less / typo-scheme / credentialed base URLs warn in one check');
+  const baseUrlWarn = messageOf(baseUrlsInvalid, 'provider-base-urls');
+  assert.ok(baseUrlWarn.includes('LLM_OPENAI_BASE_URL'), 'warn names the scheme-less var');
+  assert.ok(baseUrlWarn.includes('ELEVENLABS_BASE_URL'), 'warn names the typo-scheme var');
+  assert.ok(baseUrlWarn.includes('WAVESPEED_BASE_URL'), 'warn names the credentialed var');
+  assert.ok(!baseUrlWarn.includes('secretpass'), 'embedded credentials are never printed');
+  assert.ok(!baseUrlWarn.includes('api.openai.com'), 'invalid values are not echoed either');
+  assert.ok(baseUrlWarn.includes('وقت الاستخدام'), 'warn states the use-time failure');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

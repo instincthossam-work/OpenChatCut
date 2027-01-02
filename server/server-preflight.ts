@@ -112,6 +112,11 @@ import {
   toggleSettingEnabled,
 } from './toggle-setting.ts';
 import { PROVIDER_SETTINGS, parseProviderSetting } from './provider-setting.ts';
+import {
+  PROVIDER_BASE_URL_NAMES,
+  PROVIDER_BASE_URL_REASON_LABELS,
+  parseProviderBaseUrl,
+} from './provider-base-url.ts';
 import type {
   PersistencePathEnvResolution,
   RuntimeProfile,
@@ -1441,6 +1446,33 @@ export async function collectServerPreflight(
     } else {
       checks.push(check('provider-settings', 'info',
         `إعدادات المزودين (${PROVIDER_SETTINGS.map((setting) => setting.name).join('، ')}) مش متظبطة في البيئة — الافتراضي شغال: نموذج المحادثة anthropic، ومفيش مزود مفضّل للصور/الصوت/الفيديو/الموسيقى (الوكيل هيسأل أو يختار)، والتفريغ تلقائي (AssemblyAI بمفتاحه أو المحلي) (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    }
+  }
+
+  // --- provider base URLs ------------------------------------------------------------
+  // *_BASE_URL / ATLASCLOUD_API_BASE are seeded from env into the keystore
+  // unvalidated: a scheme-less or typo'd-scheme value passed this check
+  // clean, then provider requests failed at use time. Report only — no
+  // runtime behaviour change. Values are never echoed: not all of these
+  // names are NON_SECRET_NAMES, and an invalid value may embed credentials.
+  // http is fine (Ollama/LMStudio are http://localhost by design). Values
+  // saved from the settings UI live in the keystore file, unseen here.
+  {
+    const entries = PROVIDER_BASE_URL_NAMES.map((name) => ({
+      name,
+      parsed: parseProviderBaseUrl(env[name]),
+    }));
+    const invalid = entries.filter((entry) => entry.parsed.state === 'invalid');
+    const configured = entries.filter((entry) => entry.parsed.state === 'valid');
+    if (invalid.length > 0) {
+      checks.push(check('provider-base-urls', 'warn',
+        `${invalid.map((entry) => `${entry.name} ${entry.parsed.state === 'invalid' ? PROVIDER_BASE_URL_REASON_LABELS[entry.parsed.reason] : ''}`).join('؛ ')} — طلبات المزود ده هتفشل وقت الاستخدام أو تروح لمكان غلط؛ ظبطها URL مطلق بـhttps:// (أو http:// للمحلي زي Ollama) من غير بيانات دخول مضمّنة، أو سيبها فاضية للافتراضي المدمج (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    } else if (configured.length > 0) {
+      checks.push(check('provider-base-urls', 'ok',
+        `عناوين المزودين الأساسية من البيئة سليمة (${configured.length}): ${configured.map((entry) => entry.name).join('، ')} (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
+    } else {
+      checks.push(check('provider-base-urls', 'info',
+        `عناوين المزودين الأساسية (${PROVIDER_BASE_URL_NAMES.length} متغير *_BASE_URL وATLASCLOUD_API_BASE) مش متظبطة في البيئة — الافتراضيات المدمجة شغالة لكل مزود (القيم المتظبطة من واجهة الإعدادات الفحص مش بيشوفها)`));
     }
   }
 
