@@ -1285,6 +1285,36 @@ try {
   assert.equal(statusOf(proxyCreds, 'outbound-proxy'), 'ok');
   assert.ok(!JSON.stringify(proxyCreds).includes('s3cret'),
     'proxy credentials never appear in output');
+  // PROXY_URL in the environment seeds the keystore and wins over the
+  // standard variables at runtime — it must be reported, not direct mode.
+  const proxyUrlOnly = await collect({
+    env: envWith({ PROXY_URL: 'http://user:s3cret@proxy.example.com:8080' }),
+  });
+  assert.equal(statusOf(proxyUrlOnly, 'outbound-proxy'), 'ok',
+    'valid env PROXY_URL is the effective proxy');
+  assert.ok(messageOf(proxyUrlOnly, 'outbound-proxy').includes('PROXY_URL'));
+  assert.ok(messageOf(proxyUrlOnly, 'outbound-proxy').includes('http://proxy.example.com:8080'));
+  assert.ok(!JSON.stringify(proxyUrlOnly).includes('s3cret'),
+    'PROXY_URL credentials never appear in output');
+  const proxyUrlWins = await collect({
+    env: envWith({ PROXY_URL: 'http://127.0.0.1:10809', HTTPS_PROXY: 'http://127.0.0.1:7890' }),
+  });
+  assert.equal(statusOf(proxyUrlWins, 'outbound-proxy'), 'ok');
+  assert.ok(messageOf(proxyUrlWins, 'outbound-proxy').includes('http://127.0.0.1:10809'),
+    'env PROXY_URL wins over HTTPS_PROXY');
+  assert.ok(messageOf(proxyUrlWins, 'outbound-proxy').includes('HTTPS_PROXY'),
+    'shadowed HTTPS_PROXY is named');
+  const proxyUrlSocks = await collect({
+    env: envWith({ PROXY_URL: 'socks5://127.0.0.1:1080', HTTPS_PROXY: 'http://127.0.0.1:7890' }),
+  });
+  assert.equal(statusOf(proxyUrlSocks, 'outbound-proxy'), 'warn',
+    'invalid env PROXY_URL warns even when HTTPS_PROXY fallback works');
+  assert.ok(messageOf(proxyUrlSocks, 'outbound-proxy').includes('PROXY_URL'));
+  assert.ok(messageOf(proxyUrlSocks, 'outbound-proxy').includes('http://127.0.0.1:7890'),
+    'warn still shows the fallback proxy');
+  const proxyUrlBlank = await collect({ env: envWith({ PROXY_URL: '' }) });
+  assert.equal(statusOf(proxyUrlBlank, 'outbound-proxy'), 'warn',
+    'blank env PROXY_URL warns');
 
   // --- resumable (multipart) upload limits ----------------------------------
   assert.equal(statusOf(good, 'upload-multipart-limits'), 'info',

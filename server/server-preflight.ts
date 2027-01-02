@@ -91,7 +91,7 @@ import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
 import { MEDIA_DIR_ENV, resolveMediaDirEnv } from './media-dir-env.ts';
-import { PROXY_ENV_NAMES, resolveProxyEnv } from './proxy-env.ts';
+import { PROXY_ENV_NAMES, resolveProxyEnv, resolveProxyUrlEnv } from './proxy-env.ts';
 import {
   MULTIPART_MAX_BYTES_ENV,
   resolveMultipartLimitsEnv,
@@ -1365,17 +1365,35 @@ export async function collectServerPreflight(
   // direct mode. Same resolver as the runtime (proxy-env.ts); the value may
   // carry credentials, so only the redacted origin is ever printed. The
   // keystore PROXY_URL from the settings UI wins at runtime and is not
-  // visible to this env-only check — the messages say so.
+  // visible to this env-only check — the messages say so. But PROXY_URL
+  // set in the environment itself is seeded into the keystore and wins
+  // over the standard variables, so it IS classified here: a valid one
+  // is the effective proxy (this check used to report direct mode), an
+  // unusable one is silently skipped at runtime for the fallback below.
   {
     const proxy = resolveProxyEnv(env);
+    const proxyUrl = resolveProxyUrlEnv(env);
     const problems: string[] = [];
+    if (proxyUrl.state === 'blank') {
+      problems.push('PROXY_URL متظبط بقيمة فاضية — هيتتجاهل كأنه مش موجود؛ شيل المتغير لو مش مقصود');
+    }
+    if (proxyUrl.state === 'invalid') {
+      problems.push('PROXY_URL قيمته مش رابط بروكسي http/https صالح — هيتتجاهل وقت التشغيل (روابط socks5 مش مدعومة) ويقع للبديل اللي تحت');
+    }
     if (proxy.blankNames.length > 0) {
       problems.push(`${proxy.blankNames.join(' و')} متظبط بقيمة فاضية — هيتتجاهل كأنه مش موجود؛ شيل المتغير لو مش مقصود`);
     }
     if (proxy.invalidNames.length > 0) {
       problems.push(`${proxy.invalidNames.join(' و')} قيمته مش رابط بروكسي http/https صالح — هيتتجاهل (روابط socks5 مش مدعومة)`);
     }
-    if (proxy.state === 'configured') {
+    if (proxyUrl.state === 'valid') {
+      const shadowed = proxy.state === 'configured'
+        ? ` وبيكسب على ${proxy.envName} المتظبط في البيئة` : '';
+      const effective = `البروكسي الصادر الفعّال من PROXY_URL في البيئة: ${proxyUrl.redacted}${shadowed} (قيمة PROXY_URL من واجهة الإعدادات لو اتحفظت بعد كده بتكسب عليه والفحص ده مش بيشوفها)`;
+      checks.push(problems.length > 0
+        ? check('outbound-proxy', 'warn', `${problems.join('؛ ')}. ${effective}`)
+        : check('outbound-proxy', 'ok', effective));
+    } else if (proxy.state === 'configured') {
       const effective = `البروكسي الصادر الفعّال من ${proxy.envName}: ${proxy.redacted} (قيمة PROXY_URL من واجهة الإعدادات لو متظبطة بتكسب عليه والفحص ده مش بيشوفها)`;
       checks.push(problems.length > 0
         ? check('outbound-proxy', 'warn', `${problems.join('؛ ')}. ${effective}`)

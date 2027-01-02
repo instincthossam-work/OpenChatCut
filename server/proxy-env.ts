@@ -60,6 +60,32 @@ export function redactProxyUrl(raw: string): string {
   }
 }
 
+export interface ProxyUrlEnvResolution {
+  readonly state: 'unset' | 'blank' | 'valid' | 'invalid';
+  /** Redacted origin when valid (no credentials). */
+  readonly redacted?: string;
+}
+
+/**
+ * PROXY_URL set in the environment is seeded into the keystore at startup
+ * (keystore.ts seedKeystore over KEY_NAMES) and then wins over the standard
+ * proxy variables at runtime (outbound-proxy.ts). An unusable value is
+ * silently skipped there in favour of the env fallback/direct, so the
+ * preflight classifies the env value here — same usability rule, value
+ * never echoed (it may carry credentials). A PROXY_URL saved later from
+ * the settings UI overrides the seed and is not visible to this check.
+ */
+export function resolveProxyUrlEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): ProxyUrlEnvResolution {
+  const raw = env.PROXY_URL;
+  if (raw === undefined) return { state: 'unset' };
+  const value = raw.trim();
+  if (!value) return { state: 'blank' };
+  if (!isUsableProxyUrl(value)) return { state: 'invalid' };
+  return { state: 'valid', redacted: redactProxyUrl(value) };
+}
+
 export function resolveProxyEnv(
   env: Readonly<Record<string, string | undefined>>,
 ): ProxyEnvResolution {

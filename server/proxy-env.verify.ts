@@ -3,7 +3,7 @@
 // the redacted form.
 // npx tsx server/proxy-env.verify.ts
 import assert from 'node:assert/strict';
-import { isUsableProxyUrl, redactProxyUrl, resolveProxyEnv } from './proxy-env.ts';
+import { isUsableProxyUrl, redactProxyUrl, resolveProxyEnv, resolveProxyUrlEnv } from './proxy-env.ts';
 
 const unset = resolveProxyEnv({});
 assert.equal(unset.state, 'unset');
@@ -62,5 +62,16 @@ assert.equal(withCreds.state, 'configured');
 assert.equal(withCreds.redacted, 'http://proxy.example.com:8080');
 assert.ok(!withCreds.redacted?.includes('s3cret'));
 assert.equal(redactProxyUrl('garbage'), '(رابط غير صالح)');
+
+// PROXY_URL from the environment seeds the keystore and wins at runtime,
+// so it is classified with the same usability rule; value never echoed.
+assert.equal(resolveProxyUrlEnv({}).state, 'unset');
+assert.equal(resolveProxyUrlEnv({ PROXY_URL: '  ' }).state, 'blank');
+assert.equal(resolveProxyUrlEnv({ PROXY_URL: 'socks5://127.0.0.1:1080' }).state, 'invalid');
+assert.equal(resolveProxyUrlEnv({ PROXY_URL: '127.0.0.1:7890' }).state, 'invalid');
+const proxyUrlValid = resolveProxyUrlEnv({ PROXY_URL: ' http://user:s3cret@proxy.example.com:8080 ' });
+assert.equal(proxyUrlValid.state, 'valid');
+assert.equal(proxyUrlValid.redacted, 'http://proxy.example.com:8080');
+assert.ok(!JSON.stringify(proxyUrlValid).includes('s3cret'));
 
 console.log('proxy-env.verify: all checks passed ✓');
