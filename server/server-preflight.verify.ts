@@ -111,7 +111,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 40, 'forty preflight checks');
+  assert.equal(good.summary.total, 41, 'forty-one preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1496,6 +1496,32 @@ try {
   assert.ok(!baseUrlWarn.includes('api.openai.com'), 'invalid values are not echoed either');
   assert.ok(baseUrlWarn.includes('وقت الاستخدام'), 'warn states the use-time failure');
 
+  // --- agent import roots: typo/relative/root entries warn, valid ok -------
+  assert.equal(statusOf(good, 'agent-import-roots'), 'info',
+    'unset import roots is info (routes refuse until configured)');
+  const rootsValid = await collect({
+    env: envWith({ AGENT_IMPORT_ROOTS: `${dataDir},${homeDir}` }),
+  });
+  assert.equal(statusOf(rootsValid, 'agent-import-roots'), 'ok',
+    'existing absolute directories are ok');
+  assert.equal(rootsValid.summary.warn, 0, 'valid import roots add no warning');
+  const rootsBad = await collect({
+    env: envWith({
+      AGENT_IMPORT_ROOTS: `${join(root, 'no-such-dir')},relative/stock,/,${fakeFont},${dataDir},${dataDir}`,
+    }),
+  });
+  assert.equal(statusOf(rootsBad, 'agent-import-roots'), 'warn',
+    'missing/relative/filesystem-root/file/duplicate roots warn in one check');
+  const rootsWarn = messageOf(rootsBad, 'agent-import-roots');
+  assert.ok(rootsWarn.includes('no-such-dir'), 'warn names the missing root');
+  assert.ok(rootsWarn.includes('relative/stock'), 'warn names the relative root');
+  assert.ok(rootsWarn.includes('جذر نظام الملفات'), 'warn calls out the filesystem root');
+  assert.ok(rootsWarn.includes('مش مجلد'), 'warn calls out the file entry');
+  assert.ok(rootsWarn.includes('مكرر'), 'warn calls out the duplicate');
+  assert.ok(rootsWarn.includes('3 من 6'), 'warn reports usable count (root + data dir)');
+  const rootsBlank = await collect({ env: envWith({ AGENT_IMPORT_ROOTS: '  ' }) });
+  assert.equal(statusOf(rootsBlank, 'agent-import-roots'), 'warn',
+    'blank import roots warn instead of passing as configured');
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {
   await rm(root, { recursive: true, force: true });
