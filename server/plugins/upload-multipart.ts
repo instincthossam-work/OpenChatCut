@@ -9,6 +9,7 @@ import { Transform } from 'node:stream';
 import { putUploadFile, r2Config } from '../r2.ts';
 import { uploadDir } from '../media-dir.ts';
 import { maxUploadBytes } from './upload.ts';
+import { resolveMultipartLimitsEnv, type MultipartLimits } from '../multipart-limits.ts';
 import { assembleHashedParts } from './upload-multipart-assembly.ts';
 import { editorCredentialAuthorized } from '../editor-auth.ts';
 import {
@@ -20,31 +21,16 @@ import {
   type MultipartMeta,
 } from './upload-multipart-meta.ts';
 const DEFAULT_PART_SIZE = 8 * 1024 * 1024;
-const DEFAULT_IDLE_TTL_MS = 2 * 60 * 60_000, DEFAULT_ABSOLUTE_TTL_MS = 24 * 60 * 60_000;
-const DEFAULT_ACTIVE_GRACE_MS = 2 * 60_000, DEFAULT_GC_INTERVAL_MS = 5 * 60_000;
+const DEFAULT_GC_INTERVAL_MS = 5 * 60_000;
 const DEFAULT_ROUTE_GC_MS = 30_000;
 const MAX_SAFE_BYTES = Number.MAX_SAFE_INTEGER;
-function envLimit(name: string, fallback: number): number {
-  const value = Math.floor(Number(process.env[name]));
-  return Number.isFinite(value) && value > 0 ? Math.min(value, MAX_SAFE_BYTES) : fallback;
-}
 function byteCount(value: number): bigint {
   return BigInt(Math.max(0, Math.min(MAX_SAFE_BYTES, Math.floor(value))));
 }
 function multipartLimits(): MultipartGcLimits {
-  const perFileMax = maxUploadBytes();
-  const defaultMaxBytes = perFileMax > Math.floor(MAX_SAFE_BYTES / 2)
-    ? MAX_SAFE_BYTES
-    : perFileMax * 2;
-  return {
-    idleTtlMs: envLimit('UPLOAD_MULTIPART_IDLE_TTL_MS', DEFAULT_IDLE_TTL_MS),
-    absoluteTtlMs: envLimit('UPLOAD_MULTIPART_ABSOLUTE_TTL_MS', DEFAULT_ABSOLUTE_TTL_MS),
-    activeGraceMs: envLimit('UPLOAD_MULTIPART_ACTIVE_GRACE_MS', DEFAULT_ACTIVE_GRACE_MS),
-    maxSessions: envLimit('UPLOAD_MULTIPART_MAX_SESSIONS', 32),
-    maxBytes: envLimit('UPLOAD_MULTIPART_MAX_BYTES', defaultMaxBytes),
-  };
+  return resolveMultipartLimitsEnv(process.env, maxUploadBytes()).limits;
 }
-export interface MultipartGcLimits { idleTtlMs: number; absoluteTtlMs: number; activeGraceMs: number; maxSessions: number; maxBytes: number }
+export type MultipartGcLimits = MultipartLimits;
 export interface MultipartSessionInfo { uploadId: string; createdAt: number; updatedAt: number; bytes: number; active?: boolean }
 export function selectMultipartGcVictims(
   sessions: MultipartSessionInfo[],
