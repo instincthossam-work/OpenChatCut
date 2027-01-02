@@ -4,7 +4,7 @@
 // sources. So the default is generous and the override stays bounded.
 // node remotion/render-timeout.verify.mjs
 import assert from 'node:assert/strict';
-import { DEFAULT_RENDER_TIMEOUT_MS, resolveRenderTimeout } from './render-timeout.mjs';
+import { DEFAULT_RENDER_TIMEOUT_MS, resolveRenderTimeout, resolveRenderTimeoutEnv } from './render-timeout.mjs';
 
 assert.equal(DEFAULT_RENDER_TIMEOUT_MS, 600_000,
   'ten minutes: a frame with no data by then is hung, not slow');
@@ -20,5 +20,16 @@ assert.equal(resolveRenderTimeout('not-a-number'), DEFAULT_RENDER_TIMEOUT_MS,
   'invalid overrides must use the safe default');
 assert.equal(resolveRenderTimeout('0'), DEFAULT_RENDER_TIMEOUT_MS,
   'zero is not a way to disable the hang guard');
+
+assert.equal(resolveRenderTimeoutEnv(undefined).state, 'unset');
+assert.equal(resolveRenderTimeoutEnv('  ').state, 'blank',
+  'a blank Coolify form value is reported, not silently dropped');
+assert.equal(resolveRenderTimeoutEnv('10m').state, 'invalid');
+assert.equal(resolveRenderTimeoutEnv('10m').effective, DEFAULT_RENDER_TIMEOUT_MS);
+assert.equal(resolveRenderTimeoutEnv('5000').state, 'clamped');
+assert.equal(resolveRenderTimeoutEnv('5000').effective, 30_000);
+assert.equal(resolveRenderTimeoutEnv('99999999').state, 'clamped');
+assert.equal(resolveRenderTimeoutEnv('90000').state, 'valid');
+assert.equal(resolveRenderTimeoutEnv('90000').effective, 90_000);
 
 console.log('render-timeout.verify: the per-frame hang guard is bounded and configurable');

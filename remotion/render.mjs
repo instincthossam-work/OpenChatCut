@@ -22,6 +22,7 @@ import { assertMaterializedRenderSnapshot, normalizeH264Profile } from './render
 import { resolveRenderTimeout } from './render-timeout.mjs';
 import { getServeUrl } from './serve-bundle.mjs';
 import { resolveServerVideoDecoder } from './video-decoder.mjs';
+import { resolveRenderGlBackend } from './render-gl.mjs';
 
 export { prebuildServeBundle, setUploadsDirProvider } from './serve-bundle.mjs';
 
@@ -30,15 +31,9 @@ export { assertMaterializedRenderSnapshot } from './render-contract.mjs';
 const COMPOSITION_ID = 'timeline';
 const renderTimeoutInMilliseconds = () => resolveRenderTimeout();
 
-/** Renderer GL backend. Default angle (Metal on macOS, D3D on Windows);
- *  Linux prefers angle-egl (works without X11). CC_RENDER_GL overrides for
- *  diagnosis or GPU-less machines ('swangle' forces software). */
-const RENDER_GL_OVERRIDES = new Set(['angle', 'angle-egl', 'egl', 'vulkan', 'swangle', 'null']);
-function resolveRenderGlBackend() {
-  const override = process.env.CC_RENDER_GL;
-  if (override && RENDER_GL_OVERRIDES.has(override)) return override;
-  return process.platform === 'linux' ? 'angle-egl' : 'angle';
-}
+// Renderer GL backend (CC_RENDER_GL override) lives in render-gl.mjs so
+// server:check reports the same effective backend without importing the
+// render pipeline.
 const browserExecutable = () => process.env.CC_BROWSER_EXECUTABLE || undefined;
 const binariesDirectory = () => process.env.CC_REMOTION_BINARIES_DIR || null;
 // The direct hardware attempt needs an ffmpeg with the platform's hardware encoders. The

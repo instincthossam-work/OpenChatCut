@@ -28,6 +28,8 @@
 
 /** @typedef {'webcodecs' | 'offthread'} ServerVideoDecoder */
 
+export const VIDEO_DECODER_ENV = 'CC_RENDER_VIDEO_DECODER';
+
 /** @type {readonly ServerVideoDecoder[]} */
 export const SERVER_VIDEO_DECODERS = Object.freeze(['webcodecs', 'offthread']);
 
@@ -42,4 +44,33 @@ export function resolveServerVideoDecoder({
   const requested = typeof override === 'string' ? override.trim().toLowerCase() : '';
   if (requested === 'webcodecs' || requested === 'offthread') return requested;
   return platform === 'win32' ? 'offthread' : 'webcodecs';
+}
+
+/**
+ * The CC_RENDER_VIDEO_DECODER override as server:check reports it: same
+ * effective decoder resolveServerVideoDecoder returns, plus whether the
+ * set value was blank or unknown ('offthred' — silently the platform
+ * default, which on Windows is the opposite of what was asked). The
+ * trim/case-folding semantics above are preserved. Never throws.
+ *
+ * @param {{ platform?: string, override?: string | undefined }} [options]
+ * @returns {{ envName: string, state: 'unset' | 'blank' | 'valid' | 'invalid',
+ *   requested: string | null, effective: ServerVideoDecoder }}
+ */
+export function resolveServerVideoDecoderEnv({
+  platform = process.platform,
+  override = process.env.CC_RENDER_VIDEO_DECODER,
+} = {}) {
+  const effective = resolveServerVideoDecoder({ platform, override });
+  if (override === undefined) {
+    return { envName: VIDEO_DECODER_ENV, state: 'unset', requested: null, effective };
+  }
+  const requested = typeof override === 'string' ? override.trim().toLowerCase() : '';
+  if (requested === '') {
+    return { envName: VIDEO_DECODER_ENV, state: 'blank', requested: override, effective };
+  }
+  if (requested !== 'webcodecs' && requested !== 'offthread') {
+    return { envName: VIDEO_DECODER_ENV, state: 'invalid', requested: override, effective };
+  }
+  return { envName: VIDEO_DECODER_ENV, state: 'valid', requested: override, effective };
 }

@@ -28,6 +28,13 @@
 
 const FRAME_MISS = /No frame found at position -?\d+/;
 
+export const OFFTHREAD_CACHE_ENV = 'CC_RENDER_OFFTHREAD_CACHE_BYTES';
+/** Advisory floor: one decoded 1080p frame is ~8 MB (4K ~33 MB), and a
+ *  budget below a frame is exactly the collapsed state above — the
+ *  compositor evicts the frame it is about to return. server:check warns
+ *  below this; the runtime still honours any positive value. */
+export const MIN_RECOMMENDED_OFFTHREAD_CACHE_BYTES = 16 * 1024 * 1024;
+
 /** True for the compositor's empty-frame-cache failure, however Remotion wraps it. */
 export function isCompositorFrameMiss(error) {
   if (!error) return false;
@@ -35,6 +42,26 @@ export function isCompositorFrameMiss(error) {
     ? `${error.message ?? ''}\n${error.stack ?? ''}`
     : String(error);
   return FRAME_MISS.test(text);
+}
+
+/**
+ * The CC_RENDER_OFFTHREAD_CACHE_BYTES override as server:check reports
+ * it: same effective budget resolveOffthreadVideoCacheBytes returns
+ * (null = Remotion's default), plus whether the set value was blank or
+ * invalid ('256MB' — silently the default). Never throws.
+ */
+export function resolveOffthreadCacheEnv(override = process.env.CC_RENDER_OFFTHREAD_CACHE_BYTES) {
+  const effective = resolveOffthreadVideoCacheBytes(override);
+  if (override === undefined) {
+    return { envName: OFFTHREAD_CACHE_ENV, state: 'unset', requested: null, effective };
+  }
+  if (typeof override !== 'string' || override.trim() === '') {
+    return { envName: OFFTHREAD_CACHE_ENV, state: 'blank', requested: override ?? null, effective };
+  }
+  if (effective === null) {
+    return { envName: OFFTHREAD_CACHE_ENV, state: 'invalid', requested: override, effective };
+  }
+  return { envName: OFFTHREAD_CACHE_ENV, state: 'valid', requested: override, effective };
 }
 
 /** CC_RENDER_OFFTHREAD_CACHE_BYTES as Remotion's offthreadVideoCacheSizeInBytes, or null (its default). */

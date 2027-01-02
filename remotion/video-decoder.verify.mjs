@@ -2,7 +2,7 @@
 // override in both directions (issue #162).
 // node remotion/video-decoder.verify.mjs
 import assert from 'node:assert/strict';
-import { resolveServerVideoDecoder, SERVER_VIDEO_DECODERS } from './video-decoder.mjs';
+import { resolveServerVideoDecoder, resolveServerVideoDecoderEnv, SERVER_VIDEO_DECODERS } from './video-decoder.mjs';
 
 assert.deepEqual([...SERVER_VIDEO_DECODERS], ['webcodecs', 'offthread']);
 
@@ -34,5 +34,13 @@ try {
   if (previous === undefined) delete process.env.CC_RENDER_VIDEO_DECODER;
   else process.env.CC_RENDER_VIDEO_DECODER = previous;
 }
+
+assert.equal(resolveServerVideoDecoderEnv({ platform: 'linux', override: undefined }).state, 'unset');
+assert.equal(resolveServerVideoDecoderEnv({ platform: 'linux', override: ' ' }).state, 'blank');
+const decoderTypo = resolveServerVideoDecoderEnv({ platform: 'win32', override: 'offthred' });
+assert.equal(decoderTypo.state, 'invalid', 'a typo is reported, not a silent default');
+assert.equal(decoderTypo.effective, 'offthread', 'effective stays the platform fallback');
+assert.equal(resolveServerVideoDecoderEnv({ platform: 'linux', override: ' OffThread ' }).state, 'valid',
+  'trim/case-folding semantics preserved in the state report');
 
 console.log('video-decoder.verify: Windows server renders decode with the compositor; the override works both ways');

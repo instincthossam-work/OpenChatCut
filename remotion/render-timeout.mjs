@@ -22,14 +22,40 @@
 // Keep this module dependency-free and free of module-scope `process` access —
 // it is imported into browser code.
 export const DEFAULT_RENDER_TIMEOUT_MS = 600_000;
-const MIN_RENDER_TIMEOUT_MS = 30_000;
+export const RENDER_TIMEOUT_ENV = 'CC_RENDER_TIMEOUT_MS';
+export const MIN_RENDER_TIMEOUT_MS = 30_000;
 // An hour is past any plausible legitimate frame, so the override stays a real
 // escape hatch in both directions rather than being capped at the default.
-const MAX_RENDER_TIMEOUT_MS = 3_600_000;
+export const MAX_RENDER_TIMEOUT_MS = 3_600_000;
 
 /** Keep slow local initialization recoverable without allowing an unbounded hang. */
 export function resolveRenderTimeout(raw = process.env.CC_RENDER_TIMEOUT_MS) {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_RENDER_TIMEOUT_MS;
   return Math.min(MAX_RENDER_TIMEOUT_MS, Math.max(MIN_RENDER_TIMEOUT_MS, Math.round(parsed)));
+}
+
+/**
+ * The CC_RENDER_TIMEOUT_MS override as server:check reports it: same
+ * effective budget resolveRenderTimeout returns, plus whether the set
+ * value was blank, invalid ('10m' — silently the 600s default), or
+ * clamped into the 30s..3600s band. Takes the raw value explicitly (no
+ * process default) so browser imports stay process-free. Never throws.
+ */
+export function resolveRenderTimeoutEnv(raw) {
+  const effective = resolveRenderTimeout(raw);
+  if (raw === undefined) {
+    return { envName: RENDER_TIMEOUT_ENV, state: 'unset', requested: null, effective };
+  }
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return { envName: RENDER_TIMEOUT_ENV, state: 'blank', requested: raw ?? null, effective };
+  }
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return { envName: RENDER_TIMEOUT_ENV, state: 'invalid', requested: raw, effective };
+  }
+  if (Math.round(parsed) !== effective) {
+    return { envName: RENDER_TIMEOUT_ENV, state: 'clamped', requested: raw, effective };
+  }
+  return { envName: RENDER_TIMEOUT_ENV, state: 'valid', requested: raw, effective };
 }
