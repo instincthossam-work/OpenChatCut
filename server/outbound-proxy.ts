@@ -13,19 +13,20 @@ import { HttpsProxyAgent } from 'https-proxy-agent';
 import { ProxyAgent } from 'undici';
 import type { Agent as HttpAgent } from 'node:http';
 import { getKey } from './keystore.ts';
+import { isUsableProxyUrl, resolveProxyEnv } from './proxy-env.ts';
 
-/** Resolved proxy URL: keystore PROXY_URL first, then standard proxy environment variables. */
+/** Resolved proxy URL from the standard proxy environment variables.
+ *  Blank values never shadow a valid one and unusable values are skipped
+ *  (proxy-env.ts is the shared source of truth with the preflight). */
 export function environmentProxyUrl(): string {
-  return process.env.HTTPS_PROXY
-    ?? process.env.https_proxy
-    ?? process.env.HTTP_PROXY
-    ?? process.env.http_proxy
-    ?? '';
+  return resolveProxyEnv(process.env).effective;
 }
 
 export function outboundProxyUrl(): string {
   const fromKey = getKey('PROXY_URL').trim();
-  return fromKey || environmentProxyUrl();
+  // An unusable keystore value must not block the env fallback (it used to
+  // win, throw inside ProxyAgent, and silently mean direct mode).
+  return fromKey && isUsableProxyUrl(fromKey) ? fromKey : environmentProxyUrl();
 }
 
 let cachedDispatcherUrl = '';
