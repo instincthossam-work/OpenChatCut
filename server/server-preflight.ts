@@ -68,6 +68,7 @@ import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
+import { PROXY_ENV_NAMES, resolveProxyEnv } from './proxy-env.ts';
 import {
   checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -942,6 +943,36 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('font-file', 'warn',
       `مفيش أي خط تسميات متاح لـframe-grid (${FONT_FILE_ENV} مش متظبط ومفيش خط نظام من المرشحين المعروفين) — التسميات هتعتمد على fontconfig الافتراضي في drawtext أو خط PIL الافتراضي وقد لا تظهر؛ ظبط ${FONT_FILE_ENV} على مسار ملف خط موجود`));
+  }
+
+  // --- outbound proxy ---------------------------------------------------------------
+  // A blank HTTPS_PROXY (empty Coolify form field) used to shadow a valid
+  // HTTP_PROXY, and an unusable value (typo, socks5://…) silently meant
+  // direct mode. Same resolver as the runtime (proxy-env.ts); the value may
+  // carry credentials, so only the redacted origin is ever printed. The
+  // keystore PROXY_URL from the settings UI wins at runtime and is not
+  // visible to this env-only check — the messages say so.
+  {
+    const proxy = resolveProxyEnv(env);
+    const problems: string[] = [];
+    if (proxy.blankNames.length > 0) {
+      problems.push(`${proxy.blankNames.join(' و')} متظبط بقيمة فاضية — هيتتجاهل كأنه مش موجود؛ شيل المتغير لو مش مقصود`);
+    }
+    if (proxy.invalidNames.length > 0) {
+      problems.push(`${proxy.invalidNames.join(' و')} قيمته مش رابط بروكسي http/https صالح — هيتتجاهل (روابط socks5 مش مدعومة)`);
+    }
+    if (proxy.state === 'configured') {
+      const effective = `البروكسي الصادر الفعّال من ${proxy.envName}: ${proxy.redacted} (قيمة PROXY_URL من واجهة الإعدادات لو متظبطة بتكسب عليه والفحص ده مش بيشوفها)`;
+      checks.push(problems.length > 0
+        ? check('outbound-proxy', 'warn', `${problems.join('؛ ')}. ${effective}`)
+        : check('outbound-proxy', 'ok', effective));
+    } else if (problems.length > 0) {
+      checks.push(check('outbound-proxy', 'warn',
+        `${problems.join('؛ ')} — مفيش بروكسي صادر فعّال من البيئة والاتصالات هتمشي مباشرة (قيمة PROXY_URL من واجهة الإعدادات لو متظبطة الفحص ده مش بيشوفها)`));
+    } else {
+      checks.push(check('outbound-proxy', 'info',
+        `مفيش بروكسي صادر متظبط في البيئة (${PROXY_ENV_NAMES.join(' و')}) — الاتصالات الخارجية هتمشي مباشرة (قيمة PROXY_URL من واجهة الإعدادات لو متظبطة الفحص ده مش بيشوفها)`));
+    }
   }
 
   // --- MCP token (presence only, never the value) ----------------------------------
