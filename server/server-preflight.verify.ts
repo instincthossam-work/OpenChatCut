@@ -4,7 +4,7 @@
 // libass and statfs are faked; filesystem cases use real temp dirs.
 // npx tsx server/server-preflight.verify.ts
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -94,7 +94,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 23, 'twenty-three preflight checks');
+  assert.equal(good.summary.total, 24, 'twenty-four preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -579,6 +579,88 @@ try {
   });
   assert.equal(statusOf(hwNoConflict, 'hardware-encoding'), 'ok',
     'disabled + forced libx264 agree (both software), no warning');
+
+
+  // --- configured agent-CLI paths -------------------------------------------------
+  // A mistyped OPENCHATCUT_*_PATH is silently ignored at runtime (the
+  // installation resolvers fall through to auto-detection), so the check
+  // must surface it: unset is info, a real executable is ok, anything
+  // else configured is one aggregated warn.
+  assert.equal(statusOf(good, 'agent-cli-paths'), 'info',
+    'unset agent-CLI paths are info (auto-detection)');
+  for (const envName of ['OPENCHATCUT_CODEX_PATH', 'OPENCHATCUT_CLAUDE_CODE_PATH',
+    'OPENCHATCUT_ANTIGRAVITY_PATH', 'OPENCHATCUT_COPILOT_PATH']) {
+    assert.ok(messageOf(good, 'agent-cli-paths').includes(envName),
+      `unset message names ${envName}`);
+  }
+  assert.ok(
+    good.checks.findIndex((entry) => entry.id === 'agent-cli-paths')
+      < good.checks.findIndex((entry) => entry.id === 'mcp-token'),
+    'agent-cli-paths runs before mcp-token');
+  assert.equal(statusOf(local, 'agent-cli-paths'), 'info', 'local defaults: agent paths info');
+
+  const fakeAgentCli = join(root, 'fake-agent-cli');
+  await writeFile(fakeAgentCli, '#!/bin/sh\nexit 0\n');
+  await chmod(fakeAgentCli, 0o755);
+
+  const agentOk = await collect({ env: envWith({ OPENCHATCUT_CODEX_PATH: fakeAgentCli }) });
+  assert.equal(statusOf(agentOk, 'agent-cli-paths'), 'ok',
+    'configured real executable is ok');
+  assert.ok(messageOf(agentOk, 'agent-cli-paths').includes('OPENCHATCUT_CODEX_PATH'),
+    'ok message names the configured var');
+  assert.ok(messageOf(agentOk, 'agent-cli-paths').includes(fakeAgentCli),
+    'ok message shows the resolved path');
+  assert.equal(agentOk.summary.warn, 0, 'valid agent path adds no warning');
+
+  const agentBareOk = await collect({
+    env: envWith({ OPENCHATCUT_COPILOT_PATH: 'fake-agent-cli', PATH: root }),
+  });
+  assert.equal(statusOf(agentBareOk, 'agent-cli-paths'), 'ok',
+    'bare configured name found on the env PATH is ok');
+  assert.ok(messageOf(agentBareOk, 'agent-cli-paths').includes(fakeAgentCli),
+    'bare name resolved path shown');
+
+  const typoAgentPath = join(root, 'typo-agent-cli');
+  const agentBad = await collect({
+    env: envWith({ OPENCHATCUT_CLAUDE_CODE_PATH: typoAgentPath }),
+  });
+  assert.equal(statusOf(agentBad, 'agent-cli-paths'), 'warn',
+    'configured nonexistent path warns (silently ignored at runtime)');
+  assert.ok(messageOf(agentBad, 'agent-cli-paths').includes('OPENCHATCUT_CLAUDE_CODE_PATH'),
+    'warn names the mistyped var');
+  assert.ok(messageOf(agentBad, 'agent-cli-paths').includes(typoAgentPath),
+    'warn echoes the mistyped path (not a secret)');
+  assert.ok(messageOf(agentBad, 'agent-cli-paths').includes('هيتتجاهل بصمت'),
+    'warn says the value is silently ignored');
+
+  const agentMixed = await collect({
+    env: envWith({
+      OPENCHATCUT_CODEX_PATH: fakeAgentCli,
+      OPENCHATCUT_ANTIGRAVITY_PATH: typoAgentPath,
+    }),
+  });
+  assert.equal(statusOf(agentMixed, 'agent-cli-paths'), 'warn',
+    'mixed valid + invalid still warns');
+  assert.ok(messageOf(agentMixed, 'agent-cli-paths').includes('OPENCHATCUT_ANTIGRAVITY_PATH'),
+    'mixed warn names the invalid var');
+  assert.ok(messageOf(agentMixed, 'agent-cli-paths').includes('OPENCHATCUT_CODEX_PATH'),
+    'mixed warn still shows the valid var');
+
+  const agentBlank = await collect({
+    env: envWith({ OPENCHATCUT_CODEX_PATH: '   ' }),
+  });
+  assert.equal(statusOf(agentBlank, 'agent-cli-paths'), 'info',
+    'blank agent path counts as unset');
+
+  const longTypo = `/${'x'.repeat(200)}`;
+  const agentLong = await collect({
+    env: envWith({ OPENCHATCUT_CODEX_PATH: longTypo }),
+  });
+  assert.equal(statusOf(agentLong, 'agent-cli-paths'), 'warn', 'long typo path warns');
+  assert.ok(!messageOf(agentLong, 'agent-cli-paths').includes(longTypo),
+    'mistyped path echoed truncated, never in full');
+  assert.ok(messageOf(agentLong, 'agent-cli-paths').includes('…'),
+    'truncation marker shown');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

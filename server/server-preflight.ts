@@ -64,6 +64,7 @@ import {
 import { resolveRenderConcurrencyEnv } from '../remotion/performance.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
+import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import {
   checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
 } from './media-binaries.ts';
@@ -653,6 +654,33 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('http-max-connections', 'info',
       `سقف الاتصالات المتزامنة بالافتراضي: ${effectiveConnections} (يتظبط بـ${HTTP_MAX_CONNECTIONS_ENV} ويسري على السيرفرين)`));
+  }
+
+  // --- configured agent-CLI paths ---------------------------------------------------
+  // A mistyped OPENCHATCUT_*_PATH is silently ignored at runtime: the
+  // installation resolvers fall through to PATH/common/bundled candidates,
+  // so a different binary than intended may run with no warning. The
+  // resolver reuses their exact configured-candidate logic; values are
+  // paths, not secrets, so a mistyped one is echoed truncated.
+  const agentCliPaths = await resolveAgentCliPathsEnv(env, { cwd });
+  const agentCliInvalid = agentCliPaths.filter((entry) => entry.state === 'invalid');
+  const agentCliValid = agentCliPaths.filter((entry) => entry.state === 'valid');
+  if (agentCliInvalid.length > 0) {
+    const problems = agentCliInvalid.map((entry) =>
+      `${entry.envName}=${truncate(entry.requested ?? '', 80)} مش ملف تنفيذي موجود — هيتتجاهل بصمت وقت التشغيل ويقع للكشف التلقائي أو بديل تاني غير المقصود؛ صلّح المسار أو شيل المتغير`);
+    if (agentCliValid.length > 0) {
+      problems.push(`المسارات الصالحة: ${agentCliValid
+        .map((entry) => `${entry.envName} ← ${entry.resolvedPath}`).join('؛ ')}`);
+    }
+    checks.push(check('agent-cli-paths', 'warn', problems.join('؛ ')));
+  } else if (agentCliValid.length > 0) {
+    const unsetCount = agentCliPaths.length - agentCliValid.length;
+    checks.push(check('agent-cli-paths', 'ok',
+      `مسارات وكلاء CLI المتظبطة صالحة: ${agentCliValid
+        .map((entry) => `${entry.envName} ← ${entry.resolvedPath}`).join('؛ ')}${unsetCount > 0 ? '؛ والباقي بالكشف التلقائي' : ''}`));
+  } else {
+    checks.push(check('agent-cli-paths', 'info',
+      `مسارات وكلاء CLI مش متظبطة — الكشف التلقائي عن ${agentCliPaths.map((entry) => entry.label).join(' و')} شغال (تتظبط بـ${agentCliPaths.map((entry) => entry.envName).join(' و')})`));
   }
 
   // --- MCP token (presence only, never the value) ----------------------------------
