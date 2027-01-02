@@ -78,6 +78,13 @@ import {
   MIN_RECOMMENDED_OFFTHREAD_CACHE_BYTES,
   resolveOffthreadCacheEnv,
 } from '../remotion/compositor-frame-retry.mjs';
+// @ts-expect-error — plain .mjs, dependency-free on purpose (see render-paths.mjs)
+import {
+  resolveBinariesDirectoryEnv,
+  resolveBrowserExecutableEnv,
+  resolveHardwareBinariesDirectoryEnv,
+  resolveRemotionBundleEnv,
+} from '../remotion/render-paths.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
@@ -991,6 +998,93 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('render-env-overrides', 'info',
       `تجاوزات الرندر مش متظبطة — باك إند GL الافتراضي ${renderGl.effective}، مفكك الفيديو ${renderDecoder.effective}، مهلة الفريم ${renderTimeout.effective / 1000} ثانية، وكاش فريمات الـcompositor على افتراضي Remotion (تتظبط بـ${renderGl.envName} و${renderDecoder.envName} و${renderTimeout.envName} و${renderCache.envName} — قيمة غلط في أي واحد بتتجاهل بصمت وقت الرندر وبتظهر هنا تحذير)`));
+  }
+
+  // --- render paths (browser / bundle / compositor binaries) ----------------------
+  // The four filesystem paths the render pipeline is pointed at used to
+  // pass through verbatim and only fail at export time: a browser path
+  // with a stray space or a typo fails when the browser opens, a wrong
+  // bundle directory fails the first render's uploads relink, and a
+  // binaries directory missing remotion/ffmpeg/ffprobe fails when the
+  // compositor spawns. The resolvers are the runtime's own
+  // (render-paths.mjs: trimmed, ~/ expanded, blank counts as unset), and
+  // a configured path is checked against the real filesystem here.
+  // Paths are not secrets; a mistyped one is echoed truncated.
+  {
+    const renderPaths = [
+      { resolution: resolveBrowserExecutableEnv({ override: env.CC_BROWSER_EXECUTABLE, homeDir: rawHome }), kind: 'browser' as const },
+      { resolution: resolveRemotionBundleEnv({ override: env.CC_REMOTION_BUNDLE, homeDir: rawHome }), kind: 'bundle' as const },
+      { resolution: resolveBinariesDirectoryEnv({ override: env.CC_REMOTION_BINARIES_DIR, homeDir: rawHome }), kind: 'binaries' as const },
+      { resolution: resolveHardwareBinariesDirectoryEnv({ override: env.CC_REMOTION_HARDWARE_BINARIES_DIR, homeDir: rawHome }), kind: 'binaries' as const },
+    ];
+    const pathPlatform = options.platform ?? process.platform;
+    const pathProblems: string[] = [];
+    const pathParts: string[] = [];
+    for (const { resolution, kind } of renderPaths) {
+      const { envName, effective } = resolution;
+      if (resolution.state === 'blank') {
+        pathProblems.push(`${envName} فاضي — هيتجاهل كأنه مش متظبط والرندر هيمشي بالافتراضي؛ شيل المتغير أو حط مسار صالح`);
+        continue;
+      }
+      if (resolution.state !== 'configured' || !effective) continue;
+      const absolute = resolve(cwd, effective);
+      if (resolution.relative) {
+        pathProblems.push(`${envName}=${truncate(effective, 80)} مسار نسبي — هيتحل على مجلد تشغيل العملية ويدّي ${truncate(absolute, 80)}، وده بيتغير حسب مكان الإطلاق؛ استخدم مسار مطلق`);
+      }
+      const info = await stat(absolute).catch(() => null);
+      if (!info) {
+        pathProblems.push(kind === 'browser'
+          ? `${envName} بيشاور على ملف مش موجود (${truncate(absolute, 80)}) — المتصفح مش هيفتح وقت التصدير؛ صلّح المسار أو شيل المتغير عشان Remotion يجيب متصفحه بنفسه`
+          : kind === 'bundle'
+            ? `${envName} بيشاور على مجلد مش موجود (${truncate(absolute, 80)}) — أول رندر هيقع وهو بيربط media/uploads جواه؛ صلّح المسار أو شيل المتغير عشان الـbundle يتبني تلقائيًا`
+            : `${envName} بيشاور على مجلد مش موجود (${truncate(absolute, 80)}) — الـcompositor مش هيشتغل وقت الرندر؛ صلّح المسار أو شيل المتغير عشان Remotion يستخدم حزمة الـcompositor بتاعته`);
+        continue;
+      }
+      if (kind === 'browser') {
+        if (info.isDirectory()) {
+          pathProblems.push(`${envName} بيشاور على مجلد مش ملف تنفيذي (${truncate(absolute, 80)}) — المتصفح مش هيفتح وقت التصدير`);
+        } else if (pathPlatform !== 'win32' && !(await access(absolute, constants.X_OK).then(() => true, () => false))) {
+          pathProblems.push(`${envName} بيشاور على ملف مش قابل للتنفيذ (${truncate(absolute, 80)}) — راجع صلاحية التنفيذ (chmod +x) أو صلّح المسار`);
+        } else {
+          pathParts.push(`متصفح الرندر ${envName} ← ${truncate(absolute, 80)}`);
+        }
+      } else if (!info.isDirectory()) {
+        pathProblems.push(`${envName} بيشاور على ملف عادي مش مجلد (${truncate(absolute, 80)}) — ${kind === 'bundle' ? 'ربط media/uploads جواه هيفشل وقت أول رندر' : 'الـcompositor مش هيشتغل منه وقت الرندر'}`);
+      } else if (kind === 'bundle') {
+        if (!(await isWritable(absolute))) {
+          pathProblems.push(`${envName} بيشاور على مجلد مش قابل للكتابة (${truncate(absolute, 80)}) — ربط media/uploads جواه هيفشل وقت أول رندر؛ راجع الصلاحيات`);
+        } else {
+          pathParts.push(`مجلد الـbundle الجاهز ${envName} ← ${truncate(absolute, 80)}`);
+        }
+      } else {
+        // Same completeness bar as the packaged mirror (desktop/remotion-binaries.ts ready()).
+        const missing: string[] = [];
+        for (const name of ['remotion', 'ffmpeg', 'ffprobe']) {
+          const binary = pathPlatform === 'win32' ? `${name}.exe` : name;
+          const binaryInfo = await stat(join(absolute, binary)).catch(() => null);
+          if (!binaryInfo?.isFile()) missing.push(binary);
+        }
+        if (missing.length > 0) {
+          pathProblems.push(`${envName} مجلد ناقص (${truncate(absolute, 80)}) — مش موجود جواه: ${missing.join(' و')}، والرندر هيقع وقت ما الـcompositor يشتغل؛ كمّل المجلد أو شيل المتغير`);
+        } else {
+          pathParts.push(`${envName === 'CC_REMOTION_HARDWARE_BINARIES_DIR' ? 'مجلد binaries العتاد' : 'مجلد binaries الـcompositor'} ${envName} ← ${truncate(absolute, 80)}`);
+        }
+      }
+    }
+    const configuredPaths = renderPaths.filter(({ resolution }) => resolution.state === 'configured');
+    if (pathProblems.length > 0) {
+      checks.push(check('render-paths', 'warn', pathProblems.join('؛ ')));
+    } else if (configuredPaths.length > 0) {
+      const hardware = renderPaths[3].resolution;
+      const stock = renderPaths[2].resolution;
+      if (hardware.state === 'unset' && stock.state === 'configured') {
+        pathParts.push('مجلد binaries العتاد مش متظبط — المحاولة العتادية هتستخدم مجلد الـcompositor العادي');
+      }
+      checks.push(check('render-paths', 'ok', `مسارات الرندر المتظبطة صالحة: ${pathParts.join('؛ ')}`));
+    } else {
+      checks.push(check('render-paths', 'info',
+        `مسارات الرندر مش متظبطة — Remotion بيجيب متصفحه بنفسه وبيبني الـbundle بنفسه وبيستخدم حزمة الـcompositor بتاعته (تتظبط بـ${renderPaths.map(({ resolution }) => resolution.envName).join(' و')} — مسار غلط في أي واحد بيبان هنا تحذير بدل ما يقع وقت التصدير)`));
+    }
   }
 
   // --- graceful shutdown drain timeout ----------------------------------------------

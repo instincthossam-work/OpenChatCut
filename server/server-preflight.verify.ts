@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 34, 'thirty-four preflight checks');
+  assert.equal(good.summary.total, 35, 'thirty-five preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -781,6 +781,119 @@ try {
     assert.ok(messageOf(result, 'render-env-overrides').includes(envName),
       `warn message names ${envName}`);
   }
+
+
+  // --- render paths (browser / bundle / compositor binaries) ----------------------
+  // A configured path is checked against the real filesystem: unset is
+  // info (Remotion supplies its own), all-valid is ok, and anything
+  // blank/relative/missing/incomplete is one aggregated warn naming the
+  // variable — instead of failing at export time.
+  assert.equal(statusOf(good, 'render-paths'), 'info',
+    'unset render paths are info (Remotion defaults)');
+  for (const envName of ['CC_BROWSER_EXECUTABLE', 'CC_REMOTION_BUNDLE',
+    'CC_REMOTION_BINARIES_DIR', 'CC_REMOTION_HARDWARE_BINARIES_DIR']) {
+    assert.ok(messageOf(good, 'render-paths').includes(envName),
+      `info message names ${envName}`);
+  }
+  const fakeBrowser = join(root, 'headless-shell');
+  await writeFile(fakeBrowser, '#!/bin/sh\n');
+  await chmod(fakeBrowser, 0o755);
+  const fakeBundle = join(root, 'render-bundle');
+  await mkdir(fakeBundle, { recursive: true });
+  const fakeBinaries = join(root, 'compositor-binaries');
+  await mkdir(fakeBinaries, { recursive: true });
+  for (const name of ['remotion', 'ffmpeg', 'ffprobe']) {
+    await writeFile(join(fakeBinaries, name), 'binary');
+  }
+  const fakeHardwareBinaries = join(root, 'compositor-binaries-hw');
+  await mkdir(fakeHardwareBinaries, { recursive: true });
+  for (const name of ['remotion', 'ffmpeg', 'ffprobe']) {
+    await writeFile(join(fakeHardwareBinaries, name), 'binary');
+  }
+  const renderPathsValid = await collect({
+    env: envWith({
+      CC_BROWSER_EXECUTABLE: fakeBrowser,
+      CC_REMOTION_BUNDLE: fakeBundle,
+      CC_REMOTION_BINARIES_DIR: fakeBinaries,
+      CC_REMOTION_HARDWARE_BINARIES_DIR: fakeHardwareBinaries,
+    }),
+  });
+  assert.equal(statusOf(renderPathsValid, 'render-paths'), 'ok',
+    'all four render paths valid is ok');
+  assert.ok(messageOf(renderPathsValid, 'render-paths').includes(fakeBrowser));
+  const renderPathsSpaced = await collect({
+    env: envWith({ CC_BROWSER_EXECUTABLE: `  ${fakeBrowser}  ` }),
+  });
+  assert.equal(statusOf(renderPathsSpaced, 'render-paths'), 'ok',
+    'surrounding spaces are trimmed like the runtime, not a broken path');
+  const stockOnly = await collect({
+    env: envWith({ CC_REMOTION_BINARIES_DIR: fakeBinaries }),
+  });
+  assert.equal(statusOf(stockOnly, 'render-paths'), 'ok',
+    'stock binaries alone is ok');
+  assert.ok(messageOf(stockOnly, 'render-paths').includes('المحاولة العتادية'),
+    'ok message notes the hardware attempt falls back to the stock directory');
+  const incompleteBinaries = join(root, 'compositor-binaries-incomplete');
+  await mkdir(incompleteBinaries, { recursive: true });
+  await writeFile(join(incompleteBinaries, 'remotion'), 'binary');
+  await writeFile(join(incompleteBinaries, 'ffmpeg'), 'binary');
+  const notExecutable = join(root, 'not-executable-shell');
+  await writeFile(notExecutable, 'not a browser');
+  await chmod(notExecutable, 0o644);
+  await mkdir(join(cwd, 'relative-bundle'), { recursive: true });
+  for (const [patch, envName] of [
+    [{ CC_BROWSER_EXECUTABLE: join(root, 'no-such-browser') }, 'CC_BROWSER_EXECUTABLE'],
+    [{ CC_BROWSER_EXECUTABLE: fakeBundle }, 'CC_BROWSER_EXECUTABLE'],
+    [{ CC_BROWSER_EXECUTABLE: '   ' }, 'CC_BROWSER_EXECUTABLE'],
+    [{ CC_REMOTION_BUNDLE: join(root, 'no-such-bundle') }, 'CC_REMOTION_BUNDLE'],
+    [{ CC_REMOTION_BUNDLE: fakeBrowser }, 'CC_REMOTION_BUNDLE'],
+    [{ CC_REMOTION_BUNDLE: 'relative-bundle' }, 'CC_REMOTION_BUNDLE'],
+    [{ CC_REMOTION_BINARIES_DIR: join(root, 'no-such-binaries') }, 'CC_REMOTION_BINARIES_DIR'],
+    [{ CC_REMOTION_BINARIES_DIR: incompleteBinaries }, 'CC_REMOTION_BINARIES_DIR'],
+    [{ CC_REMOTION_HARDWARE_BINARIES_DIR: incompleteBinaries }, 'CC_REMOTION_HARDWARE_BINARIES_DIR'],
+  ] as const) {
+    const result = await collect({ env: envWith(patch) });
+    assert.equal(statusOf(result, 'render-paths'), 'warn',
+      `${envName}=${Object.values(patch)[0]} warns instead of failing at export`);
+    assert.ok(messageOf(result, 'render-paths').includes(envName),
+      `warn message names ${envName}`);
+  }
+  if (process.platform !== 'win32') {
+    const notExecutableResult = await collect({
+      env: envWith({ CC_BROWSER_EXECUTABLE: notExecutable }),
+    });
+    assert.equal(statusOf(notExecutableResult, 'render-paths'), 'warn',
+      'a non-executable browser file warns (existence alone is enough only on Windows)');
+    assert.ok(messageOf(notExecutableResult, 'render-paths').includes('CC_BROWSER_EXECUTABLE'));
+  }
+  const incompleteResult = await collect({
+    env: envWith({ CC_REMOTION_BINARIES_DIR: incompleteBinaries }),
+  });
+  assert.ok(messageOf(incompleteResult, 'render-paths').includes('ffprobe'),
+    'incomplete binaries warn names the missing binary');
+  const relativeResult = await collect({
+    env: envWith({ CC_REMOTION_BUNDLE: 'relative-bundle' }),
+  });
+  assert.ok(messageOf(relativeResult, 'render-paths').includes('نسبي'),
+    'relative bundle warns about cwd dependence even when it exists');
+  const winBinaries = join(root, 'compositor-binaries-win');
+  await mkdir(winBinaries, { recursive: true });
+  for (const name of ['remotion.exe', 'ffmpeg.exe', 'ffprobe.exe']) {
+    await writeFile(join(winBinaries, name), 'binary');
+  }
+  const winValid = await collect({
+    env: envWith({ CC_REMOTION_BINARIES_DIR: winBinaries }),
+    platform: 'win32',
+  });
+  assert.equal(statusOf(winValid, 'render-paths'), 'ok',
+    'windows binaries are checked with .exe names');
+  const winMissingExe = await collect({
+    env: envWith({ CC_REMOTION_BINARIES_DIR: fakeBinaries }),
+    platform: 'win32',
+  });
+  assert.equal(statusOf(winMissingExe, 'render-paths'), 'warn',
+    'extensionless binaries do not satisfy the windows check');
+  assert.ok(messageOf(winMissingExe, 'render-paths').includes('remotion.exe'));
 
 
   // --- configured agent-CLI paths -------------------------------------------------
