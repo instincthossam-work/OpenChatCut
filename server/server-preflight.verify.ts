@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 31, 'thirty-one preflight checks');
+  assert.equal(good.summary.total, 32, 'thirty-two preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1038,6 +1038,37 @@ try {
   });
   assert.equal(statusOf(multipartAboveDisk, 'upload-multipart-limits'), 'warn',
     'multipart total above the free disk warns');
+
+  // --- preview-derivative cache cap ---------------------------------------
+  assert.equal(statusOf(good, 'preview-cache-limit'), 'info',
+    'no preview cache env is info (512 MiB default fits the fake disk)');
+  const previewCacheOk = await collect({
+    env: envWith({ MEDIA_PREVIEW_MAX_BYTES: '1073741824' }),
+  });
+  assert.equal(statusOf(previewCacheOk, 'preview-cache-limit'), 'ok',
+    'valid preview cache cap is ok');
+  const previewCacheTypo = await collect({
+    env: envWith({ MEDIA_PREVIEW_MAX_BYTES: '2GB' }),
+  });
+  assert.equal(statusOf(previewCacheTypo, 'preview-cache-limit'), 'warn',
+    'typo in preview cache cap warns instead of silently restoring the default');
+  assert.ok(messageOf(previewCacheTypo, 'preview-cache-limit')
+    .includes('MEDIA_PREVIEW_MAX_BYTES'));
+  const previewCacheSubByte = await collect({
+    env: envWith({ MEDIA_PREVIEW_MAX_BYTES: '0.5' }),
+  });
+  assert.equal(statusOf(previewCacheSubByte, 'preview-cache-limit'), 'warn',
+    'sub-byte preview cache cap warns (used to floor to a 0-byte cap)');
+  const previewCacheTiny = await collect({
+    env: envWith({ MEDIA_PREVIEW_MAX_BYTES: '1024' }),
+  });
+  assert.equal(statusOf(previewCacheTiny, 'preview-cache-limit'), 'warn',
+    'tiny preview cache cap warns (constant eviction/regeneration)');
+  const previewCacheAboveDisk = await collect({
+    env: envWith({ MEDIA_PREVIEW_MAX_BYTES: '21474836480' }),
+  });
+  assert.equal(statusOf(previewCacheAboveDisk, 'preview-cache-limit'), 'warn',
+    'preview cache cap above the free disk warns');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

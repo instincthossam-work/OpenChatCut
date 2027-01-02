@@ -74,6 +74,11 @@ import {
   resolveMultipartLimitsEnv,
 } from './multipart-limits.ts';
 import {
+  MIN_RECOMMENDED_PREVIEW_CACHE_BYTES,
+  PREVIEW_CACHE_MAX_BYTES_ENV,
+  resolvePreviewCacheMaxBytesEnv,
+} from './preview-cache-limit.ts';
+import {
   checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
 import type {
@@ -739,6 +744,40 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('upload-multipart-limits', 'info',
       `متغيرات UPLOAD_MULTIPART_* مش متظبطة — الافتراضي سقف كلي ${formatBytes(multipart.limits.maxBytes)} (ضعف حد الملف الواحد)، ${multipart.limits.maxSessions} جلسة، مهلة خمول ${Math.round(multipart.limits.idleTtlMs / 60_000)} دقيقة وقصوى ${Math.round(multipart.limits.absoluteTtlMs / 3_600_000)} ساعة`));
+  }
+
+  // --- preview-derivative cache cap -----------------------------------------
+  // MEDIA_PREVIEW_MAX_BYTES used to fall back silently: a typo restored
+  // the 512 MiB default, a sub-byte value floored to a 0-byte cap (now
+  // invalid in the shared resolver), and a tiny valid cap makes pruning
+  // evict nearly every derivative so previews regenerate constantly.
+  // A cap above the free disk lets the cache fill the volume. One
+  // combined warn lists every problem; never an error (server runs).
+  const previewCache = resolvePreviewCacheMaxBytesEnv(env[PREVIEW_CACHE_MAX_BYTES_ENV]);
+  const previewCacheProblems: string[] = [];
+  if (previewCache.state === 'invalid') {
+    previewCacheProblems.push(
+      `${PREVIEW_CACHE_MAX_BYTES_ENV} قيمته فاسدة (لازم رقم بايت موجب ≥ 1) — هتتجاهل ويرجع الافتراضي ${formatBytes(previewCache.defaultValue)}`);
+  } else if (previewCache.state === 'clamped') {
+    previewCacheProblems.push(
+      `${PREVIEW_CACHE_MAX_BYTES_ENV} أكبر من الحد الآمن — هيتقيّد عند ${previewCache.effective} بايت`);
+  }
+  if (previewCache.effective < MIN_RECOMMENDED_PREVIEW_CACHE_BYTES) {
+    previewCacheProblems.push(
+      `سقف كاش المعاينة الفعلي ${formatBytes(previewCache.effective)} صغير جدًا (المُوصى به ≥ ${formatBytes(MIN_RECOMMENDED_PREVIEW_CACHE_BYTES)}) — التنضيف هيمسح أغلب مشتقات المعاينة (بروكسي/فيلم‌ستريب/موجة) والمعاينات هتتولّد من جديد على طول وتضغط المعالج؛ كبّر ${PREVIEW_CACHE_MAX_BYTES_ENV}`);
+  }
+  if (diskFreeBytes !== null && previewCache.effective > diskFreeBytes) {
+    previewCacheProblems.push(
+      `سقف كاش المعاينة الفعلي ${formatBytes(previewCache.effective)}${previewCache.state === 'unset' ? ` (الافتراضي، ${PREVIEW_CACHE_MAX_BYTES_ENV} مش متظبط)` : ''} أكبر من المساحة الفاضية على قرص البيانات (${formatBytes(diskFreeBytes)}) — الكاش ممكن يملأ القرص؛ نزّل ${PREVIEW_CACHE_MAX_BYTES_ENV} أو كبّر القرص`);
+  }
+  if (previewCacheProblems.length > 0) {
+    checks.push(check('preview-cache-limit', 'warn', previewCacheProblems.join('؛ ')));
+  } else if (previewCache.state === 'valid') {
+    checks.push(check('preview-cache-limit', 'ok',
+      `سقف كاش مشتقات المعاينة الفعلي ${PREVIEW_CACHE_MAX_BYTES_ENV}=${previewCache.effective} بايت (${formatBytes(previewCache.effective)})`));
+  } else {
+    checks.push(check('preview-cache-limit', 'info',
+      `${PREVIEW_CACHE_MAX_BYTES_ENV} مش متظبط — سقف كاش مشتقات المعاينة الافتراضي ${formatBytes(previewCache.defaultValue)} (على قرص صغير نزّله)`));
   }
 
   // CPU guardrails: invalid values never crash or unbound the server —
