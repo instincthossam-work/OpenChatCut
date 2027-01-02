@@ -20,6 +20,59 @@ import { codexCommand, type CodexCommand } from '../codex/command.ts';
  */
 export const CAPCUT_CLI_PACKAGE = 'capcut-cli@0.26.0';
 
+export const CAPCUT_CLI_ENV = 'CAPCUT_CLI';
+
+export interface CapcutCliEnvResolution {
+  readonly envName: typeof CAPCUT_CLI_ENV;
+  readonly state: 'unset' | 'blank' | 'configured';
+  /** Raw configured value, when state is 'configured'. */
+  readonly requested?: string;
+  /** What capcutCommand runs by default: the trimmed value, or the pin. */
+  readonly effective: string;
+  /** True when effective holds a path (the runtime's own / or \ rule),
+   *  false when it is an npm package spec for npx. */
+  readonly pathLike: boolean;
+  /** Package specs only: an exact name@x.y.z pin vs whatever npm serves. */
+  readonly pinned: boolean;
+}
+
+/**
+ * Single source of truth for CAPCUT_CLI between the exporter and
+ * server:check, so the preflight reports the value the export would
+ * really run. Deliberate limited behavior change: the value is trimmed
+ * and a blank/whitespace-only value counts as unset — both only fix
+ * values that were broken anyway (a whitespace-only value is truthy, so
+ * it used to win over the pin and npx ran '   '; a path pasted into a
+ * Coolify/Docker env form with surrounding spaces was spawned verbatim
+ * and failed ENOENT at export). A clean value resolves identically.
+ */
+export function resolveCapcutCliEnv(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): CapcutCliEnvResolution {
+  const raw = env[CAPCUT_CLI_ENV];
+  if (raw === undefined) {
+    return {
+      envName: CAPCUT_CLI_ENV, state: 'unset',
+      effective: CAPCUT_CLI_PACKAGE, pathLike: false, pinned: true,
+    };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return {
+      envName: CAPCUT_CLI_ENV, state: 'blank', requested: raw,
+      effective: CAPCUT_CLI_PACKAGE, pathLike: false, pinned: true,
+    };
+  }
+  const pathLike = trimmed.includes('/') || trimmed.includes('\\');
+  // '@latest' (or a bare name) fetches whatever npm serves at export
+  // time — the exact risk the pin exists for — so only name@x.y.z counts.
+  const pinned = !pathLike && /@\d+\.\d+\.\d+/.test(trimmed);
+  return {
+    envName: CAPCUT_CLI_ENV, state: 'configured', requested: raw,
+    effective: trimmed, pathLike, pinned,
+  };
+}
+
 /** The machine a launch is built for; verification passes another platform and PATH. */
 export interface CapcutHost {
   platform?: NodeJS.Platform;
@@ -57,8 +110,10 @@ function windowsNpx(dirs: string[], exists: (path: string) => boolean): string[]
   return null;
 }
 
-/** Command prefix for a capcut-cli call: a local binary path, or npx with a package spec. */
-export function capcutCommand(executable = process.env.CAPCUT_CLI || CAPCUT_CLI_PACKAGE, host: CapcutHost = {}): string[] {
+/** Command prefix for a capcut-cli call: a local binary path, or npx with a package spec.
+ *  The default comes from resolveCapcutCliEnv (trimmed, blank = the pin);
+ *  an explicit executable argument is used exactly as passed. */
+export function capcutCommand(executable = resolveCapcutCliEnv().effective, host: CapcutHost = {}): string[] {
   const { platform = process.platform, env = process.env, isFile: exists = isFile } = host;
   const dirs = platform === 'win32' ? windowsPath(env) : [];
   if (executable.includes('/') || executable.includes('\\')) {

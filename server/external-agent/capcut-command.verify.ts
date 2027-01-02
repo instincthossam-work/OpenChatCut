@@ -3,7 +3,9 @@
 // CVE-2024-27980 fix a .cmd without a shell is EINVAL (#160). A shell would parse
 // the draft name and file paths, so the launch must not need one.
 import assert from 'node:assert/strict';
-import { CAPCUT_CLI_PACKAGE, capcutCommand, capcutLaunch, type CapcutHost } from './capcut-command.ts';
+import {
+  CAPCUT_CLI_PACKAGE, capcutCommand, capcutLaunch, resolveCapcutCliEnv, type CapcutHost,
+} from './capcut-command.ts';
 
 // capcut-cli runs through `npx --yes` at export time; an unpinned spec would
 // fetch and execute whatever release is newest on npm.
@@ -11,6 +13,53 @@ assert.match(CAPCUT_CLI_PACKAGE, /^capcut-cli@\d+\.\d+\.\d+$/, 'the default capc
 if (!process.env.CAPCUT_CLI && process.platform !== 'win32') {
   assert.deepEqual(capcutCommand(), ['npx', '--yes', CAPCUT_CLI_PACKAGE], 'the default runs the pinned release');
 }
+
+// ── CAPCUT_CLI env resolution: trimmed, blank counts as unset ────────────────
+// A whitespace-only value is truthy, so it used to win over the pin and npx
+// ran '   '; a path pasted with surrounding spaces was spawned verbatim.
+// The resolver is the single source of truth shared with server:check.
+assert.deepEqual(resolveCapcutCliEnv({}), {
+  envName: 'CAPCUT_CLI', state: 'unset',
+  effective: CAPCUT_CLI_PACKAGE, pathLike: false, pinned: true,
+}, 'unset resolves to the pinned package');
+assert.deepEqual(resolveCapcutCliEnv({ CAPCUT_CLI: '   ' }), {
+  envName: 'CAPCUT_CLI', state: 'blank', requested: '   ',
+  effective: CAPCUT_CLI_PACKAGE, pathLike: false, pinned: true,
+}, 'whitespace-only counts as unset, not as a package named spaces');
+assert.equal(resolveCapcutCliEnv({ CAPCUT_CLI: '' }).state, 'blank', 'empty is blank too');
+assert.deepEqual(resolveCapcutCliEnv({ CAPCUT_CLI: '  /opt/capcut/bin/capcut-cli  ' }), {
+  envName: 'CAPCUT_CLI', state: 'configured', requested: '  /opt/capcut/bin/capcut-cli  ',
+  effective: '/opt/capcut/bin/capcut-cli', pathLike: true, pinned: false,
+}, 'surrounding spaces are trimmed off a configured path');
+assert.equal(resolveCapcutCliEnv({ CAPCUT_CLI: 'C:\\tools\\capcut.exe' }).pathLike, true,
+  'a backslash path is path-like, matching the launch branch');
+assert.deepEqual(resolveCapcutCliEnv({ CAPCUT_CLI: 'capcut-cli@0.27.0' }), {
+  envName: 'CAPCUT_CLI', state: 'configured', requested: 'capcut-cli@0.27.0',
+  effective: 'capcut-cli@0.27.0', pathLike: false, pinned: true,
+}, 'a pinned package spec stays a spec');
+assert.equal(resolveCapcutCliEnv({ CAPCUT_CLI: 'capcut-cli' }).pinned, false,
+  'a bare name would fetch whatever npm serves at export time');
+assert.equal(resolveCapcutCliEnv({ CAPCUT_CLI: 'capcut-cli@latest' }).pinned, false,
+  '@latest is not a pin either');
+// The default launch follows the resolver; an explicit argument is verbatim.
+{
+  const saved = process.env.CAPCUT_CLI;
+  try {
+    process.env.CAPCUT_CLI = '   ';
+    if (process.platform !== 'win32') {
+      assert.deepEqual(capcutCommand(), ['npx', '--yes', CAPCUT_CLI_PACKAGE],
+        'a blank CAPCUT_CLI launches the pin, not npx with spaces');
+    }
+    process.env.CAPCUT_CLI = '  /opt/capcut/bin/capcut-cli  ';
+    assert.deepEqual(capcutCommand(), ['/opt/capcut/bin/capcut-cli'],
+      'a spaced CAPCUT_CLI path launches trimmed');
+  } finally {
+    if (saved === undefined) delete process.env.CAPCUT_CLI;
+    else process.env.CAPCUT_CLI = saved;
+  }
+}
+assert.deepEqual(capcutCommand('  /opt/capcut/bin/capcut-cli  ', { platform: 'linux' }),
+  ['  /opt/capcut/bin/capcut-cli  '], 'an explicit executable argument is used exactly as passed');
 
 // ── macOS / Linux: npx on PATH, a CAPCUT_CLI path as is ──────────────────────
 for (const platform of ['darwin', 'linux'] as const) {
