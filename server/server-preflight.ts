@@ -68,6 +68,7 @@ import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
+import { MEDIA_DIR_ENV, resolveMediaDirEnv } from './media-dir-env.ts';
 import { PROXY_ENV_NAMES, resolveProxyEnv } from './proxy-env.ts';
 import {
   MULTIPART_MAX_BYTES_ENV,
@@ -577,6 +578,65 @@ export async function collectServerPreflight(
       } else {
         checks.push(check('skills-dir', 'ok',
           `مجلد المهارات المخصصة متظبط بـ${skillsDir.envName} وصالح: ${resolve(cwd, skillsDir.effective)}`));
+      }
+    }
+  }
+
+  // --- uploaded-asset directory (MEDIA_DIR) ------------------------------------
+  // MEDIA_DIR relocates every uploaded asset. It reaches the runtime
+  // through the keystore (trimmed, ~/ expanded, absolute only): a
+  // relative value is silently ignored and uploads fall back to the
+  // profile default, and a valid absolute path outside the persistent
+  // volume loses every asset on redeploy while the data-dir check
+  // above still looks clean. Same resolver as the runtime
+  // (media-dir-env.ts). The value can also be saved from the settings
+  // UI into the keystore file, which this env-only check cannot see —
+  // the unset message says so instead of claiming the default.
+  {
+    const mediaDir = resolveMediaDirEnv(env[MEDIA_DIR_ENV], rawHome);
+    if (mediaDir.state === 'invalid') {
+      checks.push(check('media-dir', 'warn',
+        `${mediaDir.envName}=${truncate(mediaDir.requested ?? '', 80)} مش مسار مطلق — وقت التشغيل بيتم تجاهله بصمت والأصول المرفوعة هتروح للمجلد الافتراضي${profile ? ` (${profile.mediaDir})` : ''}؛ استخدم مسار مطلق (أو ~/…) جوه مجلد البيانات أو شيل المتغير`));
+    } else if (mediaDir.state === 'unset') {
+      if (!profile) {
+        checks.push(check('media-dir', 'info',
+          'مجلد الأصول المرفوعة: اتخطّى عشان مجلد البيانات مش سليم'));
+      } else if (serverMode
+        && resolve(profile.mediaDir) !== resolve(profile.rootDir)
+        && !isInsideDir(profile.rootDir, profile.mediaDir)) {
+        checks.push(check('media-dir', 'warn',
+          `${mediaDir.envName} مش متظبط والمجلد الافتراضي للأصول المرفوعة بره مجلد البيانات (${profile.mediaDir}) — في وضع النشر ده بره الحجم الدائم وكل الأصول المرفوعة هتضيع مع إعادة بناء أو نشر الحاوية؛ ظبط OPENCHATCUT_DATA_DIR على الحجم الدائم أو ${mediaDir.envName} على مسار مطلق جواه (لو متظبط من واجهة الإعدادات الفحص ده مش بيشوفه)`));
+      } else {
+        checks.push(check('media-dir', 'info',
+          `${mediaDir.envName} مش متظبط في البيئة — مجلد الأصول المرفوعة الافتراضي: ${profile.mediaDir} (لو متظبط من واجهة الإعدادات الفحص ده مش بيشوفه)`));
+      }
+    } else if (!profile) {
+      checks.push(check('media-dir', 'info',
+        `مجلد الأصول المرفوعة متظبط بـ${mediaDir.envName}: ${mediaDir.effective} — فحص مكانه اتخطّى عشان مجلد البيانات مش سليم`));
+    } else if (profile.mode === 'isolated-dev') {
+      checks.push(check('media-dir', 'warn',
+        `${mediaDir.envName} متظبط بس هيتجاهل — بروفايل التطوير المعزول (isolated dev) ما بيقبلش تجاوز مجلد الأصول، والفعّال هو الافتراضي: ${profile.mediaDir}`));
+    } else {
+      const mediaProblems = await persistencePathProblems(
+        {
+          envName: mediaDir.envName,
+          state: 'configured',
+          requested: mediaDir.requested,
+          effective: mediaDir.effective ?? profile.mediaDir,
+        },
+        {
+          rootDir: profile.rootDir,
+          cwd,
+          serverMode,
+          kind: 'dir',
+          outsideConsequence: 'كل الأصول المرفوعة هناك هتضيع',
+        },
+      );
+      if (mediaProblems.length > 0) {
+        checks.push(check('media-dir', 'warn', mediaProblems.join('؛ ')));
+      } else {
+        checks.push(check('media-dir', 'ok',
+          `مجلد الأصول المرفوعة متظبط بـ${mediaDir.envName} وصالح: ${mediaDir.effective}`));
       }
     }
   }

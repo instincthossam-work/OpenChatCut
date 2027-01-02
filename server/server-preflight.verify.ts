@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 32, 'thirty-two preflight checks');
+  assert.equal(good.summary.total, 33, 'thirty-three preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1069,6 +1069,36 @@ try {
   });
   assert.equal(statusOf(previewCacheAboveDisk, 'preview-cache-limit'), 'warn',
     'preview cache cap above the free disk warns');
+
+  // --- uploaded-asset directory (MEDIA_DIR) --------------------------------
+  assert.equal(statusOf(good, 'media-dir'), 'info',
+    'no MEDIA_DIR is info (default inside the data dir)');
+  const mediaDirOk = await collect({
+    env: envWith({ MEDIA_DIR: join(dataDir, 'assets') }),
+  });
+  assert.equal(statusOf(mediaDirOk, 'media-dir'), 'ok',
+    'absolute MEDIA_DIR inside the data dir is ok');
+  const mediaDirTilde = await collect({
+    env: envWith({ MEDIA_DIR: '~/assets' }),
+  });
+  assert.equal(statusOf(mediaDirTilde, 'media-dir'), 'ok',
+    '~/ MEDIA_DIR expands against HOME inside the data dir');
+  const mediaDirRelative = await collect({
+    env: envWith({ MEDIA_DIR: 'media/uploads' }),
+  });
+  assert.equal(statusOf(mediaDirRelative, 'media-dir'), 'warn',
+    'relative MEDIA_DIR warns instead of silently falling back');
+  assert.ok(messageOf(mediaDirRelative, 'media-dir').includes('MEDIA_DIR'));
+  const mediaDirOutside = await collect({
+    env: envWith({ MEDIA_DIR: join(root, 'outside-assets') }),
+  });
+  assert.equal(statusOf(mediaDirOutside, 'media-dir'), 'warn',
+    'MEDIA_DIR outside the persistent volume warns in server mode');
+  const mediaDirDefaultOutside = await collect({
+    env: envWith({ OPENCHATCUT_DATA_DIR: undefined }),
+  });
+  assert.equal(statusOf(mediaDirDefaultOutside, 'media-dir'), 'warn',
+    'unset MEDIA_DIR with the default outside the data dir warns in server mode');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {

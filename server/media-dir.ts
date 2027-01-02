@@ -6,7 +6,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { copyFile, mkdir, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { getKey, type KeyName } from './keystore.ts';
 import { getUploadObjectToFile, r2Config } from './r2.ts';
@@ -16,6 +16,7 @@ import {
   type RuntimeProfile,
 } from './runtime-profile.ts';
 import { resolveMediaReference } from './media-references.ts';
+import { resolveMediaDirEnv } from './media-dir-env.ts';
 import { localized } from './ui-locale.ts';
 
 export const DEFAULT_UPLOAD_DIR = join(process.cwd(), 'public', 'media', 'uploads');
@@ -48,13 +49,11 @@ export function uploadNameOfSource(source: string): string | null {
   return isSafeUploadName(name) ? name : null;
 }
 
-/** Expand ~/ and require an absolute path; illegal (relative path) returns null. */
+/** Expand ~/ and require an absolute path; illegal (relative path) returns null.
+ *  Delegates to the shared resolver (media-dir-env.ts) so the server
+ *  preflight judges MEDIA_DIR by exactly the runtime's rules. */
 export function expandMediaDir(raw: string): string | null {
-  const t = raw.trim();
-  if (!t) return null;
-  const expanded = t === '~' ? homedir() : t.replace(/^~(?=\/)/, homedir());
-  if (!isAbsolute(expanded)) return null;
-  return resolve(expanded);
+  return resolveMediaDirEnv(raw, homedir()).effective;
 }
 
 /** Current writable asset directory. Isolated profiles never consult MEDIA_DIR. */
