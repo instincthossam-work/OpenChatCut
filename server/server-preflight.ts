@@ -63,6 +63,21 @@ import {
 } from './upload-limits.ts';
 // @ts-expect-error — plain .mjs render pipeline has no .d.ts (same as export-rendering.ts)
 import { resolveRenderConcurrencyEnv } from '../remotion/performance.mjs';
+// @ts-expect-error — plain .mjs, dependency-free on purpose (see render-gl.mjs)
+import { RENDER_GL_BACKENDS, resolveRenderGlEnv } from '../remotion/render-gl.mjs';
+// @ts-expect-error — plain .mjs, dependency-free on purpose (see video-decoder.mjs)
+import { resolveServerVideoDecoderEnv } from '../remotion/video-decoder.mjs';
+// @ts-expect-error — plain .mjs, shared with browser code (see render-timeout.mjs)
+import {
+  MAX_RENDER_TIMEOUT_MS,
+  MIN_RENDER_TIMEOUT_MS,
+  resolveRenderTimeoutEnv,
+} from '../remotion/render-timeout.mjs';
+// @ts-expect-error — plain .mjs, dependency-free on purpose (see compositor-frame-retry.mjs)
+import {
+  MIN_RECOMMENDED_OFFTHREAD_CACHE_BYTES,
+  resolveOffthreadCacheEnv,
+} from '../remotion/compositor-frame-retry.mjs';
 import { FFMPEG_THREADS_ENV, resolveFfmpegThreadsEnv } from './media-process.ts';
 import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
@@ -917,6 +932,65 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('hardware-encoding', 'info',
       `إعدادات ترميز العتاد مش متظبطة — الكشف التلقائي عن مرمّز H.264 عتادي شغال، ولو مفيش مرمّز شغال هيتراجع للبرمجي libx264 (تتظبط بـ${hwEncoding.disable.envName} و${hwEncoding.encoder.envName} و${hwEncoding.vaapiDevice.envName})`));
+  }
+
+
+  // --- render env overrides (CC_RENDER_*) -----------------------------------
+  // The four diagnosis/tuning switches of the headless render pipeline all
+  // fall back silently when mistyped: CC_RENDER_GL matches exactly (a stray
+  // space or capital in a Coolify form keeps the platform backend, so
+  // 'swangle' for a GPU-less box never engages), an unknown decoder keeps
+  // the platform default, a non-numeric frame timeout keeps 600s, and a
+  // non-numeric cache budget keeps Remotion's default. The resolvers are
+  // the runtime's own, so the effective values reported are the ones the
+  // render spawns with. Values are not secrets; mistyped ones are echoed
+  // truncated so the typo is visible.
+  const renderGl = resolveRenderGlEnv({ override: env.CC_RENDER_GL });
+  const renderDecoder = resolveServerVideoDecoderEnv({ override: env.CC_RENDER_VIDEO_DECODER });
+  const renderTimeout = resolveRenderTimeoutEnv(env.CC_RENDER_TIMEOUT_MS);
+  const renderCache = resolveOffthreadCacheEnv(env.CC_RENDER_OFFTHREAD_CACHE_BYTES);
+  const renderProblems: string[] = [];
+  if (renderGl.state === 'blank') {
+    renderProblems.push(`${renderGl.envName} فاضي — هيتجاهل وباك إند GL الفعلي ${renderGl.effective}؛ شيل المتغير أو حط قيمة صالحة (${RENDER_GL_BACKENDS.join(' أو ')})`);
+  } else if (renderGl.state === 'invalid') {
+    renderProblems.push(`${renderGl.envName}=${truncate(renderGl.requested ?? '', 40)} مش باك إند معروف (المقبول بالحرف من غير مسافات أو حروف كبيرة: ${RENDER_GL_BACKENDS.join(' أو ')}) — هيتجاهل وباك إند GL الفعلي ${renderGl.effective}`);
+  }
+  if (renderDecoder.state === 'blank') {
+    renderProblems.push(`${renderDecoder.envName} فاضي — هيتجاهل ومفكك الفيديو الفعلي ${renderDecoder.effective}؛ شيل المتغير أو حط webcodecs أو offthread`);
+  } else if (renderDecoder.state === 'invalid') {
+    renderProblems.push(`${renderDecoder.envName}=${truncate(renderDecoder.requested ?? '', 40)} مش مفكك معروف (المقبول: webcodecs أو offthread) — هيتجاهل ومفكك الفيديو الفعلي ${renderDecoder.effective}`);
+  }
+  if (renderTimeout.state === 'blank') {
+    renderProblems.push(`${renderTimeout.envName} فاضي — هيتجاهل ومهلة الفريم الفعلية ${renderTimeout.effective / 1000} ثانية؛ شيل المتغير أو حط رقم مللي ثانية`);
+  } else if (renderTimeout.state === 'invalid') {
+    renderProblems.push(`${renderTimeout.envName}=${truncate(renderTimeout.requested ?? '', 40)} مش رقم مللي ثانية موجب — هيتجاهل ومهلة الفريم الفعلية ${renderTimeout.effective / 1000} ثانية`);
+  } else if (renderTimeout.state === 'clamped') {
+    renderProblems.push(`${renderTimeout.envName}=${renderTimeout.requested} بره الحد ${MIN_RENDER_TIMEOUT_MS}..${MAX_RENDER_TIMEOUT_MS} مللي ثانية — هيتقيّد ومهلة الفريم الفعلية ${renderTimeout.effective / 1000} ثانية`);
+  }
+  if (renderCache.state === 'blank') {
+    renderProblems.push(`${renderCache.envName} فاضي — هيتجاهل وكاش فريمات الـcompositor على افتراضي Remotion؛ شيل المتغير أو حط رقم بايت`);
+  } else if (renderCache.state === 'invalid') {
+    renderProblems.push(`${renderCache.envName}=${truncate(renderCache.requested ?? '', 40)} مش رقم بايت موجب — هيتجاهل وكاش فريمات الـcompositor على افتراضي Remotion`);
+  } else if (renderCache.state === 'valid'
+    && renderCache.effective !== null
+    && renderCache.effective < MIN_RECOMMENDED_OFFTHREAD_CACHE_BYTES) {
+    renderProblems.push(`كاش فريمات الـcompositor الفعلي ${renderCache.envName}=${formatBytes(renderCache.effective)} صغير جدًا (المُوصى به ≥ ${formatBytes(MIN_RECOMMENDED_OFFTHREAD_CACHE_BYTES)}) — أصغر من فريم مفكوك واحد فالـcompositor ممكن يطرد الفريم اللي راجع بيه والرندر يقع بـ"No frame found"؛ كبّر القيمة أو شيل المتغير`);
+  }
+  if (renderProblems.length > 0) {
+    checks.push(check('render-env-overrides', 'warn', renderProblems.join('؛ ')));
+  } else if (renderGl.state === 'valid' || renderDecoder.state === 'valid'
+    || renderTimeout.state === 'valid' || renderCache.state === 'valid') {
+    const renderParts: string[] = [];
+    if (renderGl.state === 'valid') renderParts.push(`باك إند GL الفعلي ${renderGl.envName}=${renderGl.effective}`);
+    if (renderDecoder.state === 'valid') renderParts.push(`مفكك الفيديو الفعلي ${renderDecoder.envName}=${renderDecoder.effective}`);
+    if (renderTimeout.state === 'valid') renderParts.push(`مهلة الفريم الفعلية ${renderTimeout.envName}=${renderTimeout.effective / 1000} ثانية`);
+    if (renderCache.state === 'valid' && renderCache.effective !== null) {
+      renderParts.push(`كاش فريمات الـcompositor الفعلي ${renderCache.envName}=${formatBytes(renderCache.effective)}`);
+    }
+    checks.push(check('render-env-overrides', 'ok', renderParts.join('؛ ')));
+  } else {
+    checks.push(check('render-env-overrides', 'info',
+      `تجاوزات الرندر مش متظبطة — باك إند GL الافتراضي ${renderGl.effective}، مفكك الفيديو ${renderDecoder.effective}، مهلة الفريم ${renderTimeout.effective / 1000} ثانية، وكاش فريمات الـcompositor على افتراضي Remotion (تتظبط بـ${renderGl.envName} و${renderDecoder.envName} و${renderTimeout.envName} و${renderCache.envName} — قيمة غلط في أي واحد بتتجاهل بصمت وقت الرندر وبتظهر هنا تحذير)`));
   }
 
   // --- graceful shutdown drain timeout ----------------------------------------------

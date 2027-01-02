@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 33, 'thirty-three preflight checks');
+  assert.equal(good.summary.total, 34, 'thirty-four preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -746,6 +746,41 @@ try {
   });
   assert.equal(statusOf(hwNoConflict, 'hardware-encoding'), 'ok',
     'disabled + forced libx264 agree (both software), no warning');
+
+
+  // --- render env overrides (CC_RENDER_*) -------------------------------------
+  // All four switches fall back silently when mistyped; unset is info,
+  // a valid override is ok, anything blank/unknown/clamped/tiny is one
+  // aggregated warn naming the variable.
+  assert.equal(statusOf(good, 'render-env-overrides'), 'info',
+    'unset render overrides are info (platform defaults)');
+  for (const envName of ['CC_RENDER_GL', 'CC_RENDER_VIDEO_DECODER',
+    'CC_RENDER_TIMEOUT_MS', 'CC_RENDER_OFFTHREAD_CACHE_BYTES']) {
+    assert.ok(messageOf(good, 'render-env-overrides').includes(envName),
+      `info message names ${envName}`);
+  }
+  const renderValid = await collect({
+    env: envWith({ CC_RENDER_GL: 'swangle', CC_RENDER_TIMEOUT_MS: '120000' }),
+  });
+  assert.equal(statusOf(renderValid, 'render-env-overrides'), 'ok',
+    'valid GL + timeout overrides are ok');
+  assert.ok(messageOf(renderValid, 'render-env-overrides').includes('swangle'));
+  for (const [patch, envName] of [
+    [{ CC_RENDER_GL: 'swangel' }, 'CC_RENDER_GL'],
+    [{ CC_RENDER_GL: ' swangle' }, 'CC_RENDER_GL'],
+    [{ CC_RENDER_GL: '  ' }, 'CC_RENDER_GL'],
+    [{ CC_RENDER_VIDEO_DECODER: 'offthred' }, 'CC_RENDER_VIDEO_DECODER'],
+    [{ CC_RENDER_TIMEOUT_MS: '10m' }, 'CC_RENDER_TIMEOUT_MS'],
+    [{ CC_RENDER_TIMEOUT_MS: '5000' }, 'CC_RENDER_TIMEOUT_MS'],
+    [{ CC_RENDER_OFFTHREAD_CACHE_BYTES: '256MB' }, 'CC_RENDER_OFFTHREAD_CACHE_BYTES'],
+    [{ CC_RENDER_OFFTHREAD_CACHE_BYTES: '1024' }, 'CC_RENDER_OFFTHREAD_CACHE_BYTES'],
+  ] as const) {
+    const result = await collect({ env: envWith(patch) });
+    assert.equal(statusOf(result, 'render-env-overrides'), 'warn',
+      `${envName}=${Object.values(patch)[0]} warns instead of silently defaulting`);
+    assert.ok(messageOf(result, 'render-env-overrides').includes(envName),
+      `warn message names ${envName}`);
+  }
 
 
   // --- configured agent-CLI paths -------------------------------------------------
