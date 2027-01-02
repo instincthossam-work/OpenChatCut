@@ -26,28 +26,60 @@ export function unpackedPath(path: string): string {
   return existsSync(twin) ? twin : path;
 }
 
+export type MediaBinaryName = 'ffmpeg' | 'ffprobe';
+
+export interface MediaBinaryEnvResolution {
+  /** Effective binary path/name the runtime will spawn. Never blank. */
+  readonly bin: string;
+  readonly source: 'env' | 'legacy-env' | 'bundled' | 'path';
+  /**
+   * Override variables that were set but blank/whitespace-only. They are
+   * ignored (a blank variable in a Coolify/Docker env form must not shadow
+   * the bundled binary), and callers like server:check surface them.
+   */
+  readonly blankOverrideVars: readonly string[];
+}
+
 /**
+ * Resolve a media binary exactly as the runtime spawns it — the single
+ * source of truth shared by ffmpegBin/ffprobeBin and server:check.
+ *
  * Prefer explicit overrides for developers who need a custom FFmpeg build.
  * Packaged desktop builds fall back to the platform binaries shipped through
  * production dependencies, so media import does not depend on the user's PATH.
+ * Blank/whitespace overrides count as unset: with `??` an empty
+ * OPENCHATCUT_FFMPEG used to win and every spawn failed on '' while
+ * server:check (which trims) reported the binary healthy.
  */
-export function ffmpegBin(): string {
+export function resolveMediaBinaryEnv(
+  name: MediaBinaryName,
+  env: Record<string, string | undefined> = process.env,
+): MediaBinaryEnvResolution {
+  const overrideVar = name === 'ffmpeg' ? 'OPENCHATCUT_FFMPEG' : 'OPENCHATCUT_FFPROBE';
+  const legacyVar = name === 'ffmpeg' ? 'FFMPEG_PATH' : 'FFPROBE_PATH';
+  const blankOverrideVars: string[] = [];
+  for (const [varName, source] of [[overrideVar, 'env'], [legacyVar, 'legacy-env']] as const) {
+    const raw = env[varName];
+    if (raw === undefined) continue;
+    const trimmed = raw.trim();
+    if (trimmed) return { bin: trimmed, source, blankOverrideVars };
+    blankOverrideVars.push(varName);
+  }
   // The static binary is fetched by an install script; a copied/zipped tree
   // may carry the package without the binary. Fall back to PATH instead of
   // returning a path that cannot spawn.
-  const bundled = ffmpegStatic ? unpackedPath(ffmpegStatic) : null;
-  return process.env.OPENCHATCUT_FFMPEG
-    ?? process.env.FFMPEG_PATH
-    ?? (bundled && existsSync(bundled) ? bundled : null)
-    ?? 'ffmpeg';
+  const bundledRaw = name === 'ffmpeg' ? ffmpegStatic : ffprobeInstaller.path;
+  const bundled = bundledRaw ? unpackedPath(bundledRaw) : null;
+  if (bundled && existsSync(bundled)) return { bin: bundled, source: 'bundled', blankOverrideVars };
+  return { bin: name, source: 'path', blankOverrideVars };
+}
+
+export function ffmpegBin(): string {
+  return resolveMediaBinaryEnv('ffmpeg').bin;
 }
 
 export function ffprobeBin(): string {
-  const bundled = ffprobeInstaller.path ? unpackedPath(ffprobeInstaller.path) : null;
-  return process.env.OPENCHATCUT_FFPROBE
-    ?? process.env.FFPROBE_PATH
-    ?? (bundled && existsSync(bundled) ? bundled : null)
-    ?? 'ffprobe';
+  return resolveMediaBinaryEnv('ffprobe').bin;
 }
 
 /**
@@ -57,7 +89,7 @@ export function ffprobeBin(): string {
  * explicit override wins for locally compiled binaries.
  */
 export function whisperCliBin(): string {
-  const override = process.env.OPENCHATCUT_WHISPER_CLI;
+  const override = process.env.OPENCHATCUT_WHISPER_CLI?.trim();
   if (override) return override;
   const platformKey = `${process.platform}-${process.arch}`;
   const suffix = process.platform === 'win32' ? '.exe' : '';

@@ -67,7 +67,7 @@ import { resolveHardwareEncodingEnv } from './media-acceleration.ts';
 import { resolveAgentCliPathsEnv } from './agent-cli-path-env.ts';
 import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import {
-  checkMediaBinary, ffmpegBin, ffprobeBin, type MediaBinaryCheck,
+  checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
 import type {
   PersistencePathEnvResolution,
@@ -485,8 +485,13 @@ export async function collectServerPreflight(
 
   // --- media binaries ------------------------------------------------------------
   const checkBinary = options.checkBinary ?? checkMediaBinary;
-  const ffmpegPath = env.OPENCHATCUT_FFMPEG?.trim() || env.FFMPEG_PATH?.trim() || ffmpegBin();
-  const ffprobePath = env.OPENCHATCUT_FFPROBE?.trim() || env.FFPROBE_PATH?.trim() || ffprobeBin();
+  // Same resolver the runtime spawns with, fed the checked env (not
+  // process.env): blank overrides are ignored there too, so a blank
+  // OPENCHATCUT_FFMPEG warns here instead of passing while spawns fail.
+  const ffmpegResolution = resolveMediaBinaryEnv('ffmpeg', env);
+  const ffprobeResolution = resolveMediaBinaryEnv('ffprobe', env);
+  const ffmpegPath = ffmpegResolution.bin;
+  const ffprobePath = ffprobeResolution.bin;
   const binaryChecks = await Promise.all([
     Promise.resolve().then(() => checkBinary('ffmpeg', ffmpegPath))
       .catch((error: unknown): MediaBinaryCheck => ({
@@ -499,11 +504,17 @@ export async function collectServerPreflight(
         error: error instanceof Error ? error.message : String(error),
       })),
   ]);
+  const binaryResolutions = { ffmpeg: ffmpegResolution, ffprobe: ffprobeResolution };
   for (const binary of binaryChecks) {
+    const blankVars = binaryResolutions[binary.name].blankOverrideVars;
+    const blankNote = blankVars.length
+      ? ` — ملحوظة: ${blankVars.join(' و')} متظبط فاضي فاتتجاهل، والفعلي ${truncate(binary.bin, 80)}`
+      : '';
     checks.push(binary.ok
-      ? check(binary.name, 'ok', `${binary.name} شغال: ${truncate(binary.version ?? '', 80)}`)
+      ? check(binary.name, blankVars.length ? 'warn' : 'ok',
+        `${binary.name} شغال: ${truncate(binary.version ?? '', 80)}${blankNote}`)
       : check(binary.name, 'error',
-        `${binary.name} مش شغال — الاستيراد والتصدير هيقفوا. ${truncate(binary.hint ?? binary.error ?? 'unknown error', 220)}`));
+        `${binary.name} مش شغال — الاستيراد والتصدير هيقفوا. ${truncate(binary.hint ?? binary.error ?? 'unknown error', 220)}${blankNote}`));
   }
   const ffmpegOk = binaryChecks[0]?.ok === true;
   if (!ffmpegOk) {

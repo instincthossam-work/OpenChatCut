@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { checkMediaBinaries, checkMediaBinary, ffmpegBin, ffprobeBin, logMediaBinarySelfCheck, mediaBinarySpawnHint, unpackedPath } from './media-binaries.ts';
+import { checkMediaBinaries, checkMediaBinary, ffmpegBin, ffprobeBin, logMediaBinarySelfCheck, mediaBinarySpawnHint, resolveMediaBinaryEnv, unpackedPath, whisperCliBin } from './media-binaries.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'media-binaries-'));
 try {
@@ -27,6 +27,28 @@ assert.ok(!ffprobeBin().includes(`${sep}app.asar${sep}`));
 process.env.OPENCHATCUT_FFPROBE = '/custom/ffprobe';
 assert.equal(ffprobeBin(), '/custom/ffprobe');
 delete process.env.OPENCHATCUT_FFPROBE;
+
+// Blank/whitespace overrides count as unset (a blank variable in a
+// Coolify/Docker env form must not shadow the bundled binary): the
+// resolver falls through, records the blank vars, and never returns ''.
+const blankFfmpeg = resolveMediaBinaryEnv('ffmpeg', { OPENCHATCUT_FFMPEG: '  ', FFMPEG_PATH: '' });
+assert.ok(blankFfmpeg.bin.trim().length > 0, 'blank ffmpeg overrides never resolve to a blank bin');
+assert.deepEqual(blankFfmpeg.blankOverrideVars, ['OPENCHATCUT_FFMPEG', 'FFMPEG_PATH']);
+assert.ok(blankFfmpeg.source === 'bundled' || blankFfmpeg.source === 'path');
+const legacyWins = resolveMediaBinaryEnv('ffprobe', { OPENCHATCUT_FFPROBE: '', FFPROBE_PATH: ' /legacy/ffprobe ' });
+assert.equal(legacyWins.bin, '/legacy/ffprobe', 'blank primary falls through to the legacy override, trimmed');
+assert.equal(legacyWins.source, 'legacy-env');
+assert.deepEqual(legacyWins.blankOverrideVars, ['OPENCHATCUT_FFPROBE']);
+const trimmedOverride = resolveMediaBinaryEnv('ffmpeg', { OPENCHATCUT_FFMPEG: ' /custom/ffmpeg ' });
+assert.equal(trimmedOverride.bin, '/custom/ffmpeg');
+assert.equal(trimmedOverride.source, 'env');
+assert.deepEqual(trimmedOverride.blankOverrideVars, []);
+process.env.OPENCHATCUT_FFMPEG = ' ';
+assert.ok(ffmpegBin().trim().length > 0, 'runtime ffmpegBin ignores a whitespace-only override');
+delete process.env.OPENCHATCUT_FFMPEG;
+process.env.OPENCHATCUT_WHISPER_CLI = '  ';
+assert.ok(whisperCliBin().trim().length > 0, 'whitespace-only whisper override falls back to the bundled candidate');
+delete process.env.OPENCHATCUT_WHISPER_CLI;
 
 // Startup spawnability self-check: resolved binaries actually run -version.
 // A machine without ffmpeg/ffprobe installed (and no bundled binary) skips

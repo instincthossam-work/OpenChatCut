@@ -409,6 +409,21 @@ try {
   });
   assert.equal(statusOf(ffprobeDown, 'ffprobe'), 'error', 'broken ffprobe is an error');
 
+  // Blank binary overrides are ignored by the runtime resolver, so the
+  // check warns (naming the var) instead of passing on a bin that the
+  // runtime would never spawn — and checkBinary never sees a blank bin.
+  const seenBins: Record<string, string> = {};
+  const blankOverride = await collect({
+    env: { ...goodEnv, OPENCHATCUT_FFMPEG: '  ', OPENCHATCUT_FFPROBE: '' },
+    checkBinary: async (name, bin) => { seenBins[name] = bin; return okBinary(name, bin); },
+  });
+  assert.equal(statusOf(blankOverride, 'ffmpeg'), 'warn', 'blank OPENCHATCUT_FFMPEG warns');
+  assert.ok(messageOf(blankOverride, 'ffmpeg').includes('OPENCHATCUT_FFMPEG'));
+  assert.equal(statusOf(blankOverride, 'ffprobe'), 'warn', 'blank OPENCHATCUT_FFPROBE warns');
+  assert.ok(messageOf(blankOverride, 'ffprobe').includes('OPENCHATCUT_FFPROBE'));
+  assert.ok(seenBins.ffmpeg!.trim().length > 0 && seenBins.ffprobe!.trim().length > 0,
+    'checked bins are the effective non-blank runtime bins');
+
   const noLibass = await collect({ checkLibass: async () => false });
   assert.equal(statusOf(noLibass, 'ffmpeg-libass'), 'warn',
     'ffmpeg without libass warns (burned Arabic captions would fail)');
