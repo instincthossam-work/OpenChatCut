@@ -70,6 +70,10 @@ import { FONT_FILE_ENV, resolveFontFileEnv } from './frame-grid.ts';
 import { resolveSkillsDirEnv, SKILLS_DIR_ENV } from './skills-dir-env.ts';
 import { PROXY_ENV_NAMES, resolveProxyEnv } from './proxy-env.ts';
 import {
+  MULTIPART_MAX_BYTES_ENV,
+  resolveMultipartLimitsEnv,
+} from './multipart-limits.ts';
+import {
   checkMediaBinary, resolveMediaBinaryEnv, type MediaBinaryCheck,
 } from './media-binaries.ts';
 import type {
@@ -700,6 +704,41 @@ export async function collectServerPreflight(
   } else {
     checks.push(check('upload-max-bytes', 'info',
       `${UPLOAD_MAX_BYTES_ENV} مش متظبط — حد رفع الملف الواحد الافتراضي ${formatBytes(DEFAULT_UPLOAD_MAX_BYTES)} (على قرص صغير نزّله)`));
+  }
+
+  // --- resumable (multipart) upload limits ----------------------------------
+  // The five UPLOAD_MULTIPART_* knobs used to fall back silently: a typo
+  // restored the 2x per-file total cap, and a total below the per-file
+  // cap made large resumable uploads impossible despite UPLOAD_MAX_BYTES
+  // allowing them (session creation rejects size > total). One combined
+  // warn lists every problem; never an error (the server still runs).
+  const multipart = resolveMultipartLimitsEnv(env, uploadCap.effective);
+  const multipartProblems: string[] = [];
+  for (const knob of multipart.knobs) {
+    if (knob.state === 'invalid') {
+      multipartProblems.push(
+        `${knob.envName} قيمته فاسدة (لازم رقم موجب) — هتتجاهل ويتستخدم الافتراضي ${knob.defaultValue}`);
+    } else if (knob.state === 'clamped') {
+      multipartProblems.push(
+        `${knob.envName} أكبر من الحد الآمن — هيتقيّد عند ${knob.effective}`);
+    }
+  }
+  if (multipart.limits.maxBytes < uploadCap.effective) {
+    multipartProblems.push(
+      `سقف الرفع المجزأ الكلي ${formatBytes(multipart.limits.maxBytes)} أصغر من حد رفع الملف الواحد ${uploadCapText} — أي ملف أكبر من السقف الكلي هيترفض رغم إن حد الملف الواحد سامح بيه؛ كبّر ${MULTIPART_MAX_BYTES_ENV} أو نزّل ${UPLOAD_MAX_BYTES_ENV}`);
+  }
+  if (diskFreeBytes !== null && multipart.limits.maxBytes > diskFreeBytes) {
+    multipartProblems.push(
+      `سقف الرفع المجزأ الكلي الفعلي ${formatBytes(multipart.limits.maxBytes)}${multipart.knobs.some((knob) => knob.envName === MULTIPART_MAX_BYTES_ENV && knob.state === 'unset') ? ' (الافتراضي ضعف حد الملف الواحد)' : ''} أكبر من المساحة الفاضية على قرص البيانات (${formatBytes(diskFreeBytes)}) — جلسات رفع متزامنة ممكن تملأ القرص؛ نزّل ${MULTIPART_MAX_BYTES_ENV} أو كبّر القرص`);
+  }
+  if (multipartProblems.length > 0) {
+    checks.push(check('upload-multipart-limits', 'warn', multipartProblems.join('؛ ')));
+  } else if (multipart.anyConfigured) {
+    checks.push(check('upload-multipart-limits', 'ok',
+      `حدود الرفع المجزأ الفعلية: سقف كلي ${formatBytes(multipart.limits.maxBytes)}، ${multipart.limits.maxSessions} جلسة في المرة، مهلة خمول ${Math.round(multipart.limits.idleTtlMs / 60_000)} دقيقة وقصوى ${Math.round(multipart.limits.absoluteTtlMs / 3_600_000)} ساعة`));
+  } else {
+    checks.push(check('upload-multipart-limits', 'info',
+      `متغيرات UPLOAD_MULTIPART_* مش متظبطة — الافتراضي سقف كلي ${formatBytes(multipart.limits.maxBytes)} (ضعف حد الملف الواحد)، ${multipart.limits.maxSessions} جلسة، مهلة خمول ${Math.round(multipart.limits.idleTtlMs / 60_000)} دقيقة وقصوى ${Math.round(multipart.limits.absoluteTtlMs / 3_600_000)} ساعة`));
   }
 
   // CPU guardrails: invalid values never crash or unbound the server —

@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 30, 'thirty preflight checks');
+  assert.equal(good.summary.total, 31, 'thirty-one preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -1012,6 +1012,32 @@ try {
   assert.equal(statusOf(proxyCreds, 'outbound-proxy'), 'ok');
   assert.ok(!JSON.stringify(proxyCreds).includes('s3cret'),
     'proxy credentials never appear in output');
+
+  // --- resumable (multipart) upload limits ----------------------------------
+  assert.equal(statusOf(good, 'upload-multipart-limits'), 'info',
+    'no multipart env is info (default total fits the fake disk)');
+  const multipartOk = await collect({
+    env: envWith({ UPLOAD_MULTIPART_MAX_BYTES: '4294967296', UPLOAD_MULTIPART_MAX_SESSIONS: '8' }),
+  });
+  assert.equal(statusOf(multipartOk, 'upload-multipart-limits'), 'ok',
+    'valid multipart limits are ok');
+  const multipartTypo = await collect({
+    env: envWith({ UPLOAD_MULTIPART_MAX_BYTES: '4GB' }),
+  });
+  assert.equal(statusOf(multipartTypo, 'upload-multipart-limits'), 'warn',
+    'typo in multipart total warns instead of silently restoring the default');
+  assert.ok(messageOf(multipartTypo, 'upload-multipart-limits')
+    .includes('UPLOAD_MULTIPART_MAX_BYTES'));
+  const multipartBelowPerFile = await collect({
+    env: envWith({ UPLOAD_MULTIPART_MAX_BYTES: '1073741824' }),
+  });
+  assert.equal(statusOf(multipartBelowPerFile, 'upload-multipart-limits'), 'warn',
+    'multipart total below the per-file cap warns');
+  const multipartAboveDisk = await collect({
+    env: envWith({ UPLOAD_MULTIPART_MAX_BYTES: '21474836480' }),
+  });
+  assert.equal(statusOf(multipartAboveDisk, 'upload-multipart-limits'), 'warn',
+    'multipart total above the free disk warns');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {
