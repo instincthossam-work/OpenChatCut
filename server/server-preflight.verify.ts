@@ -103,7 +103,7 @@ try {
   const goodJson = JSON.stringify(good);
   assert.ok(!goodJson.includes(FAKE_PASSWORD), 'password value never appears in output');
   assert.ok(!goodJson.includes(FAKE_TOKEN), 'MCP token value never appears in output');
-  assert.equal(good.summary.total, 29, 'twenty-nine preflight checks');
+  assert.equal(good.summary.total, 30, 'thirty preflight checks');
   assert.equal(statusOf(good, 'access-password'), 'ok');
   assert.equal(statusOf(good, 'mcp-token'), 'info', 'pinned token is info, value hidden');
 
@@ -985,6 +985,33 @@ try {
   });
   assert.equal(statusOf(skillsBlocked, 'skills-dir'), 'warn',
     'skills dir pointing at a file warns');
+
+  // --- outbound proxy ---------------------------------------------------------
+  assert.equal(statusOf(good, 'outbound-proxy'), 'info', 'no proxy env is info');
+  const proxyOk = await collect({
+    env: envWith({ HTTPS_PROXY: 'http://proxy.example.com:8080' }),
+  });
+  assert.equal(statusOf(proxyOk, 'outbound-proxy'), 'ok', 'usable proxy is ok');
+  assert.ok(messageOf(proxyOk, 'outbound-proxy').includes('http://proxy.example.com:8080'));
+  const proxyBlankShadow = await collect({
+    env: envWith({ HTTPS_PROXY: '', HTTP_PROXY: 'http://127.0.0.1:7890' }),
+  });
+  assert.equal(statusOf(proxyBlankShadow, 'outbound-proxy'), 'warn',
+    'blank HTTPS_PROXY warns even when HTTP_PROXY wins');
+  assert.ok(messageOf(proxyBlankShadow, 'outbound-proxy').includes('HTTPS_PROXY'));
+  assert.ok(messageOf(proxyBlankShadow, 'outbound-proxy').includes('http://127.0.0.1:7890'),
+    'warn still shows the effective proxy');
+  const proxySocks = await collect({
+    env: envWith({ HTTPS_PROXY: 'socks5://127.0.0.1:1080' }),
+  });
+  assert.equal(statusOf(proxySocks, 'outbound-proxy'), 'warn',
+    'socks5 proxy warns (runtime cannot speak it)');
+  const proxyCreds = await collect({
+    env: envWith({ HTTPS_PROXY: 'http://user:s3cret@proxy.example.com:8080' }),
+  });
+  assert.equal(statusOf(proxyCreds, 'outbound-proxy'), 'ok');
+  assert.ok(!JSON.stringify(proxyCreds).includes('s3cret'),
+    'proxy credentials never appear in output');
 
   console.log('server-preflight.verify: all checks passed ✓');
 } finally {
